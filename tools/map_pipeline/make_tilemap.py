@@ -633,7 +633,7 @@ def place_markers(ground, solid, above, houses, dims, seed=1, fixed=None, at_hou
 
 
 # ------------------------------------------------------------------ output
-DECOR = {"porch", "gate"}  # ground tiles drawn over the painted ground
+DECOR = {"porch", "gate", "mud"}  # ground tiles drawn over the painted ground (mud is a story clue)
 
 
 def write_tmj(path, ground, solid, above, markers, dims, ground_info=None):

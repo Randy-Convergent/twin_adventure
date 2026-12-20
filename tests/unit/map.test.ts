@@ -26,6 +26,13 @@ describe('neighborhood map', () => {
       'clue_ball', 'friend3', 'stormy', 'lilly_spot']) expect(markers[m], m).toBeDefined();
   });
 
+  it('shows the muddy clue spot even when the tile ground is hidden under painted ground', () => {
+    const [x, y] = markers.clue_prints!;
+    const ground = map.layers.find((l: { name: string }) => l.name === 'ground');
+    const shown = ground.visible === false ? layer('decor') : layer('ground');
+    expect(shown[y * W + x], 'mud tile at the clue').toBe(layer('ground')[y * W + x]);
+  });
+
   it('can reach every story spot on foot from the front door', () => {
     const seen = reachable();
     for (const [name, [x, y]] of Object.entries(markers)) {

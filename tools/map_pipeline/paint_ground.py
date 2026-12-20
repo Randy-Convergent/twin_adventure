@@ -220,6 +220,7 @@ def paint(ground, paint_geoms, dims, seed=1) -> Image.Image:
 def write_chunks(img: Image.Image, out_dir: str, name: str, dims) -> dict:
     """Cut the picture into CHUNK x CHUNK-tile JPEGs; return the map property that lists them."""
     W, H, _ = dims
+    os.makedirs(out_dir, exist_ok=True)
     files = []
     for cy in range(0, H, CHUNK):
         for cx in range(0, W, CHUNK):
