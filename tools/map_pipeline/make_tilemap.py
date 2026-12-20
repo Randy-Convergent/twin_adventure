@@ -32,7 +32,7 @@ from shapely.prepared import prep
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art"))
 from paint_ground import paint, property_value, smooth_creek, smooth_line, write_chunks  # noqa: E402
 from tile_names import (COLS, COURT_H, COURT_W, HOME, HOME_H, HOME_W, HOUSE_PICS, HOUSE_STYLES, PROP_TOP,  # noqa: E402
-                        PROPS, SOLID, TILE_NAMES, WALKABLE, pic_layout)
+                        PROPS, SOLID, TILE_NAMES, TREE_TOPS, WALKABLE, pic_layout)
 
 GID = {n: i + 1 for i, n in enumerate(TILE_NAMES)}
 
@@ -322,9 +322,10 @@ def rasterize(feats, dims, home_hint, seed=1):
             if rnd.random() < chance and _clear(ground, solid, tx, ty, W, H) and _clear(ground, solid, tx, ty - 1, W, H):
                 if rnd.random() < 0.25:
                     solid[ty][tx] = "bush"
-                else:
-                    solid[ty][tx] = "tree_trunk"
-                    above[ty - 1][tx] = "tree_top"
+                else:  # tall dark firs crowd the creek and the woods, round leafy trees elsewhere
+                    fir = rnd.random() < (0.7 if (wz.contains(c) or near_water.contains(c)) else 0.2)
+                    solid[ty][tx] = "fir_trunk" if fir else "tree_trunk"
+                    above[ty - 1][tx] = TREE_TOPS[solid[ty][tx]]
             elif ground[ty][tx] == "grass" and rnd.random() < 0.03:
                 ground[ty][tx] = "grass_flowers"
 
@@ -358,9 +359,9 @@ def farm_and_props(ground, solid, above, ex, W, H, mpt):
         return 0 <= x < W and 0 <= y < H
 
     def clear(x, y):  # take away a tree or bush (and its top)
-        if solid[y][x] == "tree_trunk" and y > 0 and above[y - 1][x] == "tree_top":
+        if solid[y][x] in TREE_TOPS and y > 0 and above[y - 1][x] == TREE_TOPS[solid[y][x]]:
             above[y - 1][x] = None
-        if solid[y][x] in ("tree_trunk", "bush"):
+        if solid[y][x] in (*TREE_TOPS, "bush"):
             solid[y][x] = None
 
     areas = {}
@@ -411,7 +412,7 @@ def farm_and_props(ground, solid, above, ex, W, H, mpt):
                     above[y][x] = name
                 else:
                     solid[y][x] = name
-                    if above[y][x] == "tree_top":
+                    if above[y][x] in TREE_TOPS.values():
                         above[y][x] = None
     return areas
 
@@ -682,7 +683,7 @@ def open_paths(ground, solid, above, start, W, H):
     way there that crosses the fewest fences, trees or bushes, and open it: fences become gates,
     trees and bushes go.
     """
-    removable = ("fence", "tree_trunk", "bush")
+    removable = ("fence", *TREE_TOPS, "bush")
 
     def cost(x, y):
         if ground[y][x] not in WALKABLE:
@@ -725,10 +726,10 @@ def open_paths(ground, solid, above, start, W, H):
             if solid[y][x] == "fence":
                 solid[y][x] = None
                 ground[y][x] = "gate"
-            elif solid[y][x] in ("tree_trunk", "bush"):
-                solid[y][x] = None
-                if y > 0 and above[y - 1][x] == "tree_top":
+            elif solid[y][x] in (*TREE_TOPS, "bush"):
+                if y > 0 and above[y - 1][x] == TREE_TOPS.get(solid[y][x]):
                     above[y - 1][x] = None
+                solid[y][x] = None
             c = prev[c]
 
 

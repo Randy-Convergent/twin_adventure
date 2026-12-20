@@ -201,6 +201,9 @@ def make_tileset():
     for n, draw in props.TILE_DRAW.items():
         i = TILE_NAMES.index(n)
         big.paste(draw(), ((i % COLS) * 64, (i // COLS) * 64))
+    for n, tile in props.nature_tiles().items():  # trees and bushes replace the 32-px drawings
+        i = TILE_NAMES.index(n)
+        big.paste(tile, ((i % COLS) * 64, (i // COLS) * 64))
     pictures = props.prop_pictures()
     for i, n in enumerate(TILE_NAMES):
         if n in PROP_TILES:

@@ -74,6 +74,9 @@ GATE = ["gate"]
 # and props drawn as one picture each (tools/art/props.py), cut into tiles like the houses.
 # top: how many of the top rows are drawn over the twins (roofs) instead of blocking them.
 FARM = ["wire_fence", "farm_gate", "hydrant", "street_sign"]
+# tall firs (the creek woods): a top in the "above" layer, a trunk that blocks, like tree_top/tree_trunk
+FIRS = ["fir_top", "fir_trunk"]
+TREE_TOPS = {"tree_trunk": "tree_top", "fir_trunk": "fir_top"}  # trunk -> the top drawn above it
 PROPS = {
     "barricade": dict(w=2, h=5, top=0),  # the straight red-and-white dead-end barricade with its sign
     "library": dict(w=1, h=2, top=1),    # a little free-library box on a post
@@ -84,12 +87,12 @@ PROPS = {
 PROP_TILES = [f"{k}_{r}_{c}" for k, v in PROPS.items() for r in range(v["h"]) for c in range(v["w"])]
 PROP_TOP = {f"{k}_{r}_{c}" for k, v in PROPS.items() for r in range(v["top"]) for c in range(v["w"])}
 
-TILE_NAMES = BASE + OUTDOOR + HOUSE + HOME + COURT + SLOPE + GATE + PIC_TILES + FARM + PROP_TILES
+TILE_NAMES = BASE + OUTDOOR + HOUSE + HOME + COURT + SLOPE + GATE + PIC_TILES + FARM + PROP_TILES + FIRS
 # the court's back half is fenced: its top row and the upper half of both sides block walking
 COURT_FENCED = {f"court_0_{c}" for c in range(COURT_W)} | {
     f"court_{r}_{c}" for r in range(1, COURT_H // 2) for c in (0, COURT_W - 1)}
 SOLID = {"roof", "roof_gray", "home_roof", "bush", "water", "hedge", "fence", "tree_trunk", "hoop",
-         *HOUSE, *HOME, *PIC_TILES, *COURT_FENCED, "wire_fence", "hydrant", "street_sign",
+         *HOUSE, *HOME, *PIC_TILES, *COURT_FENCED, "wire_fence", "hydrant", "street_sign", "fir_trunk",
          *(set(PROP_TILES) - PROP_TOP)}
 
 WALKABLE = {"grass", "grass_flowers", "road", "road_line", "sidewalk", "driveway", "park", "mud", "sand",

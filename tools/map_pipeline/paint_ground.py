@@ -29,7 +29,6 @@ CHUNK = 25     # tiles per chunk side: 800 px pictures; the game loads only the 
 GRASS, GRASS_DK, GRASS_LT = (106, 190, 48), (75, 150, 40), (153, 229, 80)
 FIELD, FIELD_DK, FIELD_LT = (196, 176, 102), (168, 148, 80), (220, 200, 130)
 DIRT, DIRT_DK, DIRT_LT = (178, 140, 96), (150, 116, 80), (200, 166, 120)
-WATER, WATER_LT, WATER_DK = (91, 110, 225), (130, 170, 255), (74, 90, 196)
 BANK = (150, 130, 96)
 ROAD, ROAD_DK, CURB = (89, 86, 82), (74, 72, 70), (60, 58, 56)
 LINE = (238, 214, 96)
@@ -47,6 +46,71 @@ def _polys(geom):
     if hasattr(geom, "geoms"):
         return [p for g in geom.geoms for p in _polys(g)]
     return []
+
+
+WATER_SHALLOW, WATER_DEEP = (104, 150, 150), (38, 80, 126)
+
+
+def _paint_creek(img, d, water, s, seed):
+    """A creek bank with pebbles and reeds, and water that darkens with depth, with ripples and glints."""
+    rng = np.random.default_rng(seed + 4)
+    bank = water.buffer(1.6)
+    _fill(d, bank.buffer(0.5), (96, 150, 60), s)  # damp grass at the edge
+    _fill(d, bank, BANK, s)
+    _speckle(img, bank, [(170, 170, 165), (130, 130, 128), (120, 104, 76), (104, 90, 66)], s, 50, seed + 4)
+    # pebbles: little stones with a lit top
+    minx, miny, maxx, maxy = bank.bounds
+    n = int((maxx - minx) * (maxy - miny) / 1.5)
+    xs, ys = rng.uniform(minx, maxx, n), rng.uniform(miny, maxy, n)
+    keep = shapely.contains_xy(bank, xs, ys) & ~shapely.contains_xy(water, xs, ys)
+    for x, y in zip(xs[keep], ys[keep]):
+        r = rng.uniform(1.5, 3.2)
+        g = int(rng.uniform(120, 170))
+        d.ellipse([x * s - r, y * s - r * 0.7, x * s + r, y * s + r * 0.7], fill=(g, g, g - 6))
+        d.point((x * s - r * 0.3, y * s - r * 0.3), fill=(g + 40, g + 40, g + 34))
+    # water: distance from the bank sets the color
+    from scipy.ndimage import distance_transform_edt
+    x0, y0 = max(0, int(water.bounds[0] * s) - 2), max(0, int(water.bounds[1] * s) - 2)
+    x1, y1 = min(img.width, int(water.bounds[2] * s) + 3), min(img.height, int(water.bounds[3] * s) + 3)
+    if x1 > x0 and y1 > y0:
+        mask = Image.new("L", (x1 - x0, y1 - y0), 0)
+        md = ImageDraw.Draw(mask)
+        for p in _polys(water):
+            md.polygon([(x * s - x0, y * s - y0) for x, y in p.exterior.coords], fill=255)
+            for ring in p.interiors:
+                md.polygon([(x * s - x0, y * s - y0) for x, y in ring.coords], fill=0)
+        m = np.asarray(mask) > 0
+        dist = distance_transform_edt(m)
+        k = np.clip(dist / (1.6 * s), 0, 1) ** 0.8  # 0 at the edge, 1 about 1.6 m in
+        k = np.round(k * 5) / 5  # a few bands, like painted pixel art
+        shallow, deep = np.array(WATER_SHALLOW, float), np.array(WATER_DEEP, float)
+        rgb = (shallow[None, None, :] * (1 - k[..., None]) + deep[None, None, :] * k[..., None]).astype(np.uint8)
+        region = np.asarray(img.crop((x0, y0, x1, y1))).copy()
+        region[m] = rgb[m]
+        img.paste(Image.fromarray(region), (x0, y0))
+    _outline(d, water, (66, 84, 70), s)  # the wet edge
+    # ripples (short curved strokes) and a few bright glints, only on the water
+    inner = water.buffer(-0.5)
+    minx, miny, maxx, maxy = water.bounds
+    n = int((maxx - minx) * (maxy - miny) / 4)
+    xs, ys = rng.uniform(minx, maxx, n), rng.uniform(miny, maxy, n)
+    for x, y in zip(*(a[shapely.contains_xy(inner, xs, ys)] for a in (xs, ys))):
+        w = rng.uniform(3, 7)
+        d.arc([x * s - w, y * s - 2, x * s + w, y * s + 2], 200, 340, fill=(150, 196, 214))
+        if rng.random() < 0.15:
+            d.point((x * s + w * 0.5, y * s - 2), fill=(240, 250, 255))
+    # reeds and grass tufts along the outer bank
+    edge = bank.buffer(0.3).difference(bank.buffer(-0.2))
+    minx, miny, maxx, maxy = edge.bounds
+    n = int((maxx - minx) * (maxy - miny) / 3)
+    xs, ys = rng.uniform(minx, maxx, n), rng.uniform(miny, maxy, n)
+    for x, y in zip(*(a[shapely.contains_xy(edge, xs, ys)] for a in (xs, ys))):
+        px_, py_ = x * s, y * s
+        for dx in (-2, 0, 2):
+            d.line([px_ + dx, py_, px_ + dx * 1.5, py_ - rng.uniform(4, 8)], fill=(70, 130, 50))
+        if rng.random() < 0.2:  # a cattail
+            d.line([px_, py_, px_, py_ - 10], fill=(80, 120, 50))
+            d.rectangle([px_ - 1, py_ - 12, px_ + 1, py_ - 8], fill=(120, 80, 46))
 
 
 def _fill(d, geom, color, s, hole=None):
@@ -191,20 +255,10 @@ def paint(ground, paint_geoms, dims, seed=1) -> Image.Image:
     _fill(d, gravel, (184, 168, 140), s)
     _speckle(img, gravel, [(160, 146, 120), (206, 192, 166)], s, 40, seed + 3)
 
-    # the creek: a gravel bank, the water, a darker deep middle and ripples
+    # the creek: a pebbly bank, then water shaded from shallow at the edges to deep in the middle
     water = unary_union(paint_geoms.get("water", []) or [Point(0, 0).buffer(0)])
     if not water.is_empty:
-        _fill(d, water.buffer(1.6), BANK, s)
-        _speckle(img, water.buffer(1.6), [(170, 170, 165), (130, 130, 128), (120, 104, 76)], s, 40, seed + 4)
-        _fill(d, water, WATER, s)
-        _fill(d, water.buffer(-1.0), WATER_DK, s, hole=WATER)
-        inner = water.buffer(-0.4)
-        minx, miny, maxx, maxy = water.bounds
-        n = int((maxx - minx) * (maxy - miny) / 3)
-        rng = np.random.default_rng(seed)
-        xs, ys = rng.uniform(minx, maxx, n), rng.uniform(miny, maxy, n)
-        for x, y in zip(*(a[shapely.contains_xy(inner, xs, ys)] for a in (xs, ys))):
-            d.line([x * s, y * s, x * s + 5, y * s], fill=WATER_LT)
+        _paint_creek(img, d, water, s, seed)
 
     # service lanes and paved paths
     _fill(d, paint_geoms.get("service"), CONCRETE, s)
