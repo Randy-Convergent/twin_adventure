@@ -30,7 +30,9 @@ from shapely.ops import transform, unary_union  # noqa: F401  (transform kept fo
 from shapely.prepared import prep
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art"))
-from tile_names import COURT_H, COURT_W, HOME, HOME_H, HOME_W, HOUSE_STYLES, SOLID, TILE_NAMES, WALKABLE  # noqa: E402
+from paint_ground import paint, property_value, smooth_creek, smooth_line, write_chunks  # noqa: E402
+from tile_names import (COLS, COURT_H, COURT_W, HOME, HOME_H, HOME_W, HOUSE_PICS, HOUSE_STYLES, SOLID,  # noqa: E402
+                        TILE_NAMES, WALKABLE, pic_layout)
 
 GID = {n: i + 1 for i, n in enumerate(TILE_NAMES)}
 
@@ -169,9 +171,13 @@ def rasterize(feats, dims, home_hint, seed=1):
         if tile and g.geom_type in ("Polygon", "MultiPolygon"):
             for tx, ty in cells(g):
                 ground[ty][tx] = tile
-    for g, p in feats["water"]:
-        geom = g if g.geom_type in ("Polygon", "MultiPolygon") else g.buffer(2)
-        for tx, ty in cells(geom):
+    paint = {"water": [], "trails": [], "paths": [], "gravel": [], "centerlines": []}  # smooth shapes for paint_ground
+    waters = [g if g.geom_type in ("Polygon", "MultiPolygon") else g.buffer(2) for g, _ in feats["water"]]
+    if waters:  # rounded creek: the same smooth shape is painted and used for walking
+        frame = box(-20, -20, Wm + 20, Hm + 20)
+        creek = smooth_creek(unary_union(waters).intersection(frame))
+        paint["water"].append(creek)
+        for tx, ty in cells(creek):
             ground[ty][tx] = "water"
 
     # roads: sidewalks first (wider buffer), then the carriageway on top
@@ -183,6 +189,7 @@ def rasterize(feats, dims, home_hint, seed=1):
         side_geoms.append(c.buffer(2.2))
     for line in street_lines:
         road_geoms.append(line.buffer(ROAD_WIDTH_M["residential"] / 2, cap_style="round"))
+        paint["centerlines"].append(line)
         side_geoms.append(line.buffer(ROAD_WIDTH_M["residential"] / 2 + 2.2, cap_style="round"))
     for g, p in feats["roads"]:
         if g.geom_type not in ("LineString", "MultiLineString"):
@@ -199,6 +206,7 @@ def rasterize(feats, dims, home_hint, seed=1):
             path_geoms.append(g.buffer(w / 2, cap_style="flat"))
         else:
             road_geoms.append(g.buffer(w / 2, cap_style="flat"))
+            paint["centerlines"].append(g)
             if cls not in NO_SIDEWALK:
                 side_geoms.append(g.buffer(w / 2 + 2.2, cap_style="flat"))
     for tx, ty in cells(unary_union(side_geoms) if side_geoms else Polygon()):
@@ -207,20 +215,27 @@ def rasterize(feats, dims, home_hint, seed=1):
         if ground[ty][tx] != "sidewalk":
             ground[ty][tx] = "driveway"
     roads_union = unary_union(road_geoms) if road_geoms else Polygon()
+    paint["road"] = roads_union
+    paint["side"] = unary_union(side_geoms) if side_geoms else Polygon()
+    paint["service"] = unary_union(path_geoms) if path_geoms else Polygon()
     for tx, ty in cells(roads_union):
         ground[ty][tx] = "road"
 
     ex = feats.get("extras") or {}
     # hand-drawn places behind the house: field, paved paths, the court, dirt trails, fences
     if ex.get("field") is not None:
+        ex["field"] = _round(ex["field"])
+        paint["field"] = ex["field"]
         for tx, ty in cells(ex["field"]):
             if ground[ty][tx] in ("grass", "park"):
                 ground[ty][tx] = "field"
     for line in ex.get("paths", []):
+        paint["paths"].append(line.buffer(1.4))
         for tx, ty in cells(line.buffer(1.4)):
             if ground[ty][tx] not in ("road", "road_line", "sidewalk") and not ground[ty][tx].startswith("court_"):
                 ground[ty][tx] = "path_slope"  # the paved path runs downhill to the street
     for line in ex.get("gravel", []):  # gravel spurs
+        paint["gravel"].append(line.buffer(1.4))
         for tx, ty in cells(line.buffer(1.4)):
             if ground[ty][tx] in ("grass", "grass_flowers", "park", "field"):
                 ground[ty][tx] = "driveway"
@@ -232,7 +247,7 @@ def rasterize(feats, dims, home_hint, seed=1):
                 if 0 <= cy0 + r < H and 0 <= cx0 + col < W:
                     ground[cy0 + r][cx0 + col] = f"court_{r}_{col}"
                     solid[cy0 + r][cx0 + col] = None
-    trails = list(ex.get("trails", []))
+    trails = [smooth_line(t) for t in ex.get("trails", [])]
     if ex.get("trail_to_water") is not None:
         waters = [(tx, ty) for ty in range(H) for tx in range(W) if ground[ty][tx] == "water"]
         if waters:
@@ -241,6 +256,7 @@ def rasterize(feats, dims, home_hint, seed=1):
             trails.append(LineString([(p0.x, p0.y), ((wx + 0.5) * mpt, (wy + 0.5) * mpt)]))
             ex["lilly_hint"] = (wx, wy)  # Lilly waits where the trail meets the creek
     for line in trails:
+        paint["trails"].append(line.buffer(1.3))
         for tx, ty in cells(line.buffer(1.3)):
             if ground[ty][tx] != "water":
                 ground[ty][tx] = "trail"
@@ -292,110 +308,195 @@ def rasterize(feats, dims, home_hint, seed=1):
                 if n == 4 and _is_center(ground, tx, ty, W, H):
                     ground[ty][tx] = "road_line"
 
-    return ground, solid, above, houses, (W, H, mpt)
+    return ground, solid, above, houses, (W, H, mpt), paint
+
+
+ROADS = ("road", "road_line")
+
+
+def street_side(ground, x0, x1, y0, y1, W, H, reach=30):
+    """Which way the nearest street is from a house box: "down", "up", "left" or "right"."""
+    best = {}
+    for face, (dx, dy) in (("down", (0, 1)), ("up", (0, -1)), ("left", (-1, 0)), ("right", (1, 0))):
+        starts = ([(x, y1 + 1) for x in range(x0, x1 + 1)] if face == "down" else
+                  [(x, y0 - 1) for x in range(x0, x1 + 1)] if face == "up" else
+                  [(x0 - 1, y) for y in range(y0, y1 + 1)] if face == "left" else
+                  [(x1 + 1, y) for y in range(y0, y1 + 1)])
+        for sx, sy in starts:
+            x, y = sx, sy
+            for k in range(1, reach):
+                if not (0 <= x < W and 0 <= y < H):
+                    break
+                if ground[y][x] in ROADS:
+                    best[face] = min(best.get(face, 99), k)
+                    break
+                x, y = x + dx, y + dy
+    if not best:
+        return "down"
+    order = ("down", "up", "left", "right")  # ties go to the row-house directions
+    return min(best, key=lambda f: (best[f], order.index(f)))
+
+
+def _round(poly):
+    """Soften a hand-drawn outline's corners."""
+    return poly.buffer(4, join_style="round").buffer(-4, join_style="round")
 
 
 def draw_houses(ground, solid, blds, home, rnd, cells, W, H):
-    """Draw every building as a 3/4-view house over its footprint's bounding box.
+    """Draw every building as a 3/4-view house picture near its footprint.
 
-    The bottom row is the front wall the player sees. A house whose street is below it gets a
-    door and garage and a driveway down to the street; the others show their back wall.
+    Each house's front door, garage and driveway face its nearest street (as in the real
+    neighborhood). Houses facing down show their front; facing up, their back (the front is on the
+    far side, with the door step and driveway above); facing sideways, their long side wall.
     The family home uses the facade drawn from the street photo (HOME_W x HOME_H tiles).
-    Returns a list of {"cells", "door", "home"} used to place markers.
+    Returns a list of {"cells", "door", "home", "face", "box"} used for fences and markers.
     """
     houses = []
     taken = set()
     order = sorted(blds, key=lambda b: b is not home)  # home first so nothing draws over it
+    pics = {"down": [k for k, v in HOUSE_PICS.items() if v["face"] == "down"],
+            "up": [k for k, v in HOUSE_PICS.items() if v["face"] == "up"],
+            "left": [k for k, v in HOUSE_PICS.items() if v["face"] == "left"],
+            "right": [k for k, v in HOUSE_PICS.items() if v["face"] == "right"]}
+    plan = []
     for b in order:
         cs = list(cells(b))
         if not cs:
             continue
         xs, ys = [c[0] for c in cs], [c[1] for c in cs]
         x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-        if b is home:
-            cx = (x0 + x1 + 1) // 2
-            x0, x1 = cx - HOME_W // 2, cx - HOME_W // 2 + HOME_W - 1
-            y0 = y1 - HOME_H + 1
         if x1 - x0 < 2 or y1 - y0 < 2:  # sheds and garages: a plain roof
             for x, y in cs:
-                if (x, y) not in taken:
-                    solid[y][x] = "roof_gray"
-                    ground[y][x] = "driveway"
+                solid[y][x] = "roof_gray"
+                ground[y][x] = "driveway"
             continue
-        box_cells = [(x, y) for y in range(y0, y1 + 1) for x in range(x0, x1 + 1) if 0 <= x < W and 0 <= y < H]
+        plan.append((b, x0, x1, y0, y1, "down" if b is home else street_side(ground, x0, x1, y0, y1, W, H)))
+    # the row along each street gets the pictures in order, left to right / top to bottom
+    plan.sort(key=lambda t: (t[0] is not home, t[5], t[1] if t[5] in ("down", "up") else t[3]))
+    used = {f: 0 for f in pics}
+    for b, x0, x1, y0, y1, face in plan:
+        if b is home:
+            key, pw, ph = None, HOME_W, HOME_H
+        else:
+            key = pics[face][used[face] % len(pics[face])]
+            used[face] += 1
+            pw, ph = HOUSE_PICS[key]["w"], HOUSE_PICS[key]["h"]
+        cx, cy = (x0 + x1 + 1) // 2, (y0 + y1 + 1) // 2
+        # keep the front edge where the footprint's front is
+        bx0 = cx - pw // 2 if face in ("down", "up") else (x0 if face == "left" else x1 - pw + 1)
+        by0 = (y1 - ph + 1) if face == "down" else y0 if face == "up" else (cy - ph // 2)
+        if face in ("left", "right"):
+            by0 = y0
+        bx1, by1 = bx0 + pw - 1, by0 + ph - 1
+        box_cells = [(x, y) for y in range(by0, by1 + 1) for x in range(bx0, bx1 + 1) if 0 <= x < W and 0 <= y < H]
         if any(c in taken for c in box_cells):
             continue
         taken.update(box_cells)
         for x, y in box_cells:
             ground[y][x] = "driveway"
-        front = any(ground[y][(x0 + x1) // 2] in ("road", "road_line", "sidewalk") for y in range(y1 + 1, min(H, y1 + 14)))
-        if b is home:
-            for r in range(HOME_H):
-                for c in range(HOME_W):
-                    if 0 <= y0 + r < H and 0 <= x0 + c < W:
-                        solid[y0 + r][x0 + c] = f"home_{r}_{c}"
-            door = (x0 + 2, y1 + 1)
-            garage = [x0 + 4, x0 + 5]
+            solid[y][x] = f"home_{y - by0}_{x - bx0}" if key is None else f"{key}_{y - by0}_{x - bx0}"
+        if key is None:
+            lay = {"door": 2, "garage": [4, 5]}
         else:
-            style = rnd.choice(HOUSE_STYLES)
-            w = x1 - x0 + 1
-            for y in range(y0, y1 + 1):
-                for x in range(x0, x1 + 1):
-                    if y == y0:
-                        part = "roof_top"
-                    elif y < y1 - 2:
-                        part = "roof"
-                    elif y == y1 - 2:
-                        part = "roof_eave"
-                    elif y == y1 - 1:
-                        part = "wall_win" if (x - x0) % 2 == 1 else "wall"
-                    else:
-                        part = "wall_win" if (x - x0) % 3 == 1 else "wall"
-                    solid[y][x] = f"{style}_{part}"
-            if front and w >= 4:
-                door_x, garage = x0 + 1, [x1 - 1, x1] if w >= 5 else [x1]
-                for gx in garage:
-                    solid[y1][gx] = f"{style}_garage"
-            else:
-                door_x, garage = x0 + w // 2, []
-            solid[y1][door_x] = f"{style}_door"
-            door = (door_x, y1 + 1)
-        if not front:
-            garage = []
-        for gx in garage:  # driveway from the garage down to the street
-            for y in range(y1 + 1, min(H, y1 + 14)):
-                if ground[y][gx] in ("road", "road_line", "sidewalk") or solid[y][gx]:
+            lay = pic_layout(key)
+        # door step and driveway on the street side
+        if face == "down":
+            door = (bx0 + lay["door"], by1 + 1)
+            drive = [(bx0 + g, by1 + 1, 0, 1) for g in lay["garage"]]
+        elif face == "up":
+            door = (bx0 + lay["door"], by0 - 1)
+            drive = [(bx0 + g, by0 - 1, 0, -1) for g in lay["garage"]]
+        elif face == "right":
+            door = (bx1 + 1, by0 + lay["door"])
+            drive = [(bx1 + 1, by0 + g, 1, 0) for g in lay["garage"]]
+        else:
+            door = (bx0 - 1, by0 + lay["door"])
+            drive = [(bx0 - 1, by0 + g, -1, 0) for g in lay["garage"]]
+        for x, y, dx, dy in drive:  # driveway from the garage to the street
+            for _ in range(14):
+                if not (0 <= x < W and 0 <= y < H) or ground[y][x] in ROADS + ("sidewalk",) or solid[y][x]:
                     break
-                ground[y][gx] = "driveway"
-        if 0 <= door[1] < H and not solid[door[1]][door[0]]:
+                ground[y][x] = "driveway"
+                x, y = x + dx, y + dy
+        if 0 <= door[1] < H and 0 <= door[0] < W and not solid[door[1]][door[0]]:
             ground[door[1]][door[0]] = "porch"
-        houses.append({"cells": set(box_cells), "door": door, "home": b is home, "geom": b, "front": front})
+        houses.append({"cells": set(box_cells), "door": door, "home": b is home, "geom": b, "face": face,
+                       "box": (bx0, bx1, by0, by1)})
     return houses
 
 
 def fence_backyards(ground, solid, houses, W, H, depth=5):
-    """A fenced backyard behind every house. The home's back fence has a gate in the middle.
+    """Fenced backyards like the real street: one shared fence line between neighbors' yards.
 
-    "Behind" is the side away from the street: above a house that faces down, below one whose
-    street is above it. Fences only go on open grass, so streets, paths and trails stay open.
+    Each yard runs `depth` tiles back from the back of the house. Between two houses in a row the
+    side fence sits once, in the gap, and comes forward to a quarter of the way back from the front
+    of the house nearer the street, where a cross fence with a gate closes the gap. A house with no
+    close neighbor gets its own side fence and gate. The home's back fence also has a gate (to the
+    court). Fences only go on open grass.
     """
     open_ground = ("grass", "grass_flowers", "park", "field")
-    for h in houses:
-        xs = [c[0] for c in h["cells"]]
-        ys = [c[1] for c in h["cells"]]
-        x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
-        if h.get("front", True):
-            ya, yb, edge = y0 - depth, y0 - 1, y0 - depth
-        else:
-            ya, yb, edge = y1 + 2, y1 + 1 + depth, y1 + 1 + depth
-        line = [(x, edge) for x in range(x0, x1 + 1)]
-        line += [(x0, y) for y in range(ya, yb + 1)] + [(x1, y) for y in range(ya, yb + 1)]
-        gate = {((x0 + x1) // 2, edge), ((x0 + x1) // 2 + 1, edge)} if h["home"] else set()
-        for x, y in line:
-            if (x, y) in gate:
-                continue
-            if 0 <= x < W and 0 <= y < H and ground[y][x] in open_ground and not solid[y][x]:
+
+    def put(xy, tile):
+        x, y = xy
+        if 0 <= x < W and 0 <= y < H and ground[y][x] in open_ground and not solid[y][x]:
+            if tile == "gate":
+                ground[y][x] = "gate"
+            else:
                 solid[y][x] = "fence"
+
+    # work in (u, d): u runs along the street, d grows away from the street (absolute, per face)
+    to_xy = {"down": lambda u, d: (u, -d), "up": lambda u, d: (u, d),
+             "right": lambda u, d: (-d, u), "left": lambda u, d: (d, u)}
+    info = []
+    for h in houses:
+        bx0, bx1, by0, by1 = h["box"]
+        f = h["face"]
+        if f in ("down", "up"):
+            u0, u1 = bx0, bx1
+            front, back = (-by1, -by0) if f == "down" else (by0, by1)
+        else:
+            u0, u1 = by0, by1
+            front, back = (-bx1, -bx0) if f == "right" else (bx0, bx1)
+        hd = back - front + 1
+        info.append({"h": h, "u0": u0, "u1": u1, "front": front, "back": back,
+                     "fence": back + depth, "gate": front + max(1, hd // 4), "to": to_xy[f], "l0": None, "l1": None})
+    # neighbors: same face, fronts within 3 tiles, side by side with a small gap
+    pairs = []
+    for A in info:
+        for B in info:
+            if A is B or A["h"]["face"] != B["h"]["face"] or abs(A["front"] - B["front"]) > 3:
+                continue
+            if 0 < B["u0"] - A["u1"] <= 8 and not any(
+                    C is not A and C is not B and C["h"]["face"] == A["h"]["face"] and A["u1"] < C["u0"] < B["u0"]
+                    for C in info):
+                pairs.append((A, B))
+    for A, B in pairs:
+        mid = (A["u1"] + B["u0"]) // 2
+        A["l1"] = B["l0"] = mid
+    for I in info:  # back fence across the lot, and a lone side fence + gate where there's no neighbor
+        to = I["to"]
+        l0 = I["l0"] if I["l0"] is not None else I["u0"] - 1
+        l1 = I["l1"] if I["l1"] is not None else I["u1"] + 1
+        gates = set()
+        if I["h"]["home"]:
+            m = (I["u0"] + I["u1"]) // 2
+            gates = {m, m + 1}
+        for u in range(l0, l1 + 1):
+            put(to(u, I["fence"]), "gate" if u in gates else "fence")
+        for u, own in ((I["u0"] - 1, I["l0"] is None), (I["u1"] + 1, I["l1"] is None)):
+            if own:
+                for d in range(I["gate"] + 1, I["fence"]):
+                    put(to(u, d), "fence")
+                put(to(u, I["gate"]), "gate")
+    for A, B in pairs:  # the shared side fence and the gate across the gap
+        to, mid = A["to"], A["l1"]
+        cross = min(A["gate"], B["gate"])  # a quarter back from the front of the house nearer the street
+        gap = list(range(A["u1"] + 1, B["u0"]))
+        stop = cross if len(gap) > 1 else max(A["back"], B["back"]) + 1  # a 1-wide gap opens into the yards
+        for d in range(stop, max(A["fence"], B["fence"])):
+            put(to(mid, d), "fence")
+        for u in gap:
+            put(to(u, cross), "gate" if u == (mid + 1 if mid + 1 in gap else mid) else "fence")
 
 
 def _clear(ground, solid, tx, ty, W, H):
@@ -531,14 +632,22 @@ def place_markers(ground, solid, above, houses, dims, seed=1, fixed=None, at_hou
 
 
 # ------------------------------------------------------------------ output
-def write_tmj(path, ground, solid, above, markers, dims):
+DECOR = {"porch", "gate"}  # ground tiles drawn over the painted ground
+
+
+def write_tmj(path, ground, solid, above, markers, dims, ground_info=None):
     W, H, _ = dims
     T = 64  # tile size in pixels (the game draws 64-px tiles)
 
-    def layer(i, name, grid):
+    def layer(i, name, grid, visible=True):
         data = [GID[grid[y][x]] if grid[y][x] else 0 for y in range(H) for x in range(W)]
         return {"id": i, "name": name, "type": "tilelayer", "width": W, "height": H, "x": 0, "y": 0,
-                "opacity": 1, "visible": True, "data": data}
+                "opacity": 1, "visible": visible, "data": data}
+
+    painted = ground_info is not None
+    # with painted ground, the ground layer only decides where you can walk (hidden), and a "decor"
+    # layer keeps the few ground tiles that are pictures of their own: porches, gates, the court
+    decor = [[g if g and (g in DECOR or g.startswith("court_")) else None for g in row] for row in ground]
 
     objects = []
     for i, (name, (x, y)) in enumerate(sorted(markers.items()), start=1):
@@ -549,16 +658,20 @@ def write_tmj(path, ground, solid, above, markers, dims):
     tmj = {
         "type": "map", "version": "1.10", "tiledversion": "1.11.0", "orientation": "orthogonal",
         "renderorder": "right-down", "width": W, "height": H, "tilewidth": T, "tileheight": T,
-        "infinite": False, "nextlayerid": 5, "nextobjectid": len(objects) + 1,
+        "infinite": False, "nextlayerid": 6, "nextobjectid": len(objects) + 1,
+        "properties": ([{"name": "groundChunks", "type": "string", "value": property_value(ground_info)}]
+                       if painted else []),
         "layers": [
-            layer(1, "ground", ground), layer(2, "solid", solid), layer(3, "above", above),
+            layer(1, "ground", ground, visible=not painted),
+            *([layer(5, "decor", decor)] if painted else []),
+            layer(2, "solid", solid), layer(3, "above", above),
             {"id": 4, "name": "markers", "type": "objectgroup", "draworder": "topdown", "x": 0, "y": 0,
              "opacity": 1, "visible": True, "objects": objects},
         ],
         "tilesets": [{
             "firstgid": 1, "name": "neighborhood", "image": "../tilesets/neighborhood.png",
-            "imagewidth": 8 * T, "imageheight": T * ((len(TILE_NAMES) + 7) // 8), "tilewidth": T, "tileheight": T,
-            "tilecount": len(TILE_NAMES), "columns": 8, "margin": 0, "spacing": 0, "tiles": tiles,
+            "imagewidth": COLS * T, "imageheight": T * ((len(TILE_NAMES) + COLS - 1) // COLS), "tilewidth": T,
+            "tileheight": T, "tilecount": len(TILE_NAMES), "columns": COLS, "margin": 0, "spacing": 0, "tiles": tiles,
         }],
     }
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
@@ -575,6 +688,7 @@ def main(argv=None):
     ap.add_argument("--out", required=True)
     ap.add_argument("--extras", help="private extras.json: hand-drawn fences, court, trail, field, story spots")
     ap.add_argument("--seed", type=int, default=1)
+    ap.add_argument("--no-paint", action="store_true", help="keep the blocky tile ground (no painted pictures)")
     a = ap.parse_args(argv)
     if a.placeholder:
         feats, dims, hint = make_placeholder()
@@ -582,11 +696,16 @@ def main(argv=None):
         if not (a.area and a.raw):
             ap.error("--area and --raw are required unless --placeholder")
         feats, dims, hint = load_real(a.area, a.raw, a.extras)
-    ground, solid, above, houses, tdims = rasterize(feats, dims, hint, a.seed)
+    ground, solid, above, houses, tdims, paint_geoms = rasterize(feats, dims, hint, a.seed)
     ex = feats.get("extras") or {}
     markers = place_markers(ground, solid, above, houses, tdims, a.seed, ex.get("markers"), ex.get("house_markers"),
                             ex.get("lilly_hint"))
-    write_tmj(a.out, ground, solid, above, markers, tdims)
+    ground_info = None
+    if not a.placeholder and not a.no_paint:  # smooth painted ground next to the map file
+        img = paint(ground, paint_geoms, tdims, a.seed)
+        name = os.path.splitext(os.path.basename(a.out))[0]
+        ground_info = write_chunks(img, os.path.dirname(os.path.abspath(a.out)), name, tdims)
+    write_tmj(a.out, ground, solid, above, markers, tdims, ground_info)
 
 
 if __name__ == "__main__":

@@ -27,20 +27,38 @@ describe('neighborhood map', () => {
   });
 
   it('can reach every story spot on foot from the front door', () => {
-    const [sx, sy] = markers.home_door!;
-    const seen = new Set([sy * W + sx]);
-    const queue = [[sx, sy]];
-    while (queue.length) {
-      const [x, y] = queue.shift()!;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x! + dx!, ny = y! + dy!;
-        if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen.has(ny * W + nx) || blocked(nx, ny)) continue;
-        seen.add(ny * W + nx);
-        queue.push([nx, ny]);
-      }
-    }
+    const seen = reachable();
     for (const [name, [x, y]] of Object.entries(markers)) {
       expect(seen.has(y * W + x), `${name} at ${x},${y}`).toBe(true);
     }
+  });
+});
+
+/** Every tile you can walk to from the home's front door. */
+function reachable(): Set<number> {
+  const [sx, sy] = markers.home_door!;
+  const seen = new Set([sy * W + sx]);
+  const queue = [[sx, sy]];
+  while (queue.length) {
+    const [x, y] = queue.shift()!;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x! + dx!, ny = y! + dy!;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen.has(ny * W + nx) || blocked(nx, ny)) continue;
+      seen.add(ny * W + nx);
+      queue.push([nx, ny]);
+    }
+  }
+  return seen;
+}
+
+describe('houses and yards', () => {
+  // the decor layer holds door steps and yard gates (and the court floor): you must be able to
+  // walk to every one of them, so no house door or gate is boxed in by fences or another house
+  it('can walk to every door step and gate', () => {
+    const decor: number[] = map.layers.find((l: { name: string }) => l.name === 'decor').data;
+    const seen = reachable();
+    const spots = decor.map((g, i) => [g, i] as const).filter(([g]) => g !== 0 && !collides.has(g));
+    expect(spots.length).toBeGreaterThan(10);
+    for (const [, i] of spots) expect(seen.has(i), `step or gate at ${i % W},${Math.floor(i / W)}`).toBe(true);
   });
 });

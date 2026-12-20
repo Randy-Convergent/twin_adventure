@@ -4,7 +4,7 @@ For each entry in a PRIVATE portraits.json (photo file + crop box), this script:
   1. opens the photo and drops all metadata (EXIF/GPS is never written out),
   2. crops the head and shoulders,
   3. removes the background with rembg (a local model; nothing is uploaded),
-  4. smooths, shrinks to 96 x 96 and reduces to a small palette so it reads as pixel art,
+  4. smooths, shrinks to 192 x 192 and reduces to a small palette so it reads as pixel art,
   5. adds a dark outline and writes public/assets/portraits/<id>.png.
 
     python3 tools/photo_pipeline/make_portraits.py --photos ~/TwinAdventurePrivate/photos \
@@ -27,8 +27,8 @@ from PIL import Image, ImageChops, ImageEnhance, ImageFilter, ImageOps
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
 OUT = os.path.join(ROOT, "public", "assets", "portraits")
-SIZE = 96
-WORK = 384  # working resolution before the final shrink
+SIZE = 192  # shown at half scale in the dialogue box, so one texture pixel per screen pixel at 2x
+WORK = 768  # working resolution before the final shrink
 OUTLINE = (34, 32, 52, 255)
 
 
@@ -118,7 +118,7 @@ def pixelize(rgba: Image.Image, colors: int, tint=(1.0, 1.0, 1.0)) -> Image.Imag
         rgb = Image.merge("RGB", [ch.point(lambda v, k=k: min(255, int(v * k))) for ch, k in zip((r, g, b), tint)])
     alpha = rgba.getchannel("A")
     # flatten detail a little so the shrink keeps shapes, not photo noise
-    rgb = rgb.filter(ImageFilter.MedianFilter(5)).filter(ImageFilter.SMOOTH_MORE)
+    rgb = rgb.filter(ImageFilter.MedianFilter(3)).filter(ImageFilter.SMOOTH_MORE)
     rgb = ImageEnhance.Color(rgb).enhance(1.06)
     rgb = ImageEnhance.Contrast(rgb).enhance(1.08)
     small = rgb.resize((SIZE, SIZE), Image.BOX)
@@ -126,8 +126,8 @@ def pixelize(rgba: Image.Image, colors: int, tint=(1.0, 1.0, 1.0)) -> Image.Imag
     q = small.quantize(colors=colors, method=Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE).convert("RGB")
     out = q.convert("RGBA")
     out.putalpha(a)
-    # 1px outline around the silhouette
-    grown = a.filter(ImageFilter.MaxFilter(3))
+    # outline around the silhouette
+    grown = a.filter(ImageFilter.MaxFilter(5))  # 2 px outline
     edge = ImageChops.subtract(grown, a)
     outline = Image.new("RGBA", out.size, OUTLINE)
     base = Image.new("RGBA", out.size, (0, 0, 0, 0))
@@ -141,7 +141,7 @@ def main(argv=None):
     ap.add_argument("--photos", required=True, help="private folder with the original photos")
     ap.add_argument("--config", required=True, help="private portraits.json")
     ap.add_argument("--only", help="comma-separated ids to (re)build")
-    ap.add_argument("--colors", type=int, default=32)
+    ap.add_argument("--colors", type=int, default=64)
     ap.add_argument("--out", default=OUT)
     a = ap.parse_args(argv)
     cfg = json.load(open(os.path.expanduser(a.config)))
