@@ -81,7 +81,7 @@ def recolor(img: Image.Image, rules: list) -> Image.Image:
     Each rule: {"below": 0.6 (only rows below this fraction of the height),
                 "hue": [lo, hi] degrees and/or "max_sat": 0.2 (whites and grays), "min_sat",
                 "to": [r, g, b]} - matching pixels take the hue and saturation of "to".
-    Optional "right_of": 0.6 limits a rule to columns right of that fraction, and "erase": true
+    Optional "right_of": 0.6 / "left_of": 0.2 limit a rule to columns right / left of that fraction, and "erase": true
     (instead of "to") makes matching pixels transparent, for background bits rembg kept.
     """
     import colorsys
@@ -90,7 +90,7 @@ def recolor(img: Image.Image, rules: list) -> Image.Image:
     for rule in rules:
         th, ts, tv = colorsys.rgb_to_hsv(*(v / 255 for v in rule.get("to", (0, 0, 0))))
         for y in range(int(h * rule.get("below", 0)), h):
-            for x in range(int(w * rule.get("right_of", 0)), w):
+            for x in range(int(w * rule.get("right_of", 0)), int(w * rule.get("left_of", 1))):
                 r, g, b, a = px[x, y]
                 if a == 0:
                     continue
