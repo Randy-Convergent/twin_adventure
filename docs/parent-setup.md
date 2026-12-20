@@ -19,18 +19,27 @@ in front so only family email addresses can open it.
 
 ## 2. Cloudflare Access (family-only sign-in)
 
+Cloudflare's documented way to protect a `pages.dev` site
+(<https://developers.cloudflare.com/pages/platform/known-issues/#enable-access-on-your-pagesdev-domain>):
+
 1. **Zero Trust** (left menu) → pick a team name, choose the **Free** plan.
-2. **Access → Applications → Add an application → Self-hosted.**
-   - Name: `Twin Adventure`
-   - Domains: `<project>.pages.dev` and `*.<project>.pages.dev` (previews)
-   - Session duration: **1 month**
-   - Identity: **One-time PIN** (email code)
-3. Policy **Family** → Action **Allow** → Include **Emails** → the family addresses.
-4. Second application (or policy) with Action **Bypass**, Include **Everyone**, for
-   these paths only, so Safari can install the app to the Home Screen:
-   `/manifest.webmanifest`, `/icons/*`, `/robots.txt`.
-5. Optional, also recommended: in the Pages project, **Settings → General →
-   Enable access policy** protects preview URLs automatically.
+   Under **Settings → Authentication**, make sure **One-time PIN** is on.
+2. In the Pages project: **Settings → General → Access policy → Enable**.
+   This creates an Access application for the preview URLs (`*.<project>.pages.dev`).
+3. In **Zero Trust → Access → Applications**, edit that new application:
+   - Change its domain from `*.<project>.pages.dev` to `<project>.pages.dev`
+     (removes the `*.` so it covers production).
+   - Session duration: **1 month**.
+   - Policy **Family**: Action **Allow**, Include **Emails** → the family addresses.
+4. Back in the Pages project, **enable the access policy again**. This creates a second
+   application for the previews. Give it the same **Family** policy and 1-month session.
+5. Public files for installing the app: add a **separate** self-hosted application
+   (not a policy on the family app, because a Bypass policy there would open the whole
+   site). Domain `<project>.pages.dev` with these paths only:
+   `/manifest.webmanifest`, `/icons/*`, `/robots.txt`. Policy: Action **Bypass**,
+   Include **Everyone**. A more specific path wins over the whole-site application.
+6. Check: a private browser window on `https://<project>.pages.dev` asks for an email,
+   while `https://<project>.pages.dev/manifest.webmanifest` opens without one.
 
 ## 3. iPad
 
