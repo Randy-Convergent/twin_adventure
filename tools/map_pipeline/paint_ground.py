@@ -1,0 +1,236 @@
+"""Paint the map's ground (grass, field, creek, roads, sidewalks, trails) as smooth pictures.
+
+The tile grid makes every edge a staircase. Here the same shapes the map was built from (road
+outlines, the creek, the trail lines) are drawn directly, so curves stay curves. The pictures are
+cut into chunks small enough for an iPad's GPU and listed in the map's "groundChunks" property.
+The game draws them under the tiles and hides the blocky ground layer; the ground layer still
+decides where you can walk.
+
+Painted at PX pixels per tile and shown at 64 / PX scale, so it matches the doubled pixel art.
+"""
+from __future__ import annotations
+
+import json
+import os
+import random
+
+import numpy as np
+import shapely
+
+from PIL import Image, ImageDraw
+from shapely.geometry import LineString, MultiLineString, Point, Polygon, box
+from shapely.ops import unary_union
+from shapely.prepared import prep
+
+PX = 32        # painted pixels per tile (shown at 2x)
+CHUNK = 50     # tiles per chunk side: 1600 px, well under the 4096-px texture limit
+
+GRASS, GRASS_DK, GRASS_LT = (106, 190, 48), (75, 150, 40), (153, 229, 80)
+FIELD, FIELD_DK, FIELD_LT = (196, 176, 102), (168, 148, 80), (220, 200, 130)
+DIRT, DIRT_DK, DIRT_LT = (178, 140, 96), (150, 116, 80), (200, 166, 120)
+WATER, WATER_LT, WATER_DK = (91, 110, 225), (130, 170, 255), (74, 90, 196)
+BANK = (150, 130, 96)
+ROAD, ROAD_DK, CURB = (89, 86, 82), (74, 72, 70), (60, 58, 56)
+LINE = (238, 214, 96)
+WALK, WALK_DK = (203, 199, 189), (176, 172, 162)
+CONCRETE, CONCRETE_DK = (192, 188, 178), (170, 166, 156)
+FLOWERS = [(217, 87, 99), (251, 242, 54), (215, 123, 186), (255, 255, 255)]
+
+
+def _polys(geom):
+    if geom is None or geom.is_empty:
+        return []
+    if geom.geom_type == "Polygon":
+        return [geom]
+    if hasattr(geom, "geoms"):
+        return [p for g in geom.geoms for p in _polys(g)]
+    return []
+
+
+def _fill(d, geom, color, s, hole=None):
+    """Fill a shapely (multi)polygon, in map meters, scaled by s pixels per meter."""
+    for p in _polys(geom):
+        d.polygon([(x * s, y * s) for x, y in p.exterior.coords], fill=color)
+        for ring in p.interiors:
+            d.polygon([(x * s, y * s) for x, y in ring.coords], fill=hole if hole else GRASS)
+
+
+def _outline(d, geom, color, s, width=1):
+    for p in _polys(geom):
+        for ring in [p.exterior, *p.interiors]:
+            d.line([(x * s, y * s) for x, y in ring.coords], fill=color, width=width)
+
+
+def _speckle(img, mask_geom, colors, s, n_per_tile, seed):
+    """Sprinkle texture dots inside a shape."""
+    if mask_geom is None or mask_geom.is_empty:
+        return
+    rng = np.random.default_rng(seed)
+    minx, miny, maxx, maxy = mask_geom.bounds
+    n = int((maxx - minx) * (maxy - miny) * s * s / (PX * PX) * n_per_tile)
+    xs, ys = rng.uniform(minx, maxx, n), rng.uniform(miny, maxy, n)
+    keep = shapely.contains_xy(mask_geom, xs, ys)
+    px = img.load()
+    picks = rng.integers(0, len(colors), n)
+    for x, y, k in zip(xs[keep], ys[keep], picks[keep]):
+        ix, iy = int(x * s), int(y * s)
+        if 0 <= ix < img.width and 0 <= iy < img.height:
+            px[ix, iy] = colors[k]
+
+
+def _chaikin(coords, rounds=4):
+    pts = list(coords)
+    for _ in range(rounds):
+        out = []
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:] + pts[:1]):
+            out += [(0.75 * x0 + 0.25 * x1, 0.75 * y0 + 0.25 * y1), (0.25 * x0 + 0.75 * x1, 0.25 * y0 + 0.75 * y1)]
+        pts = out
+    return pts
+
+
+def smooth_creek(geom):
+    """The creek outline in the map data zigzags: simplify it, then round it into natural bends."""
+    return _smooth(geom.simplify(3.0).buffer(2.5).buffer(-2.5).simplify(2.0))
+
+
+def smooth_line(line: LineString, rounds=3) -> LineString:
+    """Round the corners of a hand-drawn line, keeping its two ends."""
+    pts = list(line.coords)
+    for _ in range(rounds):
+        out = [pts[0]]
+        for (x0, y0), (x1, y1) in zip(pts, pts[1:]):
+            out += [(0.75 * x0 + 0.25 * x1, 0.75 * y0 + 0.25 * y1), (0.25 * x0 + 0.75 * x1, 0.25 * y0 + 0.75 * y1)]
+        pts = out + [pts[-1]]
+    return LineString(pts)
+
+
+def _smooth(geom):
+    """Round off corners (Chaikin's corner cutting) so bends look natural."""
+    polys = [Polygon(_chaikin(list(p.exterior.coords)[:-1]), [_chaikin(list(r.coords)[:-1]) for r in p.interiors])
+             for p in _polys(geom)]
+    return unary_union([p.buffer(0) for p in polys]) if polys else geom
+
+
+def _lines(geom):
+    if isinstance(geom, LineString):
+        return [geom]
+    if isinstance(geom, MultiLineString):
+        return list(geom.geoms)
+    return [g for g in getattr(geom, "geoms", []) if isinstance(g, LineString)]
+
+
+def paint(ground, paint_geoms, dims, seed=1) -> Image.Image:
+    W, H, mpt = dims
+    s = PX / mpt  # pixels per meter
+    frame = box(-4, -4, W * mpt + 4, H * mpt + 4)  # map data reaches far past the play area
+
+    def clip(g):
+        return g.intersection(frame) if g is not None and not g.is_empty else g
+
+    paint_geoms = {k: ([clip(g) for g in v] if isinstance(v, list) and k != "centerlines" else
+                       v if k == "centerlines" else clip(v)) for k, v in paint_geoms.items()}
+    img = Image.new("RGB", (W * PX, H * PX), GRASS)
+    d = ImageDraw.Draw(img)
+    rnd = random.Random(seed)
+    px = img.load()
+
+    # grass texture: dots and little tufts, flowers where the map put them
+    for _ in range(W * H * 22):
+        x, y = rnd.randrange(img.width), rnd.randrange(img.height)
+        px[x, y] = rnd.choice((GRASS_DK, GRASS_DK, GRASS_LT))
+    for _ in range(W * H * 2):
+        x, y = rnd.randrange(img.width), rnd.randrange(2, img.height)
+        d.line([x, y, x - 1, y - 2], fill=GRASS_DK)
+        d.line([x + 1, y, x + 2, y - 2], fill=GRASS_DK)
+    for ty in range(H):
+        for tx in range(W):
+            if ground[ty][tx] == "grass_flowers":
+                for _ in range(4):
+                    fx, fy = tx * PX + rnd.randrange(3, PX - 3), ty * PX + rnd.randrange(3, PX - 3)
+                    d.rectangle([fx, fy, fx + 1, fy + 1], fill=rnd.choice(FLOWERS))
+
+    # dry field with a soft, uneven edge
+    field = paint_geoms.get("field")
+    if field is not None and not field.is_empty:
+        _fill(d, field.buffer(0.8), (160, 180, 80), s)
+        _fill(d, field, FIELD, s)
+        _speckle(img, field, [FIELD_DK, FIELD_LT, (150, 150, 70)], s, 60, seed + 1)
+
+    # dirt trails and gravel
+    trails = unary_union(paint_geoms.get("trails", []) or [Point(0, 0).buffer(0)])
+    _fill(d, trails.buffer(0.35), DIRT_DK, s)
+    _fill(d, trails, DIRT, s)
+    _speckle(img, trails, [DIRT_DK, DIRT_LT], s, 30, seed + 2)
+    gravel = unary_union(paint_geoms.get("gravel", []) or [Point(0, 0).buffer(0)])
+    _fill(d, gravel, (184, 168, 140), s)
+    _speckle(img, gravel, [(160, 146, 120), (206, 192, 166)], s, 40, seed + 3)
+
+    # the creek: a gravel bank, the water, a darker deep middle and ripples
+    water = unary_union(paint_geoms.get("water", []) or [Point(0, 0).buffer(0)])
+    if not water.is_empty:
+        _fill(d, water.buffer(1.6), BANK, s)
+        _speckle(img, water.buffer(1.6), [(170, 170, 165), (130, 130, 128), (120, 104, 76)], s, 40, seed + 4)
+        _fill(d, water, WATER, s)
+        _fill(d, water.buffer(-1.0), WATER_DK, s, hole=WATER)
+        inner = water.buffer(-0.4)
+        minx, miny, maxx, maxy = water.bounds
+        n = int((maxx - minx) * (maxy - miny) / 3)
+        rng = np.random.default_rng(seed)
+        xs, ys = rng.uniform(minx, maxx, n), rng.uniform(miny, maxy, n)
+        for x, y in zip(*(a[shapely.contains_xy(inner, xs, ys)] for a in (xs, ys))):
+            d.line([x * s, y * s, x * s + 5, y * s], fill=WATER_LT)
+
+    # service lanes and paved paths
+    _fill(d, paint_geoms.get("service"), CONCRETE, s)
+    paths = unary_union(paint_geoms.get("paths", []) or [Point(0, 0).buffer(0)])
+    _fill(d, paths, (176, 176, 172), s)
+    _speckle(img, paths, [(156, 156, 152)], s, 20, seed + 5)
+
+    # house driveways from the tile grid (they are rectangles anyway)
+    smooth = prep(unary_union([g for g in (paint_geoms.get("service"), gravel, paths) if g is not None]))
+    for ty in range(H):
+        for tx in range(W):
+            if ground[ty][tx] == "driveway" and not smooth.contains(Point((tx + 0.5) * mpt, (ty + 0.5) * mpt)):
+                d.rectangle([tx * PX, ty * PX, tx * PX + PX - 1, ty * PX + PX - 1], fill=CONCRETE)
+                if ty % 2 == 0:
+                    d.line([tx * PX, ty * PX, tx * PX + PX - 1, ty * PX], fill=CONCRETE_DK)
+
+    # sidewalks, then the road with its curb and dashed center line
+    side, road = paint_geoms.get("side"), paint_geoms.get("road")
+    _fill(d, side, WALK, s)
+    _speckle(img, side, [WALK_DK], s, 10, seed + 6)
+    _outline(d, side, (150, 160, 120), s)
+    _fill(d, road, ROAD, s)
+    _speckle(img, road, [ROAD_DK, (100, 97, 92)], s, 40, seed + 7)
+    _outline(d, road, CURB, s, 2)
+    if road is not None and not road.is_empty:
+        inside = prep(road.buffer(-2.5))
+        for line in paint_geoms.get("centerlines", []):
+            for seg in _lines(line):
+                L = seg.length
+                t = 0.0
+                while t + 2.5 < L:
+                    a, b = seg.interpolate(t), seg.interpolate(t + 2.5)
+                    if inside.contains(a) and inside.contains(b):
+                        d.line([a.x * s, a.y * s, b.x * s, b.y * s], fill=LINE, width=2)
+                    t += 6.0
+    return img
+
+
+def write_chunks(img: Image.Image, out_dir: str, name: str, dims) -> dict:
+    """Cut the picture into CHUNK x CHUNK-tile JPEGs; return the map property that lists them."""
+    W, H, _ = dims
+    os.makedirs(out_dir, exist_ok=True)
+    files = []
+    for cy in range(0, H, CHUNK):
+        for cx in range(0, W, CHUNK):
+            box = (cx * PX, cy * PX, min(W, cx + CHUNK) * PX, min(H, cy + CHUNK) * PX)
+            fn = f"{name}.ground_{cx // CHUNK}_{cy // CHUNK}.jpg"
+            img.crop(box).save(os.path.join(out_dir, fn), quality=90, optimize=False)
+            files.append({"file": fn, "x": cx * 64, "y": cy * 64})
+    return {"scale": 64 / PX, "chunks": files}
+
+
+def property_value(info: dict) -> str:
+    return json.dumps(info, separators=(",", ":"))
+

@@ -26,21 +26,61 @@ describe('neighborhood map', () => {
       'clue_ball', 'friend3', 'stormy', 'lilly_spot']) expect(markers[m], m).toBeDefined();
   });
 
+  it('shows the muddy clue spot even when the tile ground is hidden under painted ground', () => {
+    const [x, y] = markers.clue_prints!;
+    const ground = map.layers.find((l: { name: string }) => l.name === 'ground');
+    const shown = ground.visible === false ? layer('decor') : layer('ground');
+    expect(shown[y * W + x], 'mud tile at the clue').toBe(layer('ground')[y * W + x]);
+  });
+
   it('can reach every story spot on foot from the front door', () => {
-    const [sx, sy] = markers.home_door!;
-    const seen = new Set([sy * W + sx]);
-    const queue = [[sx, sy]];
-    while (queue.length) {
-      const [x, y] = queue.shift()!;
-      for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
-        const nx = x! + dx!, ny = y! + dy!;
-        if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen.has(ny * W + nx) || blocked(nx, ny)) continue;
-        seen.add(ny * W + nx);
-        queue.push([nx, ny]);
-      }
-    }
+    const seen = reachable();
     for (const [name, [x, y]] of Object.entries(markers)) {
       expect(seen.has(y * W + x), `${name} at ${x},${y}`).toBe(true);
+    }
+  });
+});
+
+/** Every tile you can walk to from the home's front door. */
+function reachable(): Set<number> {
+  const [sx, sy] = markers.home_door!;
+  const seen = new Set([sy * W + sx]);
+  const queue = [[sx, sy]];
+  while (queue.length) {
+    const [x, y] = queue.shift()!;
+    for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
+      const nx = x! + dx!, ny = y! + dy!;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen.has(ny * W + nx) || blocked(nx, ny)) continue;
+      seen.add(ny * W + nx);
+      queue.push([nx, ny]);
+    }
+  }
+  return seen;
+}
+
+describe('houses and yards', () => {
+  // the decor layer holds door steps and yard gates (and the court floor): you must be able to
+  // walk to every one of them, so no house door or gate is boxed in by fences or another house
+  it('can walk to every door step and gate', () => {
+    const decor: number[] = map.layers.find((l: { name: string }) => l.name === 'decor').data;
+    const seen = reachable();
+    const spots = decor.map((g, i) => [g, i] as const).filter(([g]) => g !== 0 && !collides.has(g));
+    expect(spots.length).toBeGreaterThan(10);
+    for (const [, i] of spots) expect(seen.has(i), `step or gate at ${i % W},${Math.floor(i / W)}`).toBe(true);
+  });
+});
+
+describe('placeholder map', () => {
+  // without hand-placed spots, each friend waits at a neighbor's front door step
+  it('puts each friend at a neighbor door step', () => {
+    const pm = JSON.parse(readFileSync('public/assets/maps/placeholder.tmj', 'utf8'));
+    const PORCH = 19; // tile id of "porch" (tools/art/tile_names.py BASE order + 1)
+    const g: number[] = pm.layers.find((l: { name: string }) => l.name === 'ground').data;
+    const objs = pm.layers.find((l: { name: string }) => l.name === 'markers').objects;
+    for (const f of ['friend1', 'friend2', 'friend3']) {
+      const o = objs.find((m: { name: string }) => m.name === f);
+      const [x, y] = [Math.floor(o.x / pm.tilewidth), Math.floor(o.y / pm.tileheight)];
+      expect(g[y * pm.width + x], `${f} at ${x},${y}`).toBe(PORCH);
     }
   });
 });

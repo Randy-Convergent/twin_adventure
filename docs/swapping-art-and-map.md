@@ -101,3 +101,17 @@ track loops best when its length is a whole number of bars. Which file plays whe
 Sound starts after the first tap (browsers don't allow sound before that). The speaker button
 (or the N key) turns all sound off and on, and the game remembers the choice. If the iPad stays
 quiet, check its volume and that it isn't in silent mode.
+
+## Painted ground and house pictures
+
+- `make_tilemap.py` also paints the ground (grass, field, creek, roads, sidewalks, trails) as smooth
+  pictures, `maps/<map>.ground_<x>_<y>.jpg`, listed in the map's `groundChunks` property. The game
+  draws them under everything and hides the blocky `ground` layer, which still decides where you can
+  walk. A `decor` layer keeps door steps, gates and the court. Use `--no-paint` for plain tiles.
+  If you hand-edit the ground layer in Tiled, re-run the builder so the painting matches.
+- Every house faces its nearest street. Neighbor houses are whole pictures (`HOUSE_PICS` in
+  `tools/art/tile_names.py`, drawn in `tools/art/houses.py`): fronts for houses facing down, backs
+  for houses whose front is on the far side, side walls for houses facing left or right.
+- Yards: neighbors share one side fence; the gap between houses is closed by a fence with a gate a
+  quarter of the way back from the front.
+- Dialogue portraits are 192 x 192 and shown at half size, so they are sharp under the 2x UI zoom.

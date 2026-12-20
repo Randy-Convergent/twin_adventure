@@ -62,7 +62,8 @@ def save(img: Image.Image, *parts: str) -> None:
 
 
 # ---------------------------------------------------------------- tiles
-from tile_names import COURT, HOME, HOME_W, HOUSE_PARTS, HOUSE_STYLES, OUTDOOR, TILE_NAMES  # noqa: E402
+from tile_names import (COLS, COURT, HOME, HOME_W, HOUSE_PARTS, HOUSE_PICS, HOUSE_STYLES, OUTDOOR,  # noqa: E402
+                        PIC_TILES, TILE_NAMES)
 import houses  # noqa: E402
 
 
@@ -74,7 +75,7 @@ def speckle(d, x0, y0, base, dots, n=18):
 
 
 def draw_tile(d, i, name):
-    x0, y0 = (i % 8) * T, (i // 8) * T
+    x0, y0 = (i % COLS) * T, (i // COLS) * T
     r = lambda a, b, c, e, f: d.rectangle([x0 + a, y0 + b, x0 + c, y0 + e], fill=f)
     if name == "grass":
         speckle(d, x0, y0, C["grass"], [C["grass_dk"], C["grass_lt"]])
@@ -105,8 +106,7 @@ def draw_tile(d, i, name):
         r(0, 0, T - 1, T - 1, C[base])
         for yy in range(3, T, 6):
             d.line([x0, y0 + yy, x0 + T - 1, y0 + yy], fill=C[dk])
-    elif name == "bush":
-        speckle(d, x0, y0, C["grass"], [C["grass_dk"]], 8)
+    elif name == "bush":  # no grass behind: the ground layer shows through
         d.ellipse([x0 + 2, y0 + 4, x0 + 29, y0 + 30], fill=C["leaf_dk"])
         d.ellipse([x0 + 4, y0 + 3, x0 + 27, y0 + 25], fill=C["leaf"])
         r(9, 8, 11, 10, C["leaf_lt"])
@@ -119,7 +119,6 @@ def draw_tile(d, i, name):
         g.ellipse([8, 10, 17, 18], fill=C["leaf_lt"])
         d._image.alpha_composite(tile.crop((0, 0, T, T)), (x0, y0))
     elif name == "tree_trunk":
-        speckle(d, x0, y0, C["grass"], [C["grass_dk"], C["grass_lt"]])
         d.ellipse([x0 + 6, y0 + 22, x0 + 26, y0 + 29], fill=C["grass_dk"])
         r(13, 8, 18, 26, C["trunk"])
         r(13, 8, 14, 26, (80, 44, 38))
@@ -128,8 +127,16 @@ def draw_tile(d, i, name):
         g.ellipse([0, 4, 31, 44], fill=C["leaf_dk"])
         g.ellipse([3, 5, 28, 38], fill=C["leaf"])
         d._image.alpha_composite(tile.crop((0, T, T, 2 * T)), (x0, y0))
-    elif name == "fence":
+    elif name == "gate":  # a wooden yard gate: boards, a Z brace and a latch
         speckle(d, x0, y0, C["grass"], [C["grass_dk"]], 8)
+        r(0, 4, 3, 30, C["fence_dk"]); r(T - 4, 4, T - 1, 30, C["fence_dk"])
+        for xx in range(5, T - 5, 5):
+            r(xx, 7, xx + 3, 28, C["fence"])
+        d.line([x0 + 5, y0 + 11, x0 + T - 6, y0 + 11], fill=C["fence_dk"], width=2)
+        d.line([x0 + 5, y0 + 24, x0 + T - 6, y0 + 24], fill=C["fence_dk"], width=2)
+        d.line([x0 + 6, y0 + 23, x0 + T - 7, y0 + 12], fill=C["fence_dk"], width=2)
+        r(T - 9, 16, T - 7, 18, (200, 200, 190))
+    elif name == "fence":
         r(0, 12, T - 1, 14, C["fence_dk"]); r(0, 22, T - 1, 24, C["fence_dk"])
         for xx in (2, 12, 22):
             r(xx, 6, xx + 5, 29, C["fence"]); r(xx, 29, xx + 5, 30, C["fence_dk"])
@@ -160,13 +167,18 @@ def draw_tile(d, i, name):
 
 
 def make_tileset():
-    rows = (len(TILE_NAMES) + 7) // 8
-    img = Image.new("RGBA", (8 * T, rows * T), (0, 0, 0, 0))
+    rows = (len(TILE_NAMES) + COLS - 1) // COLS
+    img = Image.new("RGBA", (COLS * T, rows * T), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     facade = houses.home_facade()
+    pics = {k: houses.house_picture(k) for k in HOUSE_PICS}
     for i, n in enumerate(TILE_NAMES):
-        x0, y0 = (i % 8) * T, (i // 8) * T
-        if n in OUTDOOR:
+        x0, y0 = (i % COLS) * T, (i // COLS) * T
+        if n in PIC_TILES:
+            key, r, c = n.rsplit("_", 2)
+            r, c = int(r), int(c)
+            img.alpha_composite(pics[key].crop((c * T, r * T, c * T + T, r * T + T)), (x0, y0))
+        elif n in OUTDOOR:
             img.alpha_composite(houses.outdoor_tile(n, C), (x0, y0))
         elif n in HOME:
             r, c = (int(v) for v in n.split("_")[1:])
@@ -181,9 +193,9 @@ def make_tileset():
     for i, n in enumerate(TILE_NAMES):
         if n in COURT:
             r, c = (int(v) for v in n.split("_")[1:])
-            big.paste(court.crop((c * 64, r * 64, c * 64 + 64, r * 64 + 64)), ((i % 8) * 64, (i // 8) * 64))
+            big.paste(court.crop((c * 64, r * 64, c * 64 + 64, r * 64 + 64)), ((i % COLS) * 64, (i // COLS) * 64))
     i = TILE_NAMES.index("path_slope")
-    big.paste(houses.slope_tile(), ((i % 8) * 64, (i // 8) * 64))
+    big.paste(houses.slope_tile(), ((i % COLS) * 64, (i // COLS) * 64))
     save(big, "tilesets", "neighborhood.png")
     _ = (HOME_W, HOUSE_PARTS)
 
