@@ -96,6 +96,12 @@ def frame(p: dict, facing: str, f: int) -> Image.Image:
             R(x, ytop, x + 7, 86 - lift, col, b=False)
             L([(x + 1, ytop), (x + 1, 85 - lift)], lt(col, 1.12), b=False)
         sx0 = x - (2 if side else 1)
+        if p.get("boots"):  # tall boots: shaft up the shin, laces down the front
+            bc = shoes if not back else sh(shoes, 0.85)
+            R(x, 76 - lift, x + 7, 88 - lift, bc, 2, b=False)
+            L([(x + 1, 76 - lift), (x + 6, 76 - lift)], sh(bc, 0.8), b=False)
+            for yy in (79, 82):
+                L([(x + 2, yy - lift), (x + 5, yy - lift)], sh(bc, 0.72), b=False)
         R(sx0, 85 - lift, x + 8, 91 - lift, shoes if not back else sh(shoes, 0.85), 2, b=False)
         L([(sx0 + 1, 90 - lift), (x + 7, 90 - lift)], sh(shoes, 0.6), b=False)
         if p.get("shoe_trim"):
@@ -126,11 +132,11 @@ def frame(p: dict, facing: str, f: int) -> Image.Image:
         for x in range(tx0 + 4, tx1, 5):
             for y in (51, 57, 63):
                 d.point((x, y + bob), fill=sh(pl, 0.8))
-    if not p.get("dress") and outfit != "cardigan":
+    if not p.get("dress") and outfit not in ("cardigan", "jacket"):
         L([(tx0 + 4, 60), (tx0 + 12, 62)], sh(top, 0.82))  # folds
         L([(tx1 - 10, 56), (tx1 - 4, 58)], sh(top, 0.82))
     if facing == "down":
-        if outfit in ("tee", "cardigan") or p.get("dress"):
+        if outfit in ("tee", "cardigan", "jacket") or p.get("dress"):
             PG([(27, 42), (36, 42), (31.5, 47)], skin)
             L([(27, 42), (31.5, 47), (36, 42)], sh(top, 0.7))
         if outfit == "tank":
@@ -150,20 +156,37 @@ def frame(p: dict, facing: str, f: int) -> Image.Image:
         R(21, 40, 42, 50, sh(top, 0.85), 5)
     if side and outfit == "hoodie":
         R(32, 40, 42, 48, sh(top, 0.85), 4)
-    if outfit == "cardigan":
-        cg = p["cardigan"]
+    if outfit in ("cardigan", "jacket"):
+        cg = p.get("cardigan") or p["jacket"]
+        puffy = outfit == "jacket"
+        trim = p.get("jacket_trim", sh(cg, 0.7))
+        w = 2 if puffy else 0  # a puffy jacket sticks out past the body
         if facing == "down":
-            R(18, 42, 27, 68, cg, 4); R(36, 42, 45, 68, sh(cg, 0.86), 4)
-            for y in (50, 56, 62):
-                E(26, y, 28, y + 2, lt(cg, 1.3))
-            L([(20, 66), (26, 66)], sh(cg, 0.7)); L([(37, 66), (44, 66)], sh(cg, 0.65))
+            R(18 - w, 42, 27, 69, cg, 4); R(36, 42, 45 + w, 69, sh(cg, 0.86), 4)
+            if puffy:
+                L([(26, 42), (26, 69)], trim, 2); L([(37, 42), (37, 69)], trim, 2)  # zip edges
+                for y in (50, 57, 64):  # quilting
+                    L([(18 - w, y), (24, y)], sh(cg, 0.8)); L([(39, y), (45 + w, y)], sh(cg, 0.72))
+                R(20 - w, 41, 27, 44, trim, 2); R(36, 41, 43 + w, 44, trim, 2)  # collar
+            else:
+                for y in (50, 56, 62):
+                    E(26, y, 28, y + 2, lt(cg, 1.3))
+            L([(20 - w, 67), (26, 67)], sh(cg, 0.7)); L([(37, 67), (44 + w, 67)], sh(cg, 0.65))
         elif facing == "up":
-            R(18, 42, 45, 68, cg, 5); R(40, 44, 45, 66, sh(cg, 0.86), 3)
+            R(18 - w, 42, 45 + w, 69, cg, 5); R(40, 44, 45 + w, 67, sh(cg, 0.86), 3)
+            if puffy:
+                R(22, 40, 41, 45, trim, 3)  # hood rim
+                for y in (52, 60):
+                    L([(18 - w, y), (45 + w, y)], sh(cg, 0.8))
         else:
-            R(28, 42, 42, 68, cg, 4); R(38, 44, 42, 66, sh(cg, 0.86), 3)
+            R(28 - w, 42, 42 + w, 69, cg, 4); R(38, 44, 42 + w, 67, sh(cg, 0.86), 3)
+            if puffy:
+                R(32, 40, 42, 46, trim, 3)
+                for y in (52, 60):
+                    L([(28 - w, y), (42 + w, y)], sh(cg, 0.8))
 
     # ---------------- arms
-    sleeve = skin if outfit == "tank" else p.get("cardigan", top) if outfit == "cardigan" else top
+    sleeve = skin if outfit == "tank" else p.get("cardigan", top) if outfit == "cardigan" else p.get("jacket", top) if outfit == "jacket" else top
     short_sleeve = outfit in ("tee",) or p.get("dress")
     if not side:
         for x, sgn, k in ((12 + slim, 1, 1.0), (46 - slim, -1, 0.86)):
@@ -171,12 +194,18 @@ def frame(p: dict, facing: str, f: int) -> Image.Image:
             R(x, 43 + sw, x + 5, 52 + sw if short_sleeve else 63 + sw, sh(sleeve, k), 2)
             if short_sleeve:
                 R(x, 52 + sw, x + 5, 63 + sw, sh(skin, k), 2)
+            if outfit == "jacket":  # puffy sleeve: quilting and a cuff
+                L([(x, 53 + sw), (x + 5, 53 + sw)], sh(sleeve, k * 0.8))
+                R(x, 60 + sw, x + 5, 63 + sw, sh(p.get("jacket_trim", sleeve), k), 1)
             E(x - 1, 61 + sw, x + 6, 68 + sw, sh(skin, k))
             if p.get("bracelet") and sgn == 1:
                 L([(x, 60 + sw), (x + 5, 60 + sw)], p["bracelet"], 2)
     else:
         ax = 30 - step * 3
         R(ax, 43, ax + 7, 54 if short_sleeve else 64, sh(sleeve, 0.92), 3)
+        if outfit == "jacket":
+            L([(ax, 53), (ax + 7, 53)], sh(sleeve, 0.75))
+            R(ax, 60, ax + 7, 63, p.get("jacket_trim", sleeve), 1)
         if short_sleeve:
             R(ax, 54, ax + 7, 64, skin, 3)
         E(ax - 1, 61, ax + 7, 68, skin)
@@ -324,6 +353,12 @@ def frame(p: dict, facing: str, f: int) -> Image.Image:
         if style == "pony":
             R(44, 16, 50, 22, p.get("tie", (220, 70, 90)))
 
+    if p.get("earrings") and facing != "up":  # small gold hoops below the ears
+        gold = p["earrings"]
+        spots = ((36, 29),) if side else ((15, 29), (45, 29))
+        for ex, ey in spots:
+            d.ellipse([ex, ey + bob, ex + 4, ey + 5 + bob], outline=gold)
+
     short = p.get("shorter", 0)  # pixels shorter than the others (cut from the legs)
     if short:
         keep_top = img.crop((0, 0, W, 72 - short))
@@ -370,13 +405,14 @@ def outline(img: Image.Image) -> Image.Image:
 SKIN = (242, 205, 180)
 PEOPLE = {
     # matched to family photos; outfit colors chosen by the family
+    # twins: outfits from the autumn photo (Amelia pink puffer + black, Madison mint jacket + jumpsuit)
     "twin1": dict(skin=(240, 204, 182), hair=(34, 26, 26), hair_style="long", hair_len=-4, shorter=3, part="center",
-                  outfit="tee", eye=(70, 50, 40),
-                  top=(238, 130, 172), print=(255, 240, 245), print_shape="heart",
-                  bottom=(44, 44, 56), shoes=(236, 236, 240), shoe_trim=(238, 130, 172)),      # Amelia: pink
-    "twin2": dict(skin=SKIN, hair=(150, 104, 66), hair_style="long", part="side", outfit="tee", eye=(90, 110, 90),
-                  top=(84, 136, 214), dress=True, bottom=(84, 136, 214), shoes=(240, 240, 244),
-                  shoe_trim=(84, 136, 214)),                                                     # Madison: blue dress
+                  outfit="jacket", eye=(70, 50, 40), top=(30, 30, 36), jacket=(240, 156, 170),
+                  jacket_trim=(110, 108, 120), bottom=(30, 32, 44), shoes=(242, 238, 228),
+                  boots=True),                                                                   # Amelia: pink
+    "twin2": dict(skin=SKIN, hair=(150, 104, 66), hair_style="long", part="side", outfit="jacket", eye=(90, 110, 90),
+                  top=(140, 196, 186), jacket=(112, 210, 204), jacket_trim=(170, 176, 190),
+                  bottom=(140, 196, 186), shoes=(206, 212, 212), shoe_trim=(112, 210, 204)),     # Madison: blue-green
     "parent2": dict(skin=(240, 200, 176), hair=(70, 46, 34), hair_style="updo", outfit="cardigan", eye=(90, 70, 50),
                     big_glasses=True, glasses_color=(40, 30, 30),
                     top=(150, 210, 190), cardigan=(206, 190, 160), bottom=(70, 80, 110),
@@ -387,10 +423,10 @@ PEOPLE = {
     "friend1": dict(skin=SKIN, hair=(212, 176, 116), hair_style="wavy", part="side", outfit="hoodie", eye=(90, 120, 160),
                     top=(236, 196, 60), print=(130, 90, 170), print_shape="star", bottom=(40, 40, 52), shorts=True,
                     socks=(245, 245, 245), shoes=(80, 70, 70)),                                # Marge: yellow (family.json friend2)
-    # no photos yet
-    "friend2": dict(skin=(214, 164, 120), hair=(40, 28, 24), hair_style="pony", part="bangs", outfit="tee",
-                    eye=(70, 50, 40), top=(92, 172, 96), print=(240, 250, 240), print_shape="flower",
-                    bottom=(70, 70, 120), shoes=(240, 240, 240)),                               # Olivia: green (family.json friend3)
+    "friend2": dict(skin=(240, 204, 184), hair=(112, 72, 46), hair_style="long", hair_len=-6, part="bangs",
+                    outfit="tee", eye=(70, 56, 46), earrings=(226, 190, 90), top=(92, 172, 96),
+                    print=(240, 250, 240), print_shape="flower", bottom=(60, 66, 96),
+                    shoes=(240, 240, 240)),                                                      # Olivia: green (family.json friend3)
     "friend3": dict(skin=(226, 184, 150), hair=(30, 24, 26), hair_style="long", hair_len=4, part="side", outfit="tee",
                     slim=True, eye=(52, 36, 28), bracelet=(214, 40, 48), top=(150, 108, 196), bottom=(60, 90, 150), shoes=(200, 60, 60)),  # Ellie: purple (family.json friend1)
 }

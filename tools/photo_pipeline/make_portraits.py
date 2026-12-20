@@ -81,14 +81,16 @@ def recolor(img: Image.Image, rules: list) -> Image.Image:
     Each rule: {"below": 0.6 (only rows below this fraction of the height),
                 "hue": [lo, hi] degrees and/or "max_sat": 0.2 (whites and grays), "min_sat",
                 "to": [r, g, b]} - matching pixels take the hue and saturation of "to".
+    Optional "right_of": 0.6 limits a rule to columns right of that fraction, and "erase": true
+    (instead of "to") makes matching pixels transparent, for background bits rembg kept.
     """
     import colorsys
     px = img.load()
     w, h = img.size
     for rule in rules:
-        th, ts, tv = colorsys.rgb_to_hsv(*(v / 255 for v in rule["to"]))
+        th, ts, tv = colorsys.rgb_to_hsv(*(v / 255 for v in rule.get("to", (0, 0, 0))))
         for y in range(int(h * rule.get("below", 0)), h):
-            for x in range(w):
+            for x in range(int(w * rule.get("right_of", 0)), w):
                 r, g, b, a = px[x, y]
                 if a == 0:
                     continue
@@ -98,6 +100,9 @@ def recolor(img: Image.Image, rules: list) -> Image.Image:
                     if not (lo <= hh * 360 <= hi):
                         continue
                 if ss < rule.get("min_sat", 0) or ss > rule.get("max_sat", 1):
+                    continue
+                if rule.get("erase"):
+                    px[x, y] = (r, g, b, 0)
                     continue
                 # keep the shading: scale the target's brightness by how light this pixel is
                 nv = min(1.0, tv * (0.55 + 0.6 * vv))

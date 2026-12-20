@@ -35,7 +35,8 @@
   },
   "friend3": {
     "name": "Olivia",
-    "sprite": "friend2"
+    "sprite": "friend2",
+    "portrait": "olivia"
   },
   "dog": "Lilly",
   "cat": "Stormy",
