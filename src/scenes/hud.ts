@@ -87,7 +87,9 @@ export class HudScene extends Phaser.Scene {
     this.menu = new PauseMenu(this, {
       act: (action) => {
         this.closeMenu();
-        if (action === 'map') bus.emit('map-toggle');
+        if (action === 'map') {
+          if (!this.mapOpen) bus.emit('map-toggle'); // show the map; one already open stays open
+        }
         else if (action === 'restart') bus.emit('restart');
         else if (action === 'title') bus.emit('go-title');
       },
