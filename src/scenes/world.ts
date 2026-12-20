@@ -65,7 +65,8 @@ export class WorldScene extends Phaser.Scene {
       if (this.textures.exists(groundKey(i))) this.add.image(c.x, c.y, groundKey(i)).setOrigin(0).setScale(painted.scale);
     });
     const ground = map.createLayer('ground', tiles, 0, 0)!;
-    if (painted && painted.chunks.every((_, i) => this.textures.exists(groundKey(i)))) ground.setVisible(false);
+    // the map file marks the ground layer hidden; show it unless every painted chunk loaded
+    ground.setVisible(!(painted && painted.chunks.every((_, i) => this.textures.exists(groundKey(i)))));
     if (map.getLayer('decor')) map.createLayer('decor', tiles, 0, 0);
     const solid = map.createLayer('solid', tiles, 0, 0)!;
     const above = map.createLayer('above', tiles, 0, 0)!;
