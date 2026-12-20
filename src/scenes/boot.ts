@@ -1,6 +1,5 @@
 import * as Phaser from 'phaser';
 import { family, portraitKeys } from '../services/family';
-import { groundKey, paintedGround } from '../services/painted-ground';
 import { CAT, DOG, PERSON, makeAnims } from '../objects/character';
 import { useUiCamera, viewSize } from '../ui/view';
 import { AudioDirector } from '../audio/audio-director';
@@ -23,10 +22,6 @@ export class BootScene extends Phaser.Scene {
     this.load.image('tiles', 'tilesets/neighborhood.png');
     this.load.spritesheet('tilesheet', 'tilesets/neighborhood.png', { frameWidth: 64, frameHeight: 64 });
     this.load.tilemapTiledJSON('map', `maps/${family.map}.tmj`);
-    // once the map is in, queue its painted ground pictures (smooth roads, creek and trails)
-    this.load.once('filecomplete-tilemapJSON-map', (_key: string, _type: string, data: { properties?: unknown }) => {
-      paintedGround(data?.properties)?.chunks.forEach((c, i) => this.load.image(groundKey(i), `maps/${c.file}`));
-    });
     for (const key of ['twin1', 'twin2', 'parent', 'parent2', 'friend1', 'friend2', 'friend3']) {
       this.load.spritesheet(key, `sprites/${key}.png`, { frameWidth: 64, frameHeight: 96 });
     }

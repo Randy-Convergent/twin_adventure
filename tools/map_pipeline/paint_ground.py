@@ -2,7 +2,8 @@
 
 The tile grid makes every edge a staircase. Here the same shapes the map was built from (road
 outlines, the creek, the trail lines) are drawn directly, so curves stay curves. The pictures are
-cut into chunks small enough for an iPad's GPU and listed in the map's "groundChunks" property.
+cut into chunks and listed in the map's "groundChunks" property; the game streams in only the
+chunks near the camera, so a big map stays light on an iPad's memory.
 The game draws them under the tiles and hides the blocky ground layer; the ground layer still
 decides where you can walk.
 
@@ -23,7 +24,7 @@ from shapely.ops import unary_union
 from shapely.prepared import prep
 
 PX = 32        # painted pixels per tile (shown at 2x)
-CHUNK = 50     # tiles per chunk side: 1600 px, well under the 4096-px texture limit
+CHUNK = 25     # tiles per chunk side: 800 px pictures; the game loads only the ones near the camera
 
 GRASS, GRASS_DK, GRASS_LT = (106, 190, 48), (75, 150, 40), (153, 229, 80)
 FIELD, FIELD_DK, FIELD_LT = (196, 176, 102), (168, 148, 80), (220, 200, 130)
@@ -48,11 +49,27 @@ def _polys(geom):
 
 
 def _fill(d, geom, color, s, hole=None):
-    """Fill a shapely (multi)polygon, in map meters, scaled by s pixels per meter."""
+    """Fill a shapely (multi)polygon, in map meters, scaled by s pixels per meter.
+
+    Holes stay as they were (e.g. the textured grass inside a block ringed by sidewalk), unless
+    `hole` gives a color for them.
+    """
+    img = d._image
     for p in _polys(geom):
-        d.polygon([(x * s, y * s) for x, y in p.exterior.coords], fill=color)
+        minx, miny, maxx, maxy = p.bounds
+        x0, y0 = max(0, int(minx * s) - 1), max(0, int(miny * s) - 1)
+        x1, y1 = min(img.width, int(maxx * s) + 2), min(img.height, int(maxy * s) + 2)
+        if x1 <= x0 or y1 <= y0:
+            continue
+        mask = Image.new("L", (x1 - x0, y1 - y0), 0)
+        md = ImageDraw.Draw(mask)
+        md.polygon([(x * s - x0, y * s - y0) for x, y in p.exterior.coords], fill=255)
         for ring in p.interiors:
-            d.polygon([(x * s, y * s) for x, y in ring.coords], fill=hole if hole else GRASS)
+            md.polygon([(x * s - x0, y * s - y0) for x, y in ring.coords], fill=0)
+        img.paste(color, (x0, y0, x1, y1), mask)
+        if hole:
+            for ring in p.interiors:
+                d.polygon([(x * s, y * s) for x, y in ring.coords], fill=hole)
 
 
 def _outline(d, geom, color, s, width=1):
@@ -149,6 +166,14 @@ def paint(ground, paint_geoms, dims, seed=1) -> Image.Image:
                     fx, fy = tx * PX + rnd.randrange(3, PX - 3), ty * PX + rnd.randrange(3, PX - 3)
                     d.rectangle([fx, fy, fx + 1, fy + 1], fill=rnd.choice(FLOWERS))
 
+    # woods: a darker, leafy forest floor under the trees
+    woods = paint_geoms.get("woods")
+    if woods is not None and not woods.is_empty:
+        woods = _smooth(woods)
+        _fill(d, woods.buffer(1.5), (90, 160, 52), s)
+        _fill(d, woods, (64, 124, 46), s)
+        _speckle(img, woods, [(50, 100, 38), (96, 150, 60), (120, 96, 60)], s, 80, seed + 8)
+
     # dry field with a soft, uneven edge
     field = paint_geoms.get("field")
     if field is not None and not field.is_empty:
@@ -228,7 +253,7 @@ def write_chunks(img: Image.Image, out_dir: str, name: str, dims) -> dict:
             fn = f"{name}.ground_{cx // CHUNK}_{cy // CHUNK}.jpg"
             img.crop(box).save(os.path.join(out_dir, fn), quality=90, optimize=False)
             files.append({"file": fn, "x": cx * 64, "y": cy * 64})
-    return {"scale": 64 / PX, "chunks": files}
+    return {"scale": 64 / PX, "size": CHUNK * 64, "chunks": files}
 
 
 def property_value(info: dict) -> str:

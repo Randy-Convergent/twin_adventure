@@ -34,8 +34,17 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   await warp(page, 'clue_prints'); // away from people, so nothing is in reach to talk to
   await page.waitForTimeout(300);
   const bodyY = await page.evaluate(() => (window as any).game.scene.getScene('world').twins[0].sprite.body.y);
+  // A jump lasts under half a second, so record the highest point in the page on every frame
+  // instead of polling from the test (a slow CI browser can miss the whole arc between polls).
+  await page.evaluate(() => {
+    const w = window as any;
+    w.peakJump = 0;
+    w.game.events.on('poststep', () => {
+      w.peakJump = Math.max(w.peakJump, w.game.scene.getScene('world').jumpHeight);
+    });
+  });
   await page.keyboard.press('Space'); // Space jumps when nobody is talking
-  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').jumpHeight)).toBeGreaterThan(10);
+  await expect.poll(() => page.evaluate(() => (window as any).peakJump)).toBeGreaterThan(10);
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').twins[0].sprite.body.y)).toBeCloseTo(bodyY, 0);
   // the map popout is a second camera; M opens it, M closes it
   const cameras = () => page.evaluate(() => (window as any).game.scene.getScene('world').cameras.cameras.length as number);

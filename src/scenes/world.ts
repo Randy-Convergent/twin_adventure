@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
-import { groundKey, paintedGround } from '../services/painted-ground';
+import { paintedGround } from '../services/painted-ground';
+import { GroundStreamer } from '../objects/ground-streamer';
 import { FOLLOW_GAP, REACH, TILE, UI_ZOOM, WALK_SPEED } from '../config';
 import { CAT, Character, DOG, PERSON } from '../objects/character';
 import { Trail } from '../objects/trail';
@@ -9,6 +10,7 @@ import { consume, inputState } from '../services/input-state';
 import { CLUE_STAGE, Quest, type Stage } from '../services/quest';
 import { Jump } from '../services/jump';
 import { fitMap } from '../services/map-view';
+import { overheadDepths } from '../services/depth';
 
 type ClueKey = keyof typeof CLUE_STAGE;
 const CLUE_FRAME: Record<ClueKey, number> = { clue_tag: 0, clue_prints: 1, clue_ball: 2 };
@@ -46,6 +48,7 @@ export class WorldScene extends Phaser.Scene {
   private clues = new Map<ClueKey, Phaser.GameObjects.Sprite>();
   private markers = new Map<string, Phaser.Math.Vector2>();
   private guide!: Phaser.GameObjects.Graphics;
+  private groundStreamer?: GroundStreamer;
   private talking = false;
   private dialogueEndFrame = -1;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -75,18 +78,16 @@ export class WorldScene extends Phaser.Scene {
     // ---- map
     const map = this.make.tilemap({ key: 'map' });
     const tiles = map.addTilesetImage('neighborhood', 'tiles')!;
-    // smooth painted ground goes under everything; the blocky ground layer is then only for walking
+    // the blocky ground layer decides where you can walk; smooth painted pictures stream in on top
+    // of it around the camera (see GroundStreamer), and the decor layer (door steps, gates) above
+    const ground = map.createLayer('ground', tiles, 0, 0)!.setVisible(true).setDepth(-3);
     const painted = paintedGround(map.properties);
-    painted?.chunks.forEach((c, i) => {
-      if (this.textures.exists(groundKey(i))) this.add.image(c.x, c.y, groundKey(i)).setOrigin(0).setScale(painted.scale);
-    });
-    const ground = map.createLayer('ground', tiles, 0, 0)!;
-    // the map file marks the ground layer hidden; show it unless every painted chunk loaded
-    ground.setVisible(!(painted && painted.chunks.every((_, i) => this.textures.exists(groundKey(i)))));
-    if (map.getLayer('decor')) map.createLayer('decor', tiles, 0, 0);
+    this.groundStreamer = painted ? new GroundStreamer(this, painted, 'assets/maps/', -2) : undefined;
+    if (map.getLayer('decor')) map.createLayer('decor', tiles, 0, 0)!.setDepth(-1);
     const solid = map.createLayer('solid', tiles, 0, 0)!;
     const above = map.createLayer('above', tiles, 0, 0)!;
-    above.setDepth(10_000);
+    const depth = overheadDepths(map.heightInPixels);
+    above.setDepth(depth.above);
     ground.setCollisionByProperty({ collides: true });
     solid.setCollisionByProperty({ collides: true });
     for (const o of map.getObjectLayer('markers')?.objects ?? []) {
@@ -117,7 +118,7 @@ export class WorldScene extends Phaser.Scene {
       (s.body as Phaser.Physics.Arcade.StaticBody).setSize(40, 24).setOffset(12, 72);
       s.refreshBody();
       const bubble = this.add.text(p.x, p.y - 80, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
-        .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(9_000);
+        .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble);
       this.tweens.add({ targets: bubble, y: p.y - 92, duration: 400, yoyo: true, repeat: -1 });
       for (const t of this.twins) this.physics.add.collider(t.sprite, s);
       this.npcs.push({ id, ch: new Character(s, family[id].sprite, PERSON), bubble });
@@ -137,9 +138,9 @@ export class WorldScene extends Phaser.Scene {
     const st = at('stormy');
     this.stormy = new Character(this.add.sprite(st.x, st.y + 16, 'stormy', 0).setOrigin(0.5, 1).setVisible(false), 'stormy', CAT);
 
-    this.guide = this.add.graphics().setDepth(9_500);
+    this.guide = this.add.graphics().setDepth(depth.guide);
     this.shadow = this.add.ellipse(0, 0, 40, 12, 0x000000, 0.3).setVisible(false);
-    this.mapMarks = this.add.graphics().setDepth(20_000);
+    this.mapMarks = this.add.graphics().setDepth(depth.mapMarks);
 
     // ---- camera
     const cam = this.cameras.main;
@@ -196,7 +197,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ loop
-  update(_t: number, dtMs: number): void {
+  update(t: number, dtMs: number): void {
+    this.groundStreamer?.update(t);
     const lead = this.twins[this.leader];
     const body = lead.sprite.body as Phaser.Physics.Arcade.Body;
 
