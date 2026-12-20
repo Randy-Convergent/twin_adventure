@@ -18,5 +18,8 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+      # The runner image's Microsoft apt source can answer 403, which makes the WebKit
+      # system-deps install fail. This game doesn't need it, so drop it first.
+      - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*
       - run: npx playwright install --with-deps webkit
       - run: npm run test:e2e
