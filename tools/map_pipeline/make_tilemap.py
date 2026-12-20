@@ -11,8 +11,8 @@ Layers written:
   ground   walkable and non-walkable ground tiles (grass, road, sidewalk, water ...)
   solid    roofs, bushes, hedges (tiles with the "collides" property block movement)
   above    tree tops drawn over the characters
-  markers  object layer: spawn, parent, parent2, neighbor1, neighbor2, clue_tag, clue_prints,
-           clue_ball, stormy, lilly_spot, home_door
+  markers  object layer: spawn, parent, parent2, friend1, friend2, clue_tag, clue_prints,
+           clue_ball, friend3, stormy, lilly_spot, home_door
 """
 from __future__ import annotations
 
@@ -283,8 +283,9 @@ def place_markers(ground, solid, above, home, dims, seed=1):
     prints = pick(42, on_grass)
     ground[prints[1]][prints[0]] = "mud"
     n2 = pick(58, near_other_house)
-    ball = pick(72, on_grass)
-    lilly = pick(84, on_grass)
+    ball = pick(70, on_grass)
+    n3 = pick(78, near_other_house)
+    lilly = pick(90, on_grass)
     stormy = min((c for c in dist if 2 <= abs(c[0] - lilly[0]) + abs(c[1] - lilly[1]) <= 4 and c not in chosen),
                  key=lambda c: dist[c], default=ball)
     # Lilly hides behind a bush clump: bushes on the far side, the near side left open
@@ -296,8 +297,8 @@ def place_markers(ground, solid, above, home, dims, seed=1):
     parent2 = next(((door[0] + dx, door[1] + dy) for dx, dy in ((-1, 0), (1, 0), (0, 1), (-2, 0), (2, 0))
                     if (door[0] + dx, door[1] + dy) in dist and (door[0] + dx, door[1] + dy) not in chosen), parent)
     markers = {
-        "spawn": spawn, "parent2": parent2, "home_door": door, "parent": parent, "clue_tag": tag, "neighbor1": n1,
-        "clue_prints": prints, "neighbor2": n2, "clue_ball": ball, "stormy": stormy, "lilly_spot": lilly,
+        "spawn": spawn, "parent2": parent2, "home_door": door, "parent": parent, "clue_tag": tag, "friend1": n1, "friend3": n3,
+        "clue_prints": prints, "friend2": n2, "clue_ball": ball, "stormy": stormy, "lilly_spot": lilly,
     }
     return markers
 

@@ -6,7 +6,7 @@ private folder (for example `~/TwinAdventurePrivate/`), never in this repo.
 
 ## Names and words
 
-Edit `content/family.json`: the twins' names, the parent, the neighbors, the map to load and
+Edit `content/family.json`: the twins' names, the parents, the friends, the map to load and
 the end-screen line. Dialogue is in `content/dialogue/find_lilly.ink`. Open it in
 [Inky](https://www.inklestudios.com/ink/) to play it through, or edit it as text. `npm run dev`
 reloads the game on save.
@@ -15,7 +15,7 @@ reloads the game on save.
 
 | File | Frame size | Layout |
 |---|---|---|
-| `twin1.png`, `twin2.png`, `parent.png`, `parent2.png`, `neighbor1.png`, `neighbor2.png` | 32 x 48 | 3 columns (stand, step, step) x 4 rows (down, left, right, up) |
+| `twin1.png`, `twin2.png`, `parent.png`, `parent2.png`, `friend1.png`, `friend2.png`, `friend3.png` | 32 x 48 | 3 columns (stand, step, step) x 4 rows (down, left, right, up) |
 | `lilly.png` | 32 x 32 | rows: walk left, walk right, walk down, walk up (3 frames each); row 5: sit, wag, wag |
 | `stormy.png` | 32 x 32 | row 1: sit, blink; row 2: walk left x3; row 3: walk right x3 |
 | `items.png` | 32 x 32 | collar tag, paw prints, tennis ball, sparkle |
@@ -38,9 +38,9 @@ the order (add new tiles at the end). Solid tiles are marked in the map's tilese
 - To edit: open the `.tmj` in [Tiled](https://www.mapeditor.org). Paint on `ground` (walkable
   ground), `solid` (roofs, bushes, anything that blocks), `above` (tree tops drawn over people).
 - **Story markers** are points in the `markers` object layer: `spawn`, `home_door`, `parent`, `parent2`,
-  `clue_tag`, `neighbor1`, `clue_prints`, `neighbor2`, `clue_ball`, `stormy`, `lilly_spot`.
+  `clue_tag`, `friend1`, `clue_prints`, `friend2`, `clue_ball`, `friend3`, `stormy`, `lilly_spot`.
   The generator places them automatically along walkable paths; drag them to the real spots
-  (Lilly's favorite hiding place, the neighbors' front yards) and save.
+  (Lilly's favorite hiding place, the friends' front yards) and save.
 
 ### Regenerating the map from data
 

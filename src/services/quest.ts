@@ -10,10 +10,11 @@
 export type Stage =
   | 'intro'
   | 'find_tag'
-  | 'ask_neighbor1'
+  | 'ask_friend1'
   | 'find_prints'
-  | 'ask_neighbor2'
+  | 'ask_friend2'
   | 'find_ball'
+  | 'ask_friend3'
   | 'find_lilly'
   | 'go_home'
   | 'done';
@@ -34,13 +35,14 @@ export interface StageInfo {
 export const STAGES: Record<Stage, StageInfo> = {
   intro: { target: 'parent', goal: 'Talk to {parents}' },
   find_tag: { target: 'clue_tag', goal: 'Look for clues near home' },
-  ask_neighbor1: { target: 'neighbor1', goal: 'Ask {neighbor1} if she saw Lilly' },
+  ask_friend1: { target: 'friend1', goal: 'Ask {friend1} if she saw {dog}' },
   find_prints: { target: 'clue_prints', goal: 'Find the muddy spot' },
-  ask_neighbor2: { target: 'neighbor2', goal: 'Ask {neighbor2} for help' },
-  find_ball: { target: 'clue_ball', goal: "Look for Lilly's ball" },
-  find_lilly: { target: 'lilly_spot', goal: 'Follow Stormy!' },
-  go_home: { target: 'home_door', goal: 'Take Lilly home' },
-  done: { target: 'home_door', goal: 'Lilly is home!' },
+  ask_friend2: { target: 'friend2', goal: 'Ask {friend2} for help' },
+  find_ball: { target: 'clue_ball', goal: "Look for {dog}'s ball" },
+  ask_friend3: { target: 'friend3', goal: 'Ask {friend3} for help' },
+  find_lilly: { target: 'lilly_spot', goal: 'Follow {cat}!' },
+  go_home: { target: 'home_door', goal: 'Take {dog} home' },
+  done: { target: 'home_door', goal: '{dog} is home!' },
 };
 
 /** Clues in the order they unlock, with the stage that makes each one collectable. */
@@ -81,15 +83,17 @@ export class Quest {
       case 'intro':
         return e.type === 'talked' && e.who === 'parent' ? 'find_tag' : null;
       case 'find_tag':
-        return e.type === 'picked' && e.item === 'clue_tag' ? 'ask_neighbor1' : null;
-      case 'ask_neighbor1':
-        return e.type === 'talked' && e.who === 'neighbor1' ? 'find_prints' : null;
+        return e.type === 'picked' && e.item === 'clue_tag' ? 'ask_friend1' : null;
+      case 'ask_friend1':
+        return e.type === 'talked' && e.who === 'friend1' ? 'find_prints' : null;
       case 'find_prints':
-        return e.type === 'picked' && e.item === 'clue_prints' ? 'ask_neighbor2' : null;
-      case 'ask_neighbor2':
-        return e.type === 'talked' && e.who === 'neighbor2' ? 'find_ball' : null;
+        return e.type === 'picked' && e.item === 'clue_prints' ? 'ask_friend2' : null;
+      case 'ask_friend2':
+        return e.type === 'talked' && e.who === 'friend2' ? 'find_ball' : null;
       case 'find_ball':
-        return e.type === 'picked' && e.item === 'clue_ball' ? 'find_lilly' : null;
+        return e.type === 'picked' && e.item === 'clue_ball' ? 'ask_friend3' : null;
+      case 'ask_friend3':
+        return e.type === 'talked' && e.who === 'friend3' ? 'find_lilly' : null;
       case 'find_lilly':
         return e.type === 'found_lilly' ? 'go_home' : null;
       case 'go_home':

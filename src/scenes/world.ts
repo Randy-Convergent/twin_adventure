@@ -11,13 +11,13 @@ type ClueKey = keyof typeof CLUE_STAGE;
 const CLUE_FRAME: Record<ClueKey, number> = { clue_tag: 0, clue_prints: 1, clue_ball: 2 };
 
 interface Npc {
-  id: 'parent' | 'parent2' | 'neighbor1' | 'neighbor2';
+  id: 'parent' | 'parent2' | 'friend1' | 'friend2' | 'friend3';
   ch: Character;
   bubble: Phaser.GameObjects.Text;
 }
 
 /**
- * The neighborhood: tilemap, the twins, neighbors, clues, Stormy and Lilly.
+ * The neighborhood: tilemap, the twins, parents, friends, clues, Stormy and Lilly.
  *
  * Phaser ideas used here (for anyone new to Phaser):
  *  - A Scene is one screen of the game with its own create() and update() loop.
@@ -85,7 +85,7 @@ export class WorldScene extends Phaser.Scene {
     this.trail.reset({ x: spawn.x, y: spawn.y + 8 }, { x: spawn.x, y: spawn.y - 30 });
 
     // ---- people
-    for (const id of ['parent', 'parent2', 'neighbor1', 'neighbor2'] as const) {
+    for (const id of ['parent', 'parent2', 'friend1', 'friend2', 'friend3'] as const) {
       // older maps have no parent2 marker: stand Mom next to Dad
       const p = id === 'parent2' && !this.markers.has('parent2') ? at('parent').clone().add({ x: -28, y: 0 }) : at(id);
       const s = this.physics.add.staticSprite(p.x, p.y + 12, family[id].sprite, 0).setOrigin(0.5, 1);
@@ -293,7 +293,7 @@ export class WorldScene extends Phaser.Scene {
     const q = this.quest;
     if (knot === 'intro') q.handle({ type: 'talked', who: 'parent' });
     else if (knot === 'parent2') q.handle({ type: 'talked', who: 'parent' });
-    else if (knot === 'neighbor1' || knot === 'neighbor2' || knot === 'parent') q.handle({ type: 'talked', who: knot });
+    else if (knot === 'friend1' || knot === 'friend2' || knot === 'friend3' || knot === 'parent') q.handle({ type: 'talked', who: knot });
     else if (knot === 'reunion') {
       q.handle({ type: 'found_lilly' });
       this.lillyFollowing = true;
@@ -313,9 +313,9 @@ export class WorldScene extends Phaser.Scene {
     const stage: Stage = this.quest.stage;
     for (const [key, s] of this.clues) s.setVisible(this.quest.canPick(key));
     if (stage === 'find_lilly' && !this.stormy.sprite.visible) {
-      // Stormy pops out next to the ball, then leads the way to Lilly's bush (see leadStormy)
-      const ball = this.markers.get('clue_ball')!;
-      this.stormy.sprite.setPosition(ball.x + 24, ball.y + 8).setVisible(true);
+      // Stormy pops out next to Ellie, then leads the way to Lilly's bush (see leadStormy)
+      const from = this.markers.get('friend3') ?? this.markers.get('clue_ball')!;
+      this.stormy.sprite.setPosition(from.x + 28, from.y + 12).setVisible(true);
       this.lilly.sprite.setVisible(true).setFrame(12);
     }
     bus.emit('quest-updated', stage);

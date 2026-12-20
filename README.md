@@ -1,7 +1,7 @@
 # Twin Adventure: "Find Lilly"
 
 A small top-down adventure for two 9-year-old twins, set in their own neighborhood. Lilly the dog
-slipped out of the gate. Follow the clues, talk to the neighbors and bring her home.
+slipped out of the gate. Follow the clues, ask their friends for help and bring her home.
 
 Built with Phaser 4, TypeScript and Vite, with Tiled maps and Ink dialogue. Plays in a desktop
 browser and on the iPad (Safari, installable to the Home Screen).

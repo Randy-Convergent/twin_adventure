@@ -9,11 +9,12 @@
 
 VAR stage = "intro"
 VAR leader = "Amelia"
-VAR other = "Twin"
+VAR other = "Madison"
 VAR parent_name = "Dad"
 VAR parent2_name = "Mom"
-VAR neighbor1_name = "Mrs. Rosa"
-VAR neighbor2_name = "Mr. Ben"
+VAR friend1_name = "Marge"
+VAR friend2_name = "Olivia"
+VAR friend3_name = "Ellie"
 VAR dog = "Lilly"
 VAR cat = "Stormy"
 
@@ -25,7 +26,7 @@ Somebody left the back gate open... and {dog} is gone!
 # speaker: {other}
 Oh no! Where could she be?
 # speaker: {parent2_name}
-She can't have gone far. Look around for clues, and ask the neighbors.
+She can't have gone far. Look around for clues, and ask your friends.
 # speaker: {parent_name}
 We'll stay here in case she comes back. Good luck, detectives!
 -> END
@@ -58,7 +59,7 @@ We'll stay here in case she comes back. Good luck, detectives!
 - else:
   { shuffle:
   - Check under bushes. {dog} loves hiding spots. # speaker: {parent2_name}
-  - The neighbors see everything. Ask them! # speaker: {parent2_name}
+  - Your friends see everything. Ask them! # speaker: {parent2_name}
   - Stay on the sidewalk and look both ways, detectives. # speaker: {parent2_name}
   }
 }
@@ -68,61 +69,62 @@ We'll stay here in case she comes back. Good luck, detectives!
 # speaker: {leader}
 Look! It's {dog}'s collar tag! It must have fallen off.
 # speaker: {other}
-She went this way. Let's ask {neighbor1_name}. She's always in her garden.
+She went this way. Let's ask {friend1_name}. She sees everything from her front yard.
 -> END
 
-=== neighbor1 ===
+=== friend1 ===
 { stage:
-- "ask_neighbor1":
-  # speaker: {neighbor1_name}
-  Oh, hello girls! Lost your dog?
-  # speaker: {neighbor1_name}
-  I did see a big golden dog zoom by... chasing a squirrel!
+- "ask_friend1":
+  # speaker: {friend1_name}
+  Hi {leader}! Hi {other}! What's wrong?
   # speaker: {leader}
-  That's {dog}! Which way did she go?
-  # speaker: {neighbor1_name}
-  Through the wet grass over there. Watch out, it's muddy!
+  {dog} ran away! Have you seen her?
+  # speaker: {friend1_name}
+  YES! A big golden dog zoomed past, chasing a squirrel!
+  # speaker: {friend1_name}
+  They went through the wet grass over there. Watch out, it's muddy!
   -> choice
 - else:
+  # speaker: {friend1_name}
   { shuffle:
-  - My tomatoes are sleeping for the winter. # speaker: {neighbor1_name}
-  - Did you know squirrels bury nuts and forget where they put them? # speaker: {neighbor1_name}
-  - Say hi to {dog} for me! # speaker: {neighbor1_name}
+  - When we find {dog}, can we all have a sleepover? # speaker: {friend1_name}
+  - Did you know squirrels forget where they bury half their nuts? # speaker: {friend1_name}
+  - Go go go, detectives! # speaker: {friend1_name}
   }
   -> END
 }
 = choice
-* [Thank you!]
-  # speaker: {neighbor1_name}
-  Good luck, sweethearts!
-* [Do you have any cookies?]
-  # speaker: {neighbor1_name}
-  Ha! Come back when {dog} is home and I'll bake some.
+* [Thanks, {friend1_name}!]
+  # speaker: {friend1_name}
+  Good luck! Tell me when you find her!
+* [Want to help us look?]
+  # speaker: {friend1_name}
+  I have to stay home, but I'll keep watch from here!
 - -> END
 
 === clue_prints ===
 # speaker: {other}
 Paw prints in the mud! Big ones!
 # speaker: {leader}
-They go toward {neighbor2_name}'s house. Let's ask him!
+They go toward {friend2_name}'s house. Let's ask her!
 -> END
 
-=== neighbor2 ===
+=== friend2 ===
 { stage:
-- "ask_neighbor2":
-  # speaker: {neighbor2_name}
-  Well, hi there! Did a muddy dog run past? Sure did.
-  # speaker: {neighbor2_name}
-  She stopped to sniff my mailbox, then ran off with something yellow in her mouth.
+- "ask_friend2":
+  # speaker: {friend2_name}
+  Hey! Are you looking for {dog}? She was just here!
+  # speaker: {friend2_name}
+  She sniffed my bike, then ran off with something yellow in her mouth.
   # speaker: {other}
   Her tennis ball! She never goes anywhere without it.
-  # speaker: {neighbor2_name}
+  # speaker: {friend2_name}
   Then follow the ball, detectives!
 - else:
   { shuffle:
-  - Nice day for a walk. # speaker: {neighbor2_name}
-  - My cat is scared of {dog}. {dog} is scared of my cat. They're both silly. # speaker: {neighbor2_name}
-  - Mail's late again. # speaker: {neighbor2_name}
+  - I'm practicing my cartwheels. Watch! ...okay, maybe later. # speaker: {friend2_name}
+  - {dog} always tries to lick my face. It's so funny. # speaker: {friend2_name}
+  - You two are the best detectives ever. # speaker: {friend2_name}
   }
 }
 -> END
@@ -130,12 +132,28 @@ They go toward {neighbor2_name}'s house. Let's ask him!
 === clue_ball ===
 # speaker: {leader}
 Her tennis ball! It's all slobbery.
-# speaker: {cat}
-Mrrrow!
 # speaker: {other}
-{cat}?! What are you doing out here?
-# speaker: {leader}
-I think {cat} knows where {dog} is. Follow {cat}!
+She must be close. {friend3_name} lives right there. Maybe she saw her!
+-> END
+
+=== friend3 ===
+{ stage:
+- "ask_friend3":
+  # speaker: {friend3_name}
+  {leader}! {other}! I heard barking behind the bushes!
+  # speaker: {cat}
+  Mrrrow!
+  # speaker: {other}
+  {cat}?! What are you doing out here?
+  # speaker: {friend3_name}
+  I think {cat} knows where {dog} is. Follow {cat}!
+- else:
+  { shuffle:
+  - Want to see my new drawing? It's a dog with wings. # speaker: {friend3_name}
+  - I hope {dog} is okay! # speaker: {friend3_name}
+  - {cat} is the fluffiest cat in the whole world. # speaker: {friend3_name}
+  }
+}
 -> END
 
 === stormy ===

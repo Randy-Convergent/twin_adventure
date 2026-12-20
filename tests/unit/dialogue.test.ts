@@ -31,7 +31,7 @@ describe('find_lilly.ink', () => {
   });
 
   it('has a knot for every character and clue the game uses', () => {
-    for (const k of ['intro', 'parent', 'parent2', 'neighbor1', 'neighbor2', 'stormy', 'clue_tag', 'clue_prints', 'clue_ball', 'reunion', 'home_end']) {
+    for (const k of ['intro', 'parent', 'parent2', 'friend1', 'friend2', 'friend3', 'stormy', 'clue_tag', 'clue_prints', 'clue_ball', 'reunion', 'home_end']) {
       expect(story.KnotContainerWithName(k), k).not.toBeNull();
     }
   });
@@ -44,17 +44,17 @@ describe('find_lilly.ink', () => {
   });
 
   it('every knot gives each line a speaker', () => {
-    for (const k of ['parent', 'parent2', 'neighbor1', 'neighbor2', 'stormy', 'clue_tag', 'clue_ball', 'reunion', 'home_end']) {
+    for (const k of ['parent', 'parent2', 'friend1', 'friend2', 'friend3', 'stormy', 'clue_tag', 'clue_ball', 'reunion', 'home_end']) {
       for (const stage of ['find_tag', 'go_home']) {
         for (const l of play(story, k, { stage })) expect(l.speaker, `${k}: ${l.text}`).not.toBe('');
       }
     }
   });
 
-  it('neighbors give the clue only at the right stage', () => {
-    const helpful = play(story, 'neighbor1', { stage: 'ask_neighbor1' }).map((l) => l.text).join(' ');
+  it('friends give the clue only at the right stage', () => {
+    const helpful = play(story, 'friend1', { stage: 'ask_friend1' }).map((l) => l.text).join(' ');
     expect(helpful).toMatch(/squirrel/);
-    const chat = play(story, 'neighbor1', { stage: 'find_ball' });
+    const chat = play(story, 'friend1', { stage: 'find_ball' });
     expect(chat).toHaveLength(1);
   });
 });

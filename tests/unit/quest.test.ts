@@ -4,10 +4,11 @@ import { Quest, fillNames } from '../../src/services/quest';
 const walkthrough = [
   { type: 'talked', who: 'parent' },
   { type: 'picked', item: 'clue_tag' },
-  { type: 'talked', who: 'neighbor1' },
+  { type: 'talked', who: 'friend1' },
   { type: 'picked', item: 'clue_prints' },
-  { type: 'talked', who: 'neighbor2' },
+  { type: 'talked', who: 'friend2' },
   { type: 'picked', item: 'clue_ball' },
+  { type: 'talked', who: 'friend3' },
   { type: 'found_lilly' },
   { type: 'reached', marker: 'home_door' },
 ] as const;
@@ -23,7 +24,7 @@ describe('Find Lilly quest', () => {
     const q = new Quest();
     const stages = walkthrough.map((e) => q.handle(e));
     expect(stages).toEqual([
-      'find_tag', 'ask_neighbor1', 'find_prints', 'ask_neighbor2', 'find_ball', 'find_lilly', 'go_home', 'done',
+      'find_tag', 'ask_friend1', 'find_prints', 'ask_friend2', 'find_ball', 'ask_friend3', 'find_lilly', 'go_home', 'done',
     ]);
     expect([...q.clues]).toEqual(['clue_tag', 'clue_prints', 'clue_ball']);
   });
@@ -39,13 +40,13 @@ describe('Find Lilly quest', () => {
         targets.push(q.info.target);
       }
     }
-    expect(targets).toEqual(['neighbor1', 'neighbor2', 'lilly_spot']);
+    expect(targets).toEqual(['friend1', 'friend2', 'friend3']);
   });
 
   it('ignores clues and talks that come out of order', () => {
     const q = new Quest();
     expect(q.handle({ type: 'picked', item: 'clue_ball' })).toBeNull();
-    expect(q.handle({ type: 'talked', who: 'neighbor2' })).toBeNull();
+    expect(q.handle({ type: 'talked', who: 'friend2' })).toBeNull();
     expect(q.stage).toBe('intro');
     q.handle({ type: 'talked', who: 'parent' });
     expect(q.canPick('clue_tag')).toBe(true);
@@ -60,7 +61,7 @@ describe('Find Lilly quest', () => {
   });
 
   it('fills names into goal lines', () => {
-    expect(fillNames('Ask {neighbor1}', { neighbor1: 'Mrs. Rosa' })).toBe('Ask Mrs. Rosa');
+    expect(fillNames('Ask {friend1}', { friend1: 'Marge' })).toBe('Ask Marge');
     expect(fillNames('Ask {nobody}', {})).toBe('Ask {nobody}');
   });
 });

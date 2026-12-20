@@ -20,13 +20,17 @@
     "name": "Mom",
     "sprite": "parent2"
   },
-  "neighbor1": {
-    "name": "Mrs. Rosa",
-    "sprite": "neighbor1"
+  "friend1": {
+    "name": "Marge",
+    "sprite": "friend1"
   },
-  "neighbor2": {
-    "name": "Mr. Ben",
-    "sprite": "neighbor2"
+  "friend2": {
+    "name": "Olivia",
+    "sprite": "friend2"
+  },
+  "friend3": {
+    "name": "Ellie",
+    "sprite": "friend3"
   },
   "dog": "Lilly",
   "cat": "Stormy",

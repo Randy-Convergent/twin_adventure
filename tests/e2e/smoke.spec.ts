@@ -27,11 +27,12 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   expect(await stage(page)).toBe('find_tag');
 
   const steps: [string, boolean, string][] = [
-    ['clue_tag', false, 'ask_neighbor1'],
-    ['neighbor1', true, 'find_prints'],
-    ['clue_prints', false, 'ask_neighbor2'],
-    ['neighbor2', true, 'find_ball'],
-    ['clue_ball', false, 'find_lilly'],
+    ['clue_tag', false, 'ask_friend1'],
+    ['friend1', true, 'find_prints'],
+    ['clue_prints', false, 'ask_friend2'],
+    ['friend2', true, 'find_ball'],
+    ['clue_ball', false, 'ask_friend3'],
+    ['friend3', true, 'find_lilly'],
     ['lilly_spot', false, 'go_home'],
   ];
   for (const [marker, talk, next] of steps) {
