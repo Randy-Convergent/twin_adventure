@@ -17,7 +17,7 @@ const blocked = (x: number, y: number) =>
 const markers: Record<string, [number, number]> = Object.fromEntries(
   map.layers
     .find((l: { name: string }) => l.name === 'markers')
-    .objects.map((o: { name: string; x: number; y: number }) => [o.name, [Math.floor(o.x / 32), Math.floor(o.y / 32)]]),
+    .objects.map((o: { name: string; x: number; y: number }) => [o.name, [Math.floor(o.x / map.tilewidth), Math.floor(o.y / map.tileheight)]]),
 );
 
 describe('neighborhood map', () => {

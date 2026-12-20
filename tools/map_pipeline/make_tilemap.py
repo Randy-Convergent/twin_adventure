@@ -259,6 +259,7 @@ def rasterize(feats, dims, home_hint, seed=1):
     blds = [g for g, _ in feats["buildings"] if g.geom_type in ("Polygon", "MultiPolygon")]
     home = min(blds, key=lambda b: b.distance(home_hint)) if blds else None
     houses = draw_houses(ground, solid, blds, home, rnd, cells, W, H)
+    fence_backyards(ground, solid, houses, W, H)
 
     # trees: forests/shrub land cover get dense trees; elsewhere a light scatter on grass
     tree_zone = unary_union([g for g, p in feats["land_cover"] if (p.get("subtype") or "") in ("forest", "shrub", "wetland")] or [Polygon()])
@@ -367,8 +368,33 @@ def draw_houses(ground, solid, blds, home, rnd, cells, W, H):
                 ground[y][gx] = "driveway"
         if 0 <= door[1] < H and not solid[door[1]][door[0]]:
             ground[door[1]][door[0]] = "porch"
-        houses.append({"cells": set(box_cells), "door": door, "home": b is home, "geom": b})
+        houses.append({"cells": set(box_cells), "door": door, "home": b is home, "geom": b, "front": front})
     return houses
+
+
+def fence_backyards(ground, solid, houses, W, H, depth=5):
+    """A fenced backyard behind every house. The home's back fence has a gate in the middle.
+
+    "Behind" is the side away from the street: above a house that faces down, below one whose
+    street is above it. Fences only go on open grass, so streets, paths and trails stay open.
+    """
+    open_ground = ("grass", "grass_flowers", "park", "field")
+    for h in houses:
+        xs = [c[0] for c in h["cells"]]
+        ys = [c[1] for c in h["cells"]]
+        x0, x1, y0, y1 = min(xs), max(xs), min(ys), max(ys)
+        if h.get("front", True):
+            ya, yb, edge = y0 - depth, y0 - 1, y0 - depth
+        else:
+            ya, yb, edge = y1 + 2, y1 + 1 + depth, y1 + 1 + depth
+        line = [(x, edge) for x in range(x0, x1 + 1)]
+        line += [(x0, y) for y in range(ya, yb + 1)] + [(x1, y) for y in range(ya, yb + 1)]
+        gate = {((x0 + x1) // 2, edge), ((x0 + x1) // 2 + 1, edge)} if h["home"] else set()
+        for x, y in line:
+            if (x, y) in gate:
+                continue
+            if 0 <= x < W and 0 <= y < H and ground[y][x] in open_ground and not solid[y][x]:
+                solid[y][x] = "fence"
 
 
 def _clear(ground, solid, tx, ty, W, H):
@@ -506,7 +532,7 @@ def place_markers(ground, solid, above, houses, dims, seed=1, fixed=None, at_hou
 # ------------------------------------------------------------------ output
 def write_tmj(path, ground, solid, above, markers, dims):
     W, H, _ = dims
-    T = 32
+    T = 64  # tile size in pixels (the game draws 64-px tiles)
 
     def layer(i, name, grid):
         data = [GID[grid[y][x]] if grid[y][x] else 0 for y in range(H) for x in range(W)]
@@ -530,7 +556,7 @@ def write_tmj(path, ground, solid, above, markers, dims):
         ],
         "tilesets": [{
             "firstgid": 1, "name": "neighborhood", "image": "../tilesets/neighborhood.png",
-            "imagewidth": 256, "imageheight": 32 * ((len(TILE_NAMES) + 7) // 8), "tilewidth": T, "tileheight": T,
+            "imagewidth": 8 * T, "imageheight": T * ((len(TILE_NAMES) + 7) // 8), "tilewidth": T, "tileheight": T,
             "tilecount": len(TILE_NAMES), "columns": 8, "margin": 0, "spacing": 0, "tiles": tiles,
         }],
     }

@@ -15,17 +15,17 @@ reloads the game on save.
 
 | File | Frame size | Layout |
 |---|---|---|
-| `twin1.png`, `twin2.png`, `parent.png`, `parent2.png`, `friend1.png`, `friend2.png`, `friend3.png` | 32 x 48 | 3 columns (stand, step, step) x 4 rows (down, left, right, up) |
-| `lilly.png` | 32 x 32 | rows: walk left, walk right, walk down, walk up (3 frames each); row 5: sit, wag, wag |
-| `stormy.png` | 32 x 32 | row 1: sit, blink; row 2: walk left x3; row 3: walk right x3 |
-| `items.png` | 32 x 32 | collar tag, paw prints, tennis ball, sparkle |
+| `twin1.png`, `twin2.png`, `parent.png`, `parent2.png`, `friend1.png`, `friend2.png`, `friend3.png` | 64 x 96 | 3 columns (stand, step, step) x 4 rows (down, left, right, up) |
+| `lilly.png` | 64 x 64 | rows: walk left, walk right, walk down, walk up (3 frames each); row 5: sit, wag, wag |
+| `stormy.png` | 64 x 64 | row 1: sit, blink; row 2: walk left x3; row 3: walk right x3 |
+| `items.png` | 64 x 64 | collar tag, paw prints, tennis ball, sparkle |
 
 Draw over the placeholders in Aseprite or Pixelorama, keep the canvas size, and save with the
 same name. Don't run `npm run art` again after that, or the placeholders come back.
 
 ## Tiles (`public/assets/tilesets/neighborhood.png`)
 
-8 tiles per row, 32 x 32 each. The list and its order live in `tools/art/tile_names.py`: ground
+8 tiles per row, 64 x 64 each (some are still 32-pixel drawings doubled, waiting to be redrawn). The list and its order live in `tools/art/tile_names.py`: ground
 tiles first, then outdoor places (field, trail, court, hoop, creek bank), then 3/4-view house
 parts in five siding colors, then the family home cut into 7 x 6 tiles. A tile's position is its
 id in the map, so only ever add new tiles at the end. Solid tiles are marked in the map's tileset

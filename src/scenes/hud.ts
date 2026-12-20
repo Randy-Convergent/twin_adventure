@@ -6,6 +6,7 @@ import { faceFor, family, nameVars } from '../services/family';
 import { inputState } from '../services/input-state';
 import { STAGES, fillNames, type Stage } from '../services/quest';
 import { addMuteButton } from '../audio/mute-button';
+import { useUiCamera, viewSize } from '../ui/view';
 
 const CLUES = ['clue_tag', 'clue_prints', 'clue_ball'] as const;
 const CLUE_FRAME = { clue_tag: 0, clue_prints: 1, clue_ball: 2 } as const;
@@ -45,6 +46,7 @@ export class HudScene extends Phaser.Scene {
   }
 
   create(): void {
+    useUiCamera(this);
     this.dialogue = new DialogueService();
     this.slots = [];
     this.inDialogue = false;
@@ -60,7 +62,7 @@ export class HudScene extends Phaser.Scene {
     // clue slots
     for (let i = 0; i < 3; i++) {
       this.add.rectangle(0, 0, 30, 30, 0x1d1b2e, 0.8).setStrokeStyle(2, 0xf4e9c8).setName(`slotbg${i}`);
-      this.slots.push(this.add.image(0, 0, 'items', CLUE_FRAME[CLUES[i]]).setScale(0.8).setAlpha(0.15).setTint(0x000000));
+      this.slots.push(this.add.image(0, 0, 'items', CLUE_FRAME[CLUES[i]]).setScale(0.4).setAlpha(0.15).setTint(0x000000));
     }
 
     this.stage = 'intro';
@@ -80,7 +82,7 @@ export class HudScene extends Phaser.Scene {
     const onClue = (key: (typeof CLUES)[number]) => {
       const s = this.slots[CLUES.indexOf(key)];
       s.clearTint().setAlpha(1);
-      this.tweens.add({ targets: s, scale: { from: 1.6, to: 0.8 }, duration: 400, ease: 'Back.Out' });
+      this.tweens.add({ targets: s, scale: { from: 0.8, to: 0.4 }, duration: 400, ease: 'Back.Out' });
     };
     const onLeader = (i: number) => {
       this.leader = i;
@@ -124,7 +126,7 @@ export class HudScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ layout
   private layout(): void {
-    const { width, height } = this.scale;
+    const { width, height } = viewSize(this);
     for (let i = 0; i < 3; i++) {
       const x = width - 24 - (2 - i) * 36;
       (this.children.getByName(`slotbg${i}`) as Phaser.GameObjects.Rectangle).setPosition(x, 22);
@@ -218,7 +220,7 @@ export class HudScene extends Phaser.Scene {
         this.face.setTexture(key).setScale(1);
       } else {
         const frame = key === 'lilly' ? 12 : key === 'stormy' ? 0 : 0;
-        this.face.setTexture(key, frame).setScale(key === 'lilly' || key === 'stormy' ? 3 : 2);
+        this.face.setTexture(key, frame).setScale(key === 'lilly' || key === 'stormy' ? 1.5 : 1);
       }
     }
     this.layoutText();
@@ -249,7 +251,7 @@ export class HudScene extends Phaser.Scene {
     this.showFace(family.twins[this.leader].name);
     this.body.setText('');
     this.more.setVisible(false);
-    const { width, height } = this.scale;
+    const { width, height } = viewSize(this);
     choices.forEach((c, i) => {
       const bw = Math.min(260, (width - 60) / choices.length);
       const x = width / 2 + (i - (choices.length - 1) / 2) * (bw + 16);
@@ -294,16 +296,16 @@ export class HudScene extends Phaser.Scene {
     this.touchUi.push(...talk, ...swap);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (this.inDialogue || this.stick || p.x > this.scale.width / 2 || over.length) return;
-      const base = this.add.circle(p.x, p.y, 40, 0xffffff, 0.18).setStrokeStyle(3, 0xffffff, 0.5).setDepth(50);
-      const knob = this.add.circle(p.x, p.y, 18, 0xffffff, 0.55).setDepth(51);
-      this.stick = { base, knob, id: p.id, x: p.x, y: p.y };
+      if (this.inDialogue || this.stick || p.worldX > viewSize(this).width / 2 || over.length) return;
+      const base = this.add.circle(p.worldX, p.worldY, 40, 0xffffff, 0.18).setStrokeStyle(3, 0xffffff, 0.5).setDepth(50);
+      const knob = this.add.circle(p.worldX, p.worldY, 18, 0xffffff, 0.55).setDepth(51);
+      this.stick = { base, knob, id: p.id, x: p.worldX, y: p.worldY };
     });
     this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
       const s = this.stick;
       if (!s || p.id !== s.id) return;
-      const dx = p.x - s.x;
-      const dy = p.y - s.y;
+      const dx = p.worldX - s.x;
+      const dy = p.worldY - s.y;
       const len = Math.hypot(dx, dy);
       const max = 40;
       const k = len > max ? max / len : 1;
@@ -338,7 +340,7 @@ export class HudScene extends Phaser.Scene {
 
   private layoutTouch(): void {
     if (!this.touchUi.length) return;
-    const { width, height } = this.scale;
+    const { width, height } = viewSize(this);
     const place = (name: string, x: number, y: number) => {
       (this.children.getByName(`btn-${name}`) as Phaser.GameObjects.Arc).setPosition(x, y);
       (this.children.getByName(`lbl-${name}`) as Phaser.GameObjects.Text).setPosition(x, y);

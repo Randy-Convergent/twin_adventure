@@ -11,7 +11,8 @@ The parent is an experienced developer who is new to games: explain Phaser ideas
   state. Game rules (quest, inventory, saves) live in plain TypeScript with Vitest tests.
 - **TypeScript strict.** `npm run typecheck`, `npm test` and `npm run build` must pass.
 - **Write or update tests with every change.** Rule-heavy code gets tests first.
-- **Art:** 32 x 32 tiles, characters 32 x 48, base resolution 640 x 360, `pixelArt: true`.
+- **Art:** 64 x 64 tiles, characters 64 x 96, canvas 1280 x 720, `pixelArt: true`. Menus and the HUD
+  are laid out in 640 x 360 points under a 2x camera zoom (`src/ui/view.ts`).
 - **Non-violent.** Challenges are friendly; nobody gets hurt; there is no game over.
 - **iPad first.** Touch targets at least 44 points; landscape only; no hover-only UI.
 

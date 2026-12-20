@@ -48,6 +48,12 @@ C = {
 random.seed(7)
 
 
+def x2(img: Image.Image) -> Image.Image:
+    """Double a 32-px drawing to the game's 64-px grid (nearest neighbour keeps the pixels crisp).
+    Art not yet redrawn at full detail goes through this."""
+    return img.resize((img.width * 2, img.height * 2), Image.NEAREST)
+
+
 def save(img: Image.Image, *parts: str) -> None:
     path = os.path.join(OUT, *parts)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -170,7 +176,7 @@ def make_tileset():
             img.alpha_composite(houses.house_tile(style, part), (x0, y0))
         else:
             draw_tile(d, i, n)
-    save(img, "tilesets", "neighborhood.png")
+    save(x2(img), "tilesets", "neighborhood.png")
     _ = (HOME_W, HOUSE_PARTS)
 
 
@@ -310,7 +316,7 @@ def dog_sheet():
             R(15, 14, 17, 16, (230, 110, 130))  # tongue out
             tx = 24 if f == 1 else 4
             R(tx, 20, tx + 4, 22, body)  # wagging tail
-    save(img, "sprites", "lilly.png")
+    save(x2(img), "sprites", "lilly.png")
 
 
 def cat_sheet():
@@ -351,7 +357,7 @@ def cat_sheet():
             if flip:
                 fr = fr.transpose(Image.FLIP_LEFT_RIGHT)
             img.paste(fr, (f * W, row * H), fr)
-    save(img, "sprites", "stormy.png")
+    save(x2(img), "sprites", "stormy.png")
 
 
 def items():
@@ -381,7 +387,7 @@ def items():
     ox = 3 * S
     d.polygon([(ox + 16, 2), (ox + 19, 13), (ox + 30, 16), (ox + 19, 19), (ox + 16, 30), (ox + 13, 19), (ox + 2, 16), (ox + 13, 13)], fill=C["flower_y"])
     d.polygon([(ox + 16, 8), (ox + 18, 14), (ox + 24, 16), (ox + 18, 18), (ox + 16, 24), (ox + 14, 18), (ox + 8, 16), (ox + 14, 14)], fill=C["white"])
-    save(img, "sprites", "items.png")
+    save(x2(img), "sprites", "items.png")
 
 
 def icons():

@@ -1,24 +1,25 @@
-"""Detailed 32 x 48 walking sprites for people, drawn from a short description.
+"""Detailed 64 x 96 walking sprites for people, drawn from a short description.
 
-Each person is a dict of colors and styles (see PEOPLE at the bottom). The look is matched to
-the family photos by hand: hair color and shape, glasses, outfit. The sheet layout is
-3 columns (stand, step, step) x 4 rows (down, left, right, up), the same as before.
+Each person is a dict of colors and styles (see PEOPLE at the bottom), matched by hand to the
+family photos: hair color and shape, eye color, glasses, beard, and the outfit colors the family
+picked. The sheet layout is 3 columns (stand, step, step) x 4 rows (down, left, right, up).
+Touch them up by hand in Aseprite if you like; re-running `npm run art` overwrites them.
 """
 from __future__ import annotations
 
 from PIL import Image, ImageDraw
 
-W, H = 32, 48
-OUTLINE = (34, 28, 40, 255)
+W, H = 64, 96
+OUTLINE = (40, 30, 44, 255)
 WHITE = (255, 255, 255)
-EYE = (40, 30, 40)
+PUPIL = (25, 20, 30)
 
 
-def shade(c, k=0.78):
+def sh(c, k=0.78):
     return tuple(max(0, int(v * k)) for v in c[:3])
 
 
-def light(c, k=1.18):
+def lt(c, k=1.18):
     return tuple(min(255, int(v * k + 8)) for v in c[:3])
 
 
@@ -26,7 +27,7 @@ def person_sheet(p: dict) -> Image.Image:
     sheet = Image.new("RGBA", (W * 3, H * 4), (0, 0, 0, 0))
     for row, facing in enumerate(["down", "left", "right", "up"]):
         for f in range(3):
-            fr = frame(p, facing if facing != "right" else "left", f)
+            fr = frame(p, "left" if facing == "right" else facing, f)
             if facing == "right":
                 fr = fr.transpose(Image.FLIP_LEFT_RIGHT)
             sheet.alpha_composite(fr, (f * W, row * H))
@@ -37,216 +38,308 @@ def frame(p: dict, facing: str, f: int) -> Image.Image:
     img = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     step = [0, 1, -1][f]
-    bob = 0 if f == 0 else -1
-
-    def R(x0, y0, x1, y1, c, b=True):
-        d.rectangle([x0, y0 + (bob if b else 0), x1, y1 + (bob if b else 0)], fill=c)
-
-    def P(x, y, c, b=True):
-        d.point((x, y + (bob if b else 0)), fill=c)
-
-    skin, skin_s = p["skin"], shade(p["skin"], 0.85)
-    hair, hair_s, hair_l = p["hair"], shade(p["hair"], 0.72), light(p["hair"], 1.25)
-    top, top_s = p["top"], shade(p["top"])
-    bottom, bottom_s = p["bottom"], shade(p["bottom"])
+    bob = 0 if f == 0 else -2
+    skin = p["skin"]
+    hair = p["hair"]
+    top, bottom = p["top"], p["bottom"]
     shoes = p.get("shoes", (70, 70, 80))
     style = p.get("hair_style", "long")
     outfit = p.get("outfit", "tee")
-    shorts = p.get("shorts", False)
 
-    # ---------------- hair behind the head (long styles)
-    if style in ("long", "wavy") and facing != "up":
-        end = 27 if style == "long" else 29
-        if facing == "down":
-            R(7, 6, 24, end, hair_s)
-            if style == "wavy":
-                for y in range(10, end, 4):
-                    P(6, y, hair_s); P(25, y + 2, hair_s)
-        else:  # side view: hair falls behind (to the right of a left-facing head)
-            R(14, 6, 24, end, hair_s)
-            if style == "wavy":
-                for y in range(10, end, 4):
-                    P(25, y, hair_s)
-    if style == "pony" and facing == "left":
-        R(22, 8, 25, 20, hair_s)
+    def R(x0, y0, x1, y1, c, r=0, b=True):
+        o = bob if b else 0
+        if r:
+            d.rounded_rectangle([x0, y0 + o, x1, y1 + o], r, fill=c)
+        else:
+            d.rectangle([x0, y0 + o, x1, y1 + o], fill=c)
+
+    def E(x0, y0, x1, y1, c, b=True):
+        o = bob if b else 0
+        d.ellipse([x0, y0 + o, x1, y1 + o], fill=c)
+
+    def L(pts, c, w=1, b=True):
+        o = bob if b else 0
+        d.line([(x, y + o) for x, y in pts], fill=c, width=w)
+
+    def PG(pts, c, b=True):
+        o = bob if b else 0
+        d.polygon([(x, y + o) for x, y in pts], fill=c)
+
+    side = facing == "left"
+    hx0, hx1 = (16, 45) if side else (17, 46)  # head box
+
+    # ---------------- hair behind the head
+    long_end = {"long": 58, "wavy": 62}.get(style)
+    if long_end:
+        long_end += p.get("hair_len", 0)
+    if long_end and facing != "up":
+        if side:
+            R(28, 10, 50, long_end, sh(hair, 0.68), 7)
+        else:
+            R(13, 10, 50, long_end, sh(hair, 0.68), 8)
+    if style == "pony" and side:
+        PG([(44, 16), (52, 20), (54, 40), (48, 46), (45, 30)], sh(hair, 0.75))
 
     # ---------------- legs and shoes
     def leg(x, lift, back=False):
-        col = bottom_s if back else bottom
-        if shorts:
-            R(x, 32, x + 3, 35, col)
-            R(x, 36, x + 3, 41 - lift, skin_s if back else skin)
+        col = sh(bottom, 0.82) if back else bottom
+        sk = sh(skin, 0.85) if back else skin
+        ytop = 66
+        if p.get("dress"):
+            R(x, 72, x + 7, 86 - lift, sk, b=False)
+        elif p.get("shorts"):
+            R(x, ytop, x + 7, 74, col, b=False)
+            R(x + 1, 75, x + 6, 86 - lift, sk, b=False)
             if p.get("socks"):
-                R(x, 39 - lift, x + 3, 41 - lift, p["socks"])
+                R(x + 1, 81 - lift, x + 6, 86 - lift, p["socks"], b=False)
         else:
-            R(x, 32, x + 3, 41 - lift, col)
-        R(x - (0 if facing == "down" or facing == "up" else 1), 41 - lift, x + 3, 43 - lift, shoes)
+            R(x, ytop, x + 7, 86 - lift, col, b=False)
+            L([(x + 1, ytop), (x + 1, 85 - lift)], lt(col, 1.12), b=False)
+        sx0 = x - (2 if side else 1)
+        R(sx0, 85 - lift, x + 8, 91 - lift, shoes if not back else sh(shoes, 0.85), 2, b=False)
+        L([(sx0 + 1, 90 - lift), (x + 7, 90 - lift)], sh(shoes, 0.6), b=False)
+        if p.get("shoe_trim"):
+            L([(sx0 + 1, 87 - lift), (x + 7, 87 - lift)], p["shoe_trim"], b=False)
 
-    if facing in ("down", "up"):
-        leg(11, max(step, 0) * 2)
-        leg(17, max(-step, 0) * 2)
+    if side:
+        leg(28 - step * 4, 0, back=True)
+        leg(28 + step * 4, max(step, 0) * 2)
     else:
-        leg(14 + step * 2, 0, back=True)
-        leg(14 - step * 2, 0)
+        leg(22, max(step, 0) * 3)
+        leg(34, max(-step, 0) * 3, back=True)
 
     # ---------------- torso
-    if facing in ("down", "up"):
-        R(9, 20, 22, 32, top)
-        R(20, 21, 22, 32, top_s)
-        R(9, 31, 22, 32, top_s)
-    else:
-        R(11, 20, 20, 32, top)
-        R(18, 21, 20, 32, top_s)
-    if outfit == "hoodie":
-        if facing == "down":
-            R(12, 26, 19, 29, top_s)  # pocket
-            P(14, 21, WHITE); P(14, 22, WHITE); P(17, 21, WHITE); P(17, 22, WHITE)  # strings
-            if p.get("print"):
-                R(13, 23, 18, 25, p["print"])
-        if facing == "up":
-            R(11, 19, 20, 23, top_s)  # hood
-        if facing == "left":
-            R(16, 19, 20, 23, top_s)
-    if outfit == "cardigan":
-        cg, cg_s = p["cardigan"], shade(p["cardigan"])
-        if facing == "down":
-            R(9, 20, 12, 32, cg); R(19, 20, 22, 32, cg_s)
-            P(12, 24, WHITE); P(12, 27, WHITE); P(12, 30, WHITE)  # buttons
-        elif facing == "up":
-            R(9, 20, 22, 32, cg); R(20, 21, 22, 32, cg_s)
-        else:
-            R(13, 20, 20, 32, cg); R(18, 21, 20, 32, cg_s)
-    if outfit == "tank" and facing == "down":
-        R(9, 20, 10, 24, skin); R(21, 20, 22, 24, skin)
-        R(12, 20, 19, 21, skin)
+    slim = 2 if p.get("slim") else 0
+    tx0, tx1 = (22 + slim, 42 - slim) if side else (18 + slim, 45 - slim)
+    if p.get("dress"):
+        PG([(tx0, 44), (tx1, 44), (tx1 + 4, 74), (tx0 - 4, 74)], top)
+        PG([(tx1 - 5, 44), (tx1, 44), (tx1 + 4, 74), (tx1 - 3, 74)], sh(top, 0.85))
+        L([(tx0 - 3, 72), (tx1 + 3, 72)], sh(top, 0.7), 2)
+    R(tx0, 42, tx1, 68, top, 5)
+    R(tx1 - 5, 44, tx1, 66, sh(top, 0.85), 3)
     if p.get("plaid"):
-        xs = range(9, 23) if facing in ("down", "up") else range(11, 21)
-        for x in xs:
-            if x % 4 == 1:
-                R(x, 20, x, 32, p["plaid"])
-        for y in (23, 27, 31):
-            R(xs[0], y, xs[-1], y, p["plaid"])
-    if outfit == "shirt" and facing == "down":
-        R(14, 20, 17, 21, skin_s); R(15, 22, 16, 31, shade(top, 0.7))  # collar + button line
-    if outfit == "tee" and facing == "down":
-        R(13, 20, 18, 20, skin_s)  # neckline
-    if p.get("print") and outfit != "hoodie" and facing == "down":
-        R(13, 24, 18, 27, p["print"])
+        pl = p["plaid"]
+        for x in range(tx0 + 2, tx1, 5):
+            L([(x, 43), (x, 67)], pl)
+        for y in (48, 54, 60, 66):
+            L([(tx0, y), (tx1, y)], pl)
+        for x in range(tx0 + 4, tx1, 5):
+            for y in (51, 57, 63):
+                d.point((x, y + bob), fill=sh(pl, 0.8))
+    if not p.get("dress") and outfit != "cardigan":
+        L([(tx0 + 4, 60), (tx0 + 12, 62)], sh(top, 0.82))  # folds
+        L([(tx1 - 10, 56), (tx1 - 4, 58)], sh(top, 0.82))
+    if facing == "down":
+        if outfit in ("tee", "cardigan") or p.get("dress"):
+            PG([(27, 42), (36, 42), (31.5, 47)], skin)
+            L([(27, 42), (31.5, 47), (36, 42)], sh(top, 0.7))
+        if outfit == "tank":
+            R(18, 42, 22, 50, skin); R(41, 42, 45, 50, skin); R(24, 42, 39, 44, skin)
+        if outfit == "shirt":
+            PG([(26, 42), (31, 47), (28, 49)], lt(top, 1.25)); PG([(37, 42), (32, 47), (35, 49)], lt(top, 1.25))
+            L([(31.5, 47), (31.5, 67)], sh(top, 0.6))
+            for y in (52, 58, 64):
+                d.point((33, y + bob), fill=WHITE)
+        if outfit == "hoodie":
+            R(23, 41, 40, 45, sh(top, 0.85), 3)  # hood rim
+            L([(28, 45), (28, 53)], WHITE); L([(35, 45), (35, 53)], WHITE)  # strings
+            R(24, 58, 39, 66, sh(top, 0.86), 3)  # pocket
+        if p.get("print"):
+            draw_print(d, p["print"], p.get("print_shape", "heart"), 31, 52 + bob)
+    if facing == "up" and outfit == "hoodie":
+        R(21, 40, 42, 50, sh(top, 0.85), 5)
+    if side and outfit == "hoodie":
+        R(32, 40, 42, 48, sh(top, 0.85), 4)
+    if outfit == "cardigan":
+        cg = p["cardigan"]
+        if facing == "down":
+            R(18, 42, 27, 68, cg, 4); R(36, 42, 45, 68, sh(cg, 0.86), 4)
+            for y in (50, 56, 62):
+                E(26, y, 28, y + 2, lt(cg, 1.3))
+            L([(20, 66), (26, 66)], sh(cg, 0.7)); L([(37, 66), (44, 66)], sh(cg, 0.65))
+        elif facing == "up":
+            R(18, 42, 45, 68, cg, 5); R(40, 44, 45, 66, sh(cg, 0.86), 3)
+        else:
+            R(28, 42, 42, 68, cg, 4); R(38, 44, 42, 66, sh(cg, 0.86), 3)
 
     # ---------------- arms
-    sleeve = skin if outfit == "tank" else p["cardigan"] if outfit == "cardigan" else top
-    if facing in ("down", "up"):
-        R(6, 21 + step, 8, 28 + step, sleeve); R(6, 29 + step, 8, 31 + step, skin)
-        R(23, 21 - step, 25, 28 - step, shade(sleeve, 0.9)); R(23, 29 - step, 25, 31 - step, skin_s)
-        if outfit == "tee":
-            R(6, 25 + step, 8, 28 + step, skin); R(23, 25 - step, 25, 28 - step, skin_s)
+    sleeve = skin if outfit == "tank" else p.get("cardigan", top) if outfit == "cardigan" else top
+    short_sleeve = outfit in ("tee",) or p.get("dress")
+    if not side:
+        for x, sgn, k in ((12 + slim, 1, 1.0), (46 - slim, -1, 0.86)):
+            sw = step * 2 * sgn
+            R(x, 43 + sw, x + 5, 52 + sw if short_sleeve else 63 + sw, sh(sleeve, k), 2)
+            if short_sleeve:
+                R(x, 52 + sw, x + 5, 63 + sw, sh(skin, k), 2)
+            E(x - 1, 61 + sw, x + 6, 68 + sw, sh(skin, k))
     else:
-        R(14 - step * 2, 21, 17 - step * 2, 28, shade(sleeve, 0.92))
-        R(14 - step * 2, 29, 17 - step * 2, 31, skin)
-        if outfit == "tee":
-            R(14 - step * 2, 25, 17 - step * 2, 28, skin)
+        ax = 30 - step * 3
+        R(ax, 43, ax + 7, 54 if short_sleeve else 64, sh(sleeve, 0.92), 3)
+        if short_sleeve:
+            R(ax, 54, ax + 7, 64, skin, 3)
+        E(ax - 1, 61, ax + 7, 68, skin)
 
-    # ---------------- head
-    if facing == "left":
-        R(9, 6, 21, 19, skin)
-        R(8, 12, 8, 14, skin)  # nose
-        R(19, 7, 21, 18, skin_s)
-        R(15, 19, 18, 20, skin_s)  # neck
+    # ---------------- neck and head
+    R(28, 35, 35, 43, sh(skin, 0.86))
+    if side:
+        R(hx0, 8, hx1, 39, skin, 10)
+        R(hx1 - 6, 12, hx1, 36, sh(skin, 0.9), 4)
+        PG([(hx0 + 1, 25), (hx0 - 3, 30), (hx0 + 1, 31)], skin)  # nose
+        E(35, 22, 40, 29, sh(skin, 0.9))  # ear
     else:
-        R(9, 6, 22, 19, skin)
-        R(21, 7, 22, 18, skin_s)
-        R(13, 19, 18, 20, skin_s)
+        R(hx0, 8, hx1, 39, skin, 10)
+        R(hx1 - 6, 12, hx1, 36, sh(skin, 0.9), 4)
+        E(hx0 - 2, 22, hx0 + 2, 28, skin)
+        E(hx1 - 2, 22, hx1 + 2, 28, sh(skin, 0.9))
 
     # ---------------- face
+    eye = p.get("eye", (100, 75, 55))
+    brow = sh(hair, 0.8) if sum(hair) < 450 else sh(hair, 0.62)
+    blush = p.get("blush", (245, 168, 170))
+    mouth = p.get("mouth", (190, 90, 95))
     if facing == "down":
-        for ex in (12, 18):
-            R(ex, 12, ex + 1, 13, EYE)
-            P(ex, 12, WHITE)
-        P(11, 15, p.get("blush", (236, 150, 150))); P(20, 15, p.get("blush", (236, 150, 150)))
-        R(15, 16, 16, 16, p.get("mouth", (190, 90, 90)))
-        R(12, 10, 13, 10, hair_s); R(18, 10, 19, 10, hair_s)  # brows
-    elif facing == "left":
-        R(10, 12, 11, 13, EYE); P(10, 12, WHITE)
-        R(10, 10, 12, 10, hair_s)
-        P(11, 16, p.get("mouth", (190, 90, 90)))
-        P(12, 15, p.get("blush", (236, 150, 150)))
-
-    # ---------------- hair on top
-    if facing == "up":
-        R(8, 4, 23, 18, hair)
-        R(10, 5, 14, 7, hair_l)
-        if style in ("long", "wavy"):
-            R(8, 18, 23, 26 if style == "long" else 28, hair)
-            R(20, 8, 23, 26, hair_s)
-        if style == "updo":
-            R(12, 1, 19, 5, hair); R(13, 1, 15, 2, hair_l)
-        if style == "pony":
-            R(13, 17, 18, 24, hair_s)
-    elif facing == "down":
-        R(8, 3, 23, 8, hair)
-        R(8, 8, 9, 14, hair); R(22, 8, 23, 14, hair)
-        if p.get("part", "side") == "side":
-            R(9, 8, 15, 9, hair)  # sweep
-            R(10, 4, 14, 5, hair_l)
-        else:
-            R(10, 8, 21, 9, hair)  # bangs
-            R(11, 4, 15, 5, hair_l)
-        if style in ("long", "wavy"):
-            R(7, 8, 9, 24, hair); R(22, 8, 24, 24, hair)
-            R(7, 12, 7, 24, hair_l if style == "wavy" else hair)
-            if style == "wavy":
-                for y in range(12, 26, 4):
-                    P(7, y, hair_l); P(24, y + 2, hair_l); P(8, y + 2, hair_s)
-        if style == "updo":
-            R(12, 0, 19, 3, hair); R(13, 0, 15, 1, hair_l)
-            R(8, 8, 9, 11, hair_s)
-        if style == "short":
-            R(8, 8, 9, 11, hair)
-    else:  # left
-        R(9, 3, 22, 8, hair)
-        R(15, 8, 22, 17 if style != "short" else 12, hair)
-        R(17, 5, 20, 6, hair_l)
-        R(10, 8, 13, 9, hair)
-        if style in ("long", "wavy"):
-            R(16, 8, 23, 25 if style == "long" else 27, hair)
-            if style == "wavy":
-                for y in range(12, 26, 4):
-                    P(23, y, hair_l)
-        if style == "updo":
-            R(15, 0, 21, 3, hair)
-        if style == "pony":
-            R(22, 6, 24, 9, hair)
+        for ex in (23, 35):
+            E(ex, 21, ex + 6, 28, WHITE)
+            E(ex + 1, 22, ex + 5, 28, eye)
+            E(ex + 2, 23, ex + 4, 27, PUPIL)
+            d.point((ex + 2, 23 + bob), fill=WHITE)
+            L([(ex, 21), (ex + 6, 21)], OUTLINE[:3])
+            L([(ex, 17), (ex + 6, 16)], brow, 2)
+        d.point((31, 29 + bob), fill=sh(skin, 0.78))
+        L([(30, 30), (32, 30)], sh(skin, 0.8))
+        if not p.get("beard"):
+            E(20, 29, 24, 32, blush)
+            E(39, 29, 43, 32, blush)
+        d.arc([27, 30 + bob, 36, 36 + bob], 20, 160, fill=mouth, width=2)
+    elif side:
+        E(hx0 + 3, 21, hx0 + 9, 28, WHITE)
+        E(hx0 + 3, 22, hx0 + 7, 28, eye)
+        E(hx0 + 3, 23, hx0 + 6, 27, PUPIL)
+        d.point((hx0 + 4, 23 + bob), fill=WHITE)
+        L([(hx0 + 3, 21), (hx0 + 9, 21)], OUTLINE[:3])
+        L([(hx0 + 2, 17), (hx0 + 9, 16)], brow, 2)
+        if not p.get("beard"):
+            E(hx0 + 7, 29, hx0 + 11, 32, blush)
+        d.arc([hx0, 30 + bob, hx0 + 7, 35 + bob], 30, 120, fill=mouth, width=2)
 
     # ---------------- beard
-    if p.get("beard"):
-        b, b_s = p["beard"], shade(p["beard"], 0.8)
+    if p.get("beard") and facing != "up":
+        b = p["beard"]
         if facing == "down":
-            R(9, 14, 10, 18, b); R(21, 14, 22, 18, b_s)
-            R(10, 17, 21, 19, b); R(12, 19, 19, 20, b_s)
-            R(13, 15, 18, 15, b)  # moustache
-            R(15, 17, 16, 17, p.get("mouth", (190, 90, 90)))
-        elif facing == "left":
-            R(10, 15, 18, 19, b); R(12, 19, 17, 20, b_s); R(9, 14, 11, 14, b)
-            P(11, 16, p.get("mouth", (190, 90, 90)))
+            PG([(17, 24), (21, 24), (24, 33), (31, 35), (39, 33), (42, 24), (46, 24), (45, 35), (38, 42), (25, 42), (18, 35)], b)
+            PG([(25, 31), (31, 29), (38, 31), (36, 33), (27, 33)], b)  # moustache
+            d.arc([27, 32 + bob, 36, 37 + bob], 20, 160, fill=mouth, width=2)
+            for x in range(20, 44, 4):
+                d.point((x, 38 + bob), fill=sh(b, 0.8))
+        else:
+            PG([(hx0 + 2, 29), (hx0 + 14, 27), (hx0 + 20, 24), (hx0 + 20, 36), (hx0 + 10, 42), (hx0 + 2, 38)], b)
+            d.arc([hx0, 31 + bob, hx0 + 7, 35 + bob], 30, 120, fill=mouth, width=2)
 
     # ---------------- glasses
     if p.get("glasses"):
         g = p.get("glasses_color", (60, 40, 40))
+        o = bob
         if facing == "down":
-            d.rectangle([11, 11 + bob, 14, 14 + bob], outline=g)
-            d.rectangle([17, 11 + bob, 20, 14 + bob], outline=g)
-            R(15, 12, 16, 12, g)
-            R(9, 12, 10, 12, g); R(21, 12, 22, 12, g)
-        elif facing == "left":
-            d.rectangle([9, 11 + bob, 12, 14 + bob], outline=g)
-            R(13, 12, 17, 12, g)
+            for ex in (22, 34):
+                d.rounded_rectangle([ex, 19 + o, ex + 8, 29 + o], 2, outline=g, width=2)
+            L([(30, 23), (34, 23)], g, 2)
+            L([(17, 22), (22, 22)], g); L([(42, 22), (46, 22)], g)
+        elif side:
+            d.rounded_rectangle([hx0 + 2, 19 + o, hx0 + 10, 29 + o], 2, outline=g, width=2)
+            L([(hx0 + 10, 22), (hx0 + 22, 22)], g)
 
-    # ---------------- outline + shadow
+    # ---------------- hair on top
+    hl = lt(hair, 1.35)
+    hs = sh(hair, 0.82)
+    if facing == "up":
+        R(14, 5, 49, 38, hair, 12)
+        for x in (20, 28, 36):
+            d.arc([x, 6 + bob, x + 10, 22 + bob], 200, 300, fill=hl)
+        if long_end:
+            R(14, 30, 49, long_end, hair, 8)
+            R(42, 14, 49, long_end - 2, hs, 4)
+            for x in (22, 31, 40):
+                L([(x, 36), (x, long_end - 4)], hs)
+        if style == "updo":
+            E(22, 0, 41, 14, hair); d.arc([24, 1 + bob, 36, 10 + bob], 200, 320, fill=hl)
+        if style == "pony":
+            R(26, 34, 37, 54, hs, 5)
+            R(27, 33, 36, 36, p.get("tie", (220, 70, 90)))
+        if style == "short":
+            R(16, 30, 47, 38, hs, 4)
+    elif facing == "down":
+        d.pieslice([14, 3 + bob, 50, 38 + bob], 180, 360, fill=hair)
+        if p.get("part", "side") == "side":
+            PG([(16, 14), (36, 11), (22, 22), (17, 24)], hair)
+            PG([(36, 11), (48, 14), (48, 23), (42, 16)], hair)
+        else:
+            R(17, 12, 46, 19, hair, 3)  # bangs
+            for x in range(19, 45, 5):
+                PG([(x, 18), (x + 5, 18), (x + 2, 21)], hair)
+        for x in (20, 27, 34):
+            d.arc([x, 4 + bob, x + 10, 20 + bob], 200, 300, fill=hl)
+        if style == "short":
+            R(14, 14, 18, 26, hair, 2)
+            R(45, 14, 49, 26, hs, 2)
+        if long_end:
+            R(13, 16, 18, long_end - 2, hair, 3)
+            R(45, 16, 50, long_end - 2, hs, 3)
+            L([(14, 22), (14, long_end - 6)], hl)
+            if style == "wavy":
+                for y in range(22, long_end - 2, 6):
+                    d.arc([10, y + bob, 18, y + 6 + bob], 270, 90, fill=hl)
+                    d.arc([45, y + 3 + bob, 53, y + 9 + bob], 90, 270, fill=hs)
+            PG([(13, long_end - 4), (19, long_end), (13, long_end + 2)], hair)
+            PG([(50, long_end - 4), (44, long_end), (50, long_end + 2)], hs)
+        if style == "updo":
+            E(22, -2, 41, 12, hair)
+            d.arc([24, -1 + bob, 36, 8 + bob], 200, 320, fill=hl)
+            R(14, 14, 18, 24, hair, 2); R(45, 14, 49, 24, hs, 2)
+        if style == "pony":
+            R(14, 14, 18, 26, hair, 2); R(45, 14, 49, 26, hs, 2)
+    else:  # side, facing left
+        d.pieslice([14, 3 + bob, 50, 38 + bob], 180, 360, fill=hair)
+        R(30, 10, 49, 30 if style in ("short", "updo", "pony") else 36, hair, 6)
+        PG([(16, 14), (30, 10), (22, 20), (17, 22)], hair)
+        for x in (24, 32):
+            d.arc([x, 4 + bob, x + 10, 20 + bob], 200, 300, fill=hl)
+        if long_end:
+            R(32, 14, 50, long_end, hair, 6)
+            R(44, 18, 50, long_end - 2, hs, 3)
+            if style == "wavy":
+                for y in range(22, long_end, 6):
+                    d.arc([46, y + bob, 54, y + 6 + bob], 270, 90, fill=hl)
+        if style == "updo":
+            E(30, -1, 48, 13, hair)
+        if style == "pony":
+            R(44, 16, 50, 22, p.get("tie", (220, 70, 90)))
+
+    short = p.get("shorter", 0)  # pixels shorter than the others (cut from the legs)
+    if short:
+        keep_top = img.crop((0, 0, W, 72 - short))
+        cut = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+        cut.alpha_composite(img.crop((0, 72, W, H)), (0, 72))
+        cut.alpha_composite(keep_top, (0, short))
+        img = cut
     out = outline(img)
-    sh = Image.new("RGBA", (W, H), (0, 0, 0, 0))
-    ImageDraw.Draw(sh).ellipse([8, 42, 23, 46], fill=(0, 0, 0, 70))
-    sh.alpha_composite(out)
-    return sh
+    shadow = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    ImageDraw.Draw(shadow).ellipse([14, 86, 50, 94], fill=(0, 0, 0, 70))
+    shadow.alpha_composite(out)
+    return shadow
+
+
+def draw_print(d, color, shape, cx, cy):
+    if shape == "heart":
+        d.ellipse([cx - 4, cy - 2, cx, cy + 2], fill=color)
+        d.ellipse([cx, cy - 2, cx + 4, cy + 2], fill=color)
+        d.polygon([(cx - 4, cy + 1), (cx + 4, cy + 1), (cx, cy + 5)], fill=color)
+    elif shape == "star":
+        d.polygon([(cx, cy - 4), (cx + 1, cy - 1), (cx + 4, cy - 1), (cx + 2, cy + 1), (cx + 3, cy + 4),
+                   (cx, cy + 2), (cx - 3, cy + 4), (cx - 2, cy + 1), (cx - 4, cy - 1), (cx - 1, cy - 1)], fill=color)
+    else:  # flower
+        for dx, dy in ((0, -3), (3, 0), (0, 3), (-3, 0)):
+            d.ellipse([cx + dx - 2, cy + dy - 2, cx + dx + 2, cy + dy + 2], fill=color)
+        d.ellipse([cx - 1, cy - 1, cx + 1, cy + 1], fill=(250, 220, 80))
 
 
 def outline(img: Image.Image) -> Image.Image:
@@ -267,22 +360,26 @@ def outline(img: Image.Image) -> Image.Image:
 SKIN = (242, 205, 180)
 PEOPLE = {
     # matched to family photos; outfit colors chosen by the family
-    "twin1": dict(skin=SKIN, hair=(62, 40, 34), hair_style="long", part="side", outfit="tee",
-                  top=(238, 130, 172), bottom=(40, 40, 50), shoes=(230, 230, 235)),            # Amelia: pink
-    "twin2": dict(skin=SKIN, hair=(146, 98, 62), hair_style="long", part="side", outfit="tee",
-                  top=(84, 136, 214), bottom=(54, 64, 104), shoes=(214, 120, 170)),            # Madison: blue
-    "parent2": dict(skin=(238, 196, 170), hair=(74, 48, 36), hair_style="updo", outfit="cardigan",
+    "twin1": dict(skin=SKIN, hair=(62, 40, 34), hair_style="long", hair_len=-6, shorter=3, part="side", outfit="tee",
+                  eye=(105, 78, 58),
+                  top=(238, 130, 172), print=(255, 240, 245), print_shape="heart",
+                  bottom=(44, 44, 56), shoes=(236, 236, 240), shoe_trim=(238, 130, 172)),      # Amelia: pink
+    "twin2": dict(skin=SKIN, hair=(146, 98, 62), hair_style="long", part="side", outfit="tee", eye=(90, 110, 90),
+                  top=(84, 136, 214), dress=True, bottom=(84, 136, 214), shoes=(240, 240, 244),
+                  shoe_trim=(84, 136, 214)),                                                     # Madison: blue dress
+    "parent2": dict(skin=(238, 196, 170), hair=(74, 48, 36), hair_style="updo", outfit="cardigan", eye=(90, 70, 50),
                     top=(150, 210, 190), cardigan=(206, 190, 160), bottom=(70, 80, 110),
-                    shoes=(150, 110, 80), glasses=True),                                    # Mom: cardigan
+                    shoes=(150, 110, 80), glasses=True),                                       # Mom: cardigan
     "parent": dict(skin=(240, 196, 168), hair=(150, 82, 46), hair_style="short", part="side", outfit="shirt",
-                   top=(172, 52, 48), plaid=(70, 30, 34), beard=(170, 96, 54),
-                   bottom=(196, 180, 150), shoes=(110, 70, 45)),                               # Dad: red flannel
-    "friend1": dict(skin=SKIN, hair=(226, 192, 124), hair_style="wavy", part="side", outfit="hoodie",
-                    top=(236, 196, 60), print=(130, 90, 170), bottom=(40, 40, 52), shorts=True,
-                    socks=(245, 245, 245), shoes=(80, 70, 70)),                              # Marge: yellow (family.json friend2)
+                   eye=(90, 120, 150), top=(172, 52, 48), plaid=(90, 30, 34), beard=(172, 98, 56),
+                   bottom=(196, 180, 150), shoes=(110, 70, 45)),                                 # Dad: red flannel
+    "friend1": dict(skin=SKIN, hair=(226, 192, 124), hair_style="wavy", part="side", outfit="hoodie", eye=(90, 120, 160),
+                    top=(236, 196, 60), print=(130, 90, 170), print_shape="star", bottom=(40, 40, 52), shorts=True,
+                    socks=(245, 245, 245), shoes=(80, 70, 70)),                                # Marge: yellow (family.json friend2)
     # no photos yet
     "friend2": dict(skin=(214, 164, 120), hair=(40, 28, 24), hair_style="pony", part="bangs", outfit="tee",
-                    top=(92, 172, 96), bottom=(70, 70, 120), shoes=(240, 240, 240)),           # Olivia: green (family.json friend3)
-    "friend3": dict(skin=SKIN, hair=(160, 80, 40), hair_style="long", part="bangs", outfit="hoodie",
-                    top=(132, 84, 184), bottom=(60, 90, 150), shoes=(200, 60, 60)),            # Ellie: purple (family.json friend1)
+                    eye=(70, 50, 40), top=(92, 172, 96), print=(240, 250, 240), print_shape="flower",
+                    bottom=(70, 70, 120), shoes=(240, 240, 240)),                               # Olivia: green (family.json friend3)
+    "friend3": dict(skin=(214, 168, 126), hair=(28, 22, 24), hair_style="long", hair_len=4, part="side", outfit="hoodie",
+                    slim=True, eye=(60, 42, 32), top=(132, 84, 184), bottom=(60, 90, 150), shoes=(200, 60, 60)),  # Ellie: purple (family.json friend1)
 }
