@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { bus } from '../services/event-bus';
 import { FONT } from '../config';
 import { family } from '../services/family';
+import { castLayout, castMembers } from '../services/cast';
 import { addMuteButton } from '../audio/mute-button';
 import { MUTE_KEY } from '../services/audio-plan';
 import { useUiCamera, viewSize } from '../ui/view';
@@ -26,11 +27,16 @@ export class TitleScene extends Phaser.Scene {
     this.add.text(width / 2, 118, family.subtitle, { fontFamily: FONT, fontSize: '26px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 5);
 
-    const y = height - 120;
-    this.add.sprite(width / 2 - 60, y, 'twin1', 0).setScale(1);
-    this.add.sprite(width / 2 + 60, y, 'twin2', 0).setScale(1);
-    this.add.sprite(width / 2, y + 16, 'lilly', 12).setScale(1).play('lilly-wag');
-    this.add.sprite(width / 2 + 120, y + 18, 'stormy', 0).setScale(0.75).play('stormy-sit');
+    // the whole cast in a line, each with a name tag under their feet
+    const feet = height - 76;
+    const cast = castMembers();
+    castLayout(cast.length, width).forEach((x, i) => {
+      const m = cast[i]!;
+      const s = this.add.sprite(x, m.pet ? feet + 4 : feet, m.sprite, m.frame).setOrigin(0.5, 1).setScale(m.pet ? 0.7 : 0.75);
+      if (m.anim) s.play(m.anim);
+      this.add.text(x, feet + 8, m.name, { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold' })
+        .setOrigin(0.5, 0).setStroke('#000000', 4);
+    });
 
     const prompt = this.add.text(width / 2, height - 36, 'Tap to start', { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 5);
