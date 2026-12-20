@@ -102,6 +102,9 @@ def load_extras(path, turn):
     pasture is a field fenced with wire (animals graze inside), wire_fences turn yard fences they cross
     into wire, props put a picture (tile_names.PROPS) with its top-left tile at that point (a building
     under the barn is left out), house_designs give the house nearest the point that picture.
+    electric_fences are new wire fences across open ground (the pasture's electric fence running out
+    to the tree line); house_faces {"left": [[x, y], ...]} turn the house nearest each point to face
+    that way (its door and driveway on that side), where the nearest street guesses wrong.
     playground is a small park on the street: its lawn (cleared of trees), bark chips under the
     playset, a curving asphalt path from the sidewalk, tall wood fences and young trees. Its playset
     and picnic table are ordinary props.
@@ -127,6 +130,8 @@ def load_extras(path, turn):
     out["pasture_gate"] = Point(turn(*raw["pasture_gate"])) if raw.get("pasture_gate") else None
     out["animals"] = raw.get("animals", {"goat": 3, "horse": 2})
     out["wire_fences"] = [LineString(pts(line)) for line in raw.get("wire_fences", [])]
+    out["electric_fences"] = [LineString(pts(line)) for line in raw.get("electric_fences", [])]
+    out["house_faces"] = [(face, Point(turn(*p))) for face, ps in raw.get("house_faces", {}).items() for p in ps]
     out["fire_lanes"] = [LineString(pts(line)) for line in raw.get("fire_lanes", [])]
     out["props"] = {k: Point(turn(*v)) for k, v in raw.get("props", {}).items()}
     pg = raw.get("playground")
@@ -310,7 +315,11 @@ def rasterize(feats, dims, home_hint, seed=1):
     for key, pt in (ex.get("house_designs") or {}).items():
         if blds:
             designs[id(min(blds, key=lambda b: b.distance(pt)))] = key
-    houses = draw_houses(ground, solid, blds, home, rnd, cells, W, H, designs)
+    faces = {}
+    for face, pt in ex.get("house_faces") or []:
+        if blds:
+            faces[id(min(blds, key=lambda b: b.distance(pt)))] = face
+    houses = draw_houses(ground, solid, blds, home, rnd, cells, W, H, designs, faces)
     fence_backyards(ground, solid, houses, W, H)
 
     # trees: forests/shrub land cover get dense trees; elsewhere a light scatter on grass
@@ -405,6 +414,14 @@ def farm_and_props(ground, solid, above, ex, W, H, mpt):
             elif ground[y][x] == "gate":
                 ground[y][x] = "grass"
                 solid[y][x] = "farm_gate"
+    for line in ex.get("electric_fences", []):  # new wire fence across open ground, trees cleared
+        for x, y in _line_cells(line, mpt, W, H):
+            g = ground[y][x] or ""
+            if g in ROADS + ("sidewalk", "driveway", "trail", "water", "creek_bank") or g.startswith("court"):
+                continue  # court tiles are court, court_line and court_<row>_<col>
+            if solid[y][x] in (None, "fence", "bush", *TREE_TOPS):
+                clear(x, y)
+                solid[y][x] = "wire_fence"
     for name, pts_ in (("hydrant", ex.get("hydrants", [])), ("street_sign", ex.get("street_signs", []))):
         for p in pts_:
             x, y = tile(p)
@@ -527,7 +544,7 @@ def _round(poly):
     return poly.buffer(4, join_style="round").buffer(-4, join_style="round")
 
 
-def draw_houses(ground, solid, blds, home, rnd, cells, W, H, designs=None):
+def draw_houses(ground, solid, blds, home, rnd, cells, W, H, designs=None, faces=None):
     """Draw every building as a 3/4-view house picture near its footprint.
 
     Each house's front door, garage and driveway face its nearest street (as in the real
@@ -535,9 +552,11 @@ def draw_houses(ground, solid, blds, home, rnd, cells, W, H, designs=None):
     far side, with the door step and driveway above); facing sideways, their long side wall.
     The family home uses the facade drawn from the street photo (HOME_W x HOME_H tiles).
     designs: {id(building): picture key} for houses drawn from their own photos (they keep the
-    picture's face). Returns a list of {"cells", "door", "home", "face", "box"} for fences and markers.
+    picture's face). faces: {id(building): face} for houses whose driveway is on another side than
+    the nearest street (a corner house). Returns a list of {"cells", "door", "home", "face", "box"} for fences and markers.
     """
     designs = designs or {}
+    faces = faces or {}
     houses = []
     taken = set()
     order = sorted(blds, key=lambda b: b is not home)  # home first so nothing draws over it
@@ -558,7 +577,7 @@ def draw_houses(ground, solid, blds, home, rnd, cells, W, H, designs=None):
             continue
         others = set().union(*(c for k, c in footprints.items() if k != id(b)))
         face = ("down" if b is home else HOUSE_PICS[designs[id(b)]]["face"] if id(b) in designs
-                else street_side(ground, x0, x1, y0, y1, W, H, blocked=others))
+                else faces[id(b)] if id(b) in faces else street_side(ground, x0, x1, y0, y1, W, H, blocked=others))
         plan.append((b, x0, x1, y0, y1, face))
     # the row along each street gets the pictures in order, left to right / top to bottom
     plan.sort(key=lambda t: (t[0] is not home, t[5], t[1] if t[5] in ("down", "up") else t[3]))
