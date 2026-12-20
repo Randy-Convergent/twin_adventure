@@ -27,7 +27,7 @@ export class BootScene extends Phaser.Scene {
       this.load.spritesheet(key, `sprites/${key}.png`, { frameWidth: 64, frameHeight: 96 });
     }
     this.load.spritesheet('lilly', 'sprites/lilly.png', { frameWidth: 64, frameHeight: 64 });
-    this.load.spritesheet('stormy', 'sprites/stormy.png', { frameWidth: 64, frameHeight: 64 });
+    for (const cat of ['stormy', 'cubby']) this.load.spritesheet(cat, `sprites/${cat}.png`, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('items', 'sprites/items.png', { frameWidth: 64, frameHeight: 64 });
     for (const { key, size } of ANIMALS) this.load.spritesheet(key, `sprites/${key}.png`, { frameWidth: size, frameHeight: size });
     // dialogue portraits made from family photos (tools/photo_pipeline/make_portraits.py)
@@ -40,10 +40,12 @@ export class BootScene extends Phaser.Scene {
   create(): void {
     for (const key of ['twin1', 'twin2', 'parent', 'parent2', 'friend1', 'friend2', 'friend3']) makeAnims(this, key, PERSON);
     makeAnims(this, 'lilly', DOG, 10);
-    makeAnims(this, 'stormy', CAT, 8);
+    for (const cat of ['stormy', 'cubby']) makeAnims(this, cat, CAT, 8);
     makeAnimalAnims(this);
     this.anims.create({ key: 'lilly-wag', frames: [13, 14].map((frame) => ({ key: 'lilly', frame })), frameRate: 6, repeat: -1 });
-    this.anims.create({ key: 'stormy-sit', frames: [0, 0, 0, 0, 1].map((frame) => ({ key: 'stormy', frame })), frameRate: 3, repeat: -1 });
+    for (const cat of ['stormy', 'cubby']) {
+      this.anims.create({ key: `${cat}-sit`, frames: [0, 0, 0, 0, 1].map((frame) => ({ key: cat, frame })), frameRate: 3, repeat: -1 });
+    }
     new AudioDirector(this.game, new AudioSettings(storage())).start();
     this.scene.start('title');
   }

@@ -240,7 +240,7 @@ export class HudScene extends Phaser.Scene {
         this.face.setTexture(key).setScale(0.5); // 192-px portrait shown at 96 points: full detail under the 2x UI zoom
       } else {
         const frame = key === 'lilly' ? 12 : key === 'stormy' ? 0 : 0;
-        this.face.setTexture(key, frame).setScale(key === 'lilly' || key === 'stormy' ? 1.5 : 1);
+        this.face.setTexture(key, frame).setScale(key === 'lilly' || key === 'stormy' || key === 'cubby' ? 1.5 : 1);
       }
     }
     this.layoutText();

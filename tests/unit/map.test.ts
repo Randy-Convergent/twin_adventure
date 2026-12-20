@@ -24,7 +24,7 @@ const markers: Record<string, [number, number]> = Object.fromEntries(
 describe('neighborhood map', () => {
   it('has every story marker', () => {
     for (const m of ['spawn', 'home_door', 'parent', 'parent2', 'clue_tag', 'friend1', 'clue_prints', 'friend2',
-      'clue_ball', 'friend3', 'stormy', 'lilly_spot']) expect(markers[m], m).toBeDefined();
+      'clue_ball', 'friend3', 'stormy', 'cubby', 'lilly_spot']) expect(markers[m], m).toBeDefined();
   });
 
   it('shows the muddy clue spot even when the tile ground is hidden under painted ground', () => {

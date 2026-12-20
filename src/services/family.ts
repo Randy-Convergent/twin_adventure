@@ -22,6 +22,7 @@ export function nameVars(leaderIndex: number): Record<string, string> {
     friend3_name: family.friend3.name,
     dog: family.dog,
     cat: family.cat,
+    cat2: family.cat2,
   };
 }
 
@@ -46,6 +47,7 @@ export function faceFor(speaker: string): Face | undefined {
   if (p) return { portrait: p.portrait, sprite: p.sprite };
   if (speaker === family.dog) return { portrait: family.pets.dog.portrait, sprite: 'lilly' };
   if (speaker === family.cat) return { portrait: family.pets.cat.portrait, sprite: 'stormy' };
+  if (speaker === family.cat2) return { portrait: family.pets.cat2.portrait, sprite: 'cubby' };
   return undefined;
 }
 
@@ -53,6 +55,6 @@ export function faceFor(speaker: string): Face | undefined {
 export function portraitKeys(): string[] {
   const keys = [...family.twins, family.parent, family.parent2, family.friend1, family.friend2, family.friend3]
     .map((p) => (p as { portrait?: string }).portrait)
-    .concat(family.pets.dog.portrait, family.pets.cat.portrait);
+    .concat(family.pets.dog.portrait, family.pets.cat.portrait, family.pets.cat2.portrait);
   return [...new Set(keys.filter((k): k is string => !!k))];
 }

@@ -43,6 +43,8 @@ C = {
     "lilly": (222, 140, 50), "lilly_dk": (180, 100, 35), "lilly_lt": (240, 180, 90), "nose": (170, 105, 100),
     # Stormy: gray kitten with amber eyes
     "stormy": (128, 132, 142), "stormy_dk": (96, 100, 110), "stormy_lt": (160, 164, 172), "amber": (230, 160, 40),
+    # Cubby: brown tabby with a white chest, belly, muzzle and paws, green-amber eyes
+    "cubby": (128, 100, 72), "cubby_dk": (72, 56, 42), "cubby_white": (240, 236, 226), "cubby_eye": (176, 176, 70),
 }
 
 random.seed(7)
@@ -353,23 +355,35 @@ def dog_sheet():
     save(x2(img), "sprites", "lilly.png")
 
 
-def cat_sheet():
-    """Stormy: 32x32 frames, row 0 sit x2 (blink), row 1 walk-left x3, row 2 walk-right x3."""
+def cat_sheet(key="stormy", body=None, dark=None, light=None, eye=None, tabby=False, white=None):
+    """A cat: 32x32 frames, row 0 sit x2 (blink), row 1 walk-left x3, row 2 walk-right x3.
+
+    Stormy is a gray kitten with amber eyes. A tabby gets dark stripes; `white` paints the chest,
+    muzzle and paws (Cubby).
+    """
     W = H = 32
     img = Image.new("RGBA", (W * 3, H * 3), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
-    b, dk, lt = C["stormy"], C["stormy_dk"], C["stormy_lt"]
+    b, dk, lt = body or C["stormy"], dark or C["stormy_dk"], light or C["stormy_lt"]
+    eye = eye or C["amber"]
+    chest = white or lt
     for f in range(2):
         ox, oy = f * W, 0
         R = lambda a, c, e, g, col: d.rectangle([ox + a, oy + c, ox + e, oy + g], fill=col)
         d.ellipse([ox + 9, oy + 27, ox + 23, oy + 31], fill=(0, 0, 0, 70))
-        R(11, 17, 21, 28, b); R(12, 20, 20, 28, lt)
+        R(11, 17, 21, 28, b); R(12, 20, 20, 28, chest)
         R(21, 22, 26, 24, dk); R(25, 18, 27, 23, dk)  # tail
         R(10, 7, 22, 18, b)
         d.polygon([(ox + 10, oy + 8), (ox + 12, oy + 2), (ox + 15, oy + 7)], fill=b)
         d.polygon([(ox + 22, oy + 8), (ox + 20, oy + 2), (ox + 17, oy + 7)], fill=b)
+        if tabby:  # forehead "M" stripes and stripes down the sides
+            R(13, 7, 13, 9, dk); R(16, 7, 16, 10, dk); R(19, 7, 19, 9, dk)
+            for y in (19, 23, 26):
+                R(11, y, 11, y + 1, dk); R(21, y, 21, y + 1, dk)
+        if white:  # white muzzle and front paws
+            R(14, 14, 18, 17, white); R(12, 27, 14, 28, white); R(18, 27, 20, 28, white)
         if f == 0:
-            R(12, 11, 14, 13, C["amber"]); R(18, 11, 20, 13, C["amber"])
+            R(12, 11, 14, 13, eye); R(18, 11, 20, 13, eye)
             R(13, 12, 13, 12, C["black"]); R(19, 12, 19, 12, C["black"])
         else:
             R(12, 12, 14, 12, C["black"]); R(18, 12, 20, 12, C["black"])
@@ -384,14 +398,23 @@ def cat_sheet():
             R(10 + leg, 21, 11 + leg, 28, dk); R(21 - leg, 21, 22 - leg, 28, dk)
             R(13 - leg, 21, 14 - leg, 28, b); R(18 + leg, 21, 19 + leg, 28, b)
             R(9, 15, 24, 22, b)
+            if tabby:
+                for x in (12, 16, 20):
+                    R(x, 15, x + 1, 19, dk)
+            if white:
+                R(10, 20, 22, 22, white)  # white belly
+                for x in (10 + leg, 13 - leg, 18 + leg, 21 - leg):
+                    R(x, 27, x + 1, 28, white)  # white paws
             R(24, 10, 26, 17, b); R(25, 7, 27, 11, dk)
             R(3, 9, 12, 17, b)
             g.polygon([(3, 10), (4, 5), (7, 9)], fill=b); g.polygon([(8, 9), (10, 5), (12, 9)], fill=b)
-            R(5, 12, 6, 13, C["amber"])
+            if white:
+                R(3, 14, 6, 17, white)  # white muzzle
+            R(5, 12, 6, 13, eye)
             if flip:
                 fr = fr.transpose(Image.FLIP_LEFT_RIGHT)
             img.paste(fr, (f * W, row * H), fr)
-    save(x2(img), "sprites", "stormy.png")
+    save(x2(img), "sprites", f"{key}.png")
 
 
 def items():
@@ -446,6 +469,7 @@ if __name__ == "__main__":
         save(person_sheet(look), "sprites", f"{key}.png")
     dog_sheet()
     cat_sheet()
+    cat_sheet("cubby", C["cubby"], C["cubby_dk"], C["cubby"], C["cubby_eye"], tabby=True, white=C["cubby_white"])
     save(props.goat_sheet(), "sprites", "goat.png")
     save(props.horse_sheet(), "sprites", "horse.png")
     save(props.horse_sheet(coat=(232, 226, 214), mane=(170, 160, 150), socks=False), "sprites", "horse2.png")

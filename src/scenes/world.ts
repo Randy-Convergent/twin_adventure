@@ -23,7 +23,7 @@ interface Npc {
 }
 
 /**
- * The neighborhood: tilemap, the twins, parents, friends, clues, Stormy and Lilly.
+ * The neighborhood: tilemap, the twins, parents, friends, clues, Stormy, Cubby and Lilly.
  *
  * Phaser ideas used here (for anyone new to Phaser):
  *  - A Scene is one screen of the game with its own create() and update() loop.
@@ -45,6 +45,7 @@ export class WorldScene extends Phaser.Scene {
   private lilly!: Character;
   private lillyFollowing = false;
   private stormy!: Character;
+  private cubby!: Character;
   private npcs: Npc[] = [];
   private clues = new Map<ClueKey, Phaser.GameObjects.Sprite>();
   private markers = new Map<string, Phaser.Math.Vector2>();
@@ -146,6 +147,10 @@ export class WorldScene extends Phaser.Scene {
     this.lilly = new Character(this.add.sprite(ls.x, ls.y + 16, 'lilly', 12).setOrigin(0.5, 1).setVisible(false), 'lilly', DOG);
     const st = at('stormy');
     this.stormy = new Character(this.add.sprite(st.x, st.y + 16, 'stormy', 0).setOrigin(0.5, 1).setVisible(false), 'stormy', CAT);
+    // Cubby, the other cat, naps near the front door the whole time (older maps: beside the door)
+    const cb = this.markers.get('cubby') ?? at('home_door').clone().add({ x: 128, y: 64 });
+    this.cubby = new Character(this.add.sprite(cb.x, cb.y + 16, 'cubby', 0).setOrigin(0.5, 1), 'cubby', CAT);
+    this.cubby.sprite.anims.play('cubby-sit');
 
     this.guide = this.add.graphics().setDepth(depth.guide);
     this.shadow = this.add.ellipse(0, 0, 40, 12, 0x000000, 0.3).setVisible(false);
@@ -255,6 +260,7 @@ export class WorldScene extends Phaser.Scene {
 
     for (const n of this.npcs) n.ch.sprite.setDepth(n.ch.sprite.y);
     this.stormy.sprite.setDepth(this.stormy.sprite.y);
+    this.cubby.sprite.setDepth(this.cubby.sprite.y);
     this.lilly.sprite.setDepth(this.lilly.sprite.y);
     this.herd?.update(dtMs);
 
@@ -336,6 +342,7 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     if (this.stormy.sprite.visible && this.near(this.stormy.sprite.x, this.stormy.sprite.y - 16, REACH + 16)) this.talk('stormy');
+    else if (this.near(this.cubby.sprite.x, this.cubby.sprite.y - 16, REACH + 16)) this.talk('cubby');
   }
 
   private talk(knot: string, npc?: Npc): void {

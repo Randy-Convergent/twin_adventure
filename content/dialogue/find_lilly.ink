@@ -17,6 +17,7 @@ VAR friend2_name = "Marge"
 VAR friend3_name = "Olivia"
 VAR dog = "Lilly"
 VAR cat = "Stormy"
+VAR cat2 = "Cubby"
 
 === intro ===
 # speaker: {parent2_name}
@@ -160,6 +161,15 @@ She must be close. {friend3_name} is shooting hoops at the court. Maybe she saw 
 { shuffle:
 - Mrrp! ({cat} looks toward the bushes.) # speaker: {cat}
 - Mew. ({cat} flicks her tail at the bushes.) # speaker: {cat}
+}
+-> END
+
+=== cubby ===
+// Cubby, the family's other cat, naps by the house the whole time
+{ shuffle:
+- Prrrrr... ({cat2} purrs and rolls over for a belly rub.) # speaker: {cat2}
+- Mrow? ({cat2} blinks slowly. That means "I love you" in cat.) # speaker: {cat2}
+- ({cat2} is far too comfy to help look for {dog} right now.) # speaker: {cat2}
 }
 -> END
 

@@ -22,6 +22,7 @@ export function castMembers(): CastMember[] {
     person(family.twins[0]!),
     { name: family.dog, sprite: 'lilly', frame: 12, anim: 'lilly-wag', pet: true },
     { name: family.cat, sprite: 'stormy', frame: 0, anim: 'stormy-sit', pet: true },
+    { name: family.cat2, sprite: 'cubby', frame: 0, anim: 'cubby-sit', pet: true },
     person(family.twins[1]!),
     person(family.parent),
     person(family.friend3),
