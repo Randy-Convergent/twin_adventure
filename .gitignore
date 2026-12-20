@@ -1,0 +1,11 @@
+node_modules/
+dist/
+dev-dist/
+test-results/
+playwright-report/
+.DS_Store
+__pycache__/
+*.pyc
+.venv/
+# Private source material (raw photos, raw map extracts with coordinates). Never commit.
+private/

@@ -1,0 +1,318 @@
+import * as Phaser from 'phaser';
+import { COLORS, FONT } from '../config';
+import { DialogueService, type Step } from '../dialogue/dialogue-service';
+import { bus } from '../services/event-bus';
+import { family, nameVars } from '../services/family';
+import { inputState } from '../services/input-state';
+import { STAGES, fillNames, type Stage } from '../services/quest';
+
+const CLUES = ['clue_tag', 'clue_prints', 'clue_ball'] as const;
+const CLUE_FRAME = { clue_tag: 0, clue_prints: 1, clue_ball: 2 } as const;
+
+/**
+ * Runs on top of the World scene: goal line, clue slots, touch controls and the dialogue box.
+ * It talks to World only through the event bus and the shared input state.
+ */
+export class HudScene extends Phaser.Scene {
+  private dialogue = new DialogueService();
+  private goal!: Phaser.GameObjects.Text;
+  private slots: Phaser.GameObjects.Image[] = [];
+  private leaderName!: Phaser.GameObjects.Text;
+  private box!: Phaser.GameObjects.Container;
+  private boxBg!: Phaser.GameObjects.Rectangle;
+  private speaker!: Phaser.GameObjects.Text;
+  private body!: Phaser.GameObjects.Text;
+  private more!: Phaser.GameObjects.Text;
+  private choiceButtons: Phaser.GameObjects.Container[] = [];
+  private selected = 0;
+  private knot = '';
+  private fullText = '';
+  private typing?: Phaser.Time.TimerEvent;
+  private touchUi: Phaser.GameObjects.GameObject[] = [];
+  private stick?: { base: Phaser.GameObjects.Arc; knob: Phaser.GameObjects.Arc; id: number; x: number; y: number };
+  private stage: Stage = 'intro';
+  private leader = 0;
+  private inDialogue = false;
+
+  constructor() {
+    super('hud');
+  }
+
+  create(): void {
+    this.dialogue = new DialogueService();
+    this.slots = [];
+    this.inDialogue = false;
+    this.stick = undefined;
+
+    // goal line
+    this.goal = this.add.text(8, 8, '', {
+      fontFamily: FONT, fontSize: '15px', color: COLORS.goal, fontStyle: 'bold', backgroundColor: '#1d1b2ecc', padding: { x: 8, y: 4 },
+    });
+    this.leaderName = this.add.text(8, 36, '', {
+      fontFamily: FONT, fontSize: '12px', color: '#ffd166', fontStyle: 'bold', backgroundColor: '#1d1b2ecc', padding: { x: 6, y: 2 },
+    });
+    // clue slots
+    for (let i = 0; i < 3; i++) {
+      this.add.rectangle(0, 0, 30, 30, 0x1d1b2e, 0.8).setStrokeStyle(2, 0xf4e9c8).setName(`slotbg${i}`);
+      this.slots.push(this.add.image(0, 0, 'items', CLUE_FRAME[CLUES[i]]).setScale(0.8).setAlpha(0.15).setTint(0x000000));
+    }
+
+    this.stage = 'intro';
+    this.leader = 0;
+    this.updateGoal();
+    this.buildDialogueBox();
+    if (this.isTouch()) this.buildTouchControls();
+    this.layout();
+    this.scale.on('resize', this.layout, this);
+
+    const onStart = (knot: string, vars: Record<string, string>) => this.startDialogue(knot, vars);
+    const onQuest = (stage: Stage) => {
+      this.stage = stage;
+      this.updateGoal();
+    };
+    const onClue = (key: (typeof CLUES)[number]) => {
+      const s = this.slots[CLUES.indexOf(key)];
+      s.clearTint().setAlpha(1);
+      this.tweens.add({ targets: s, scale: { from: 1.6, to: 0.8 }, duration: 400, ease: 'Back.Out' });
+    };
+    const onLeader = (i: number) => {
+      this.leader = i;
+      this.updateGoal();
+    };
+    bus.on('dialogue-start', onStart);
+    bus.on('quest-updated', onQuest);
+    bus.on('clue-collected', onClue);
+    bus.on('leader-changed', onLeader);
+    this.events.once('shutdown', () => {
+      bus.off('dialogue-start', onStart);
+      bus.off('quest-updated', onQuest);
+      bus.off('clue-collected', onClue);
+      bus.off('leader-changed', onLeader);
+      this.scale.off('resize', this.layout, this);
+      inputState.stickX = inputState.stickY = 0;
+    });
+
+    // keyboard advances dialogue too
+    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      if (!this.inDialogue) return;
+      if (this.choiceButtons.length) {
+        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'a') this.highlight(this.selected - 1);
+        if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'd') this.highlight(this.selected + 1);
+        if ([' ', 'Enter', 'e', 'E'].includes(e.key)) this.pickChoice(this.selected);
+      } else if ([' ', 'Enter', 'e', 'E'].includes(e.key)) this.advance();
+      const n = Number(e.key);
+      if (n >= 1 && n <= this.choiceButtons.length) this.pickChoice(n - 1);
+    });
+  }
+
+  private isTouch(): boolean {
+    return this.sys.game.device.input.touch;
+  }
+
+  private updateGoal(): void {
+    const names = nameVars(this.leader);
+    this.goal.setText(`★ ${fillNames(STAGES[this.stage].goal, names)}`);
+    this.leaderName.setText(`Playing as ${family.twins[this.leader].name}`);
+  }
+
+  // ------------------------------------------------------------------ layout
+  private layout(): void {
+    const { width, height } = this.scale;
+    for (let i = 0; i < 3; i++) {
+      const x = width - 24 - (2 - i) * 36;
+      (this.children.getByName(`slotbg${i}`) as Phaser.GameObjects.Rectangle).setPosition(x, 22);
+      this.slots[i].setPosition(x, 22);
+    }
+    const bw = Math.min(width - 16, 620);
+    this.box.setPosition(width / 2, height - 8);
+    this.boxBg.setSize(bw, 96).setOrigin(0.5, 1);
+    this.speaker.setPosition(-bw / 2 + 14, -90);
+    this.body.setPosition(-bw / 2 + 14, -68).setWordWrapWidth(bw - 40);
+    this.more.setPosition(bw / 2 - 14, -12);
+    this.layoutTouch();
+  }
+
+  // ------------------------------------------------------------------ dialogue
+  private buildDialogueBox(): void {
+    this.boxBg = this.add.rectangle(0, 0, 600, 96, COLORS.panel, 0.94).setStrokeStyle(3, COLORS.panelEdge).setOrigin(0.5, 1);
+    this.speaker = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '16px', color: COLORS.speaker, fontStyle: 'bold' });
+    this.body = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '18px', color: COLORS.text, lineSpacing: 4, wordWrap: { width: 560 } });
+    this.more = this.add.text(0, 0, '▼', { fontFamily: FONT, fontSize: '14px', color: '#ffd166' }).setOrigin(1, 1);
+    this.tweens.add({ targets: this.more, alpha: 0.2, duration: 400, yoyo: true, repeat: -1 });
+    this.box = this.add.container(0, 0, [this.boxBg, this.speaker, this.body, this.more]).setDepth(100).setVisible(false);
+    // tap anywhere advances; choice buttons and the box handle their own taps
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (this.inDialogue && !this.choiceButtons.length && over.every((o) => !this.touchUi.includes(o))) {
+        void p;
+        this.advance();
+      }
+    });
+  }
+
+  private startDialogue(knot: string, vars: Record<string, string>): void {
+    if (!this.dialogue.hasKnot(knot)) {
+      bus.emit('dialogue-end', knot);
+      return;
+    }
+    this.knot = knot;
+    this.inDialogue = true;
+    this.dialogue.setVars(vars);
+    this.dialogue.start(knot);
+    this.box.setVisible(true);
+    this.setTouchVisible(false);
+    this.show(this.dialogue.next());
+  }
+
+  private show(step: Step): void {
+    this.clearChoices();
+    if (step.done) {
+      this.box.setVisible(false);
+      this.inDialogue = false;
+      this.setTouchVisible(true);
+      bus.emit('dialogue-end', this.knot);
+      return;
+    }
+    if (step.line) {
+      this.speaker.setText(step.line.speaker);
+      this.fullText = step.line.text;
+      this.body.setText('');
+      this.more.setVisible(false);
+      let i = 0;
+      this.typing?.remove();
+      this.typing = this.time.addEvent({
+        delay: 22,
+        repeat: this.fullText.length - 1,
+        callback: () => {
+          i++;
+          this.body.setText(this.fullText.slice(0, i));
+          if (i >= this.fullText.length) this.more.setVisible(true);
+        },
+      });
+      return;
+    }
+    if (step.choices) this.showChoices(step.choices);
+  }
+
+  private advance(): void {
+    if (!this.inDialogue || this.choiceButtons.length) return;
+    if (this.typing && this.typing.getRemaining() > 0 && this.body.text.length < this.fullText.length) {
+      this.typing.remove();
+      this.body.setText(this.fullText);
+      this.more.setVisible(true);
+      return;
+    }
+    this.show(this.dialogue.next());
+  }
+
+  private showChoices(choices: string[]): void {
+    this.speaker.setText(family.twins[this.leader].name);
+    this.body.setText('');
+    this.more.setVisible(false);
+    const { width, height } = this.scale;
+    choices.forEach((c, i) => {
+      const bw = Math.min(260, (width - 60) / choices.length);
+      const x = width / 2 + (i - (choices.length - 1) / 2) * (bw + 16);
+      const y = height - 48;
+      const bg = this.add.rectangle(0, 0, bw, 44, 0x3f7ac8).setStrokeStyle(3, 0xffffff);
+      const t = this.add.text(0, 0, c, { fontFamily: FONT, fontSize: '15px', color: '#ffffff', fontStyle: 'bold', align: 'center', wordWrap: { width: bw - 12 } }).setOrigin(0.5);
+      const btn = this.add.container(x, y, [bg, t]).setDepth(101).setSize(bw, 44).setInteractive({ useHandCursor: true });
+      btn.on('pointerdown', () => this.pickChoice(i));
+      this.choiceButtons.push(btn);
+    });
+    this.highlight(0);
+  }
+
+  private highlight(i: number): void {
+    const n = this.choiceButtons.length;
+    this.selected = ((i % n) + n) % n;
+    this.choiceButtons.forEach((b, j) => {
+      const bg = b.list[0] as Phaser.GameObjects.Rectangle;
+      bg.setFillStyle(j === this.selected ? 0x3f7ac8 : 0x2a2d4a).setStrokeStyle(3, j === this.selected ? 0xffd166 : 0xffffff);
+    });
+  }
+
+  private pickChoice(i: number): void {
+    this.clearChoices();
+    this.dialogue.choose(i);
+    this.show(this.dialogue.next());
+  }
+
+  private clearChoices(): void {
+    for (const b of this.choiceButtons) b.destroy();
+    this.choiceButtons = [];
+  }
+
+  // ------------------------------------------------------------------ touch controls
+  /**
+   * Floating joystick on the left half (it appears where the thumb lands), Talk and Swap buttons
+   * on the right. Buttons are at least 44 points, as Apple recommends (R12).
+   */
+  private buildTouchControls(): void {
+    const talk = this.makeButton('talk', 'Talk', 0x3f7ac8, () => (inputState.talk = true));
+    const swap = this.makeButton('swap', 'Swap', 0xac3232, () => (inputState.swap = true));
+    this.touchUi.push(...talk, ...swap);
+
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (this.inDialogue || this.stick || p.x > this.scale.width / 2 || over.length) return;
+      const base = this.add.circle(p.x, p.y, 40, 0xffffff, 0.18).setStrokeStyle(3, 0xffffff, 0.5).setDepth(50);
+      const knob = this.add.circle(p.x, p.y, 18, 0xffffff, 0.55).setDepth(51);
+      this.stick = { base, knob, id: p.id, x: p.x, y: p.y };
+    });
+    this.input.on('pointermove', (p: Phaser.Input.Pointer) => {
+      const s = this.stick;
+      if (!s || p.id !== s.id) return;
+      const dx = p.x - s.x;
+      const dy = p.y - s.y;
+      const len = Math.hypot(dx, dy);
+      const max = 40;
+      const k = len > max ? max / len : 1;
+      s.knob.setPosition(s.x + dx * k, s.y + dy * k);
+      const dead = 6;
+      inputState.stickX = len > dead ? (dx * k) / max : 0;
+      inputState.stickY = len > dead ? (dy * k) / max : 0;
+    });
+    const release = (p: Phaser.Input.Pointer) => {
+      const s = this.stick;
+      if (!s || p.id !== s.id) return;
+      s.base.destroy();
+      s.knob.destroy();
+      this.stick = undefined;
+      inputState.stickX = inputState.stickY = 0;
+    };
+    this.input.on('pointerup', release);
+    this.input.on('pointerupoutside', release);
+  }
+
+  private makeButton(name: string, label: string, color: number, onTap: () => void): Phaser.GameObjects.GameObject[] {
+    const c = this.add.circle(0, 0, 30, color, 0.85).setStrokeStyle(3, 0xffffff).setDepth(60).setName(`btn-${name}`)
+      .setInteractive({ useHandCursor: true });
+    const t = this.add.text(0, 0, label, { fontFamily: FONT, fontSize: '14px', color: '#ffffff', fontStyle: 'bold' })
+      .setOrigin(0.5).setDepth(61).setName(`lbl-${name}`);
+    c.on('pointerdown', () => {
+      onTap();
+      this.tweens.add({ targets: c, scale: { from: 0.85, to: 1 }, duration: 120 });
+    });
+    return [c, t];
+  }
+
+  private layoutTouch(): void {
+    if (!this.touchUi.length) return;
+    const { width, height } = this.scale;
+    const place = (name: string, x: number, y: number) => {
+      (this.children.getByName(`btn-${name}`) as Phaser.GameObjects.Arc).setPosition(x, y);
+      (this.children.getByName(`lbl-${name}`) as Phaser.GameObjects.Text).setPosition(x, y);
+    };
+    place('talk', width - 52, height - 60);
+    place('swap', width - 122, height - 36);
+  }
+
+  private setTouchVisible(v: boolean): void {
+    for (const o of this.touchUi) (o as Phaser.GameObjects.Arc).setVisible(v);
+    if (!v && this.stick) {
+      this.stick.base.destroy();
+      this.stick.knob.destroy();
+      this.stick = undefined;
+      inputState.stickX = inputState.stickY = 0;
+    }
+  }
+}

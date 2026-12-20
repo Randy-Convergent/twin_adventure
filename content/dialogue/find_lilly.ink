@@ -1,0 +1,186 @@
+// "Find Lilly" dialogue. Write in Inky (https://www.inklestudios.com/ink/) or any text editor.
+//
+// How the game uses this file:
+//  - Each character or clue has a knot (=== name ===). The game jumps to it when the twins
+//    talk to that character or pick up that clue.
+//  - The game sets the variables below before every conversation.
+//  - "# speaker: X" on a line shows X as the speaker. Use the variable names in braces for
+//    names that live in content/family.json, so renaming someone is a one-line change.
+
+VAR stage = "intro"
+VAR leader = "Amelia"
+VAR other = "Madison"
+VAR parent_name = "Dad"
+VAR parent2_name = "Mom"
+VAR friend1_name = "Marge"
+VAR friend2_name = "Olivia"
+VAR friend3_name = "Ellie"
+VAR dog = "Lilly"
+VAR cat = "Stormy"
+
+=== intro ===
+# speaker: {parent2_name}
+{leader}! {other}! Come quick!
+# speaker: {parent_name}
+Somebody left the back gate open... and {dog} is gone!
+# speaker: {other}
+Oh no! Where could she be?
+# speaker: {parent2_name}
+She can't have gone far. Look around for clues, and ask your friends.
+# speaker: {parent_name}
+We'll stay here in case she comes back. Good luck, detectives!
+-> END
+
+=== parent ===
+{ stage:
+- "go_home":
+  # speaker: {parent_name}
+  You found her!! Bring her inside, quick!
+- "done":
+  # speaker: {parent_name}
+  Best detectives in the whole neighborhood.
+- else:
+  { shuffle:
+  - Keep looking! Follow the sparkly arrow if you get stuck. # speaker: {parent_name}
+  - {dog} loves squirrels. And tennis balls. And squirrels. # speaker: {parent_name}
+  - I'll keep the porch light on for her. # speaker: {parent_name}
+  }
+}
+-> END
+
+=== parent2 ===
+{ stage:
+- "go_home":
+  # speaker: {parent2_name}
+  There she is! Oh, {dog}, you muddy girl!
+- "done":
+  # speaker: {parent2_name}
+  I'm so proud of you two.
+- else:
+  { shuffle:
+  - Check under bushes. {dog} loves hiding spots. # speaker: {parent2_name}
+  - Your friends see everything. Ask them! # speaker: {parent2_name}
+  - Stay on the sidewalk and look both ways, detectives. # speaker: {parent2_name}
+  }
+}
+-> END
+
+=== clue_tag ===
+# speaker: {leader}
+Look! It's {dog}'s collar tag! It must have fallen off.
+# speaker: {other}
+She went this way. Let's ask {friend1_name}. She sees everything from her front yard.
+-> END
+
+=== friend1 ===
+{ stage:
+- "ask_friend1":
+  # speaker: {friend1_name}
+  Hi {leader}! Hi {other}! What's wrong?
+  # speaker: {leader}
+  {dog} ran away! Have you seen her?
+  # speaker: {friend1_name}
+  YES! A big golden dog zoomed past, chasing a squirrel!
+  # speaker: {friend1_name}
+  They went through the wet grass over there. Watch out, it's muddy!
+  -> choice
+- else:
+  # speaker: {friend1_name}
+  { shuffle:
+  - When we find {dog}, can we all have a sleepover? # speaker: {friend1_name}
+  - Did you know squirrels forget where they bury half their nuts? # speaker: {friend1_name}
+  - Go go go, detectives! # speaker: {friend1_name}
+  }
+  -> END
+}
+= choice
+* [Thanks, {friend1_name}!]
+  # speaker: {friend1_name}
+  Good luck! Tell me when you find her!
+* [Want to help us look?]
+  # speaker: {friend1_name}
+  I have to stay home, but I'll keep watch from here!
+- -> END
+
+=== clue_prints ===
+# speaker: {other}
+Paw prints in the mud! Big ones!
+# speaker: {leader}
+They go toward {friend2_name}'s house. Let's ask her!
+-> END
+
+=== friend2 ===
+{ stage:
+- "ask_friend2":
+  # speaker: {friend2_name}
+  Hey! Are you looking for {dog}? She was just here!
+  # speaker: {friend2_name}
+  She sniffed my bike, then ran off with something yellow in her mouth.
+  # speaker: {other}
+  Her tennis ball! She never goes anywhere without it.
+  # speaker: {friend2_name}
+  Then follow the ball, detectives!
+- else:
+  { shuffle:
+  - I'm practicing my cartwheels. Watch! ...okay, maybe later. # speaker: {friend2_name}
+  - {dog} always tries to lick my face. It's so funny. # speaker: {friend2_name}
+  - You two are the best detectives ever. # speaker: {friend2_name}
+  }
+}
+-> END
+
+=== clue_ball ===
+# speaker: {leader}
+Her tennis ball! It's all slobbery.
+# speaker: {other}
+She must be close. {friend3_name} lives right there. Maybe she saw her!
+-> END
+
+=== friend3 ===
+{ stage:
+- "ask_friend3":
+  # speaker: {friend3_name}
+  {leader}! {other}! I heard barking behind the bushes!
+  # speaker: {cat}
+  Mrrrow!
+  # speaker: {other}
+  {cat}?! What are you doing out here?
+  # speaker: {friend3_name}
+  I think {cat} knows where {dog} is. Follow {cat}!
+- else:
+  { shuffle:
+  - Want to see my new drawing? It's a dog with wings. # speaker: {friend3_name}
+  - I hope {dog} is okay! # speaker: {friend3_name}
+  - {cat} is the fluffiest cat in the whole world. # speaker: {friend3_name}
+  }
+}
+-> END
+
+=== stormy ===
+{ shuffle:
+- Mrrp! ({cat} looks toward the bushes.) # speaker: {cat}
+- Mew. ({cat} flicks her tail at the bushes.) # speaker: {cat}
+}
+-> END
+
+=== reunion ===
+# speaker: {dog}
+WOOF! WOOF!
+# speaker: {leader}
+{dog}!!! We found you!
+# speaker: {other}
+You silly girl. We were so worried!
+# speaker: {dog}
+(happy wiggles) (more happy wiggles)
+# speaker: {leader}
+Come on, {dog}. Let's go home!
+-> END
+
+=== home_end ===
+# speaker: {parent2_name}
+{dog}! You're home! And covered in mud...
+# speaker: {parent_name}
+Thank you, detectives. You saved the day.
+# speaker: {other}
+Can we have a snack now?
+-> END

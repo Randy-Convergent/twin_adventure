@@ -1,0 +1,40 @@
+import * as Phaser from 'phaser';
+import { FONT } from '../config';
+import { family } from '../services/family';
+
+export class TitleScene extends Phaser.Scene {
+  constructor() {
+    super('title');
+  }
+
+  create(): void {
+    const { width, height } = this.scale;
+    this.cameras.main.setBackgroundColor('#6abe30');
+    // a strip of grass tiles and some flowers for a little scenery
+    for (let x = 0; x < width; x += 32) {
+      for (let y = 0; y < height; y += 32) this.add.image(x + 16, y + 16, 'tilesheet', (x * 7 + y * 3) % 5 === 0 ? 1 : 0);
+    }
+    this.add.rectangle(width / 2, 92, width - 80, 110, 0x1d1b2e, 0.85).setStrokeStyle(3, 0xf4e9c8);
+    this.add.text(width / 2, 70, family.title, { fontFamily: FONT, fontSize: '40px', color: '#ffd166', fontStyle: 'bold' })
+      .setOrigin(0.5).setStroke('#000000', 6);
+    this.add.text(width / 2, 118, family.subtitle, { fontFamily: FONT, fontSize: '26px', color: '#ffffff', fontStyle: 'bold' })
+      .setOrigin(0.5).setStroke('#000000', 5);
+
+    const y = height - 120;
+    this.add.sprite(width / 2 - 60, y, 'twin1', 0).setScale(2);
+    this.add.sprite(width / 2 + 60, y, 'twin2', 0).setScale(2);
+    this.add.sprite(width / 2, y + 16, 'lilly', 12).setScale(2).play('lilly-wag');
+    this.add.sprite(width / 2 + 120, y + 18, 'stormy', 0).setScale(1.5).play('stormy-sit');
+
+    const prompt = this.add.text(width / 2, height - 36, 'Tap to start', { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' })
+      .setOrigin(0.5).setStroke('#000000', 5);
+    this.tweens.add({ targets: prompt, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
+    this.add.text(width - 6, height - 4, `v${__APP_VERSION__}`, { fontFamily: FONT, fontSize: '10px', color: '#ffffff' }).setOrigin(1, 1);
+
+    const go = () => {
+      this.scene.start('world');
+    };
+    this.input.once('pointerdown', go);
+    this.input.keyboard?.once('keydown', go);
+  }
+}

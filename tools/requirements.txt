@@ -1,0 +1,5 @@
+# Python tools for the map and art pipelines: python3 -m pip install -r tools/requirements.txt
+pillow>=11
+shapely>=2.0
+pyarrow>=18
+s3fs>=2024.10
