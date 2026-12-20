@@ -57,6 +57,9 @@ export class HudScene extends Phaser.Scene {
       this.slots.push(this.add.image(0, 0, 'items', CLUE_FRAME[CLUES[i]]).setScale(0.8).setAlpha(0.15).setTint(0x000000));
     }
 
+    this.stage = 'intro';
+    this.leader = 0;
+    this.updateGoal();
     this.buildDialogueBox();
     if (this.isTouch()) this.buildTouchControls();
     this.layout();
