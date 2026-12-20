@@ -109,7 +109,7 @@ def frame(p: dict, facing: str, f: int) -> Image.Image:
         leg(34, max(-step, 0) * 3, back=True)
 
     # ---------------- torso
-    slim = 2 if p.get("slim") else 0
+    slim = 2 if p.get("slim") else -2 if p.get("broad") else 0
     tx0, tx1 = (22 + slim, 42 - slim) if side else (18 + slim, 45 - slim)
     if p.get("dress"):
         PG([(tx0, 44), (tx1, 44), (tx1 + 4, 74), (tx0 - 4, 74)], top)
@@ -240,8 +240,9 @@ def frame(p: dict, facing: str, f: int) -> Image.Image:
         g = p.get("glasses_color", (60, 40, 40))
         o = bob
         if facing == "down":
+            big = 1 if p.get("big_glasses") else 0
             for ex in (22, 34):
-                d.rounded_rectangle([ex, 19 + o, ex + 8, 29 + o], 2, outline=g, width=2)
+                d.rounded_rectangle([ex - big, 19 + o - big, ex + 8 + big, 29 + o], 3, outline=g, width=2)
             L([(30, 23), (34, 23)], g, 2)
             L([(17, 22), (22, 22)], g); L([(42, 22), (46, 22)], g)
         elif side:
@@ -272,6 +273,10 @@ def frame(p: dict, facing: str, f: int) -> Image.Image:
         if p.get("part", "side") == "side":
             PG([(16, 14), (36, 11), (22, 22), (17, 24)], hair)
             PG([(36, 11), (48, 14), (48, 23), (42, 16)], hair)
+        elif p.get("part") == "center":  # hair parted in the middle, falling to both sides
+            PG([(31, 8), (16, 14), (16, 26), (22, 16)], hair)
+            PG([(32, 8), (47, 14), (47, 26), (41, 16)], hair)
+            L([(31, 5), (31, 10)], sh(skin, 0.95))
         else:
             R(17, 12, 46, 19, hair, 3)  # bangs
             for x in range(19, 45, 5):
@@ -295,6 +300,9 @@ def frame(p: dict, facing: str, f: int) -> Image.Image:
             E(22, -2, 41, 12, hair)
             d.arc([24, -1 + bob, 36, 8 + bob], 200, 320, fill=hl)
             R(14, 14, 18, 24, hair, 2); R(45, 14, 49, 24, hs, 2)
+            L([(16, 24), (14, 32), (16, 36)], hair, 2)  # loose strands by the face
+            L([(47, 24), (49, 32), (47, 36)], hs, 2)
+            R(19, 12, 44, 16, hair, 2)  # wispy bangs
         if style == "pony":
             R(14, 14, 18, 26, hair, 2); R(45, 14, 49, 26, hs, 2)
     else:  # side, facing left
@@ -360,20 +368,21 @@ def outline(img: Image.Image) -> Image.Image:
 SKIN = (242, 205, 180)
 PEOPLE = {
     # matched to family photos; outfit colors chosen by the family
-    "twin1": dict(skin=SKIN, hair=(62, 40, 34), hair_style="long", hair_len=-6, shorter=3, part="side", outfit="tee",
-                  eye=(105, 78, 58),
+    "twin1": dict(skin=(240, 204, 182), hair=(34, 26, 26), hair_style="long", hair_len=-4, shorter=3, part="center",
+                  outfit="tee", eye=(70, 50, 40),
                   top=(238, 130, 172), print=(255, 240, 245), print_shape="heart",
                   bottom=(44, 44, 56), shoes=(236, 236, 240), shoe_trim=(238, 130, 172)),      # Amelia: pink
-    "twin2": dict(skin=SKIN, hair=(146, 98, 62), hair_style="long", part="side", outfit="tee", eye=(90, 110, 90),
+    "twin2": dict(skin=SKIN, hair=(150, 104, 66), hair_style="long", part="side", outfit="tee", eye=(90, 110, 90),
                   top=(84, 136, 214), dress=True, bottom=(84, 136, 214), shoes=(240, 240, 244),
                   shoe_trim=(84, 136, 214)),                                                     # Madison: blue dress
-    "parent2": dict(skin=(238, 196, 170), hair=(74, 48, 36), hair_style="updo", outfit="cardigan", eye=(90, 70, 50),
+    "parent2": dict(skin=(240, 200, 176), hair=(70, 46, 34), hair_style="updo", outfit="cardigan", eye=(90, 70, 50),
+                    big_glasses=True, glasses_color=(40, 30, 30),
                     top=(150, 210, 190), cardigan=(206, 190, 160), bottom=(70, 80, 110),
                     shoes=(150, 110, 80), glasses=True),                                       # Mom: cardigan
-    "parent": dict(skin=(240, 196, 168), hair=(150, 82, 46), hair_style="short", part="side", outfit="shirt",
+    "parent": dict(skin=(240, 196, 168), hair=(142, 80, 48), broad=True, hair_style="short", part="side", outfit="shirt",
                    eye=(90, 120, 150), top=(172, 52, 48), plaid=(90, 30, 34), beard=(172, 98, 56),
                    bottom=(196, 180, 150), shoes=(110, 70, 45)),                                 # Dad: red flannel
-    "friend1": dict(skin=SKIN, hair=(226, 192, 124), hair_style="wavy", part="side", outfit="hoodie", eye=(90, 120, 160),
+    "friend1": dict(skin=SKIN, hair=(212, 176, 116), hair_style="wavy", part="side", outfit="hoodie", eye=(90, 120, 160),
                     top=(236, 196, 60), print=(130, 90, 170), print_shape="star", bottom=(40, 40, 52), shorts=True,
                     socks=(245, 245, 245), shoes=(80, 70, 70)),                                # Marge: yellow (family.json friend2)
     # no photos yet
