@@ -172,6 +172,8 @@ def frame(p: dict, facing: str, f: int) -> Image.Image:
             if short_sleeve:
                 R(x, 52 + sw, x + 5, 63 + sw, sh(skin, k), 2)
             E(x - 1, 61 + sw, x + 6, 68 + sw, sh(skin, k))
+            if p.get("bracelet") and sgn == 1:
+                L([(x, 60 + sw), (x + 5, 60 + sw)], p["bracelet"], 2)
     else:
         ax = 30 - step * 3
         R(ax, 43, ax + 7, 54 if short_sleeve else 64, sh(sleeve, 0.92), 3)
@@ -389,6 +391,6 @@ PEOPLE = {
     "friend2": dict(skin=(214, 164, 120), hair=(40, 28, 24), hair_style="pony", part="bangs", outfit="tee",
                     eye=(70, 50, 40), top=(92, 172, 96), print=(240, 250, 240), print_shape="flower",
                     bottom=(70, 70, 120), shoes=(240, 240, 240)),                               # Olivia: green (family.json friend3)
-    "friend3": dict(skin=(214, 168, 126), hair=(28, 22, 24), hair_style="long", hair_len=4, part="side", outfit="hoodie",
-                    slim=True, eye=(60, 42, 32), top=(132, 84, 184), bottom=(60, 90, 150), shoes=(200, 60, 60)),  # Ellie: purple (family.json friend1)
+    "friend3": dict(skin=(226, 184, 150), hair=(30, 24, 26), hair_style="long", hair_len=4, part="side", outfit="tee",
+                    slim=True, eye=(52, 36, 28), bracelet=(214, 40, 48), top=(150, 108, 196), bottom=(60, 90, 150), shoes=(200, 60, 60)),  # Ellie: purple (family.json friend1)
 }

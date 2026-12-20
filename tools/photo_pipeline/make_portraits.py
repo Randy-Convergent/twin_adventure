@@ -14,7 +14,7 @@ portraits.json looks like:
     {"amelia": {"photo": "IMG_1615.jpg", "box": [x0, y0, x1, y1], "model": "u2net_human_seg"}}
 where box is the crop as fractions of the photo's width and height. Optional: "tint": [r, g, b]
 multipliers to fix a color cast, "colors": palette size, "recolor": rules to change clothing
-colors (see recolor()). Use "isnet-general-use" for pets.
+colors (see recolor()), "rotate": degrees to turn a tilted head upright. Use "isnet-general-use" for pets.
 Tweak the box until the face fills about 60% of the square. Review every result before committing.
 """
 from __future__ import annotations
@@ -148,6 +148,8 @@ def main(argv=None):
         src = Image.open(os.path.join(os.path.expanduser(a.photos), c["photo"]))
         src = ImageOps.exif_transpose(src).convert("RGB")  # new image: no metadata carried over
         crop = square_crop(src, c["box"])
+        if c.get("rotate"):  # turn a tilted head upright (degrees, counter-clockwise)
+            crop = crop.rotate(c["rotate"], resample=Image.BICUBIC, fillcolor=(255, 255, 255))
         cut = cut_out(crop, c.get("model", "u2net_human_seg"))
         out = pixelize(cut, c.get("colors", a.colors), tuple(c.get("tint", (1.0, 1.0, 1.0))))
         if c.get("recolor"):
