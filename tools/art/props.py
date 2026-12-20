@@ -297,3 +297,91 @@ def street_sign_tile() -> Image.Image:
 
 TILE_DRAW = {"wire_fence": wire_fence_tile, "farm_gate": farm_gate_tile, "hydrant": hydrant_tile,
              "street_sign": street_sign_tile}
+
+
+# ---------------------------------------------------------------- trees and bushes (64-px detail)
+LEAF_DK, LEAF, LEAF_LT, LEAF_HI = (38, 96, 52), (58, 132, 62), (92, 166, 74), (150, 204, 104)
+FIR_DK, FIR, FIR_LT = (22, 66, 50), (34, 92, 62), (60, 126, 78)
+BARK, BARK_DK = (112, 76, 50), (74, 50, 34)
+
+
+def _clumps(d, cx, cy, rx, ry, rnd, n, r, color):
+    for _ in range(n):
+        a = rnd.uniform(0, 2 * math.pi)
+        k = rnd.uniform(0, 1) ** 0.5
+        x, y = cx + math.cos(a) * rx * k, cy + math.sin(a) * ry * k
+        rr = r * rnd.uniform(0.75, 1.2)
+        d.ellipse([x - rr, y - rr, x + rr, y + rr], fill=color)
+
+
+def leafy_tree() -> Image.Image:
+    """64 x 128: a round leafy tree, light from the upper left. Top half is tree_top, bottom tree_trunk."""
+    import random
+    rnd = random.Random(11)
+    img = Image.new("RGBA", (T, 2 * T), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse([12, 110, 54, 124], fill=(0, 0, 0, 55))  # shadow
+    d.polygon([(28, 120), (36, 120), (35, 84), (29, 84)], fill=BARK)  # trunk with a root flare
+    d.polygon([(25, 121), (29, 112), (29, 121)], fill=BARK)
+    d.polygon([(39, 121), (35, 112), (35, 121)], fill=BARK)
+    d.line([(34, 86), (34, 118)], fill=BARK_DK, width=2)
+    d.line([(31, 96), (24, 86)], fill=BARK, width=3)  # a branch
+    _clumps(d, 32, 54, 24, 30, rnd, 26, 12, LEAF_DK)  # canopy: dark base, then lighter clumps up-left
+    _clumps(d, 29, 49, 20, 25, rnd, 22, 10, LEAF)
+    _clumps(d, 25, 42, 14, 17, rnd, 16, 7, LEAF_LT)
+    for _ in range(26):  # sunlit leaf flecks
+        x, y = rnd.uniform(12, 40), rnd.uniform(22, 60)
+        d.rectangle([x, y, x + 2, y + 1], fill=LEAF_HI)
+    for _ in range(30):  # dark gaps between leaves
+        x, y = rnd.uniform(16, 54), rnd.uniform(40, 86)
+        d.rectangle([x, y, x + 1, y + 1], fill=(28, 74, 42))
+    return img
+
+
+def fir_tree() -> Image.Image:
+    """64 x 128: a tall Douglas fir in tiers, darkest on the shaded right side."""
+    import random
+    rnd = random.Random(5)
+    img = Image.new("RGBA", (T, 2 * T), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse([10, 112, 54, 125], fill=(0, 0, 0, 60))
+    d.rectangle([29, 100, 35, 121], fill=BARK)
+    d.line([(34, 100), (34, 120)], fill=BARK_DK, width=2)
+    tiers = [(2, 24, 8), (12, 40, 12), (24, 58, 16), (38, 78, 21), (54, 98, 26), (70, 112, 30)]
+    for top, base, half in tiers:  # top to bottom, each lower tier in front of the one above
+        bottom = []  # a ragged lower edge of drooping branch tips
+        for i in range(9):
+            x = 32 - half + 2 * half * i / 8
+            bottom.append((x, base + (3 if i % 2 else -2)))
+        d.polygon([(32, top), *reversed(bottom)], fill=FIR, outline=(18, 52, 40))
+        right = [(x, y) for x, y in bottom if x >= 32]
+        d.polygon([(32, top), *reversed(right), (32, base)], fill=FIR_DK)  # shaded right side
+        d.line([(31, top + 3), (32 - half + 3, base - 1)], fill=FIR_LT, width=2)  # lit left edge
+        for _ in range(7):  # needle texture
+            x = rnd.uniform(32 - half * 0.75, 30)
+            y = rnd.uniform(top + (base - top) * 0.45, base - 3)
+            d.line([(x, y), (x - 3, y + 2)], fill=FIR_LT)
+    return img
+
+
+def bush_tile() -> Image.Image:
+    """A round shrub."""
+    import random
+    rnd = random.Random(3)
+    img = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse([6, 46, 58, 60], fill=(0, 0, 0, 55))
+    _clumps(d, 32, 36, 20, 14, rnd, 18, 9, LEAF_DK)
+    _clumps(d, 29, 32, 16, 10, rnd, 14, 7, LEAF)
+    _clumps(d, 25, 28, 9, 6, rnd, 8, 5, LEAF_LT)
+    for _ in range(10):
+        x, y = rnd.uniform(16, 36), rnd.uniform(20, 36)
+        d.rectangle([x, y, x + 1, y + 1], fill=LEAF_HI)
+    return img
+
+
+def nature_tiles() -> dict:
+    """Tree and bush tiles at full 64-px detail, by tile name."""
+    leafy, fir = leafy_tree(), fir_tree()
+    return {"tree_top": leafy.crop((0, 0, T, T)), "tree_trunk": leafy.crop((0, T, T, 2 * T)),
+            "fir_top": fir.crop((0, 0, T, T)), "fir_trunk": fir.crop((0, T, T, 2 * T)), "bush": bush_tile()}
