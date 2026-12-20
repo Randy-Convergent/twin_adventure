@@ -163,7 +163,7 @@ def make_tileset():
 
 
 # ---------------------------------------------------------------- people (32x48, 3 frames x 4 rows: down, left, right, up)
-def person(shirt, pants, hair, hair_style="short", skin="skin"):
+def person(shirt, pants, hair, hair_style="short", skin="skin", glasses=False):
     W, H = 32, 48
     img = Image.new("RGBA", (W * 3, H * 4), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -221,10 +221,19 @@ def person(shirt, pants, hair, hair_style="short", skin="skin"):
             if facing == "down":
                 R(12, 11, 13, 13, C["black"]); R(18, 11, 19, 13, C["black"])
                 R(14, 16, 17, 16, C["skin2"])
+                if glasses:
+                    frame = (90, 70, 80)
+                    d.rectangle([ox + 11, oy + 10 + bob, ox + 14, oy + 13 + bob], outline=frame)
+                    d.rectangle([ox + 17, oy + 10 + bob, ox + 20, oy + 13 + bob], outline=frame)
+                    d.line([ox + 15, oy + 11 + bob, ox + 16, oy + 11 + bob], fill=frame)
             elif facing == "left":
                 R(10, 11, 11, 13, C["black"])
+                if glasses:
+                    d.rectangle([ox + 9, oy + 10 + bob, ox + 12, oy + 13 + bob], outline=(90, 70, 80))
             elif facing == "right":
                 R(20, 11, 21, 13, C["black"])
+                if glasses:
+                    d.rectangle([ox + 19, oy + 10 + bob, ox + 22, oy + 13 + bob], outline=(90, 70, 80))
     return img
 
 
@@ -381,9 +390,11 @@ if __name__ == "__main__":
     make_tileset()
     # Amelia: dark brown shoulder-length hair, sage-green top, black leggings (from family photos)
     save(person((160, 188, 150), (40, 40, 48), (58, 38, 32), "long"), "sprites", "twin1.png")
-    save(person((60, 180, 200), (90, 60, 140), (120, 70, 40), "pony"), "sprites", "twin2.png")
+    # Madison: long light-brown hair, cream tee, light denim shorts (from family photos)
+    save(person((236, 226, 208), (140, 170, 205), (140, 95, 60), "long"), "sprites", "twin2.png")
     save(person((60, 140, 90), (70, 70, 90), (80, 50, 30), "short"), "sprites", "parent.png")
-    save(person((200, 90, 120), (60, 70, 110), (110, 70, 45), "long"), "sprites", "parent2.png")
+    # Mom: dark brown hair pulled up, glasses, mint hoodie, gray shorts (from family photos)
+    save(person((150, 210, 190), (120, 125, 145), (70, 45, 35), "pony", glasses=True), "sprites", "parent2.png")
     # the twins' friends (placeholders until the Friend Maker; no photos of other children)
     save(person((230, 180, 60), (60, 90, 160), (200, 140, 60), "pony"), "sprites", "friend1.png")
     save(person((120, 110, 200), (60, 60, 70), (40, 30, 25), "long", "skin2"), "sprites", "friend2.png")
