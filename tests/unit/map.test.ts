@@ -57,6 +57,27 @@ describe('neighborhood map', () => {
     expect(gates).toBeGreaterThan(0);
   });
 
+  it('runs the electric pasture fence from beside the home out to the tree line', () => {
+    // The wire fence beside the house keeps going straight back past the yard, all the way to the
+    // trees by the creek (the satellite view): one long run of wire fence posts.
+    const objects: { name: string; type: string; x: number; y: number }[] =
+      map.layers.find((l: { name: string }) => l.name === 'markers').objects;
+    const pasture = objects.find((o) => o.type === 'area' && o.name === 'pasture')!;
+    const wire = layer('solid')[(pasture.y / map.tileheight - 1) * W + pasture.x / map.tilewidth]!; // the pasture's top fence
+    const [hx, hy] = markers.home_door!;
+    let best = { len: 0, x: 0, bottom: 0 };
+    for (let x = 0; x < W; x++) {
+      let run = 0;
+      for (let y = 0; y < H; y++) {
+        run = layer('solid')[y * W + x] === wire ? run + 1 : 0;
+        if (run > best.len) best = { len: run, x, bottom: y };
+      }
+    }
+    expect(best.len).toBeGreaterThanOrEqual(30);
+    expect(Math.abs(best.x - hx)).toBeLessThanOrEqual(6); // it starts beside the home
+    expect(Math.abs(best.bottom - hy)).toBeLessThanOrEqual(6);
+  });
+
   it('fences the home yard on its own, with the path to the neighbor outside it', () => {
     // There's a path between the home and the next house, so they don't share a side fence: each
     // yard has its own, and the path runs between them.
