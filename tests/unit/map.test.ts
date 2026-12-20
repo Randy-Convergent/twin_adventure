@@ -33,6 +33,47 @@ describe('neighborhood map', () => {
     expect(shown[y * W + x], 'mud tile at the clue').toBe(layer('ground')[y * W + x]);
   });
 
+  it('keeps the goats and horses in a fenced pasture with a gate', () => {
+    const objects: { name: string; type: string; x: number; y: number; width: number; height: number; properties?: { name: string; value: number }[] }[] =
+      map.layers.find((l: { name: string }) => l.name === 'markers').objects;
+    const pasture = objects.find((o) => o.type === 'area' && o.name === 'pasture')!;
+    expect(pasture).toBeDefined();
+    const count = (k: string) => pasture.properties?.find((p) => p.name === k)?.value ?? 0;
+    expect(count('goat')).toBeGreaterThan(0);
+    expect(count('horse')).toBe(2);
+    const x0 = pasture.x / map.tilewidth - 1;
+    const y0 = pasture.y / map.tileheight - 1;
+    const x1 = x0 + pasture.width / map.tilewidth + 1;
+    const y1 = y0 + pasture.height / map.tileheight + 1;
+    let gates = 0;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (x !== x0 && x !== x1 && y !== y0 && y !== y1) continue; // only the fence ring
+        if (layer('solid')[y * W + x] && !blocked(x, y)) gates++; // a farm gate: drawn, but you can walk through
+        else expect(blocked(x, y), `fence at ${x},${y}`).toBe(true);
+      }
+    }
+    expect(gates).toBeGreaterThan(0);
+  });
+
+  it('fences the home yard on its own, with the path to the neighbor outside it', () => {
+    // There's a path between the home and the next house, so they don't share a side fence: each
+    // yard has its own, and the path runs between them.
+    const [hx, hy] = markers.home_door!;
+    let edge = hx; // the house's right wall, along the row just above the door step
+    while (blocked(edge + 1, hy - 1)) edge++;
+    let top = hy - 1; // the back of the house
+    while (blocked(hx, top)) top--;
+    for (const y of [top, top - 1, top - 2]) {
+      let a = hx;
+      while (!blocked(a, y)) a++;
+      expect(a, `home's own side fence in row ${y}`).toBeLessThanOrEqual(edge + 1);
+      let b = a + 1;
+      while (!blocked(b, y)) b++;
+      expect(b - a - 1, `open path beside the home in row ${y}`).toBeGreaterThanOrEqual(1);
+    }
+  });
+
   it('can reach every story spot on foot from the front door', () => {
     const seen = reachable();
     for (const [name, [x, y]] of Object.entries(markers)) {

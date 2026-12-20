@@ -115,3 +115,18 @@ quiet, check its volume and that it isn't in silent mode.
 - Yards: neighbors share one side fence; the gap between houses is closed by a fence with a gate a
   quarter of the way back from the front.
 - Dialogue portraits are 192 x 192 and shown at half size, so they are sharp under the 2x UI zoom.
+
+## The dead end, the farm and the family cars
+
+- `tools/art/props.py` draws, at full 64-px detail: the curved red-and-white dead-end barricade with
+  its sign, the little free-library box, the white barn, Mom's and Dad's cars, the wire field fence
+  (with its electric top strand), the metal farm gate, a fire hydrant and a street sign. Multi-tile
+  pictures are listed in `PROPS` (`tools/art/tile_names.py`); their top rows go in the `above` layer
+  (drawn over the twins), the rest block walking.
+- The goats and horses (`sprites/goat.png`, `horse.png`, `horse2.png`: 5 frames a row, walk x3 and
+  graze x2; row 0 faces left, row 1 right) graze inside the map object `pasture` (an area in the
+  `markers` layer, with `goat` and `horse` counts). Their rules are in `src/services/grazing.ts`.
+- Where these go comes from the private `extras.json`: `pasture`, `pasture_gate`, `animals`,
+  `wire_fences`, `props` (top-left corner of each picture), `house_designs` (a house drawn from its
+  own photos, like Ellie's), `hydrants`, `street_signs` and `fire_lanes` (red curbs, painted with the
+  ground). Points are in meters from the home, like the rest of that file.

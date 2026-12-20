@@ -11,7 +11,7 @@ For each entry in a PRIVATE portraits.json (photo file + crop box), this script:
         --config ~/TwinAdventurePrivate/photos/portraits.json
 
 portraits.json looks like:
-    {"amelia": {"photo": "IMG_1615.jpg", "box": [x0, y0, x1, y1], "model": "u2net_human_seg"}}
+    {"amelia": {"photo": "IMG_1615.jpg", "box": [x0, y0, x1, y1], "model": "bria-rmbg"}}
 where box is the crop as fractions of the photo's width and height. Optional: "tint": [r, g, b]
 multipliers to fix a color cast, "colors": palette size, "recolor": rules to change clothing
 colors (see recolor()), "rotate": degrees to turn a tilted head upright. Use "isnet-general-use" for pets.
@@ -41,11 +41,23 @@ def square_crop(im: Image.Image, box) -> Image.Image:
     return im.crop(crop).resize((WORK, WORK), Image.LANCZOS)
 
 
+_SESSIONS: dict = {}
+
+
 def cut_out(im: Image.Image, model: str) -> Image.Image:
+    """Cut the person (or pet) out of the photo.
+
+    The default, bria-rmbg (BRIA RMBG 1.4), keeps hair edges much cleaner than u2net_human_seg.
+    It needs a few GB of memory; the memory arena is turned off so several portraits fit in one run.
+    """
+    import onnxruntime as ort
     from rembg import new_session, remove  # imported here so --help works without it
 
-    sess = new_session(model)
-    return remove(im, session=sess, post_process_mask=True)
+    if model not in _SESSIONS:
+        opts = ort.SessionOptions()
+        opts.enable_cpu_mem_arena = False
+        _SESSIONS[model] = new_session(model, sess_opts=opts)
+    return remove(im, session=_SESSIONS[model], post_process_mask=True)
 
 
 def keep_largest(mask: Image.Image) -> Image.Image:
@@ -78,10 +90,10 @@ def keep_largest(mask: Image.Image) -> Image.Image:
 def recolor(img: Image.Image, rules: list) -> Image.Image:
     """Change clothing colors, e.g. a purple hoodie to yellow, keeping the light and shade.
 
-    Each rule: {"below": 0.6 (only rows below this fraction of the height),
+    Each rule: {"below": 0.6 (only rows below this fraction of the height; "above" for rows above),
                 "hue": [lo, hi] degrees and/or "max_sat": 0.2 (whites and grays), "min_sat",
                 "to": [r, g, b]} - matching pixels take the hue and saturation of "to".
-    Optional "right_of": 0.6 limits a rule to columns right of that fraction, and "erase": true
+    Optional "right_of": 0.6 / "left_of": 0.2 limit a rule to columns right / left of that fraction, and "erase": true
     (instead of "to") makes matching pixels transparent, for background bits rembg kept.
     """
     import colorsys
@@ -89,8 +101,8 @@ def recolor(img: Image.Image, rules: list) -> Image.Image:
     w, h = img.size
     for rule in rules:
         th, ts, tv = colorsys.rgb_to_hsv(*(v / 255 for v in rule.get("to", (0, 0, 0))))
-        for y in range(int(h * rule.get("below", 0)), h):
-            for x in range(int(w * rule.get("right_of", 0)), w):
+        for y in range(int(h * rule.get("below", 0)), int(h * rule.get("above", 1))):
+            for x in range(int(w * rule.get("right_of", 0)), int(w * rule.get("left_of", 1))):
                 r, g, b, a = px[x, y]
                 if a == 0:
                     continue
@@ -155,7 +167,7 @@ def main(argv=None):
         crop = square_crop(src, c["box"])
         if c.get("rotate"):  # turn a tilted head upright (degrees, counter-clockwise)
             crop = crop.rotate(c["rotate"], resample=Image.BICUBIC, fillcolor=(255, 255, 255))
-        cut = cut_out(crop, c.get("model", "u2net_human_seg"))
+        cut = cut_out(crop, c.get("model", "bria-rmbg"))
         out = pixelize(cut, c.get("colors", a.colors), tuple(c.get("tint", (1.0, 1.0, 1.0))))
         if c.get("recolor"):
             out = recolor(out, c["recolor"])

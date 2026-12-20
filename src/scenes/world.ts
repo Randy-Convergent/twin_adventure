@@ -4,6 +4,7 @@ import { GroundStreamer } from '../objects/ground-streamer';
 import { FOLLOW_GAP, REACH, TILE, UI_ZOOM, WALK_SPEED } from '../config';
 import { CAT, Character, DOG, PERSON } from '../objects/character';
 import { Trail } from '../objects/trail';
+import { Herd } from '../objects/herd';
 import { bus } from '../services/event-bus';
 import { family, nameVars } from '../services/family';
 import { consume, inputState } from '../services/input-state';
@@ -49,6 +50,7 @@ export class WorldScene extends Phaser.Scene {
   private markers = new Map<string, Phaser.Math.Vector2>();
   private guide!: Phaser.GameObjects.Graphics;
   private groundStreamer?: GroundStreamer;
+  private herd?: Herd;
   private talking = false;
   private dialogueEndFrame = -1;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
@@ -91,8 +93,14 @@ export class WorldScene extends Phaser.Scene {
     above.setDepth(depth.above);
     ground.setCollisionByProperty({ collides: true });
     solid.setCollisionByProperty({ collides: true });
+    this.herd = undefined;
     for (const o of map.getObjectLayer('markers')?.objects ?? []) {
       this.markers.set(o.name, new Phaser.Math.Vector2(o.x ?? 0, o.y ?? 0));
+      if (o.type === 'area' && o.name === 'pasture') {
+        // goats and horses graze in the fenced pasture by the dead end
+        const count = (k: string): number => Number((o.properties as { name: string; value: unknown }[] | undefined)?.find((p) => p.name === k)?.value ?? 0);
+        this.herd = new Herd(this, { x: o.x ?? 0, y: o.y ?? 0, width: o.width ?? 0, height: o.height ?? 0 }, count('goat'), count('horse'));
+      }
     }
     const at = (name: string) => this.markers.get(name) ?? new Phaser.Math.Vector2(map.widthInPixels / 2, map.heightInPixels / 2);
     this.physics.world.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
@@ -248,6 +256,7 @@ export class WorldScene extends Phaser.Scene {
     for (const n of this.npcs) n.ch.sprite.setDepth(n.ch.sprite.y);
     this.stormy.sprite.setDepth(this.stormy.sprite.y);
     this.lilly.sprite.setDepth(this.lilly.sprite.y);
+    this.herd?.update(dtMs);
 
     if (!this.talking) this.checkProximity();
     if (this.quest.stage === 'find_lilly') this.leadStormy(dtMs);

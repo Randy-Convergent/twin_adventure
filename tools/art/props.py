@@ -1,0 +1,299 @@
+"""Things at the dead end by the family home, drawn at full 64-px tile detail.
+
+From the family's street photo (kept private): a curved wooden barricade with red-and-white
+striped boards and a sign, a little free-library box on a post, a field fence (wire with an
+electric strand on top) with a metal gate, a white barn in the field, and the family's two cars
+(Mom's silver SUV with a roof rack, Dad's dark hatchback), and by Ellie's corner a yellow hydrant
+and a street sign. No plates, no real text but "DEAD END".
+"""
+from __future__ import annotations
+
+import math
+
+from PIL import Image, ImageDraw, ImageFont
+
+from tile_names import PROPS
+
+T = 64
+WHITE = (244, 244, 238)
+WHITE_DK = (196, 198, 196)
+RED = (212, 48, 48)
+OUTLINE = (40, 36, 44)
+SHADOW = (0, 0, 0, 60)
+
+
+def _canvas(key):
+    v = PROPS[key]
+    img = Image.new("RGBA", (v["w"] * T, v["h"] * T), (0, 0, 0, 0))
+    return img, ImageDraw.Draw(img)
+
+
+def _font(size):
+    try:
+        return ImageFont.load_default(size=size)
+    except TypeError:  # older Pillow
+        return ImageFont.load_default()
+
+
+def barricade() -> Image.Image:
+    """2 x 5 tiles: the road ends at its right side. A straight row of white posts across the road end,
+    three boards striped red and white, and the "DEAD END" sign on the middle posts."""
+    img, d = _canvas("barricade")
+    H = img.height
+
+    def at(t):  # a point along the barricade, t from 0 (top) to 1 (bottom)
+        return 84.0, 30 + t * (H - 70)
+
+    d.line([(x - 4, y + 34) for x, y in (at(k / 40) for k in range(41))], fill=(0, 0, 0, 50), width=12)  # shadow
+    top, bottom = at(0)[1], at(1)[1]
+    for level in (2, 1, 0):  # three boards, top one last; each a band with diagonal red-and-white stripes
+        x0 = 76 + level * 3
+        y0, y1 = top + 14 - level * 11, bottom + 22 - level * 11
+        band = Image.new("RGBA", (16, int(y1 - y0)), WHITE)
+        bd = ImageDraw.Draw(band)
+        for k in range(-16, band.height + 16, 16):
+            bd.polygon([(0, k), (16, k - 8), (16, k), (0, k + 8)], fill=RED)
+        img.alpha_composite(band, (x0, int(y0)))
+        d.rectangle([x0, y0, x0 + 15, y1], outline=(120, 30, 30))
+    for i in range(6):  # white posts in front of the boards
+        x, y = at(i / 5)
+        d.rectangle([x - 4, y - 6, x + 4, y + 34], fill=WHITE, outline=OUTLINE)
+        d.rectangle([x + 1, y - 5, x + 3, y + 33], fill=WHITE_DK)
+    sx, sy = at(0.5)
+    sx += 4
+    d.rectangle([sx - 26, sy - 4, sx + 26, sy + 26], fill=WHITE, outline=OUTLINE, width=2)
+    f = _font(12)
+    d.text((sx, sy + 5), "DEAD", fill=(20, 20, 20), font=f, anchor="mm")
+    d.text((sx, sy + 17), "END", fill=(20, 20, 20), font=f, anchor="mm")
+    return img
+
+
+def library() -> Image.Image:
+    """1 x 2 tiles: a little white library box with a peaked roof and books behind a glass door."""
+    img, d = _canvas("library")
+    d.ellipse([16, 116, 48, 126], fill=SHADOW)
+    d.rectangle([28, 70, 36, 122], fill=(120, 84, 58), outline=OUTLINE)
+    d.polygon([(6, 34), (32, 10), (58, 34)], fill=(92, 98, 112), outline=OUTLINE)
+    d.rectangle([10, 34, 54, 74], fill=WHITE, outline=OUTLINE)
+    d.rectangle([15, 39, 49, 69], fill=(80, 100, 120), outline=OUTLINE)
+    colors = [(200, 70, 60), (70, 120, 200), (230, 190, 70), (90, 160, 90), (170, 90, 170), (230, 130, 60)]
+    for i, x in enumerate(range(17, 47, 5)):  # book spines on two shelves
+        d.rectangle([x, 43, x + 3, 53], fill=colors[i % 6])
+        d.rectangle([x, 57, x + 3, 67], fill=colors[(i + 3) % 6])
+    d.line([(15, 55), (49, 55)], fill=WHITE_DK, width=2)
+    d.rectangle([44, 52, 46, 56], fill=(220, 200, 120))  # door knob
+    return img
+
+
+def durango() -> Image.Image:
+    """2 x 2 tiles: a silver SUV seen from the front (3/4 view), with a black roof rack."""
+    img, d = _canvas("durango")
+    body, dk, lt = (186, 192, 202), (138, 144, 156), (214, 220, 228)
+    glass = (60, 76, 96)
+    d.ellipse([6, 104, 122, 126], fill=SHADOW)
+    d.rounded_rectangle([12, 98, 30, 122], 4, fill=(30, 30, 34))  # tires
+    d.rounded_rectangle([98, 98, 116, 122], 4, fill=(30, 30, 34))
+    d.rounded_rectangle([18, 10, 110, 48], 8, fill=lt, outline=OUTLINE)  # roof
+    for x in (34, 94):  # roof rack rails and bars
+        d.line([(x, 12), (x, 46)], fill=(36, 36, 40), width=3)
+    for y in (20, 38):
+        d.line([(30, y), (98, y)], fill=(36, 36, 40), width=3)
+    d.polygon([(16, 48), (112, 48), (120, 72), (8, 72)], fill=glass, outline=OUTLINE)  # windshield
+    d.line([(30, 52), (22, 68)], fill=(110, 130, 150), width=3)
+    d.rounded_rectangle([6, 70, 122, 112], 6, fill=body, outline=OUTLINE)  # hood and front
+    d.rectangle([10, 72, 118, 80], fill=lt)
+    d.rounded_rectangle([40, 86, 88, 104], 3, fill=(34, 34, 40))  # grille
+    for x in range(44, 86, 6):
+        d.line([(x, 88), (x, 102)], fill=(60, 60, 68))
+    d.polygon([(10, 84), (36, 86), (36, 94), (12, 94)], fill=(250, 250, 240), outline=dk)  # headlights
+    d.polygon([(118, 84), (92, 86), (92, 94), (116, 94)], fill=(250, 250, 240), outline=dk)
+    d.rectangle([10, 106, 118, 112], fill=dk)  # bumper
+    d.rectangle([2, 66, 10, 74], fill=dk, outline=OUTLINE)  # mirrors
+    d.rectangle([118, 66, 126, 74], fill=dk, outline=OUTLINE)
+    return img
+
+
+def gti() -> Image.Image:
+    """3 x 2 tiles: a dark gray hatchback seen from the side, nose to the left."""
+    img, d = _canvas("gti")
+    body, dk, lt = (64, 68, 76), (40, 42, 48), (100, 106, 116)
+    glass = (70, 90, 112)
+    d.ellipse([10, 104, 182, 126], fill=SHADOW)
+    # body: low nose on the left, roof, and a steep hatch at the back (right)
+    d.polygon([(8, 82), (20, 70), (58, 64), (78, 36), (140, 34), (164, 58), (182, 66), (184, 104), (8, 104)],
+              fill=body, outline=OUTLINE)
+    d.polygon([(64, 64), (82, 42), (108, 41), (108, 64)], fill=glass, outline=OUTLINE)  # front window
+    d.polygon([(114, 41), (138, 40), (156, 62), (114, 64)], fill=glass, outline=OUTLINE)  # back window
+    d.line([(20, 72), (60, 66), (170, 66)], fill=lt, width=2)  # shoulder line
+    d.line([(110, 68), (110, 100)], fill=dk, width=2)  # door gap
+    d.rectangle([118, 72, 128, 75], fill=lt)  # door handle
+    d.polygon([(8, 82), (18, 80), (18, 88), (8, 88)], fill=(250, 250, 240))  # headlight
+    d.rectangle([176, 70, 184, 82], fill=(200, 40, 40))  # tail light
+    d.rectangle([8, 96, 184, 104], fill=dk)
+    for cx in (44, 150):  # wheels with silver rims
+        d.ellipse([cx - 19, 84, cx + 19, 122], fill=(24, 24, 28))
+        d.ellipse([cx - 11, 92, cx + 11, 114], fill=(170, 176, 184))
+        d.ellipse([cx - 4, 99, cx + 4, 107], fill=(90, 94, 100))
+    return img
+
+
+def barn() -> Image.Image:
+    """5 x 4 tiles: a long white barn with a light gray metal roof and a big sliding door."""
+    img, d = _canvas("barn")
+    W, H = img.size
+    roof, roof_dk = (176, 180, 184), (140, 144, 150)
+    d.rectangle([10, H - 14, W - 10, H - 2], fill=SHADOW)
+    d.polygon([(4, 112), (40, 14), (W - 40, 14), (W - 4, 112)], fill=roof, outline=OUTLINE)  # metal roof
+    for x in range(20, W - 16, 10):  # ribs of the metal roof
+        top = 40 + (x - 40) * (W - 80) / (W - 80) if False else None
+        d.line([(x, 112), (40 + (x - 20) * (W - 80) / (W - 36), 16)], fill=roof_dk)
+    d.line([(40, 14), (W - 40, 14)], fill=(220, 222, 226), width=3)
+    d.rectangle([14, 112, W - 14, H - 10], fill=WHITE, outline=OUTLINE)  # white board walls
+    for x in range(22, W - 14, 10):
+        d.line([(x, 114), (x, H - 12)], fill=(220, 220, 214))
+    d.rectangle([118, 140, 202, H - 10], fill=(150, 154, 160), outline=OUTLINE)  # sliding door
+    d.line([(118, 140), (202, H - 10)], fill=(120, 124, 130), width=3)
+    d.line([(202, 140), (118, H - 10)], fill=(120, 124, 130), width=3)
+    d.line([(110, 136), (210, 136)], fill=(70, 70, 76), width=3)  # door rail
+    for x in (40, 250):  # small windows
+        d.rectangle([x, 150, x + 30, 176], fill=(70, 90, 110), outline=OUTLINE)
+        d.line([(x + 15, 150), (x + 15, 176)], fill=WHITE)
+    return img
+
+
+def wire_fence_tile() -> Image.Image:
+    """A field fence: a wooden post, woven wire, and a thin electric strand on yellow insulators."""
+    img = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle([28, 10, 35, 58], fill=(126, 92, 62), outline=(74, 52, 36))
+    for y in range(26, 58, 8):  # woven wire
+        d.line([(0, y), (T - 1, y)], fill=(150, 156, 160))
+    for x in range(4, T, 10):
+        d.line([(x, 26), (x, 56)], fill=(150, 156, 160, 160))
+    d.line([(0, 14), (T - 1, 14)], fill=(210, 212, 214), width=1)  # the electric strand
+    d.rectangle([35, 12, 39, 16], fill=(240, 200, 40), outline=(160, 120, 20))  # insulator
+    return img
+
+
+def farm_gate_tile() -> Image.Image:
+    """A metal tube farm gate (open: it sits in the solid layer but doesn't block)."""
+    img = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    gray, dk = (176, 182, 188), (110, 116, 122)
+    d.rectangle([0, 12, 5, 58], fill=(126, 92, 62))
+    for y in (18, 28, 38, 48):
+        d.line([(6, y), (T - 2, y)], fill=gray, width=3)
+        d.line([(6, y + 2), (T - 2, y + 2)], fill=dk)
+    d.line([(8, 48), (T - 4, 18)], fill=gray, width=3)
+    d.rectangle([T - 6, 16, T - 2, 52], fill=gray, outline=dk)
+    return img
+
+
+DRAW = {"barricade": barricade, "library": library, "durango": durango, "gti": gti, "barn": barn}
+
+
+def prop_pictures() -> dict:
+    return {k: DRAW[k]() for k in PROPS}
+
+
+# ---------------------------------------------------------------- field animals (side view)
+# sheet layout, 5 frames per row: walk x3, graze (head down) x2; row 0 faces left, row 1 right
+def _animal_sheet(draw, w, h) -> Image.Image:
+    img = Image.new("RGBA", (w * 5, h * 2), (0, 0, 0, 0))
+    for f in range(5):
+        fr = Image.new("RGBA", (w, h), (0, 0, 0, 0))
+        draw(ImageDraw.Draw(fr), f)
+        img.alpha_composite(fr, (f * w, 0))
+        img.alpha_composite(fr.transpose(Image.FLIP_LEFT_RIGHT), (f * w, h))
+    return img
+
+
+def goat_sheet() -> Image.Image:
+    """64 x 64 frames: a small white-and-brown goat with little horns and a beard."""
+    body, dk, patch = (238, 234, 226), (196, 190, 180), (150, 104, 70)
+
+    def draw(d, f):
+        walk, graze = f < 3, f >= 3
+        leg = [0, 3, -3, 0, 0][f]
+        d.ellipse([12, 54, 54, 62], fill=SHADOW)
+        for x, s in ((18, leg), (24, -leg), (40, leg), (46, -leg)):  # legs
+            d.rectangle([x + s // 2, 40, x + 4 + s // 2, 58], fill=dk if x in (24, 46) else body, outline=OUTLINE)
+        d.rounded_rectangle([14, 24, 52, 44], 9, fill=body, outline=OUTLINE)  # body
+        d.ellipse([30, 26, 46, 38], fill=patch)
+        d.polygon([(50, 26), (58, 18), (56, 28)], fill=body, outline=OUTLINE)  # tail up
+        hy = 26 if graze else 8
+        if graze:
+            hy += 2 * (f - 3)  # chewing
+        d.polygon([(18, 28), (12, hy + 10), (20, hy + 12)], fill=body)  # neck
+        d.rounded_rectangle([2, hy, 20, hy + 16], 6, fill=body, outline=OUTLINE)  # head
+        d.line([(14, hy + 1), (20, hy - 6)], fill=(120, 110, 100), width=3)  # horns
+        d.polygon([(16, hy + 4), (26, hy + 6), (16, hy + 9)], fill=dk, outline=OUTLINE)  # ear
+        d.rectangle([7, hy + 5, 9, hy + 7], fill=OUTLINE)  # eye
+        d.polygon([(4, hy + 15), (8, hy + 15), (6, hy + 22)], fill=dk)  # beard
+        if not walk:
+            d.rectangle([0, hy + 18, 10, hy + 20], fill=(90, 150, 70))  # a bit of grass
+    return _animal_sheet(draw, 64, 64)
+
+
+def horse_sheet(coat=(140, 86, 52), mane=(60, 40, 30), socks=True) -> Image.Image:
+    """128 x 128 frames: a friendly horse with a mane, a tail and a white blaze."""
+    dk = tuple(int(c * 0.75) for c in coat)
+
+    def draw(d, f):
+        graze = f >= 3
+        leg = [0, 4, -4, 0, 0][f]
+        d.ellipse([20, 112, 112, 124], fill=SHADOW)
+        for x, s in ((30, leg), (40, -leg), (86, leg), (96, -leg)):  # legs
+            col = dk if x in (40, 96) else coat
+            d.rectangle([x + s // 2, 76, x + 8 + s // 2, 116], fill=col, outline=OUTLINE)
+            if socks:
+                d.rectangle([x + s // 2 + 1, 106, x + 7 + s // 2, 115], fill=(240, 236, 226))
+            d.rectangle([x + s // 2, 114, x + 8 + s // 2, 118], fill=(50, 40, 36))
+        d.rounded_rectangle([24, 48, 110, 84], 16, fill=coat, outline=OUTLINE)  # body
+        d.line([(36, 52), (100, 52)], fill=tuple(min(255, int(c * 1.15)) for c in coat), width=3)
+        d.polygon([(106, 54), (122, 64), (118, 98), (108, 80)], fill=mane, outline=OUTLINE)  # tail
+        hy = 66 if graze else 14
+        if graze:
+            hy += 3 * (f - 3)
+        d.polygon([(28, 56), (40, 52), (22, hy + 14), (12, hy + 20)], fill=coat, outline=OUTLINE)  # neck
+        d.polygon([(38, 50), (32, 50), (18, hy + 6), (24, hy + 8)], fill=mane)  # mane
+        d.rounded_rectangle([2, hy, 30, hy + 22], 8, fill=coat, outline=OUTLINE)  # head
+        d.rounded_rectangle([0, hy + 12, 14, hy + 26], 5, fill=dk, outline=OUTLINE)  # muzzle
+        d.polygon([(22, hy - 8), (28, hy + 2), (20, hy + 2)], fill=coat, outline=OUTLINE)  # ear
+        d.line([(8, hy + 2), (6, hy + 12)], fill=(240, 236, 226), width=3)  # blaze
+        d.rectangle([12, hy + 6, 15, hy + 9], fill=OUTLINE)  # eye
+        if graze:
+            d.rectangle([0, hy + 28, 16, hy + 31], fill=(90, 150, 70))
+    return _animal_sheet(draw, 128, 128)
+
+
+def hydrant_tile() -> Image.Image:
+    """The yellow fire hydrant on the corner lawn."""
+    img = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    y_, ydk = (238, 196, 52), (180, 140, 30)
+    d.ellipse([18, 52, 46, 60], fill=SHADOW)
+    d.rectangle([22, 50, 42, 56], fill=ydk, outline=OUTLINE)
+    d.rounded_rectangle([24, 22, 40, 52], 4, fill=y_, outline=OUTLINE)
+    d.pieslice([23, 12, 41, 32], 180, 360, fill=y_, outline=OUTLINE)
+    d.rectangle([30, 8, 34, 14], fill=ydk, outline=OUTLINE)
+    d.rectangle([16, 30, 24, 38], fill=ydk, outline=OUTLINE)  # side nozzles
+    d.rectangle([40, 30, 48, 38], fill=ydk, outline=OUTLINE)
+    d.ellipse([28, 34, 36, 42], fill=ydk, outline=OUTLINE)
+    d.line([(27, 24), (27, 48)], fill=(250, 226, 120), width=2)
+    return img
+
+
+def street_sign_tile() -> Image.Image:
+    """A green corner street sign on a pole (no names: the street names stay out of the game)."""
+    img = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse([24, 56, 40, 62], fill=SHADOW)
+    d.rectangle([30, 6, 33, 60], fill=(150, 154, 158), outline=(90, 94, 98))
+    d.rectangle([12, 4, 52, 13], fill=(40, 130, 70), outline=(240, 240, 240))
+    d.rectangle([18, 15, 46, 23], fill=(40, 130, 70), outline=(240, 240, 240))
+    return img
+
+
+TILE_DRAW = {"wire_fence": wire_fence_tile, "farm_gate": farm_gate_tile, "hydrant": hydrant_tile,
+             "street_sign": street_sign_tile}

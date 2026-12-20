@@ -282,6 +282,7 @@ PIC_COLORS = {
     "sl2": dict(wall=(204, 196, 176), gable=(222, 214, 192), shutters=(124, 88, 60)),
     "sr3": dict(wall=(150, 160, 176), gable=(226, 218, 198)),
     "sl3": dict(wall=(196, 184, 154), gable=(214, 204, 178)),
+    "ellie": dict(wall=(166, 174, 186), gable=(166, 174, 186), shutters=(58, 62, 70), batten=True),
 }
 HOUSE_ROOF = (90, 96, 108)
 STONE = (150, 140, 128)
@@ -489,8 +490,55 @@ def side_house(key: str) -> Image.Image:
     return img
 
 
+def ellie_house(key: str = "ellie") -> Image.Image:
+    """Ellie's corner house, from the family's photos: its tall side gable faces the family's street.
+
+    Gray-blue siding, one big window up high and a small one below, the porch with tapered columns at
+    the corner (street end, right), and a slice of the board-and-batten front with a dark shutter.
+    """
+    from tile_names import HOUSE_PICS
+
+    v, c = HOUSE_PICS[key], PIC_COLORS[key]
+    Wp, Hp = v["w"] * T, v["h"] * T
+    img = Image.new("RGBA", (Wp, Hp), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    roof, wall = HOUSE_ROOF, c["wall"]
+    x0, x1 = 6, Wp - 34  # the side wall
+    shingles(d, 0, 0, Wp - 20, 70, roof, 31)
+    d.rectangle([0, 0, Wp - 21, 4], fill=lt(roof, 1.25))
+    # the tall gable end: siding up to the peak, edged by the roof
+    peak = ((x0 + x1) // 2, 14)
+    siding(d, x0, 70, x1 - x0, Hp - 70, wall)
+    d.polygon([(x0, 74), peak, (x1, 74)], fill=wall)
+    for yy in range(18, 74, 4):
+        half = (yy - peak[1]) * (x1 - x0) / 2 / (74 - peak[1])
+        d.line([(peak[0] - half, yy), (peak[0] + half, yy)], fill=dk(wall, 0.9))
+    d.line([(x0 - 6, 80), (peak[0], peak[1] - 6), (x1 + 6, 80)], fill=dk(roof, 0.8), width=5)
+    d.line([(x0, 76), peak, (x1, 76)], fill=TRIM, width=2)
+    window(d, peak[0] + 4, 86, 26, 22, panes=1)  # the big upstairs window
+    window(d, peak[0] + 14, 146, 16, 20, panes=2)  # the small downstairs window
+    d.rectangle([peak[0] - 34, 132, peak[0] - 30, 136], fill=(60, 60, 64))  # wall light
+    d.rectangle([x0, Hp - 4, x1, Hp - 1], fill=dk(wall, 0.7))  # foundation
+    for bx in (x0 + 30, x0 + 70, x0 + 104):  # little shrubs along the wall
+        d.ellipse([bx, Hp - 14, bx + 12, Hp - 2], fill=(70, 110, 60))
+    # the front corner (board and batten, dark shutter) and the corner porch, toward the street
+    fx = x1
+    d.rectangle([fx, 60, Wp - 1, 100], fill=c["gable"])
+    for xx in range(fx + 3, Wp, 5):
+        d.line([xx, 60, xx, 100], fill=dk(c["gable"], 0.86))
+    d.rectangle([fx + 4, 70, fx + 8, 90], fill=c["shutters"])
+    shingles(d, fx - 10, 98, Wp - fx + 10, 40, roof, 7)
+    d.rectangle([fx - 10, 136, Wp - 1, 139], fill=TRIM)
+    d.rectangle([fx - 4, 140, Wp - 2, Hp - 1], fill=dk(wall, 0.62))  # shade under the porch
+    _column(d, fx - 6, 140, Hp - 1)
+    _column(d, Wp - 12, 140, Hp - 1)
+    return img
+
+
 def house_picture(key: str) -> Image.Image:
     from tile_names import HOUSE_PICS
 
+    if key == "ellie":
+        return ellie_house(key)
     face = HOUSE_PICS[key]["face"]
     return front_house(key) if face == "down" else up_house(key) if face == "up" else side_house(key)

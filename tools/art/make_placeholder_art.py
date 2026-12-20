@@ -63,8 +63,9 @@ def save(img: Image.Image, *parts: str) -> None:
 
 # ---------------------------------------------------------------- tiles
 from tile_names import (COLS, COURT, HOME, HOME_W, HOUSE_PARTS, HOUSE_PICS, HOUSE_STYLES, OUTDOOR,  # noqa: E402
-                        PIC_TILES, TILE_NAMES)
+                        PIC_TILES, PROP_TILES, TILE_NAMES)
 import houses  # noqa: E402
+import props  # noqa: E402
 
 
 def speckle(d, x0, y0, base, dots, n=18):
@@ -186,7 +187,7 @@ def make_tileset():
         elif n.split("_", 1)[0] in HOUSE_STYLES:
             style, part = n.split("_", 1)
             img.alpha_composite(houses.house_tile(style, part), (x0, y0))
-        elif n not in COURT and n != "path_slope":
+        elif n not in COURT and n != "path_slope" and n not in PROP_TILES and n not in props.TILE_DRAW:
             draw_tile(d, i, n)
     big = x2(img)
     court = houses.court_picture()  # drawn at full 64-px detail, pasted after the doubling
@@ -196,6 +197,16 @@ def make_tileset():
             big.paste(court.crop((c * 64, r * 64, c * 64 + 64, r * 64 + 64)), ((i % COLS) * 64, (i // COLS) * 64))
     i = TILE_NAMES.index("path_slope")
     big.paste(houses.slope_tile(), ((i % COLS) * 64, (i // COLS) * 64))
+    # the dead end, the farm and the family cars: drawn at full 64-px detail too
+    for n, draw in props.TILE_DRAW.items():
+        i = TILE_NAMES.index(n)
+        big.paste(draw(), ((i % COLS) * 64, (i // COLS) * 64))
+    pictures = props.prop_pictures()
+    for i, n in enumerate(TILE_NAMES):
+        if n in PROP_TILES:
+            key, r, c = n.rsplit("_", 2)
+            r, c = int(r), int(c)
+            big.paste(pictures[key].crop((c * 64, r * 64, c * 64 + 64, r * 64 + 64)), ((i % COLS) * 64, (i // COLS) * 64))
     save(big, "tilesets", "neighborhood.png")
     _ = (HOME_W, HOUSE_PARTS)
 
@@ -432,5 +443,8 @@ if __name__ == "__main__":
         save(person_sheet(look), "sprites", f"{key}.png")
     dog_sheet()
     cat_sheet()
+    save(props.goat_sheet(), "sprites", "goat.png")
+    save(props.horse_sheet(), "sprites", "horse.png")
+    save(props.horse_sheet(coat=(232, 226, 214), mane=(170, 160, 150), socks=False), "sprites", "horse2.png")
     items()
     icons()

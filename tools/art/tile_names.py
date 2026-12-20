@@ -45,6 +45,8 @@ HOUSE_PICS = {
     "sl2": dict(w=7, h=6, face="left"),
     "sr3": dict(w=7, h=6, face="right"),
     "sl3": dict(w=7, h=6, face="left"),
+    # drawn from a photo of one house (only used where extras.json names it, never in the rotation)
+    "ellie": dict(w=7, h=6, face="right", special=True),  # corner house: tall side gable, porch at the corner
 }
 PIC_TILES = [f"{k}_{r}_{c}" for k, v in HOUSE_PICS.items() for r in range(v["h"]) for c in range(v["w"])]
 
@@ -68,13 +70,28 @@ def pic_layout(key: str) -> dict:
 # a gate in a yard fence (walkable)
 GATE = ["gate"]
 
-TILE_NAMES = BASE + OUTDOOR + HOUSE + HOME + COURT + SLOPE + GATE + PIC_TILES
+# the dead end by the home: a field fence (wire with an electric top strand) and its metal gate,
+# and props drawn as one picture each (tools/art/props.py), cut into tiles like the houses.
+# top: how many of the top rows are drawn over the twins (roofs) instead of blocking them.
+FARM = ["wire_fence", "farm_gate", "hydrant", "street_sign"]
+PROPS = {
+    "barricade": dict(w=2, h=5, top=0),  # the straight red-and-white dead-end barricade with its sign
+    "library": dict(w=1, h=2, top=1),    # a little free-library box on a post
+    "durango": dict(w=2, h=2, top=1),    # Mom's silver SUV with a roof rack, seen from the front
+    "gti": dict(w=3, h=2, top=1),        # Dad's dark hatchback, seen from the side
+    "barn": dict(w=5, h=4, top=2),       # the white barn in the field
+}
+PROP_TILES = [f"{k}_{r}_{c}" for k, v in PROPS.items() for r in range(v["h"]) for c in range(v["w"])]
+PROP_TOP = {f"{k}_{r}_{c}" for k, v in PROPS.items() for r in range(v["top"]) for c in range(v["w"])}
+
+TILE_NAMES = BASE + OUTDOOR + HOUSE + HOME + COURT + SLOPE + GATE + PIC_TILES + FARM + PROP_TILES
 # the court's back half is fenced: its top row and the upper half of both sides block walking
 COURT_FENCED = {f"court_0_{c}" for c in range(COURT_W)} | {
     f"court_{r}_{c}" for r in range(1, COURT_H // 2) for c in (0, COURT_W - 1)}
 SOLID = {"roof", "roof_gray", "home_roof", "bush", "water", "hedge", "fence", "tree_trunk", "hoop",
-         *HOUSE, *HOME, *PIC_TILES, *COURT_FENCED}
+         *HOUSE, *HOME, *PIC_TILES, *COURT_FENCED, "wire_fence", "hydrant", "street_sign",
+         *(set(PROP_TILES) - PROP_TOP)}
 
 WALKABLE = {"grass", "grass_flowers", "road", "road_line", "sidewalk", "driveway", "park", "mud", "sand",
-            "porch", "gate", "field", "trail", "court", "court_line", "creek_bank", "path_slope",
+            "porch", "gate", "farm_gate", "field", "trail", "court", "court_line", "creek_bank", "path_slope",
             *(set(COURT) - COURT_FENCED)}
