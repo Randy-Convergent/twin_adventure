@@ -1,0 +1,37 @@
+import * as Phaser from 'phaser';
+import { family } from '../services/family';
+import { CAT, DOG, PERSON, makeAnims } from '../objects/character';
+
+/** Loads every asset once and builds the animations, then shows the title. */
+export class BootScene extends Phaser.Scene {
+  constructor() {
+    super('boot');
+  }
+
+  preload(): void {
+    const { width, height } = this.scale;
+    const bar = this.add.rectangle(width / 2 - 100, height / 2, 0, 8, 0xffd166).setOrigin(0, 0.5);
+    this.add.rectangle(width / 2, height / 2, 204, 12).setStrokeStyle(2, 0xffffff);
+    this.load.on('progress', (p: number) => (bar.width = 200 * p));
+
+    this.load.setPath('assets/');
+    this.load.image('tiles', 'tilesets/neighborhood.png');
+    this.load.spritesheet('tilesheet', 'tilesets/neighborhood.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.tilemapTiledJSON('map', `maps/${family.map}.tmj`);
+    for (const key of ['twin1', 'twin2', 'parent', 'neighbor1', 'neighbor2']) {
+      this.load.spritesheet(key, `sprites/${key}.png`, { frameWidth: 32, frameHeight: 48 });
+    }
+    this.load.spritesheet('lilly', 'sprites/lilly.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('stormy', 'sprites/stormy.png', { frameWidth: 32, frameHeight: 32 });
+    this.load.spritesheet('items', 'sprites/items.png', { frameWidth: 32, frameHeight: 32 });
+  }
+
+  create(): void {
+    for (const key of ['twin1', 'twin2', 'parent', 'neighbor1', 'neighbor2']) makeAnims(this, key, PERSON);
+    makeAnims(this, 'lilly', DOG, 10);
+    makeAnims(this, 'stormy', CAT, 8);
+    this.anims.create({ key: 'lilly-wag', frames: [13, 14].map((frame) => ({ key: 'lilly', frame })), frameRate: 6, repeat: -1 });
+    this.anims.create({ key: 'stormy-sit', frames: [0, 0, 0, 0, 1].map((frame) => ({ key: 'stormy', frame })), frameRate: 3, repeat: -1 });
+    this.scene.start('title');
+  }
+}

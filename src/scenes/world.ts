@@ -1,0 +1,396 @@
+import * as Phaser from 'phaser';
+import { FOLLOW_GAP, REACH, TILE, WALK_SPEED } from '../config';
+import { CAT, Character, DOG, PERSON } from '../objects/character';
+import { Trail } from '../objects/trail';
+import { bus } from '../services/event-bus';
+import { family, nameVars } from '../services/family';
+import { consume, inputState } from '../services/input-state';
+import { CLUE_STAGE, Quest, type Stage } from '../services/quest';
+
+type ClueKey = keyof typeof CLUE_STAGE;
+const CLUE_FRAME: Record<ClueKey, number> = { clue_tag: 0, clue_prints: 1, clue_ball: 2 };
+
+interface Npc {
+  id: 'parent' | 'neighbor1' | 'neighbor2';
+  ch: Character;
+  bubble: Phaser.GameObjects.Text;
+}
+
+/**
+ * The neighborhood: tilemap, the twins, neighbors, clues, Stormy and Lilly.
+ *
+ * Phaser ideas used here (for anyone new to Phaser):
+ *  - A Scene is one screen of the game with its own create() and update() loop.
+ *  - The Tiled map has tile layers (drawn) and an object layer of named "markers" (where things go).
+ *  - Arcade physics gives the leader a small body at the feet that collides with solid tiles.
+ *  - The camera follows the leader and stops at the map edges.
+ */
+export class WorldScene extends Phaser.Scene {
+  private quest!: Quest;
+  private twins: Character[] = [];
+  private leader = 0;
+  private trail = new Trail(200);
+  private lilly!: Character;
+  private lillyFollowing = false;
+  private stormy!: Character;
+  private npcs: Npc[] = [];
+  private clues = new Map<ClueKey, Phaser.GameObjects.Sprite>();
+  private markers = new Map<string, Phaser.Math.Vector2>();
+  private guide!: Phaser.GameObjects.Graphics;
+  private talking = false;
+  private dialogueEndFrame = -1;
+  private keys!: Record<string, Phaser.Input.Keyboard.Key>;
+  private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+
+  constructor() {
+    super('world');
+  }
+
+  create(): void {
+    this.quest = new Quest();
+    this.talking = false;
+    this.lillyFollowing = false;
+    this.npcs = [];
+    this.clues.clear();
+    this.markers.clear();
+    this.leader = 0;
+
+    // ---- map
+    const map = this.make.tilemap({ key: 'map' });
+    const tiles = map.addTilesetImage('neighborhood', 'tiles')!;
+    const ground = map.createLayer('ground', tiles, 0, 0)!;
+    const solid = map.createLayer('solid', tiles, 0, 0)!;
+    const above = map.createLayer('above', tiles, 0, 0)!;
+    above.setDepth(10_000);
+    ground.setCollisionByProperty({ collides: true });
+    solid.setCollisionByProperty({ collides: true });
+    for (const o of map.getObjectLayer('markers')?.objects ?? []) {
+      this.markers.set(o.name, new Phaser.Math.Vector2(o.x ?? 0, o.y ?? 0));
+    }
+    const at = (name: string) => this.markers.get(name) ?? new Phaser.Math.Vector2(map.widthInPixels / 2, map.heightInPixels / 2);
+    this.physics.world.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
+
+    // ---- twins: the leader has a physics body; the other twin follows the trail
+    const spawn = at('spawn');
+    this.twins = family.twins.map((t, i) => {
+      const s = this.physics.add.sprite(spawn.x + (i ? -20 : 0), spawn.y + 8, t.sprite, 0).setOrigin(0.5, 1);
+      const body = s.body as Phaser.Physics.Arcade.Body;
+      body.setSize(16, 10).setOffset(8, 37).setCollideWorldBounds(true);
+      return new Character(s, t.sprite, PERSON);
+    });
+    for (const t of this.twins) {
+      this.physics.add.collider(t.sprite, ground);
+      this.physics.add.collider(t.sprite, solid);
+    }
+    this.trail.reset({ x: spawn.x, y: spawn.y + 8 }, { x: spawn.x, y: spawn.y - 30 });
+
+    // ---- people
+    for (const id of ['parent', 'neighbor1', 'neighbor2'] as const) {
+      const p = at(id);
+      const s = this.physics.add.staticSprite(p.x, p.y + 12, family[id].sprite, 0).setOrigin(0.5, 1);
+      (s.body as Phaser.Physics.Arcade.StaticBody).setSize(20, 12).setOffset(6, 36);
+      s.refreshBody();
+      const bubble = this.add.text(p.x, p.y - 40, '!', { fontFamily: 'sans-serif', fontSize: '18px', color: '#ffd166', fontStyle: 'bold' })
+        .setOrigin(0.5).setStroke('#000', 4).setVisible(false).setDepth(9_000);
+      this.tweens.add({ targets: bubble, y: p.y - 46, duration: 400, yoyo: true, repeat: -1 });
+      for (const t of this.twins) this.physics.add.collider(t.sprite, s);
+      this.npcs.push({ id, ch: new Character(s, family[id].sprite, PERSON), bubble });
+    }
+
+    // ---- clues: shown (sparkling) only when it is their turn
+    for (const key of Object.keys(CLUE_FRAME) as ClueKey[]) {
+      const p = at(key);
+      const s = this.add.sprite(p.x, p.y, 'items', CLUE_FRAME[key]).setVisible(false);
+      this.tweens.add({ targets: s, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
+      this.clues.set(key, s);
+    }
+
+    // ---- Lilly hides at her spot; Stormy waits nearby until the ball is found
+    const ls = at('lilly_spot');
+    this.lilly = new Character(this.add.sprite(ls.x, ls.y + 8, 'lilly', 12).setOrigin(0.5, 1).setVisible(false), 'lilly', DOG);
+    const st = at('stormy');
+    this.stormy = new Character(this.add.sprite(st.x, st.y + 8, 'stormy', 0).setOrigin(0.5, 1).setVisible(false), 'stormy', CAT);
+
+    this.guide = this.add.graphics().setDepth(9_500);
+
+    // ---- camera
+    const cam = this.cameras.main;
+    cam.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
+    cam.startFollow(this.twins[0].sprite, true, 0.15, 0.15);
+    cam.setRoundPixels(true);
+    cam.fadeIn(400);
+
+    // ---- input
+    const kb = this.input.keyboard;
+    if (kb) {
+      this.cursors = kb.createCursorKeys();
+      this.keys = kb.addKeys('W,A,S,D') as Record<string, Phaser.Input.Keyboard.Key>;
+      kb.addCapture('TAB,SPACE');
+      // button-style keys use events, so a quick tap is never missed between frames
+      const talk = () => {
+        // the key press that closed a conversation must not open a new one
+        if (!this.talking && this.game.loop.frame !== this.dialogueEndFrame) inputState.talk = true;
+      };
+      for (const k of ['E', 'ENTER', 'SPACE']) kb.on(`keydown-${k}`, talk);
+      for (const k of ['Q', 'TAB']) kb.on(`keydown-${k}`, () => (inputState.swap = true));
+    }
+
+    // ---- events
+    const onEnd = (knot: string) => this.afterDialogue(knot);
+    const onSwap = () => this.swap();
+    bus.on('dialogue-end', onEnd);
+    bus.on('swap', onSwap);
+    this.events.once('shutdown', () => {
+      bus.off('dialogue-end', onEnd);
+      bus.off('swap', onSwap);
+      this.scene.stop('hud');
+    });
+
+    this.scene.launch('hud');
+    this.refreshStage();
+    // the story starts with the parent calling the twins
+    this.time.delayedCall(600, () => this.talk('intro', this.npcs[0]));
+  }
+
+  // ------------------------------------------------------------------ loop
+  update(_t: number, dtMs: number): void {
+    const lead = this.twins[this.leader];
+    const body = lead.sprite.body as Phaser.Physics.Arcade.Body;
+
+    let vx = 0;
+    let vy = 0;
+    if (!this.talking) {
+      const k = this.keys;
+      const c = this.cursors;
+      if (c?.left.isDown || k?.A.isDown) vx -= 1;
+      if (c?.right.isDown || k?.D.isDown) vx += 1;
+      if (c?.up.isDown || k?.W.isDown) vy -= 1;
+      if (c?.down.isDown || k?.S.isDown) vy += 1;
+      if (!vx && !vy) {
+        vx = inputState.stickX;
+        vy = inputState.stickY;
+      }
+      const len = Math.hypot(vx, vy);
+      if (len > 1) {
+        vx /= len;
+        vy /= len;
+      }
+      if (consume('swap')) this.swap();
+      if (consume('talk')) this.tryInteract();
+    } else {
+      consume('swap');
+      consume('talk');
+    }
+    body.setVelocity(vx * WALK_SPEED, vy * WALK_SPEED);
+    lead.animate(vx, vy);
+    lead.sprite.setDepth(lead.sprite.y);
+
+    // followers walk the leader's trail
+    this.trail.push({ x: lead.sprite.x, y: lead.sprite.y });
+    this.follow(this.twins[1 - this.leader], FOLLOW_GAP, dtMs);
+    if (this.lillyFollowing) this.follow(this.lilly, FOLLOW_GAP * 2, dtMs);
+
+    for (const n of this.npcs) n.ch.sprite.setDepth(n.ch.sprite.y);
+    this.stormy.sprite.setDepth(this.stormy.sprite.y);
+    this.lilly.sprite.setDepth(this.lilly.sprite.y);
+
+    if (!this.talking) this.checkProximity();
+    if (this.quest.stage === 'find_lilly') this.leadStormy(dtMs);
+    this.drawGuide();
+  }
+
+  private follow(ch: Character, gap: number, dtMs: number): void {
+    const p = this.trail.at(gap);
+    const s = ch.sprite;
+    const dx = p.x - s.x;
+    const dy = p.y - s.y;
+    // ease toward the trail point so a swap or reset does not jump
+    const k = Math.min(1, dtMs / 60);
+    s.x += dx * k;
+    s.y += dy * k;
+    if (s.body) (s.body as Phaser.Physics.Arcade.Body).reset(s.x, s.y);
+    ch.animate(Math.abs(dx) > 0.5 ? dx : 0, Math.abs(dy) > 0.5 ? dy : 0);
+    s.setDepth(s.y - 0.5);
+  }
+
+  // ------------------------------------------------------------------ interactions
+  private near(x: number, y: number, r = REACH): boolean {
+    const s = this.twins[this.leader].sprite;
+    return Phaser.Math.Distance.Between(s.x, s.y - 8, x, y) <= r;
+  }
+
+  /** Walk-over events: clues, finding Lilly, getting home. Also shows "!" over people in reach. */
+  private checkProximity(): void {
+    for (const [key, s] of this.clues) {
+      if (s.visible && this.near(s.x, s.y, REACH - 8)) {
+        s.setVisible(false);
+        this.quest.handle({ type: 'picked', item: key });
+        bus.emit('clue-collected', key);
+        this.talk(key);
+        return;
+      }
+    }
+    if (this.quest.stage === 'find_lilly' && this.near(this.lilly.sprite.x, this.lilly.sprite.y - 12, REACH + 8)) {
+      // Lilly bounds out of the bushes to the twins
+      const lead = this.twins[this.leader].sprite;
+      const l = this.lilly.sprite;
+      const side = l.x <= lead.x ? -22 : 22;
+      this.tweens.add({ targets: l, x: lead.x + side, y: lead.y + 2, duration: 350, ease: 'Quad.Out' });
+      this.tweens.add({ targets: l, scaleY: 1.2, duration: 120, yoyo: true, repeat: 1 });
+      l.anims.play('lilly-wag');
+      this.cameras.main.shake(200, 0.004);
+      this.talk('reunion');
+      return;
+    }
+    const door = this.markers.get('home_door');
+    if (this.quest.stage === 'go_home' && door && this.near(door.x, door.y, REACH)) {
+      this.talk('home_end', this.npcs[0]);
+      return;
+    }
+    for (const n of this.npcs) n.bubble.setVisible(this.near(n.ch.sprite.x, n.ch.sprite.y - 20, REACH + 12) || this.isTarget(n.id));
+  }
+
+  private isTarget(id: string): boolean {
+    return this.quest.info.target === id && this.quest.stage !== 'done';
+  }
+
+  private tryInteract(): void {
+    let best: Npc | undefined;
+    let bestD = Infinity;
+    const s = this.twins[this.leader].sprite;
+    for (const n of this.npcs) {
+      const d = Phaser.Math.Distance.Between(s.x, s.y, n.ch.sprite.x, n.ch.sprite.y);
+      if (d < bestD) {
+        bestD = d;
+        best = n;
+      }
+    }
+    if (best && bestD <= REACH + 12) {
+      this.talk(best.id, best);
+      return;
+    }
+    if (this.stormy.sprite.visible && this.near(this.stormy.sprite.x, this.stormy.sprite.y - 8, REACH + 8)) this.talk('stormy');
+  }
+
+  private talk(knot: string, npc?: Npc): void {
+    if (this.talking) return;
+    this.talking = true;
+    const lead = this.twins[this.leader];
+    if (npc) {
+      npc.ch.faceToward(lead.sprite.x, lead.sprite.y);
+      lead.faceToward(npc.ch.sprite.x, npc.ch.sprite.y);
+    }
+    (lead.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+    lead.animate(0, 0);
+    bus.emit('dialogue-start', knot, { ...nameVars(this.leader), stage: this.quest.stage });
+  }
+
+  private afterDialogue(knot: string): void {
+    this.talking = false;
+    this.dialogueEndFrame = this.game.loop.frame;
+    const q = this.quest;
+    if (knot === 'intro') q.handle({ type: 'talked', who: 'parent' });
+    else if (knot === 'neighbor1' || knot === 'neighbor2' || knot === 'parent') q.handle({ type: 'talked', who: knot });
+    else if (knot === 'reunion') {
+      q.handle({ type: 'found_lilly' });
+      this.lillyFollowing = true;
+      this.trail.reset({ x: this.twins[this.leader].sprite.x, y: this.twins[this.leader].sprite.y }, { x: this.lilly.sprite.x, y: this.lilly.sprite.y });
+      this.stormy.sprite.anims.play('stormy-sit');
+    } else if (knot === 'home_end') {
+      q.handle({ type: 'reached', marker: 'home_door' });
+      this.cameras.main.fadeOut(900);
+      this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('end'));
+      return;
+    }
+    this.refreshStage();
+  }
+
+  /** Show what the current stage needs: sparkling clue, Stormy, Lilly. */
+  private refreshStage(): void {
+    const stage: Stage = this.quest.stage;
+    for (const [key, s] of this.clues) s.setVisible(this.quest.canPick(key));
+    if (stage === 'find_lilly' && !this.stormy.sprite.visible) {
+      // Stormy pops out next to the ball, then leads the way to Lilly's bush (see leadStormy)
+      const ball = this.markers.get('clue_ball')!;
+      this.stormy.sprite.setPosition(ball.x + 24, ball.y + 8).setVisible(true);
+      this.lilly.sprite.setVisible(true).setFrame(12);
+    }
+    bus.emit('quest-updated', stage);
+  }
+
+  /** Stormy walks toward Lilly, but waits whenever the twins fall behind. */
+  private leadStormy(dtMs: number): void {
+    const cat = this.stormy.sprite;
+    const spot = this.markers.get('stormy');
+    if (!spot || this.talking) return;
+    const lead = this.twins[this.leader].sprite;
+    const toSpot = new Phaser.Math.Vector2(spot.x - cat.x, spot.y + 8 - cat.y);
+    const close = Phaser.Math.Distance.Between(cat.x, cat.y, lead.x, lead.y) < 110;
+    if (toSpot.length() > 2 && close) {
+      toSpot.setLength(Math.min(toSpot.length(), (70 * dtMs) / 1000));
+      cat.x += toSpot.x;
+      cat.y += toSpot.y;
+      this.stormy.animate(toSpot.x, 0);
+    } else if (cat.anims.currentAnim?.key !== 'stormy-sit') {
+      cat.anims.play('stormy-sit');
+    }
+  }
+
+  private swap(): void {
+    if (this.talking) return;
+    const old = this.twins[this.leader];
+    this.leader = 1 - this.leader;
+    const now = this.twins[this.leader];
+    // the new leader steps in where the old one stood, so swapping never puts anyone in a wall
+    const ox = old.sprite.x;
+    const oy = old.sprite.y;
+    (old.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+    now.sprite.setPosition(ox, oy);
+    (now.sprite.body as Phaser.Physics.Arcade.Body).reset(ox, oy);
+    now.face(old.dir);
+    this.cameras.main.startFollow(now.sprite, true, 0.15, 0.15);
+    bus.emit('quest-updated', this.quest.stage);
+    bus.emit('leader-changed', this.leader);
+  }
+
+  /** A little arrow next to the leader that points at the next goal (hint for young players). */
+  private drawGuide(): void {
+    const g = this.guide;
+    g.clear();
+    if (this.talking || this.quest.stage === 'done') return;
+    const target = this.targetPoint();
+    if (!target) return;
+    const s = this.twins[this.leader].sprite;
+    const cx = s.x;
+    const cy = s.y - 24;
+    const d = Phaser.Math.Distance.Between(cx, cy, target.x, target.y);
+    if (d < TILE * 2.5) return;
+    const a = Math.atan2(target.y - cy, target.x - cx);
+    const bob = Math.sin(this.time.now / 180) * 3;
+    const r = 34 + bob;
+    const tip = { x: cx + Math.cos(a) * (r + 10), y: cy + Math.sin(a) * (r + 10) };
+    const l = { x: cx + Math.cos(a + 0.35) * r, y: cy + Math.sin(a + 0.35) * r };
+    const rr = { x: cx + Math.cos(a - 0.35) * r, y: cy + Math.sin(a - 0.35) * r };
+    g.fillStyle(0x000000, 0.35).fillTriangle(tip.x + 1, tip.y + 2, l.x + 1, l.y + 2, rr.x + 1, rr.y + 2);
+    g.fillStyle(0xffd166, 1).fillTriangle(tip.x, tip.y, l.x, l.y, rr.x, rr.y);
+    g.lineStyle(2, 0x1d1b2e, 1).strokeTriangle(tip.x, tip.y, l.x, l.y, rr.x, rr.y);
+  }
+
+  private targetPoint(): Phaser.Math.Vector2 | undefined {
+    if (this.quest.stage === 'find_lilly') return new Phaser.Math.Vector2(this.lilly.sprite.x, this.lilly.sprite.y - 12);
+    return this.markers.get(this.quest.info.target);
+  }
+
+  /** Used by the Playwright smoke test: jump the leader to a marker. */
+  debugWarp(marker: string): void {
+    const p = this.markers.get(marker);
+    if (!p) return;
+    const s = this.twins[this.leader].sprite;
+    (s.body as Phaser.Physics.Arcade.Body).reset(p.x, p.y + 20);
+    this.trail.reset({ x: p.x, y: p.y + 20 });
+  }
+
+  get stage(): Stage {
+    return this.quest.stage;
+  }
+}

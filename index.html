@@ -1,0 +1,27 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+    <meta name="apple-mobile-web-app-title" content="Twin Adventure" />
+    <meta name="robots" content="noindex" />
+    <link rel="apple-touch-icon" href="icons/apple-touch-icon.png" />
+    <title>Twin Adventure</title>
+    <style>
+      html, body { margin: 0; height: 100%; background: #1d1b2e; overflow: hidden; touch-action: none;
+        -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; }
+      #game { position: fixed; inset: 0; }
+      #rotate { display: none; position: fixed; inset: 0; background: #1d1b2e; color: #fff; z-index: 10;
+        font: 24px/1.4 system-ui, sans-serif; align-items: center; justify-content: center; text-align: center; padding: 24px; }
+      @media (orientation: portrait) and (pointer: coarse) { #rotate { display: flex; } }
+    </style>
+  </head>
+  <body>
+    <div id="game"></div>
+    <div id="rotate"><div>🐾<br />Please turn your iPad sideways<br />to play!</div></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
