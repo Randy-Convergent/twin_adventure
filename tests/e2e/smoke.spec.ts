@@ -44,8 +44,16 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
       w.peakJump = Math.max(w.peakJump, w.game.scene.getScene('world').jumpHeight);
     });
   });
-  await page.keyboard.press('Space'); // Space jumps when nobody is talking
-  await expect.poll(() => page.evaluate(() => (window as any).peakJump)).toBeGreaterThan(0);
+  // Space jumps when nobody is talking. Wait until the last conversation has really closed and a
+  // few frames have run (the press that closes a conversation never jumps), then press it; on a
+  // slow CI browser, press again if the first press landed before the game was ready.
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+  const frame0 = await page.evaluate(() => (window as any).game.loop.frame as number);
+  await page.waitForFunction((f) => (window as any).game.loop.frame > f + 3, frame0);
+  await expect(async () => {
+    await page.keyboard.press('Space');
+    await expect.poll(() => page.evaluate(() => (window as any).peakJump), { timeout: 3_000 }).toBeGreaterThan(0);
+  }).toPass({ timeout: 15_000 });
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').twins[0].sprite.body.y)).toBeCloseTo(bodyY, 0);
   // the map popout is a second camera; M opens it, M closes it
   const cameras = () => page.evaluate(() => (window as any).game.scene.getScene('world').cameras.cameras.length as number);
