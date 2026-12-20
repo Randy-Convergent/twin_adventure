@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { bus } from '../services/event-bus';
 import { FONT } from '../config';
 import { family } from '../services/family';
 import { addMuteButton } from '../audio/mute-button';
@@ -12,6 +13,7 @@ export class EndScene extends Phaser.Scene {
   }
 
   create(): void {
+    bus.emit('update-safe', true); // see services/update-gate.ts
     useUiCamera(this);
     const { width, height } = viewSize(this);
     this.cameras.main.setBackgroundColor('#1d1b2e');
