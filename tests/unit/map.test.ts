@@ -33,6 +33,29 @@ describe('neighborhood map', () => {
     expect(shown[y * W + x], 'mud tile at the clue').toBe(layer('ground')[y * W + x]);
   });
 
+  it('keeps the goats and horses in a fenced pasture with a gate', () => {
+    const objects: { name: string; type: string; x: number; y: number; width: number; height: number; properties?: { name: string; value: number }[] }[] =
+      map.layers.find((l: { name: string }) => l.name === 'markers').objects;
+    const pasture = objects.find((o) => o.type === 'area' && o.name === 'pasture')!;
+    expect(pasture).toBeDefined();
+    const count = (k: string) => pasture.properties?.find((p) => p.name === k)?.value ?? 0;
+    expect(count('goat')).toBeGreaterThan(0);
+    expect(count('horse')).toBe(2);
+    const x0 = pasture.x / map.tilewidth - 1;
+    const y0 = pasture.y / map.tileheight - 1;
+    const x1 = x0 + pasture.width / map.tilewidth + 1;
+    const y1 = y0 + pasture.height / map.tileheight + 1;
+    let gates = 0;
+    for (let y = y0; y <= y1; y++) {
+      for (let x = x0; x <= x1; x++) {
+        if (x !== x0 && x !== x1 && y !== y0 && y !== y1) continue; // only the fence ring
+        if (layer('solid')[y * W + x] && !blocked(x, y)) gates++; // a farm gate: drawn, but you can walk through
+        else expect(blocked(x, y), `fence at ${x},${y}`).toBe(true);
+      }
+    }
+    expect(gates).toBeGreaterThan(0);
+  });
+
   it('can reach every story spot on foot from the front door', () => {
     const seen = reachable();
     for (const [name, [x, y]] of Object.entries(markers)) {

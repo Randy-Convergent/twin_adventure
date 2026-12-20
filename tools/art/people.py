@@ -413,8 +413,9 @@ PEOPLE = {
     "twin2": dict(skin=SKIN, hair=(150, 104, 66), hair_style="long", part="side", outfit="jacket", eye=(90, 110, 90),
                   top=(140, 196, 186), jacket=(112, 210, 204), jacket_trim=(170, 176, 190),
                   bottom=(140, 196, 186), shoes=(206, 212, 212), shoe_trim=(112, 210, 204)),     # Madison: blue-green
-    "parent2": dict(skin=(240, 200, 176), hair=(70, 46, 34), hair_style="updo", outfit="cardigan", eye=(90, 70, 50),
-                    big_glasses=True, glasses_color=(40, 30, 30),
+    "parent2": dict(skin=(240, 200, 176), hair=(62, 42, 34), hair_style="wavy", hair_len=-15, part="center",
+                    outfit="cardigan", eye=(90, 70, 50),
+                    big_glasses=True, glasses_color=(96, 52, 80),  # wavy shoulder-length hair, purple tortoise frames
                     top=(150, 210, 190), cardigan=(206, 190, 160), bottom=(70, 80, 110),
                     shoes=(150, 110, 80), glasses=True),                                       # Mom: cardigan
     "parent": dict(skin=(240, 196, 168), hair=(142, 80, 48), broad=True, hair_style="short", part="side", outfit="shirt",

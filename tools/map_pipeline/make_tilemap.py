@@ -31,8 +31,8 @@ from shapely.prepared import prep
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art"))
 from paint_ground import paint, property_value, smooth_creek, smooth_line, write_chunks  # noqa: E402
-from tile_names import (COLS, COURT_H, COURT_W, HOME, HOME_H, HOME_W, HOUSE_PICS, HOUSE_STYLES, SOLID,  # noqa: E402
-                        TILE_NAMES, WALKABLE, pic_layout)
+from tile_names import (COLS, COURT_H, COURT_W, HOME, HOME_H, HOME_W, HOUSE_PICS, HOUSE_STYLES, PROP_TOP,  # noqa: E402
+                        PROPS, SOLID, TILE_NAMES, WALKABLE, pic_layout)
 
 GID = {n: i + 1 for i, n in enumerate(TILE_NAMES)}
 
@@ -88,12 +88,18 @@ def load_extras(path, turn):
 
     {"fences": [[[x, y], ...], ...], "paths": [...], "trails": [...], "court": [[x, y], ...],
      "hoops": [[x, y]], "field": [[x, y], ...], "markers": {"friend2": [x, y], ...},
-     "house_markers": {"friend1": [x, y]}, "trail_to_water": [x, y], "woods": [[[x, y], ...], ...]}
+     "house_markers": {"friend1": [x, y]}, "trail_to_water": [x, y], "woods": [[[x, y], ...], ...],
+     "pasture": [[x, y], ...], "pasture_gate": [x, y], "animals": {"goat": 3, "horse": 2},
+     "wire_fences": [[[x, y], ...]], "props": {"barricade": [x, y], ...}, "house_designs": {"ellie": [x, y]},
+     "hydrants": [[x, y]], "street_signs": [[x, y]], "fire_lanes": [[[x, y], ...]]}
     markers put a story spot at that point; house_markers put it at the door of the house nearest
     that point (for friends who live on the street).
     streets are drawn as residential roads (for streets the map data calls "service" roads);
     cul_de_sacs are [x, y, radius] turning circles. paths are paved (sidewalk tiles), trails are dirt. A fence gap is a gate.
     trail_to_water extends a trail from that point to the nearest water (the creek).
+    pasture is a field fenced with wire (animals graze inside), wire_fences turn yard fences they cross
+    into wire, props put a picture (tile_names.PROPS) with its top-left tile at that point (a building
+    under the barn is left out), house_designs give the house nearest the point that picture.
     """
     raw = json.load(open(os.path.expanduser(path)))
     pts = lambda seq: [turn(x, y) for x, y in seq]
@@ -112,6 +118,15 @@ def load_extras(path, turn):
     out["house_markers"] = {k: Point(turn(*v)) for k, v in raw.get("house_markers", {}).items()}
     if raw.get("trail_to_water"):
         out["trail_to_water"] = Point(turn(*raw["trail_to_water"]))
+    out["pasture"] = Polygon(pts(raw["pasture"])) if raw.get("pasture") else None
+    out["pasture_gate"] = Point(turn(*raw["pasture_gate"])) if raw.get("pasture_gate") else None
+    out["animals"] = raw.get("animals", {"goat": 3, "horse": 2})
+    out["wire_fences"] = [LineString(pts(line)) for line in raw.get("wire_fences", [])]
+    out["fire_lanes"] = [LineString(pts(line)) for line in raw.get("fire_lanes", [])]
+    out["props"] = {k: Point(turn(*v)) for k, v in raw.get("props", {}).items()}
+    out["house_designs"] = {k: Point(turn(*v)) for k, v in raw.get("house_designs", {}).items()}
+    out["hydrants"] = [Point(turn(*v)) for v in raw.get("hydrants", [])]
+    out["street_signs"] = [Point(turn(*v)) for v in raw.get("street_signs", [])]
     return out
 
 
@@ -275,8 +290,17 @@ def rasterize(feats, dims, home_hint, seed=1):
 
     # buildings in 3/4 view, with the home picked as the footprint nearest the home hint
     blds = [g for g, _ in feats["buildings"] if g.geom_type in ("Polygon", "MultiPolygon")]
+    if ex.get("props", {}).get("barn") is not None:  # the barn picture stands in for its building
+        b = ex["props"]["barn"]
+        bw, bh = PROPS["barn"]["w"] * mpt, PROPS["barn"]["h"] * mpt
+        barn_box = box(b.x, b.y, b.x + bw, b.y + bh).buffer(2)
+        blds = [g for g in blds if not g.intersects(barn_box)]
     home = min(blds, key=lambda b: b.distance(home_hint)) if blds else None
-    houses = draw_houses(ground, solid, blds, home, rnd, cells, W, H)
+    designs = {}
+    for key, pt in (ex.get("house_designs") or {}).items():
+        if blds:
+            designs[id(min(blds, key=lambda b: b.distance(pt)))] = key
+    houses = draw_houses(ground, solid, blds, home, rnd, cells, W, H, designs)
     fence_backyards(ground, solid, houses, W, H)
 
     # trees: forests/shrub land cover get dense trees; elsewhere a light scatter on grass
@@ -315,7 +339,89 @@ def rasterize(feats, dims, home_hint, seed=1):
     home_h = next((h for h in houses if h["home"]), None)
     if home_h:
         open_paths(ground, solid, above, home_h["door"], W, H)
+    ex["areas"] = farm_and_props(ground, solid, above, ex, W, H, mpt)
+    paint["fire_lanes"] = [line.buffer(2 * mpt) for line in ex.get("fire_lanes", [])]  # red curb near these
     return ground, solid, above, houses, (W, H, mpt), paint
+
+
+def farm_and_props(ground, solid, above, ex, W, H, mpt):
+    """The dead end by the home: the wire-fenced pasture, yard fences turned to wire, the props
+    (barricade, library box, barn, the family cars), hydrants and street signs. (Red fire-lane curbs
+    are painted with the ground: see paint_ground.)
+
+    Returns {"pasture": (x0, y0, x1, y1)}: the pasture's inside, in tiles, where the animals graze.
+    """
+    def tile(p):
+        return int(p.x // mpt), int(p.y // mpt)
+
+    def inside(x, y):
+        return 0 <= x < W and 0 <= y < H
+
+    def clear(x, y):  # take away a tree or bush (and its top)
+        if solid[y][x] == "tree_trunk" and y > 0 and above[y - 1][x] == "tree_top":
+            above[y - 1][x] = None
+        if solid[y][x] in ("tree_trunk", "bush"):
+            solid[y][x] = None
+
+    areas = {}
+    pasture = ex.get("pasture")
+    if pasture is not None:
+        x0, y0, x1, y1 = (int(v // mpt) for v in pasture.bounds)
+        x0, y0, x1, y1 = max(x0, 0), max(y0, 0), min(x1, W - 1), min(y1, H - 1)
+        for y in range(y0, y1 + 1):
+            for x in range(x0, x1 + 1):
+                if ground[y][x] in ROADS + ("sidewalk", "water"):
+                    continue
+                clear(x, y)
+                if ground[y][x] == "driveway" and not solid[y][x]:
+                    ground[y][x] = "field"
+                if x in (x0, x1) or y in (y0, y1):
+                    if not solid[y][x]:
+                        solid[y][x] = "wire_fence"
+        if ex.get("pasture_gate") is not None:
+            gx, gy = tile(ex["pasture_gate"])
+            gx, gy = min(max(gx, x0), x1), min(max(gy, y0), y1)
+            if solid[gy][gx] == "wire_fence":
+                solid[gy][gx] = "farm_gate"  # see-through and walkable: drawn over the ground
+        areas["pasture"] = (x0 + 1, y0 + 1, x1 - 1, y1 - 1)
+    for line in ex.get("wire_fences", []):
+        for x, y in _line_cells(line, mpt, W, H):
+            if solid[y][x] == "fence":
+                solid[y][x] = "wire_fence"
+            elif ground[y][x] == "gate":
+                ground[y][x] = "grass"
+                solid[y][x] = "farm_gate"
+    for name, pts_ in (("hydrant", ex.get("hydrants", [])), ("street_sign", ex.get("street_signs", []))):
+        for p in pts_:
+            x, y = tile(p)
+            if inside(x, y):
+                clear(x, y)
+                solid[y][x] = name
+    for key, p in (ex.get("props") or {}).items():
+        v = PROPS[key]
+        bx, by = tile(p)
+        for r in range(v["h"]):
+            for c in range(v["w"]):
+                x, y = bx + c, by + r
+                if not inside(x, y):
+                    continue
+                clear(x, y)
+                name = f"{key}_{r}_{c}"
+                if name in PROP_TOP:
+                    above[y][x] = name
+                else:
+                    solid[y][x] = name
+                    if above[y][x] == "tree_top":
+                        above[y][x] = None
+    return areas
+
+
+def _line_cells(geom, mpt, W, H):
+    """Tiles a line (or a polygon) passes through."""
+    g = geom.buffer(mpt * 0.3) if geom.geom_type == "LineString" else geom
+    x0, y0, x1, y1 = (int(v // mpt) for v in g.bounds)
+    return [(x, y) for y in range(max(y0, 0), min(y1, H - 1) + 1) for x in range(max(x0, 0), min(x1, W - 1) + 1)
+            if g.intersects(box(x * mpt, y * mpt, (x + 1) * mpt, (y + 1) * mpt))]
 
 
 ROADS = ("road", "road_line")
@@ -368,22 +474,22 @@ def _round(poly):
     return poly.buffer(4, join_style="round").buffer(-4, join_style="round")
 
 
-def draw_houses(ground, solid, blds, home, rnd, cells, W, H):
+def draw_houses(ground, solid, blds, home, rnd, cells, W, H, designs=None):
     """Draw every building as a 3/4-view house picture near its footprint.
 
     Each house's front door, garage and driveway face its nearest street (as in the real
     neighborhood). Houses facing down show their front; facing up, their back (the front is on the
     far side, with the door step and driveway above); facing sideways, their long side wall.
     The family home uses the facade drawn from the street photo (HOME_W x HOME_H tiles).
-    Returns a list of {"cells", "door", "home", "face", "box"} used for fences and markers.
+    designs: {id(building): picture key} for houses drawn from their own photos (they keep the
+    picture's face). Returns a list of {"cells", "door", "home", "face", "box"} for fences and markers.
     """
+    designs = designs or {}
     houses = []
     taken = set()
     order = sorted(blds, key=lambda b: b is not home)  # home first so nothing draws over it
-    pics = {"down": [k for k, v in HOUSE_PICS.items() if v["face"] == "down"],
-            "up": [k for k, v in HOUSE_PICS.items() if v["face"] == "up"],
-            "left": [k for k, v in HOUSE_PICS.items() if v["face"] == "left"],
-            "right": [k for k, v in HOUSE_PICS.items() if v["face"] == "right"]}
+    pics = {f: [k for k, v in HOUSE_PICS.items() if v["face"] == f and not v.get("special")]
+            for f in ("down", "up", "left", "right")}
     plan = []
     footprints = {id(b): set(cells(b)) for b in order}
     for b in order:
@@ -398,13 +504,18 @@ def draw_houses(ground, solid, blds, home, rnd, cells, W, H):
                 ground[y][x] = "driveway"
             continue
         others = set().union(*(c for k, c in footprints.items() if k != id(b)))
-        plan.append((b, x0, x1, y0, y1, "down" if b is home else street_side(ground, x0, x1, y0, y1, W, H, blocked=others)))
+        face = ("down" if b is home else HOUSE_PICS[designs[id(b)]]["face"] if id(b) in designs
+                else street_side(ground, x0, x1, y0, y1, W, H, blocked=others))
+        plan.append((b, x0, x1, y0, y1, face))
     # the row along each street gets the pictures in order, left to right / top to bottom
     plan.sort(key=lambda t: (t[0] is not home, t[5], t[1] if t[5] in ("down", "up") else t[3]))
     used = {f: 0 for f in pics}
     for b, x0, x1, y0, y1, face in plan:
         if b is home:
             key, pw, ph = None, HOME_W, HOME_H
+        elif id(b) in designs:
+            key = designs[id(b)]
+            pw, ph = HOUSE_PICS[key]["w"], HOUSE_PICS[key]["h"]
         else:
             key = pics[face][used[face] % len(pics[face])]
             used[face] += 1
@@ -610,7 +721,7 @@ def open_paths(ground, solid, above, start, W, H):
 
 
 def walkable(ground, solid, x, y):
-    return ground[y][x] in WALKABLE and solid[y][x] is None
+    return ground[y][x] in WALKABLE and (solid[y][x] is None or solid[y][x] in WALKABLE)
 
 
 def bfs(ground, solid, start, W, H):
@@ -721,7 +832,7 @@ def place_markers(ground, solid, above, houses, dims, seed=1, fixed=None, at_hou
 DECOR = {"porch", "gate", "mud"}  # ground tiles drawn over the painted ground (mud is a story clue)
 
 
-def write_tmj(path, ground, solid, above, markers, dims, ground_info=None):
+def write_tmj(path, ground, solid, above, markers, dims, ground_info=None, areas=None, animals=None):
     W, H, _ = dims
     T = 64  # tile size in pixels (the game draws 64-px tiles)
 
@@ -739,6 +850,11 @@ def write_tmj(path, ground, solid, above, markers, dims, ground_info=None):
     for i, (name, (x, y)) in enumerate(sorted(markers.items()), start=1):
         objects.append({"id": i, "name": name, "type": "marker", "x": x * T + T / 2, "y": y * T + T / 2,
                         "width": 0, "height": 0, "point": True, "rotation": 0, "visible": True})
+    for name, (ax0, ay0, ax1, ay1) in sorted((areas or {}).items()):  # areas: rectangles (the pasture)
+        props_ = [{"name": k, "type": "int", "value": n} for k, n in sorted((animals or {}).items())]
+        objects.append({"id": len(objects) + 1, "name": name, "type": "area", "x": ax0 * T, "y": ay0 * T,
+                        "width": (ax1 - ax0 + 1) * T, "height": (ay1 - ay0 + 1) * T, "rotation": 0,
+                        "visible": True, "properties": props_})
     tiles = [{"id": i, "properties": [{"name": "collides", "type": "bool", "value": True}]}
              for i, n in enumerate(TILE_NAMES) if n in SOLID]
     tmj = {
@@ -791,7 +907,7 @@ def main(argv=None):
         img = paint(ground, paint_geoms, tdims, a.seed)
         name = os.path.splitext(os.path.basename(a.out))[0]
         ground_info = write_chunks(img, os.path.dirname(os.path.abspath(a.out)), name, tdims)
-    write_tmj(a.out, ground, solid, above, markers, tdims, ground_info)
+    write_tmj(a.out, ground, solid, above, markers, tdims, ground_info, ex.get("areas"), ex.get("animals"))
 
 
 if __name__ == "__main__":

@@ -33,6 +33,7 @@ WATER, WATER_LT, WATER_DK = (91, 110, 225), (130, 170, 255), (74, 90, 196)
 BANK = (150, 130, 96)
 ROAD, ROAD_DK, CURB = (89, 86, 82), (74, 72, 70), (60, 58, 56)
 LINE = (238, 214, 96)
+FIRE_RED = (206, 52, 46)
 WALK, WALK_DK = (203, 199, 189), (176, 172, 162)
 CONCRETE, CONCRETE_DK = (192, 188, 178), (170, 166, 156)
 FLOWERS = [(217, 87, 99), (251, 242, 54), (215, 123, 186), (255, 255, 255)]
@@ -228,6 +229,16 @@ def paint(ground, paint_geoms, dims, seed=1) -> Image.Image:
     _fill(d, road, ROAD, s)
     _speckle(img, road, [ROAD_DK, (100, 97, 92)], s, 40, seed + 7)
     _outline(d, road, CURB, s, 2)
+    for zone in paint_geoms.get("fire_lanes", []):  # red-painted "fire lane" curbs, with worn white letters
+        if road is None or road.is_empty or zone is None or zone.is_empty:
+            continue
+        for seg in _lines(road.boundary.intersection(zone)):
+            d.line([(x * s, y * s) for x, y in seg.coords], fill=FIRE_RED, width=4)
+            t = 1.0
+            while t + 1.0 < seg.length:
+                a, b = seg.interpolate(t), seg.interpolate(t + 1.0)
+                d.line([a.x * s, a.y * s, b.x * s, b.y * s], fill=(246, 236, 232), width=1)
+                t += 3.0
     if road is not None and not road.is_empty:
         inside = prep(road.buffer(-2.5))
         for line in paint_geoms.get("centerlines", []):
