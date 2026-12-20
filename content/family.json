@@ -40,12 +40,16 @@
   },
   "dog": "Lilly",
   "cat": "Stormy",
+  "cat2": "Cubby",
   "pets": {
     "dog": {
       "portrait": "lilly"
     },
     "cat": {
       "portrait": "stormy"
+    },
+    "cat2": {
+      "portrait": "cubby"
     }
   },
   "map": "neighborhood",

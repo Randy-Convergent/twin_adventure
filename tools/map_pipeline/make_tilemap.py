@@ -12,7 +12,7 @@ Layers written:
   solid    roofs, bushes, hedges (tiles with the "collides" property block movement)
   above    tree tops drawn over the characters
   markers  object layer: spawn, parent, parent2, friend1, friend2, clue_tag, clue_prints,
-           clue_ball, friend3, stormy, lilly_spot, home_door
+           clue_ball, friend3, stormy, cubby, lilly_spot, home_door
 """
 from __future__ import annotations
 
@@ -886,8 +886,12 @@ def place_markers(ground, solid, above, houses, dims, seed=1, fixed=None, at_hou
 
     parent2 = next(((door[0] + dx, door[1] + dy) for dx, dy in ((-1, 0), (1, 0), (0, 1), (-2, 0), (2, 0))
                     if (door[0] + dx, door[1] + dy) in dist and (door[0] + dx, door[1] + dy) not in chosen), parent)
+    chosen += [parent2]
+    # Cubby, the other cat, naps a couple of steps from the front door
+    cubby = preset.get("cubby") or next(((door[0] + dx, door[1] + dy) for dx, dy in ((2, 1), (-2, 1), (3, 1), (-3, 1), (2, 2), (-2, 2))
+                                         if (door[0] + dx, door[1] + dy) in dist and (door[0] + dx, door[1] + dy) not in chosen), parent)
     markers = {
-        "spawn": spawn, "parent2": parent2, "home_door": door, "parent": parent, "clue_tag": tag, "friend1": n1, "friend3": n3,
+        "spawn": spawn, "parent2": parent2, "cubby": cubby, "home_door": door, "parent": parent, "clue_tag": tag, "friend1": n1, "friend3": n3,
         "clue_prints": prints, "friend2": n2, "clue_ball": ball, "stormy": stormy, "lilly_spot": lilly,
     }
     return markers

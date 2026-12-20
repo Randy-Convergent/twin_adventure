@@ -6,7 +6,7 @@ describe('title screen cast', () => {
   it('shows every character with their name', () => {
     const names = castMembers().map((m) => m.name);
     const everyone = [...family.twins.map((t) => t.name), family.parent.name, family.parent2.name,
-      family.friend1.name, family.friend2.name, family.friend3.name, family.dog, family.cat];
+      family.friend1.name, family.friend2.name, family.friend3.name, family.dog, family.cat, family.cat2];
     expect([...names].sort()).toEqual([...everyone].sort());
     expect(new Set(names).size).toBe(names.length);
   });
@@ -14,8 +14,8 @@ describe('title screen cast', () => {
   it('puts the twins and the pets in the middle', () => {
     const names = castMembers().map((m) => m.name);
     const mid = (names.length - 1) / 2;
-    for (const n of [family.twins[0]!.name, family.twins[1]!.name, family.dog, family.cat]) {
-      expect(Math.abs(names.indexOf(n) - mid)).toBeLessThanOrEqual(2);
+    for (const n of [family.twins[0]!.name, family.twins[1]!.name, family.dog, family.cat, family.cat2]) {
+      expect(Math.abs(names.indexOf(n) - mid)).toBeLessThanOrEqual(2.5);
     }
   });
 
