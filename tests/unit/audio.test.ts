@@ -1,0 +1,77 @@
+import { existsSync } from 'node:fs';
+import { describe, expect, it } from 'vitest';
+import {
+  AUDIO_KEYS, AudioSettings, SCENE_MUSIC, cueForDialogue, cueForStage, type KeyValueStore,
+} from '../../src/services/audio-plan';
+
+class MemoryStore implements KeyValueStore {
+  data = new Map<string, string>();
+  getItem(k: string) {
+    return this.data.get(k) ?? null;
+  }
+  setItem(k: string, v: string) {
+    this.data.set(k, v);
+  }
+}
+
+describe('audio plan', () => {
+  it('has a music track for every scene that shows', () => {
+    expect(Object.keys(SCENE_MUSIC).sort()).toEqual(['end', 'title', 'world']);
+  });
+
+  it('has a file in public/assets/audio for every sound', () => {
+    for (const key of AUDIO_KEYS) expect(existsSync(`public/assets/audio/${key}.mp3`), key).toBe(true);
+  });
+
+  it('plays the fanfare when Lilly is found and a blip for other talks', () => {
+    expect(cueForDialogue('reunion')).toBe('jingle-reunion');
+    expect(cueForDialogue('intro')).toBe('sfx-talk');
+    expect(cueForDialogue('friend1')).toBe('sfx-talk');
+  });
+
+  it('leaves clue conversations to the clue sparkle', () => {
+    expect(cueForDialogue('clue_tag')).toBeNull();
+  });
+
+  it('chimes for a new search goal only', () => {
+    expect(cueForStage('intro', 'find_tag')).toBe('sfx-goal');
+    expect(cueForStage('ask_friend3', 'find_lilly')).toBe('sfx-goal');
+    expect(cueForStage('find_tag', 'ask_friend1')).toBeNull(); // the clue sparkle covers this
+    expect(cueForStage('find_lilly', 'go_home')).toBeNull(); // the fanfare covers this
+  });
+
+  it('stays quiet when the stage repeats or on the first update', () => {
+    expect(cueForStage('find_tag', 'find_tag')).toBeNull(); // swapping twins re-sends the stage
+    expect(cueForStage(undefined, 'intro')).toBeNull();
+    expect(cueForStage('done', 'intro')).toBeNull(); // playing again
+  });
+});
+
+describe('AudioSettings', () => {
+  it('starts with sound on and remembers a mute', () => {
+    const store = new MemoryStore();
+    const a = new AudioSettings(store);
+    expect(a.muted).toBe(false);
+    expect(a.toggle()).toBe(true);
+    expect(new AudioSettings(store).muted).toBe(true);
+    expect(a.toggle()).toBe(false);
+    expect(new AudioSettings(store).muted).toBe(false);
+  });
+
+  it('still works when storage is missing or throws', () => {
+    const broken: KeyValueStore = {
+      getItem: () => {
+        throw new Error('denied');
+      },
+      setItem: () => {
+        throw new Error('denied');
+      },
+    };
+    for (const store of [null, broken]) {
+      const a = new AudioSettings(store);
+      expect(a.muted).toBe(false);
+      expect(a.toggle()).toBe(true);
+      expect(a.muted).toBe(true);
+    }
+  });
+});
