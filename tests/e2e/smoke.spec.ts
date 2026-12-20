@@ -21,6 +21,8 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
   await page.locator('canvas').click();
   await expect.poll(() => activeScenes(page)).toContain('world');
+  // the exploring music starts with the world (it is heard once the first tap unlocks audio)
+  await expect.poll(() => page.evaluate(() => (window as any).game.sound.getAllPlaying().map((s: any) => s.key))).toContain('music-stroll');
 
   await page.waitForTimeout(1000);
   await talkThrough(page); // intro with the parent

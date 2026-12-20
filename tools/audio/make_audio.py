@@ -1,0 +1,384 @@
+"""Compose and render the game's music and sound effects.
+
+Everything here is original: the tunes are written out below as notes, and the instruments are
+simple synthesizers made from sine waves and noise. No samples or recordings are used, so the
+output is ours to share (see docs/credits.md). Needs numpy and ffmpeg (with libmp3lame).
+
+    python3 tools/audio/make_audio.py            # writes public/assets/audio/*.mp3
+
+The output has fixed names. To use a different track, drop an .mp3 with the same name into
+public/assets/audio/ (see docs/swapping-art-and-map.md) and stop running this script.
+
+How a tune is written: each bar is a list of (note, beats). A note is a name such as "E5"
+(letter, optional # or b, octave) or "-" for a rest. Chords are one name per bar ("C", "Am",
+"G7"). The renderer adds the bass, the accompaniment and a soft room echo.
+"""
+from __future__ import annotations
+
+import os
+import subprocess
+import tempfile
+import wave
+
+import numpy as np
+
+ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".."))
+OUT = os.path.join(ROOT, "public", "assets", "audio")
+SR = 44100
+RNG = np.random.default_rng(7)  # fixed seed: the same files every run
+
+# ---------------------------------------------------------------------------------- pitches
+NOTE_INDEX = {"C": 0, "D": 2, "E": 4, "F": 5, "G": 7, "A": 9, "B": 11}
+
+
+def freq(name: str) -> float:
+    """'A4' -> 440.0. Accepts sharps and flats: 'F#4', 'Bb3'."""
+    letter, rest = name[0], name[1:]
+    semis = NOTE_INDEX[letter]
+    while rest and rest[0] in "#b":
+        semis += 1 if rest[0] == "#" else -1
+        rest = rest[1:]
+    midi = 12 * (int(rest) + 1) + semis
+    return 440.0 * 2 ** ((midi - 69) / 12)
+
+
+CHORD_SHAPES = {"": (0, 4, 7), "m": (0, 3, 7), "7": (0, 4, 7, 10), "maj7": (0, 4, 7, 11)}
+
+
+def chord_tones(symbol: str, octave: int) -> list[float]:
+    root = symbol[0] + (symbol[1] if len(symbol) > 1 and symbol[1] in "#b" else "")
+    quality = symbol[len(root):]
+    base = freq(f"{root}{octave}")
+    return [base * 2 ** (s / 12) for s in CHORD_SHAPES[quality]]
+
+
+# ---------------------------------------------------------------------------------- instruments
+def env(n: int, attack: float, decay: float, sustain: float = 0.0, release: float = 0.05) -> np.ndarray:
+    """Attack, then an exponential fall towards `sustain`, then a short release at the end."""
+    t = np.arange(n) / SR
+    a = np.minimum(1.0, t / max(attack, 1e-4))
+    d = sustain + (1 - sustain) * np.exp(-np.maximum(0, t - attack) / max(decay, 1e-4))
+    r = np.clip((n / SR - t) / release, 0, 1)
+    return a * d * r
+
+
+def tone(f: float, dur: float, partials: list[tuple[float, float]], vibrato: float = 0.0) -> np.ndarray:
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    wobble = vibrato * np.sin(2 * np.pi * 5.2 * t) * np.minimum(1, t / 0.25)
+    phase = 2 * np.pi * f * (t + wobble / (2 * np.pi * 5.2))
+    return sum(amp * np.sin(mult * phase) for mult, amp in partials)
+
+
+def flute(f: float, dur: float) -> np.ndarray:
+    """Soft ocarina-like lead with a little vibrato."""
+    dur += 0.12
+    sig = tone(f, dur, [(1, 1.0), (2, 0.22), (3, 0.08)], vibrato=0.012)
+    breath = RNG.standard_normal(len(sig)) * 0.01
+    return (sig + breath) * env(len(sig), 0.03, 0.9, 0.55, 0.12)
+
+
+def music_box(f: float, dur: float) -> np.ndarray:
+    """Bell-like pluck: a pure tone plus a bright partial that fades quickly."""
+    n = int((dur + 1.2) * SR)
+    t = np.arange(n) / SR
+    body = np.sin(2 * np.pi * f * t) * np.exp(-t / 0.9)
+    ping = 0.35 * np.sin(2 * np.pi * f * 4.0 * t) * np.exp(-t / 0.08)
+    shimmer = 0.12 * np.sin(2 * np.pi * f * 2.0 * t) * np.exp(-t / 0.4)
+    return (body + ping + shimmer) * env(n, 0.002, 10, 1, 0.05)
+
+
+def marimba(f: float, dur: float) -> np.ndarray:
+    n = int((dur + 0.5) * SR)
+    t = np.arange(n) / SR
+    sig = np.sin(2 * np.pi * f * t) * np.exp(-t / 0.28) + 0.25 * np.sin(2 * np.pi * f * 3.9 * t) * np.exp(-t / 0.04)
+    return sig * env(n, 0.003, 10, 1, 0.04)
+
+
+def bass(f: float, dur: float) -> np.ndarray:
+    n = int((dur + 0.05) * SR)
+    t = np.arange(n) / SR
+    sig = np.sin(2 * np.pi * f * t) + 0.3 * np.sin(4 * np.pi * f * t) * np.exp(-t / 0.1)
+    return sig * env(n, 0.008, 0.5, 0.4, 0.06)
+
+
+def pad(freqs: list[float], dur: float) -> np.ndarray:
+    n = int((dur + 0.3) * SR)
+    t = np.arange(n) / SR
+    sig = np.zeros(n)
+    for f in freqs:
+        for detune in (0.997, 1.003):
+            sig += np.sin(2 * np.pi * f * detune * t) + 0.15 * np.sin(4 * np.pi * f * detune * t)
+    return sig / (2 * len(freqs)) * env(n, 0.35, 10, 1, 0.3)
+
+
+def horn(f: float, dur: float) -> np.ndarray:
+    """Friendly brass for the reunion fanfare: several harmonics that brighten as it swells."""
+    dur += 0.1
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    bright = np.minimum(1, t / 0.08)
+    sig = sum((0.7 ** k) * (bright if k > 1 else 1) * np.sin(2 * np.pi * f * k * t) for k in range(1, 7))
+    return sig * env(n, 0.03, 0.6, 0.6, 0.12)
+
+
+def noise_hit(dur: float, decay: float, smooth: int) -> np.ndarray:
+    n = int(dur * SR)
+    x = RNG.standard_normal(n)
+    x = x - np.convolve(x, np.ones(smooth) / smooth, mode="same")  # keep the hiss, drop the rumble
+    return x * np.exp(-np.arange(n) / SR / decay)
+
+
+def kick(dur: float = 0.25) -> np.ndarray:
+    n = int(dur * SR)
+    t = np.arange(n) / SR
+    f = 50 + 70 * np.exp(-t / 0.03)
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.exp(-t / 0.09)
+
+
+# ---------------------------------------------------------------------------------- mixing
+class Mix:
+    def __init__(self, seconds: float):
+        self.buf = np.zeros((int(seconds * SR) + SR * 3, 2))
+
+    def add(self, at: float, sig: np.ndarray, gain: float, pan: float = 0.0) -> None:
+        i = int(at * SR)
+        sig = sig[: len(self.buf) - i]
+        left, right = np.cos((pan + 1) * np.pi / 4), np.sin((pan + 1) * np.pi / 4)
+        self.buf[i : i + len(sig), 0] += sig * gain * left * 1.414
+        self.buf[i : i + len(sig), 1] += sig * gain * right * 1.414
+
+
+def reverb(x: np.ndarray, seconds: float = 1.6, wet: float = 0.22) -> np.ndarray:
+    """A soft room: convolve with a decaying noise burst (a fake impulse response)."""
+    n = int(seconds * SR)
+    t = np.arange(n) / SR
+    out = np.empty_like(x)
+    for ch in range(2):
+        ir = RNG.standard_normal(n) * np.exp(-t / (seconds / 5))
+        ir = np.convolve(ir, np.ones(8) / 8, mode="same")  # darker tail
+        ir /= np.sqrt(np.sum(ir**2))
+        size = 1 << int(np.ceil(np.log2(len(x) + n)))
+        wet_sig = np.fft.irfft(np.fft.rfft(x[:, ch], size) * np.fft.rfft(ir, size), size)[: len(x)]
+        out[:, ch] = x[:, ch] + wet * wet_sig
+    return out
+
+
+def finish(x: np.ndarray, peak: float) -> np.ndarray:
+    return x / np.max(np.abs(x)) * peak
+
+
+def write_mp3(name: str, x: np.ndarray, mono: bool = False, kbps: int = 128) -> None:
+    os.makedirs(OUT, exist_ok=True)
+    if mono:
+        x = x.mean(axis=1, keepdims=True)
+    pcm = (np.clip(x, -1, 1) * 32767).astype("<i2")
+    with tempfile.TemporaryDirectory() as tmp:
+        wav_path = os.path.join(tmp, f"{name}.wav")
+        with wave.open(wav_path, "wb") as w:
+            w.setnchannels(pcm.shape[1])
+            w.setsampwidth(2)
+            w.setframerate(SR)
+            w.writeframes(pcm.tobytes())
+        out = os.path.join(OUT, f"{name}.mp3")
+        # -map_metadata -1 and no tags: the files carry no metadata at all
+        subprocess.run(
+            ["ffmpeg", "-y", "-loglevel", "error", "-i", wav_path, "-map_metadata", "-1", "-fflags", "+bitexact", "-flags:a", "+bitexact",
+             "-c:a", "libmp3lame", "-b:a", f"{kbps}k", out],
+            check=True,
+        )
+    print(f"wrote {os.path.relpath(out, ROOT)}  {len(x) / SR:.1f}s")
+
+
+# ---------------------------------------------------------------------------------- songs
+def play_melody(mix: Mix, start: float, beat: float, bars: list[list[tuple[str, float]]], inst, gain: float, pan: float = 0.0) -> None:
+    t = start
+    for bar in bars:
+        for name, beats in bar:
+            if name != "-":
+                mix.add(t, inst(freq(name), beats * beat * 0.92), gain, pan)
+            t += beats * beat
+
+
+def render_loop(seconds: float, draw) -> np.ndarray:
+    """Draw the tune twice and keep the second copy: the echo and any notes still ringing at the
+    end of the first copy carry over into the start, so the loop joins without a bump."""
+    mix = Mix(seconds * 2)
+    draw(mix, 0.0)
+    draw(mix, seconds)
+    wet = reverb(mix.buf)
+    n = int(seconds * SR)
+    return wet[n : 2 * n]
+
+
+# "Neighborhood Stroll": gentle, cheerful walking music for exploring (C major, 104 BPM)
+STROLL_CHORDS = ["C", "Am", "F", "G", "C", "Em", "F", "G", "Am", "F", "C", "G", "F", "G", "C", "C"]
+STROLL_MELODY = [
+    [("E5", 1), ("D5", .5), ("C5", .5), ("G4", 1), ("C5", 1)],
+    [("A4", 1), ("C5", .5), ("E5", .5), ("D5", 1.5), ("C5", .5)],
+    [("C5", 1), ("A4", .5), ("C5", .5), ("F5", 1), ("E5", 1)],
+    [("D5", 2), ("B4", 1), ("G4", 1)],
+    [("E5", 1), ("G5", .5), ("E5", .5), ("C5", 1), ("E5", 1)],
+    [("B4", 1), ("E5", .5), ("G5", .5), ("E5", 1.5), ("D5", .5)],
+    [("C5", .5), ("D5", .5), ("F5", 1), ("A5", 1), ("G5", 1)],
+    [("G5", 3), ("-", 1)],
+    [("A5", 1), ("G5", .5), ("E5", .5), ("C5", 1), ("E5", 1)],
+    [("F5", 1), ("E5", .5), ("D5", .5), ("C5", 1), ("A4", 1)],
+    [("G4", 1), ("C5", .5), ("E5", .5), ("G5", 1), ("E5", 1)],
+    [("D5", 2), ("B4", 1), ("D5", 1)],
+    [("C5", 1), ("F5", 1), ("A5", 1), ("G5", .5), ("F5", .5)],
+    [("D5", 1), ("G5", 1), ("B4", 1), ("D5", 1)],
+    [("C5", 1), ("E5", .5), ("G5", .5), ("E5", 1), ("D5", 1)],
+    [("C5", 2), ("-", 1), ("G4", .5), ("B4", .5)],
+]
+
+
+def stroll() -> np.ndarray:
+    beat = 60 / 104
+    seconds = len(STROLL_CHORDS) * 4 * beat
+
+    def draw(mix: Mix, start: float) -> None:
+        play_melody(mix, start, beat, STROLL_MELODY, flute, 0.30, pan=0.1)
+        for i, sym in enumerate(STROLL_CHORDS):
+            bar = start + i * 4 * beat
+            tones = chord_tones(sym, 4)
+            mix.add(bar, pad(chord_tones(sym, 3), 4 * beat), 0.10)
+            arp = [tones[0], tones[1], tones[2], tones[1] * 2 if len(tones) < 4 else tones[3], tones[2], tones[1], tones[2], tones[0] * 2]
+            for k, f in enumerate(arp):
+                mix.add(bar + k * beat / 2, marimba(f, beat / 2), 0.09 if k % 2 else 0.12, pan=-0.35)
+            root = chord_tones(sym, 2)[0]
+            mix.add(bar, bass(root, 1.4 * beat), 0.30)
+            mix.add(bar + 2 * beat, bass(root * 1.5, 0.9 * beat), 0.24)
+            mix.add(bar + 3 * beat, bass(root, 0.6 * beat), 0.18)
+            for k in range(8):  # shaker on the eighths, kick on 1 and 3
+                mix.add(bar + k * beat / 2, noise_hit(0.08, 0.02 if k % 2 else 0.03, 4), 0.025 if k % 2 else 0.04, pan=0.4)
+            mix.add(bar, kick(), 0.22)
+            mix.add(bar + 2 * beat, kick(), 0.15)
+
+    return finish(render_loop(seconds, draw), 0.85)
+
+
+# "Home Sweet Home": a music-box waltz for the title and end screens (C major, 3/4, 96 BPM)
+WALTZ_CHORDS = ["C", "G", "Am", "Em", "F", "C", "Dm", "G", "C", "G", "Am", "Em", "F", "G", "C", "C"]
+WALTZ_MELODY = [
+    [("G5", 1), ("E5", 1), ("C5", 1)],
+    [("D5", 2), ("B4", 1)],
+    [("C5", 1), ("E5", 1), ("A5", 1)],
+    [("G5", 2), ("E5", 1)],
+    [("F5", 1), ("A5", 1), ("F5", 1)],
+    [("E5", 2), ("G5", 1)],
+    [("F5", 1), ("E5", 1), ("D5", 1)],
+    [("D5", 3)],
+    [("G5", 1), ("E5", 1), ("C5", 1)],
+    [("B4", 1), ("D5", 1), ("G5", 1)],
+    [("A5", 1.5), ("G5", .5), ("E5", 1)],
+    [("G5", 2), ("B4", 1)],
+    [("C5", 1), ("F5", 1), ("A5", 1)],
+    [("G5", 1), ("F5", 1), ("D5", 1)],
+    [("C5", 3)],
+    [("-", 2), ("G4", 1)],
+]
+
+
+def waltz() -> np.ndarray:
+    beat = 60 / 96
+    seconds = len(WALTZ_CHORDS) * 3 * beat
+
+    def draw(mix: Mix, start: float) -> None:
+        play_melody(mix, start, beat, WALTZ_MELODY, music_box, 0.34, pan=0.15)
+        for i, sym in enumerate(WALTZ_CHORDS):
+            bar = start + i * 3 * beat
+            mix.add(bar, pad(chord_tones(sym, 3), 3 * beat), 0.12)
+            root = chord_tones(sym, 3)[0]
+            mix.add(bar, music_box(root / 2, beat), 0.22, pan=-0.2)
+            upper = chord_tones(sym, 4)[1:3]
+            for k in (1, 2):
+                for f in upper:
+                    mix.add(bar + k * beat, music_box(f, beat * 0.8), 0.09, pan=-0.3)
+
+    return finish(render_loop(seconds, draw), 0.8)
+
+
+def reunion() -> np.ndarray:
+    """Happy fanfare when the twins find Lilly (about 5 seconds, plays once)."""
+    beat = 60 / 120
+    mix = Mix(6)
+    melody = [[("G4", .5), ("C5", .5), ("E5", .5), ("G5", .5), ("A5", 1), ("B5", 1), ("C6", 3)]]
+    play_melody(mix, 0.05, beat, melody, horn, 0.22)
+    play_melody(mix, 0.05, beat, melody, marimba, 0.18, pan=-0.3)
+    for at, sym, beats in ((0, "C", 2), (2, "F", 1), (3, "G", 1), (4, "C", 3)):
+        mix.add(0.05 + at * beat, pad(chord_tones(sym, 4), beats * beat), 0.22)
+        mix.add(0.05 + at * beat, bass(chord_tones(sym, 2)[0], beats * beat * 0.9), 0.35)
+    for k, f in enumerate(["C6", "E6", "G6", "C7", "E7", "G7"]):  # sparkle on the last note
+        mix.add(0.05 + 4 * beat + k * 0.07, music_box(freq(f), 0.2), 0.07, pan=0.4)
+    swell = noise_hit(1.5, 0.6, 2)[::-1] * 0.5
+    mix.add(0.05 + 4 * beat - 0.6, swell[-int(0.6 * SR):], 0.05)
+    mix.add(0.05 + 4 * beat, noise_hit(2.0, 0.7, 2), 0.04)
+    out = reverb(mix.buf[: int(5.5 * SR)], 1.4, 0.25)
+    fade = np.clip((5.5 - np.arange(len(out)) / SR) / 0.5, 0, 1)
+    return finish(out * fade[:, None], 0.85)
+
+
+# ---------------------------------------------------------------------------------- sound effects
+def sfx(length: float, draw, room: float = 0.15) -> np.ndarray:
+    mix = Mix(length)
+    draw(mix)
+    out = reverb(mix.buf[: int(length * SR)], 0.6, room)
+    fade = np.clip((length - np.arange(len(out)) / SR) / 0.05, 0, 1)
+    return finish(out * fade[:, None], 0.8)
+
+
+def sfx_clue() -> np.ndarray:
+    """Found a clue: a quick rising sparkle."""
+    def draw(m: Mix) -> None:
+        for k, f in enumerate(["C6", "E6", "G6", "C7"]):
+            m.add(k * 0.06, music_box(freq(f), 0.15), 0.3 if k < 3 else 0.4)
+    return sfx(1.0, draw)
+
+
+def sfx_talk() -> np.ndarray:
+    """Someone starts talking: a soft two-note 'boop'."""
+    def draw(m: Mix) -> None:
+        m.add(0, marimba(freq("G5"), 0.05), 0.4)
+        m.add(0.07, marimba(freq("C6"), 0.08), 0.4)
+    return sfx(0.35, draw, 0.1)
+
+
+def sfx_goal() -> np.ndarray:
+    """A new goal appears: a gentle two-note chime."""
+    def draw(m: Mix) -> None:
+        m.add(0, music_box(freq("E6"), 0.2), 0.35)
+        m.add(0.12, music_box(freq("A6"), 0.3), 0.35)
+    return sfx(0.9, draw)
+
+
+def sfx_swap() -> np.ndarray:
+    """Swap twins: a little upward swish."""
+    n = int(0.28 * SR)
+    t = np.arange(n) / SR
+    f = 380 + 900 * (t / t[-1]) ** 1.5
+    whistle = np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * t / t[-1]) ** 2
+    air = noise_hit(0.28, 1.0, 3) * np.sin(np.pi * t / t[-1])
+
+    def draw(m: Mix) -> None:
+        m.add(0, whistle, 0.25)
+        m.add(0, air, 0.06)
+    return sfx(0.4, draw, 0.1)
+
+
+def sfx_tap() -> np.ndarray:
+    """Button tap: a tiny wooden 'tock'."""
+    def draw(m: Mix) -> None:
+        m.add(0, marimba(freq("C6"), 0.02), 0.5)
+    return sfx(0.2, draw, 0.05)
+
+
+if __name__ == "__main__":
+    write_mp3("music-stroll", stroll())
+    write_mp3("music-waltz", waltz())
+    write_mp3("jingle-reunion", reunion())
+    write_mp3("sfx-clue", sfx_clue(), mono=True, kbps=96)
+    write_mp3("sfx-talk", sfx_talk(), mono=True, kbps=96)
+    write_mp3("sfx-goal", sfx_goal(), mono=True, kbps=96)
+    write_mp3("sfx-swap", sfx_swap(), mono=True, kbps=96)
+    write_mp3("sfx-tap", sfx_tap(), mono=True, kbps=96)

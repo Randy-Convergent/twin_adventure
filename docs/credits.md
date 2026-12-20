@@ -5,3 +5,7 @@
 - Built with [Phaser](https://phaser.io) (MIT), [inkjs](https://github.com/y-lohse/inkjs) (MIT),
   [Vite](https://vite.dev) (MIT) and [Tiled](https://www.mapeditor.org).
 - Placeholder art drawn by code (`tools/art/make_placeholder_art.py`).
+- Music and sound effects composed for this game and rendered by code
+  (`tools/audio/make_audio.py`): "Neighborhood Stroll" (exploring), "Home Sweet Home"
+  (title and end), the reunion fanfare and the effects. No samples, recordings or outside music
+  are used, so they are free to share along with the game.

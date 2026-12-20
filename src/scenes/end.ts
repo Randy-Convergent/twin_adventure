@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import { family } from '../services/family';
+import { addMuteButton } from '../audio/mute-button';
 
 /** "To be continued... with your help!" (R19.9) */
 export class EndScene extends Phaser.Scene {
@@ -25,9 +26,20 @@ export class EndScene extends Phaser.Scene {
     const again = this.add.text(width / 2, height - 36, 'Tap to play again', { fontFamily: FONT, fontSize: '16px', color: '#cccccc' })
       .setOrigin(0.5).setAlpha(0);
     this.tweens.add({ targets: again, alpha: 1, delay: 3000, duration: 600 });
+    const mute = addMuteButton(this, 28, height - 28);
     this.time.delayedCall(3000, () => {
-      this.input.once('pointerdown', () => this.scene.start('title'));
-      this.input.keyboard?.once('keydown', () => this.scene.start('title'));
+      let left = false;
+      const again = () => {
+        if (left) return;
+        left = true;
+        this.scene.start('title');
+      };
+      this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+        if (!over.includes(mute)) again();
+      });
+      this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+        if (e.key !== 'm' && e.key !== 'M') again();
+      });
     });
   }
 }

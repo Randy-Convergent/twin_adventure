@@ -5,6 +5,7 @@ import { bus } from '../services/event-bus';
 import { family, nameVars } from '../services/family';
 import { inputState } from '../services/input-state';
 import { STAGES, fillNames, type Stage } from '../services/quest';
+import { addMuteButton } from '../audio/mute-button';
 
 const CLUES = ['clue_tag', 'clue_prints', 'clue_ball'] as const;
 const CLUE_FRAME = { clue_tag: 0, clue_prints: 1, clue_ball: 2 } as const;
@@ -29,6 +30,7 @@ export class HudScene extends Phaser.Scene {
   private fullText = '';
   private typing?: Phaser.Time.TimerEvent;
   private touchUi: Phaser.GameObjects.GameObject[] = [];
+  private mute!: Phaser.GameObjects.Container;
   private stick?: { base: Phaser.GameObjects.Arc; knob: Phaser.GameObjects.Arc; id: number; x: number; y: number };
   private stage: Stage = 'intro';
   private leader = 0;
@@ -60,6 +62,7 @@ export class HudScene extends Phaser.Scene {
     this.stage = 'intro';
     this.leader = 0;
     this.updateGoal();
+    this.mute = addMuteButton(this, 0, 0);
     this.buildDialogueBox();
     if (this.isTouch()) this.buildTouchControls();
     this.layout();
@@ -123,6 +126,7 @@ export class HudScene extends Phaser.Scene {
       (this.children.getByName(`slotbg${i}`) as Phaser.GameObjects.Rectangle).setPosition(x, 22);
       this.slots[i].setPosition(x, 22);
     }
+    this.mute.setPosition(width - 24, 62);
     const bw = Math.min(width - 16, 620);
     this.box.setPosition(width / 2, height - 8);
     this.boxBg.setSize(bw, 96).setOrigin(0.5, 1);
@@ -142,7 +146,7 @@ export class HudScene extends Phaser.Scene {
     this.box = this.add.container(0, 0, [this.boxBg, this.speaker, this.body, this.more]).setDepth(100).setVisible(false);
     // tap anywhere advances; choice buttons and the box handle their own taps
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (this.inDialogue && !this.choiceButtons.length && over.every((o) => !this.touchUi.includes(o))) {
+      if (this.inDialogue && !this.choiceButtons.length && over.every((o) => !this.touchUi.includes(o) && o !== this.mute)) {
         void p;
         this.advance();
       }

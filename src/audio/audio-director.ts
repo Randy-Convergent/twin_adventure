@@ -1,0 +1,99 @@
+import * as Phaser from 'phaser';
+import { bus } from '../services/event-bus';
+import type { Stage } from '../services/quest';
+import {
+  AudioSettings, SCENE_MUSIC, VOLUME, cueForDialogue, cueForStage, type MusicKey, type SoundKey,
+} from '../services/audio-plan';
+
+type Track = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
+
+/**
+ * Plays the music and sound effects. It is created once, in the Boot scene, and lives as long as
+ * the game.
+ *
+ * Phaser ideas used here:
+ *  - `game.sound` is one Sound Manager shared by every scene, so music keeps playing while
+ *    scenes come and go. A scene only has to say which track it wants (SCENE_MUSIC).
+ *  - Browsers keep audio silent until the first tap or key press ("autoplay unlock"). Phaser
+ *    resumes the audio on that first touch by itself; music asked for before then starts as
+ *    soon as it unlocks. Sound effects asked for while still locked are skipped, so they don't
+ *    all burst out at once.
+ *  - Every scene emits a CREATE event after its create() runs. The director listens for it to
+ *    switch tracks, so the scenes need no audio code at all.
+ *  - `sound.mute` silences everything at once; the choice is saved in localStorage.
+ */
+export class AudioDirector {
+  private music?: Track;
+  private musicKey?: MusicKey;
+  private stage?: Stage;
+
+  constructor(
+    private readonly game: Phaser.Game,
+    private readonly settings: AudioSettings,
+  ) {}
+
+  start(): void {
+    this.game.sound.setMute(this.settings.muted);
+
+    for (const [key, track] of Object.entries(SCENE_MUSIC)) {
+      const scene = this.game.scene.getScene(key);
+      scene?.events.on(Phaser.Scenes.Events.CREATE, () => this.playMusic(track, scene));
+    }
+
+    bus.on('quest-updated', (stage: Stage) => {
+      const cue = cueForStage(this.stage, stage);
+      this.stage = stage;
+      if (cue) this.sfx(cue);
+    });
+    bus.on('clue-collected', () => this.sfx('sfx-clue'));
+    bus.on('leader-changed', () => this.sfx('sfx-swap'));
+    bus.on('dialogue-start', (knot: string) => {
+      const cue = cueForDialogue(knot);
+      if (cue === 'jingle-reunion') this.fanfare();
+      else if (cue) this.sfx(cue);
+    });
+    bus.on('mute-toggle', () => this.toggleMute());
+    window.addEventListener('keydown', (e) => {
+      if (e.key === 'm' || e.key === 'M') this.toggleMute();
+    });
+  }
+
+  private toggleMute(): void {
+    this.game.sound.setMute(this.settings.toggle());
+    this.sfx('sfx-tap');
+  }
+
+  private playMusic(key: MusicKey, scene: Phaser.Scene): void {
+    if (this.musicKey === key && this.music?.isPlaying) return;
+    const old = this.music;
+    if (old) {
+      scene.tweens.add({ targets: old, volume: 0, duration: 400, onComplete: () => old.destroy() });
+    }
+    const music = this.game.sound.add(key, { loop: true, volume: 0 }) as Track;
+    music.play();
+    scene.tweens.add({ targets: music, volume: VOLUME.music, duration: 800 });
+    this.music = music;
+    this.musicKey = key;
+  }
+
+  private sfx(key: SoundKey, volume: number = VOLUME.sfx): void {
+    if (this.game.sound.locked) return;
+    this.game.sound.play(key, { volume });
+  }
+
+  /** The reunion fanfare: the music dips while it plays, then comes back up. */
+  private fanfare(): void {
+    if (this.game.sound.locked) return;
+    const music = this.music;
+    const scene = this.game.scene.getScene('world');
+    if (music) music.volume = VOLUME.musicDucked;
+    const jingle = this.game.sound.add('jingle-reunion', { volume: VOLUME.jingle }) as Track;
+    jingle.once(Phaser.Sound.Events.COMPLETE, () => {
+      jingle.destroy();
+      if (music && music === this.music && scene?.sys.isActive()) {
+        scene.tweens.add({ targets: music, volume: VOLUME.music, duration: 1500 });
+      } else if (music === this.music && music) music.volume = VOLUME.music;
+    });
+    jingle.play();
+  }
+}
