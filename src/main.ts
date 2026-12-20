@@ -6,6 +6,8 @@ import { TitleScene } from './scenes/title';
 import { WorldScene } from './scenes/world';
 import { HudScene } from './scenes/hud';
 import { EndScene } from './scenes/end';
+import { bus } from './services/event-bus';
+import { createUpdateGate } from './services/update-gate';
 
 // Text is drawn at UI_ZOOM resolution so it stays sharp under the zoomed UI camera.
 type TextFactory = (x: number, y: number, text: string | string[], style?: Phaser.Types.GameObjects.Text.TextStyle) => Phaser.GameObjects.Text;
@@ -37,6 +39,23 @@ const game = new Phaser.Game({
 // Exposed for the Playwright smoke test and for poking around in the browser console.
 (window as unknown as { game: Phaser.Game }).game = game;
 
-// Offline support: the service worker caches the game after the first visit. When a new
-// version is deployed, it waits and installs on the next launch.
-if (import.meta.env.PROD) registerSW({ immediate: true });
+// Offline support: the service worker caches the game after the first visit. It checks for a
+// new version on launch, whenever the app comes back to the front (an iPad Home Screen app is
+// usually resumed, not relaunched) and every 30 minutes. A new version takes over on its own,
+// but only on the title screen or the ending, so nobody loses an adventure in progress.
+if (import.meta.env.PROD) {
+  const gate = createUpdateGate(() => void updateSW(true));
+  bus.on('update-safe', (safe: boolean) => gate.setSafe(safe));
+  const updateSW = registerSW({
+    immediate: true,
+    onNeedRefresh: () => gate.newVersionReady(),
+    onRegisteredSW(_url, registration) {
+      if (!registration) return;
+      const check = (): void => void registration.update().catch(() => undefined);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'visible') check();
+      });
+      setInterval(check, 30 * 60 * 1000);
+    },
+  });
+}
