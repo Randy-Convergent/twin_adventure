@@ -130,3 +130,17 @@ quiet, check its volume and that it isn't in silent mode.
   `wire_fences`, `props` (top-left corner of each picture), `house_designs` (a house drawn from its
   own photos, like Ellie's), `hydrants`, `street_signs` and `fire_lanes` (red curbs, painted with the
   ground). Points are in meters from the home, like the rest of that file.
+
+## The little playground
+
+The private `extras.json` can describe a small park on a street with a `playground` entry (all in
+meters from the home, like the other extras):
+
+- `lot`: the lawn's outline. Wild trees and bushes are cleared from it.
+- `bark`: the outline of the bark-chip area under the playset (painted with soft edges).
+- `path`: the curving asphalt path from the sidewalk, as a line.
+- `fence`: tall wood privacy fences, as lines.
+- `trees`: young street trees, as points.
+
+The playset (3 x 3 tiles) and the picnic table (2 x 1) are ordinary `props`. The map gets a
+`playground` area object around the bark, which the map tests use to check the twins can walk there.

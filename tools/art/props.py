@@ -189,7 +189,8 @@ def farm_gate_tile() -> Image.Image:
     return img
 
 
-DRAW = {"barricade": barricade, "library": library, "durango": durango, "gti": gti, "barn": barn}
+DRAW = {"barricade": barricade, "library": library, "durango": durango, "gti": gti, "barn": barn,
+        "playset": lambda: playset(), "picnic": lambda: picnic()}
 
 
 def prop_pictures() -> dict:
@@ -296,7 +297,8 @@ def street_sign_tile() -> Image.Image:
 
 
 TILE_DRAW = {"wire_fence": wire_fence_tile, "farm_gate": farm_gate_tile, "hydrant": hydrant_tile,
-             "street_sign": street_sign_tile}
+             "street_sign": street_sign_tile, "bark": lambda: bark_tile(), "play_path": lambda: play_path_tile(),
+             "tall_fence": lambda: tall_fence_tile()}
 
 
 # ---------------------------------------------------------------- trees and bushes (64-px detail)
@@ -380,8 +382,124 @@ def bush_tile() -> Image.Image:
     return img
 
 
+# ---------------------------------------------------------------- the little playground (64-px detail)
+PLAY_GREEN, PLAY_GREEN_DK, PLAY_GREEN_LT = (46, 120, 84), (28, 82, 58), (90, 168, 120)
+MAROON, CREAM = (130, 40, 48), (232, 222, 196)
+BARK_CHIP, BARK_CHIP_DK, BARK_CHIP_LT = (122, 84, 56), (92, 60, 40), (156, 114, 80)
+FENCE_BOARD, FENCE_BOARD_DK = (150, 136, 118), (104, 92, 80)
+
+
+def bark_tile() -> Image.Image:
+    """Bark chips under the playset."""
+    import random
+    rnd = random.Random(5)
+    img = Image.new("RGBA", (T, T), BARK_CHIP + (255,))
+    d = ImageDraw.Draw(img)
+    for _ in range(90):
+        x, y = rnd.randrange(T), rnd.randrange(T)
+        d.rectangle([x, y, x + rnd.randrange(2, 5), y + 1], fill=rnd.choice([BARK_CHIP_DK, BARK_CHIP_LT]))
+    return img
+
+
+def play_path_tile() -> Image.Image:
+    """Dark asphalt for the little curving path from the sidewalk."""
+    import random
+    rnd = random.Random(6)
+    img = Image.new("RGBA", (T, T), (62, 62, 64, 255))
+    d = ImageDraw.Draw(img)
+    for _ in range(60):
+        x, y = rnd.randrange(T), rnd.randrange(T)
+        d.point((x, y), fill=rnd.choice([(48, 48, 50), (84, 84, 86)]))
+    return img
+
+
+def tall_fence_tile() -> Image.Image:
+    """A tall, weathered wood privacy fence: gray-brown boards with a top rail."""
+    img = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 56, T - 1, 63], fill=(0, 0, 0, 50))  # shadow at the foot
+    for x in range(0, T, 8):
+        shade = FENCE_BOARD if (x // 8) % 3 else (138, 124, 108)
+        d.rectangle([x, 4, x + 7, 58], fill=shade, outline=FENCE_BOARD_DK)
+    d.rectangle([0, 2, T - 1, 7], fill=(122, 108, 92), outline=FENCE_BOARD_DK)  # top rail
+    d.line([(0, 32), (T - 1, 32)], fill=FENCE_BOARD_DK)
+    return img
+
+
+def sapling() -> Image.Image:
+    """64 x 128: a young street tree with a thin trunk staked in a ring of bark."""
+    import random
+    rnd = random.Random(21)
+    img = Image.new("RGBA", (T, 2 * T), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse([14, 110, 50, 124], fill=BARK_CHIP, outline=BARK_CHIP_DK)  # the bark ring
+    d.rectangle([31, 70, 33, 118], fill=BARK)  # thin trunk
+    d.line([(26, 84), (26, 118)], fill=(170, 140, 100), width=2)  # stake
+    _clumps(d, 32, 58, 16, 20, rnd, 16, 8, LEAF_DK)
+    _clumps(d, 30, 54, 13, 16, rnd, 14, 7, LEAF)
+    _clumps(d, 27, 50, 9, 10, rnd, 8, 5, LEAF_LT)
+    return img
+
+
+def playset() -> Image.Image:
+    """3 x 3 tiles: a little playset on bark chips. Red and cream posts, a green roof, a climbing
+    wall and a curly green slide."""
+    img, d = _canvas("playset")
+    W, H = img.size
+    d.ellipse([6, H - 40, W - 6, H - 4], fill=(0, 0, 0, 40))
+    # deck on posts
+    d.rectangle([40, 92, 128, 108], fill=(150, 110, 70), outline=OUTLINE)
+    for x, color in ((42, MAROON), (70, CREAM), (98, CREAM), (122, MAROON)):
+        d.rectangle([x, 40, x + 6, 164], fill=color, outline=OUTLINE)
+    # green roof
+    d.polygon([(30, 44), (84, 10), (138, 44)], fill=PLAY_GREEN, outline=OUTLINE)
+    d.line([(84, 12), (84, 42)], fill=PLAY_GREEN_LT, width=2)
+    d.line([(30, 44), (138, 44)], fill=PLAY_GREEN_DK, width=3)
+    # rails on the deck
+    for x in range(48, 122, 10):
+        d.line([(x, 76), (x, 92)], fill=MAROON, width=2)
+    d.line([(46, 76), (124, 76)], fill=MAROON, width=3)
+    # climbing wall with holds (left)
+    d.polygon([(8, 170), (40, 108), (50, 108), (22, 172)], fill=PLAY_GREEN, outline=OUTLINE)
+    for k in range(4):
+        y = 120 + k * 12
+        x = 40 - k * 6
+        d.ellipse([x - 3, y - 3, x + 3, y + 3], fill=(240, 200, 40))
+    # the curly green slide (right): a band that sweeps out and down
+    pts = []
+    import math as _m
+    for i in range(0, 41):
+        t = i / 40
+        a = _m.pi * 0.95 * t
+        pts.append((128 + 44 * _m.sin(a), 100 + 70 * t + 10 * _m.sin(a * 2)))
+    for w, color in ((20, OUTLINE), (16, PLAY_GREEN), (8, PLAY_GREEN_LT)):
+        d.line(pts, fill=color, width=w, joint="curve")
+    d.ellipse([pts[-1][0] - 12, pts[-1][1] - 6, pts[-1][0] + 12, pts[-1][1] + 8], fill=PLAY_GREEN, outline=OUTLINE)
+    # a little ladder under the deck
+    for y in range(116, 160, 10):
+        d.line([(72, y), (96, y)], fill=CREAM, width=3)
+    return img
+
+
+def picnic() -> Image.Image:
+    """2 x 1 tiles: a wooden picnic table with a bench on each side, seen from above at an angle."""
+    img, d = _canvas("picnic")
+    W, H = img.size
+    wood, wood_dk, wood_lt = (150, 104, 66), (100, 68, 44), (184, 136, 92)
+    d.ellipse([8, H - 12, W - 8, H - 2], fill=(0, 0, 0, 45))
+    d.rectangle([12, 6, W - 12, 14], fill=wood, outline=wood_dk)  # far bench
+    d.rectangle([6, 20, W - 6, 40], fill=wood_lt, outline=wood_dk)  # table top
+    for x in range(6, W - 6, 14):
+        d.line([(x, 20), (x, 40)], fill=wood)
+    d.rectangle([12, 46, W - 12, 54], fill=wood, outline=wood_dk)  # near bench
+    for x in (22, W - 26):
+        d.line([(x, 40), (x + 4, 58)], fill=wood_dk, width=3)
+    return img
+
+
 def nature_tiles() -> dict:
     """Tree and bush tiles at full 64-px detail, by tile name."""
-    leafy, fir = leafy_tree(), fir_tree()
+    leafy, fir, young = leafy_tree(), fir_tree(), sapling()
     return {"tree_top": leafy.crop((0, 0, T, T)), "tree_trunk": leafy.crop((0, T, T, 2 * T)),
-            "fir_top": fir.crop((0, 0, T, T)), "fir_trunk": fir.crop((0, T, T, 2 * T)), "bush": bush_tile()}
+            "fir_top": fir.crop((0, 0, T, T)), "fir_trunk": fir.crop((0, T, T, 2 * T)), "bush": bush_tile(),
+            "sapling_top": young.crop((0, 0, T, T)), "sapling_trunk": young.crop((0, T, T, 2 * T))}
