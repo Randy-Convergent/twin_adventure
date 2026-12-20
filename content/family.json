@@ -4,36 +4,49 @@
     {
       "id": "twin1",
       "name": "Amelia",
-      "sprite": "twin1"
+      "sprite": "twin1",
+      "portrait": "amelia"
     },
     {
       "id": "twin2",
       "name": "Madison",
-      "sprite": "twin2"
+      "sprite": "twin2",
+      "portrait": "madison"
     }
   ],
   "parent": {
     "name": "Dad",
-    "sprite": "parent"
+    "sprite": "parent",
+    "portrait": "dad"
   },
   "parent2": {
     "name": "Mom",
-    "sprite": "parent2"
+    "sprite": "parent2",
+    "portrait": "mom"
   },
   "friend1": {
-    "name": "Marge",
-    "sprite": "friend1"
-  },
-  "friend2": {
-    "name": "Olivia",
-    "sprite": "friend2"
-  },
-  "friend3": {
     "name": "Ellie",
     "sprite": "friend3"
   },
+  "friend2": {
+    "name": "Marge",
+    "sprite": "friend1",
+    "portrait": "marge"
+  },
+  "friend3": {
+    "name": "Olivia",
+    "sprite": "friend2"
+  },
   "dog": "Lilly",
   "cat": "Stormy",
+  "pets": {
+    "dog": {
+      "portrait": "lilly"
+    },
+    "cat": {
+      "portrait": "stormy"
+    }
+  },
   "map": "neighborhood",
   "title": "Twin Adventure",
   "subtitle": "Find Lilly!",

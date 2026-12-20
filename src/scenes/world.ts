@@ -313,7 +313,7 @@ export class WorldScene extends Phaser.Scene {
     const stage: Stage = this.quest.stage;
     for (const [key, s] of this.clues) s.setVisible(this.quest.canPick(key));
     if (stage === 'find_lilly' && !this.stormy.sprite.visible) {
-      // Stormy pops out next to Ellie, then leads the way to Lilly's bush (see leadStormy)
+      // Stormy pops out next to friend3 (Olivia, at the court), then leads the way to Lilly's bush (see leadStormy)
       const from = this.markers.get('friend3') ?? this.markers.get('clue_ball')!;
       this.stormy.sprite.setPosition(from.x + 28, from.y + 12).setVisible(true);
       this.lilly.sprite.setVisible(true).setFrame(12);

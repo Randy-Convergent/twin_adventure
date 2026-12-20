@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { COLORS, FONT } from '../config';
 import { DialogueService, type Step } from '../dialogue/dialogue-service';
 import { bus } from '../services/event-bus';
-import { family, nameVars } from '../services/family';
+import { faceFor, family, nameVars } from '../services/family';
 import { inputState } from '../services/input-state';
 import { STAGES, fillNames, type Stage } from '../services/quest';
 
@@ -23,6 +23,10 @@ export class HudScene extends Phaser.Scene {
   private speaker!: Phaser.GameObjects.Text;
   private body!: Phaser.GameObjects.Text;
   private more!: Phaser.GameObjects.Text;
+  private faceFrame!: Phaser.GameObjects.Rectangle;
+  private face!: Phaser.GameObjects.Image;
+  private hasFace = false;
+  private boxWidth = 600;
   private choiceButtons: Phaser.GameObjects.Container[] = [];
   private selected = 0;
   private knot = '';
@@ -125,10 +129,10 @@ export class HudScene extends Phaser.Scene {
     }
     const bw = Math.min(width - 16, 620);
     this.box.setPosition(width / 2, height - 8);
+    this.boxWidth = bw;
     this.boxBg.setSize(bw, 96).setOrigin(0.5, 1);
-    this.speaker.setPosition(-bw / 2 + 14, -90);
-    this.body.setPosition(-bw / 2 + 14, -68).setWordWrapWidth(bw - 40);
     this.more.setPosition(bw / 2 - 14, -12);
+    this.layoutText();
     this.layoutTouch();
   }
 
@@ -139,7 +143,11 @@ export class HudScene extends Phaser.Scene {
     this.body = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '18px', color: COLORS.text, lineSpacing: 4, wordWrap: { width: 560 } });
     this.more = this.add.text(0, 0, '▼', { fontFamily: FONT, fontSize: '14px', color: '#ffd166' }).setOrigin(1, 1);
     this.tweens.add({ targets: this.more, alpha: 0.2, duration: 400, yoyo: true, repeat: -1 });
-    this.box = this.add.container(0, 0, [this.boxBg, this.speaker, this.body, this.more]).setDepth(100).setVisible(false);
+    // portrait of whoever is talking, standing up out of the box's left edge
+    this.faceFrame = this.add.rectangle(0, 0, 108, 108, 0x3b3d63, 1).setStrokeStyle(3, COLORS.panelEdge).setOrigin(0, 1);
+    this.face = this.add.image(0, 0, '__DEFAULT').setOrigin(0.5, 1);
+    this.box = this.add.container(0, 0, [this.boxBg, this.faceFrame, this.face, this.speaker, this.body, this.more])
+      .setDepth(100).setVisible(false);
     // tap anywhere advances; choice buttons and the box handle their own taps
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (this.inDialogue && !this.choiceButtons.length && over.every((o) => !this.touchUi.includes(o))) {
@@ -174,6 +182,7 @@ export class HudScene extends Phaser.Scene {
     }
     if (step.line) {
       this.speaker.setText(step.line.speaker);
+      this.showFace(step.line.speaker);
       this.fullText = step.line.text;
       this.body.setText('');
       this.more.setVisible(false);
@@ -193,6 +202,33 @@ export class HudScene extends Phaser.Scene {
     if (step.choices) this.showChoices(step.choices);
   }
 
+  /** Put the speaker's portrait (or, if there is none yet, their sprite) in the frame. */
+  private showFace(speaker: string): void {
+    const f = faceFor(speaker);
+    const key = f?.portrait ? `portrait-${f.portrait}` : f?.sprite;
+    this.hasFace = !!key && this.textures.exists(key);
+    this.faceFrame.setVisible(this.hasFace);
+    this.face.setVisible(this.hasFace);
+    if (this.hasFace && key) {
+      if (f?.portrait) {
+        this.face.setTexture(key).setScale(1);
+      } else {
+        const frame = key === 'lilly' ? 12 : key === 'stormy' ? 0 : 0;
+        this.face.setTexture(key, frame).setScale(key === 'lilly' || key === 'stormy' ? 3 : 2);
+      }
+    }
+    this.layoutText();
+  }
+
+  private layoutText(): void {
+    const bw = this.boxWidth;
+    const left = -bw / 2 + (this.hasFace ? 128 : 14);
+    this.faceFrame.setPosition(-bw / 2 + 8, -6);
+    this.face.setPosition(-bw / 2 + 8 + 54, -9);
+    this.speaker.setPosition(left, -90);
+    this.body.setPosition(left, -68).setWordWrapWidth(bw / 2 - left - 26);
+  }
+
   private advance(): void {
     if (!this.inDialogue || this.choiceButtons.length) return;
     if (this.typing && this.typing.getRemaining() > 0 && this.body.text.length < this.fullText.length) {
@@ -206,6 +242,7 @@ export class HudScene extends Phaser.Scene {
 
   private showChoices(choices: string[]): void {
     this.speaker.setText(family.twins[this.leader].name);
+    this.showFace(family.twins[this.leader].name);
     this.body.setText('');
     this.more.setVisible(false);
     const { width, height } = this.scale;

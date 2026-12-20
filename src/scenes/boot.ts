@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { family } from '../services/family';
+import { family, portraitKeys } from '../services/family';
 import { CAT, DOG, PERSON, makeAnims } from '../objects/character';
 
 /** Loads every asset once and builds the animations, then shows the title. */
@@ -24,6 +24,8 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('lilly', 'sprites/lilly.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('stormy', 'sprites/stormy.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('items', 'sprites/items.png', { frameWidth: 32, frameHeight: 32 });
+    // dialogue portraits made from family photos (tools/photo_pipeline/make_portraits.py)
+    for (const k of portraitKeys()) this.load.image(`portrait-${k}`, `portraits/${k}.png`);
   }
 
   create(): void {

@@ -25,11 +25,27 @@ same name. Don't run `npm run art` again after that, or the placeholders come ba
 
 ## Tiles (`public/assets/tilesets/neighborhood.png`)
 
-8 tiles per row, 32 x 32 each, in this order: grass, grass with flowers, road, road line,
-sidewalk, driveway, park, water, red roof, gray roof, home roof, bush, tree top, fence, mud,
-flower bed, hedge, sand, porch, door, tree trunk. A tile's position is its id in the map, so keep
-the order (add new tiles at the end). Solid tiles are marked in the map's tileset
-(`collides` property).
+8 tiles per row, 32 x 32 each. The list and its order live in `tools/art/tile_names.py`: ground
+tiles first, then outdoor places (field, trail, court, hoop, creek bank), then 3/4-view house
+parts in five siding colors, then the family home cut into 7 x 6 tiles. A tile's position is its
+id in the map, so only ever add new tiles at the end. Solid tiles are marked in the map's tileset
+(`collides` property). `npm run art` redraws them all; `tools/art/houses.py` draws the houses and
+the home (drawn by hand from a street photo that stays private).
+
+## Dialogue portraits (`public/assets/portraits/`)
+
+96 x 96 pixel-art pictures shown in the dialogue box next to whoever is talking. They are made
+from family photos on your own computer, and only the finished picture goes in Git:
+
+```bash
+python3 -m pip install -r tools/requirements.txt
+python3 tools/photo_pipeline/make_portraits.py --photos ~/TwinAdventurePrivate/photos \
+  --config ~/TwinAdventurePrivate/photos/portraits.json
+```
+
+`portraits.json` (private) says which photo and crop each portrait comes from, and can recolor
+clothes (see the script's help). `content/family.json` links a person to a portrait with
+`"portrait": "<file name>"`. Anyone without one is shown with their walking sprite instead.
 
 ## The map (`public/assets/maps/`)
 
@@ -39,8 +55,8 @@ the order (add new tiles at the end). Solid tiles are marked in the map's tilese
   ground), `solid` (roofs, bushes, anything that blocks), `above` (tree tops drawn over people).
 - **Story markers** are points in the `markers` object layer: `spawn`, `home_door`, `parent`, `parent2`,
   `clue_tag`, `friend1`, `clue_prints`, `friend2`, `clue_ball`, `friend3`, `stormy`, `lilly_spot`.
-  The generator places them automatically along walkable paths; drag them to the real spots
-  (Lilly's favorite hiding place, the friends' front yards) and save.
+  The generator places them along walkable paths, or where `extras.json` says (below); you can
+  also drag them in Tiled and save.
 
 ### Regenerating the map from data
 
@@ -49,10 +65,18 @@ python3 -m pip install -r tools/requirements.txt
 # 1. Download roads, buildings, land use and water for a small box (lon/lat, west,south,east,north)
 python3 tools/map_pipeline/fetch_overture.py --bbox W,S,E,N --out ~/TwinAdventurePrivate/map/raw
 # 2. Write ~/TwinAdventurePrivate/map/area.json:
-#    {"center_lon": ..., "center_lat": ..., "half_width_m": 160, "half_height_m": 120, "meters_per_tile": 2}
-# 3. Build the Tiled map (overwrites your hand edits, so copy it first if you've edited it)
+#    {"center_lon": ..., "center_lat": ..., "meters_per_tile": 2,
+#     "rotate_deg": 70, "frame_m": [-90, -150, 110, 60]}
+#    rotate_deg turns the map clockwise so the home's front faces down the screen (the 3/4 view
+#    shows the south side of buildings). frame_m is [left, top, right, bottom] in meters from home.
+# 3. Optional ~/TwinAdventurePrivate/map/extras.json: places the map data doesn't have, drawn
+#    from a satellite view, in meters from home (x east, y south): fences, court, trails, field,
+#    streets, and story spots ("markers", or "house_markers" for a friend's front door).
+#    See load_extras() in make_tilemap.py for the format.
+# 4. Build the Tiled map (overwrites your hand edits, so copy it first if you've edited it)
 python3 tools/map_pipeline/make_tilemap.py --area ~/TwinAdventurePrivate/map/area.json \
-  --raw ~/TwinAdventurePrivate/map/raw --out public/assets/maps/neighborhood.tmj
+  --raw ~/TwinAdventurePrivate/map/raw --extras ~/TwinAdventurePrivate/map/extras.json \
+  --out public/assets/maps/neighborhood.tmj
 ```
 
 `fetch_overture.py` reads OpenStreetMap-derived data from the Overture Maps open data bucket on
