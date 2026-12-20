@@ -41,6 +41,10 @@ HOUSE_PICS = {
     "up3": dict(w=7, h=6, face="up", porch="left"),
     "sr1": dict(w=7, h=6, face="right"),
     "sl1": dict(w=7, h=6, face="left"),
+    "sr2": dict(w=7, h=6, face="right"),
+    "sl2": dict(w=7, h=6, face="left"),
+    "sr3": dict(w=7, h=6, face="right"),
+    "sl3": dict(w=7, h=6, face="left"),
 }
 PIC_TILES = [f"{k}_{r}_{c}" for k, v in HOUSE_PICS.items() for r in range(v["h"]) for c in range(v["w"])]
 

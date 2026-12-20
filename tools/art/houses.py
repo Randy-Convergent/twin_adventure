@@ -278,6 +278,10 @@ PIC_COLORS = {
     "up3": dict(wall=(170, 176, 150), gable=(206, 204, 180), deck=True),
     "sr1": dict(wall=(190, 178, 150), gable=(214, 204, 178)),
     "sl1": dict(wall=(156, 168, 176), gable=(220, 214, 196)),
+    "sr2": dict(wall=(128, 146, 132), gable=(204, 204, 184), shutters=(80, 92, 84)),
+    "sl2": dict(wall=(204, 196, 176), gable=(222, 214, 192), shutters=(124, 88, 60)),
+    "sr3": dict(wall=(150, 160, 176), gable=(226, 218, 198)),
+    "sl3": dict(wall=(196, 184, 154), gable=(214, 204, 178)),
 }
 HOUSE_ROOF = (90, 96, 108)
 STONE = (150, 140, 128)
@@ -466,9 +470,10 @@ def side_house(key: str) -> Image.Image:
     d.polygon([(0, 4), (18, 4), (0, 44)], fill=dk(roof, 0.88))
     d.rectangle([0, 78, Wp - 21, 81], fill=TRIM)
     _back_wall(d, 6, Wp - 26, 82, Hp, c, None, False, hash(key) & 0xFFF)
-    # downstairs side windows and the AC unit
-    window(d, 40, 150, 24, 18, panes=2)
-    window(d, 104, 150, 24, 18, panes=2)
+    # downstairs side windows (layout varies house to house) and the AC unit
+    rnd = random.Random(key)
+    for wx in rnd.choice(((40, 104), (56, 120), (36, 80, 132))):
+        _shuttered(d, wx, 150, 22, 18, 2, c.get("shutters"))
     d.rectangle([12, Hp - 18, 26, Hp - 6], fill=(170, 172, 170))
     # front end: the porch roof and a column stick out toward the street
     shingles(d, Wp - 34, 100, 34, 40, roof, 9)

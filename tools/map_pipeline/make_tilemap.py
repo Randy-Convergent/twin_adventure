@@ -88,7 +88,7 @@ def load_extras(path, turn):
 
     {"fences": [[[x, y], ...], ...], "paths": [...], "trails": [...], "court": [[x, y], ...],
      "hoops": [[x, y]], "field": [[x, y], ...], "markers": {"friend2": [x, y], ...},
-     "house_markers": {"friend1": [x, y]}, "trail_to_water": [x, y]}
+     "house_markers": {"friend1": [x, y]}, "trail_to_water": [x, y], "woods": [[[x, y], ...], ...]}
     markers put a story spot at that point; house_markers put it at the door of the house nearest
     that point (for friends who live on the street).
     streets are drawn as residential roads (for streets the map data calls "service" roads);
@@ -106,6 +106,7 @@ def load_extras(path, turn):
         k = math.sqrt(turned.area / box_.area)
         out["court"] = scale(box_, k, k, origin=turned.centroid)
     out["field"] = Polygon(pts(raw["field"])) if raw.get("field") else None
+    out["woods"] = [Polygon(pts(w)) for w in raw.get("woods", [])]
     out["hoops"] = [Point(turn(x, y)) for x, y in raw.get("hoops", [])]
     out["markers"] = {k: Point(turn(*v)) for k, v in raw.get("markers", {}).items()}
     out["house_markers"] = {k: Point(turn(*v)) for k, v in raw.get("house_markers", {}).items()}
@@ -281,6 +282,9 @@ def rasterize(feats, dims, home_hint, seed=1):
     # trees: forests/shrub land cover get dense trees; elsewhere a light scatter on grass
     tree_zone = unary_union([g for g, p in feats["land_cover"] if (p.get("subtype") or "") in ("forest", "shrub", "wetland")] or [Polygon()])
     tz = prep(tree_zone)
+    woods = unary_union([_ragged(w, rnd) for w in ex.get("woods") or []] or [Polygon()])  # dense woods (satellite view)
+    wz = prep(woods)
+    paint["woods"] = woods
     water_cells = [Point((x + 0.5) * mpt, (y + 0.5) * mpt) for y in range(H) for x in range(W) if ground[y][x] == "water"]
     near_water = prep(unary_union([p.buffer(16) for p in water_cells]) if water_cells else Polygon())
     for ty in range(1, H - 1):
@@ -288,7 +292,7 @@ def rasterize(feats, dims, home_hint, seed=1):
             if ground[ty][tx] not in ("grass", "park") or solid[ty][tx]:
                 continue
             c = Point((tx + 0.5) * mpt, (ty + 0.5) * mpt)
-            chance = 0.07 if tz.contains(c) else 0.01
+            chance = 0.45 if wz.contains(c) else 0.07 if tz.contains(c) else 0.01
             if near_water.contains(c):
                 chance = 0.22  # woods along the creek
             if rnd.random() < chance and _clear(ground, solid, tx, ty, W, H) and _clear(ground, solid, tx, ty - 1, W, H):
@@ -308,14 +312,20 @@ def rasterize(feats, dims, home_hint, seed=1):
                 if n == 4 and _is_center(ground, tx, ty, W, H):
                     ground[ty][tx] = "road_line"
 
+    home_h = next((h for h in houses if h["home"]), None)
+    if home_h:
+        open_paths(ground, solid, above, home_h["door"], W, H)
     return ground, solid, above, houses, (W, H, mpt), paint
 
 
 ROADS = ("road", "road_line")
 
 
-def street_side(ground, x0, x1, y0, y1, W, H, reach=30):
-    """Which way the nearest street is from a house box: "down", "up", "left" or "right"."""
+def street_side(ground, x0, x1, y0, y1, W, H, reach=30, blocked=frozenset()):
+    """Which way the nearest street is from a house box: "down", "up", "left" or "right".
+
+    A street seen only through another building doesn't count.
+    """
     best = {}
     for face, (dx, dy) in (("down", (0, 1)), ("up", (0, -1)), ("left", (-1, 0)), ("right", (1, 0))):
         starts = ([(x, y1 + 1) for x in range(x0, x1 + 1)] if face == "down" else
@@ -327,6 +337,8 @@ def street_side(ground, x0, x1, y0, y1, W, H, reach=30):
             for k in range(1, reach):
                 if not (0 <= x < W and 0 <= y < H):
                     break
+                if (x, y) in blocked:
+                    break
                 if ground[y][x] in ROADS:
                     best[face] = min(best.get(face, 99), k)
                     break
@@ -335,6 +347,20 @@ def street_side(ground, x0, x1, y0, y1, W, H, reach=30):
         return "down"
     order = ("down", "up", "left", "right")  # ties go to the row-house directions
     return min(best, key=lambda f: (best[f], order.index(f)))
+
+
+def _ragged(poly, rnd, step=5.0, amp=3.5):
+    """Give a hand-drawn woods outline an uneven, natural edge."""
+    ring = poly.exterior
+    pts = []
+    for i in range(int(ring.length / step)):
+        p = ring.interpolate(i * step)
+        c = poly.centroid
+        dx, dy = p.x - c.x, p.y - c.y
+        n = math.hypot(dx, dy) or 1
+        k = rnd.uniform(-amp, amp)
+        pts.append((p.x + dx / n * k, p.y + dy / n * k))
+    return Polygon(pts).buffer(0) if len(pts) > 3 else poly
 
 
 def _round(poly):
@@ -359,8 +385,9 @@ def draw_houses(ground, solid, blds, home, rnd, cells, W, H):
             "left": [k for k, v in HOUSE_PICS.items() if v["face"] == "left"],
             "right": [k for k, v in HOUSE_PICS.items() if v["face"] == "right"]}
     plan = []
+    footprints = {id(b): set(cells(b)) for b in order}
     for b in order:
-        cs = list(cells(b))
+        cs = list(footprints[id(b)])
         if not cs:
             continue
         xs, ys = [c[0] for c in cs], [c[1] for c in cs]
@@ -370,7 +397,8 @@ def draw_houses(ground, solid, blds, home, rnd, cells, W, H):
                 solid[y][x] = "roof_gray"
                 ground[y][x] = "driveway"
             continue
-        plan.append((b, x0, x1, y0, y1, "down" if b is home else street_side(ground, x0, x1, y0, y1, W, H)))
+        others = set().union(*(c for k, c in footprints.items() if k != id(b)))
+        plan.append((b, x0, x1, y0, y1, "down" if b is home else street_side(ground, x0, x1, y0, y1, W, H, blocked=others)))
     # the row along each street gets the pictures in order, left to right / top to bottom
     plan.sort(key=lambda t: (t[0] is not home, t[5], t[1] if t[5] in ("down", "up") else t[3]))
     used = {f: 0 for f in pics}
@@ -524,6 +552,63 @@ def _is_center(ground, tx, ty, W, H):
 
 
 # ------------------------------------------------------------------ story markers
+def open_paths(ground, solid, above, start, W, H):
+    """Make sure every door step and gate can be reached on foot from the home's door.
+
+    Yards from different streets can box a door in. For each spot that can't be reached, find the
+    way there that crosses the fewest fences, trees or bushes, and open it: fences become gates,
+    trees and bushes go.
+    """
+    removable = ("fence", "tree_trunk", "bush")
+
+    def cost(x, y):
+        if ground[y][x] not in WALKABLE:
+            return None
+        if solid[y][x] is None:
+            return 0
+        return 1 if solid[y][x] in removable else None
+
+    for _ in range(200):
+        reach = bfs(ground, solid, start, W, H)
+        todo = [(x, y) for y in range(H) for x in range(W) if ground[y][x] in ("porch", "gate") and (x, y) not in reach]
+        if not todo:
+            return
+        target = todo[0]
+        # 0-1 BFS: walking is free, crossing a fence/tree costs 1
+        best = {start: 0}
+        prev = {}
+        dq = deque([start])
+        while dq:
+            c = dq.popleft()
+            if c == target:
+                break
+            for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)):
+                n = (c[0] + dx, c[1] + dy)
+                if not (0 <= n[0] < W and 0 <= n[1] < H):
+                    continue
+                k = cost(*n)
+                if k is None:
+                    continue
+                nd = best[c] + k
+                if nd < best.get(n, 1 << 30):
+                    best[n], prev[n] = nd, c
+                    (dq.appendleft if k == 0 else dq.append)(n)
+        if target not in prev:
+            ground[target[1]][target[0]] = "grass"  # truly unreachable: drop the step or gate
+            continue
+        c = target
+        while c != start:
+            x, y = c
+            if solid[y][x] == "fence":
+                solid[y][x] = None
+                ground[y][x] = "gate"
+            elif solid[y][x] in ("tree_trunk", "bush"):
+                solid[y][x] = None
+                if y > 0 and above[y - 1][x] == "tree_top":
+                    above[y - 1][x] = None
+            c = prev[c]
+
+
 def walkable(ground, solid, x, y):
     return ground[y][x] in WALKABLE and solid[y][x] is None
 
