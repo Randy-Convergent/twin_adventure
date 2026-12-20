@@ -95,6 +95,21 @@ describe('neighborhood map', () => {
     expect(open).toBeGreaterThan(4);
   });
 
+  it('draws the church (not a house) with its rectory and parking lot', () => {
+    // The tile list is append-only, and the newest tiles are the parking lot (2), then the church
+    // picture (6 x 8 tiles) and the rectory (5 x 5): the last 75 tiles of the tileset.
+    const { firstgid, tilecount } = map.tilesets[0];
+    const last = firstgid + tilecount - 1;
+    const gids = (from: number, n: number) => Array.from({ length: n }, (_, i) => from + i);
+    const rectory = gids(last - 24, 25);
+    const church = gids(last - 24 - 48, 48);
+    const lot = gids(last - 24 - 48 - 2, 2);
+    const solid = new Set(layer('solid'));
+    const ground = layer('ground');
+    for (const g of [...church, ...rectory]) expect(solid.has(g) || layer('above').includes(g), `tile ${g}`).toBe(true);
+    expect(ground.filter((g) => lot.includes(g)).length).toBeGreaterThan(100);
+  });
+
   it('can reach every story spot on foot from the front door', () => {
     const seen = reachable();
     for (const [name, [x, y]] of Object.entries(markers)) {

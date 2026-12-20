@@ -88,6 +88,8 @@ PROPS = {
     "barn": dict(w=5, h=4, top=2),       # the white barn in the field
     "playset": dict(w=3, h=3, top=1),    # the little playground's playset with its curly green slide
     "picnic": dict(w=2, h=1, top=0),     # a wooden picnic table
+    "church": dict(w=6, h=8, top=4, building=True),   # the red brick church: front gable, bell tower, green spire
+    "rectory": dict(w=5, h=5, top=2, building=True),  # the white two-story house beside the church
 }
 
 
@@ -97,12 +99,15 @@ def _prop_tiles(keys):
 
 FIRST_PROPS = ["barricade", "library", "durango", "gti", "barn"]
 PLAY_PROPS = ["playset", "picnic"]
-PROP_TILES = _prop_tiles(FIRST_PROPS) + _prop_tiles(PLAY_PROPS)
+CHURCH_PROPS = ["church", "rectory"]
+PROP_TILES = _prop_tiles(FIRST_PROPS) + _prop_tiles(PLAY_PROPS) + _prop_tiles(CHURCH_PROPS)
+# the church's parking lots: asphalt, and asphalt with a white stall line
+LOT = ["parking", "parking_stripe"]
 PROP_TOP = {f"{k}_{r}_{c}" for k, v in PROPS.items() for r in range(v["top"]) for c in range(v["w"])}
 
 # append only: a tile's number is its place in this list, and the maps store those numbers
 TILE_NAMES = (BASE + OUTDOOR + HOUSE + HOME + COURT + SLOPE + GATE + PIC_TILES + FARM + _prop_tiles(FIRST_PROPS)
-              + FIRS + PLAY + _prop_tiles(PLAY_PROPS))
+              + FIRS + PLAY + _prop_tiles(PLAY_PROPS) + LOT + _prop_tiles(CHURCH_PROPS))
 # the court's back half is fenced: its top row and the upper half of both sides block walking
 COURT_FENCED = {f"court_0_{c}" for c in range(COURT_W)} | {
     f"court_{r}_{c}" for r in range(1, COURT_H // 2) for c in (0, COURT_W - 1)}
@@ -113,5 +118,5 @@ SOLID = {"roof", "roof_gray", "home_roof", "bush", "water", "hedge", "fence", "t
 
 WALKABLE = {"grass", "grass_flowers", "road", "road_line", "sidewalk", "driveway", "park", "mud", "sand",
             "porch", "gate", "farm_gate", "field", "trail", "court", "court_line", "creek_bank", "path_slope",
-            "bark", "play_path",
+            "bark", "play_path", *LOT,
             *(set(COURT) - COURT_FENCED)}

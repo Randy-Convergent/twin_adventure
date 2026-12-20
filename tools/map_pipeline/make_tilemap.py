@@ -102,6 +102,8 @@ def load_extras(path, turn):
     pasture is a field fenced with wire (animals graze inside), wire_fences turn yard fences they cross
     into wire, props put a picture (tile_names.PROPS) with its top-left tile at that point (a building
     under the barn is left out), house_designs give the house nearest the point that picture.
+    church {"lots": [[[x, y], ...]], "lawns": [...]}: the church's parking lots (asphalt with white
+    stall lines) and its lawn (no wild trees). The church and rectory are props; their walkway is a path.
     playground is a small park on the street: its lawn (cleared of trees), bark chips under the
     playset, a curving asphalt path from the sidewalk, tall wood fences and young trees. Its playset
     and picnic table are ordinary props.
@@ -129,6 +131,9 @@ def load_extras(path, turn):
     out["wire_fences"] = [LineString(pts(line)) for line in raw.get("wire_fences", [])]
     out["fire_lanes"] = [LineString(pts(line)) for line in raw.get("fire_lanes", [])]
     out["props"] = {k: Point(turn(*v)) for k, v in raw.get("props", {}).items()}
+    ch = raw.get("church")
+    out["church"] = None if not ch else {
+        "lots": [Polygon(pts(p)) for p in ch.get("lots", [])], "lawns": [Polygon(pts(p)) for p in ch.get("lawns", [])]}
     pg = raw.get("playground")
     out["playground"] = None if not pg else {
         "lot": Polygon(pts(pg["lot"])), "bark": Polygon(pts(pg["bark"])), "path": LineString(pts(pg["path"])),
@@ -300,11 +305,11 @@ def rasterize(feats, dims, home_hint, seed=1):
 
     # buildings in 3/4 view, with the home picked as the footprint nearest the home hint
     blds = [g for g, _ in feats["buildings"] if g.geom_type in ("Polygon", "MultiPolygon")]
-    if ex.get("props", {}).get("barn") is not None:  # the barn picture stands in for its building
-        b = ex["props"]["barn"]
-        bw, bh = PROPS["barn"]["w"] * mpt, PROPS["barn"]["h"] * mpt
-        barn_box = box(b.x, b.y, b.x + bw, b.y + bh).buffer(2)
-        blds = [g for g in blds if not g.intersects(barn_box)]
+    for key, b in (ex.get("props") or {}).items():  # a building picture (barn, church) stands in for its footprints
+        if key == "barn" or PROPS[key].get("building"):
+            bw, bh = PROPS[key]["w"] * mpt, PROPS[key]["h"] * mpt
+            pic_box = box(b.x, b.y, b.x + bw, b.y + bh).buffer(2)
+            blds = [g for g in blds if not g.intersects(pic_box)]
     home = min(blds, key=lambda b: b.distance(home_hint)) if blds else None
     designs = {}
     for key, pt in (ex.get("house_designs") or {}).items():
@@ -351,6 +356,7 @@ def rasterize(feats, dims, home_hint, seed=1):
     if home_h:
         open_paths(ground, solid, above, home_h["door"], W, H)
     play_area = playground(ground, solid, above, ex.get("playground"), paint, W, H, mpt)
+    church_grounds(ground, solid, above, ex.get("church"), paint, W, H, mpt)
     ex["areas"] = farm_and_props(ground, solid, above, ex, W, H, mpt)
     if play_area:
         ex["areas"]["playground"] = play_area
@@ -428,6 +434,63 @@ def farm_and_props(ground, solid, above, ex, W, H, mpt):
                     if above[y][x] in TREE_TOPS.values():
                         above[y][x] = None
     return areas
+
+
+def church_grounds(ground, solid, above, ch, paint, W, H, mpt):
+    """The church's lawn (cleared of wild trees) and its parking lots (see load_extras). The church
+    and rectory pictures are ordinary props. Lots are asphalt with rows of white stall lines."""
+    if not ch:
+        return
+
+    def clear(x, y):
+        if solid[y][x] in TREE_TOPS or solid[y][x] == "bush":
+            if y > 0 and above[y - 1][x] in TREE_TOPS.values():
+                above[y - 1][x] = None
+            solid[y][x] = None
+
+    for lawn in ch["lawns"]:
+        for x, y in _line_cells(lawn, mpt, W, H):
+            if ground[y][x] not in ROADS + ("sidewalk",):
+                clear(x, y)
+                if ground[y][x] == "grass_flowers":
+                    ground[y][x] = "grass"
+    stalls = []
+    for lot in ch["lots"]:
+        for x, y in _line_cells(lot, mpt, W, H):
+            if ground[y][x] in ROADS + ("sidewalk",) or (solid[y][x] and solid[y][x] not in (*TREE_TOPS, "bush", "fence")):
+                continue
+            clear(x, y)
+            if solid[y][x] == "fence":
+                solid[y][x] = None
+            ground[y][x] = "parking"
+        stalls.append(parking_stalls(lot, mpt))
+        for line in stalls[-1]:
+            for x, y in _line_cells(line, mpt, W, H):
+                if ground[y][x] == "parking":
+                    ground[y][x] = "parking_stripe"
+    paint["parking"] = list(ch["lots"])
+    paint["stalls"] = [line for group in stalls for line in group]
+
+
+def parking_stalls(lot, mpt, depth=5.0, width=2.8, aisle=6.5):
+    """White stall lines in a parking lot: rows of short lines `width` meters apart, `depth` long,
+    pointing down the screen, with a driving aisle between each pair of rows. Kept inside the lot."""
+    inner = lot.buffer(-0.8)
+    if inner.is_empty:
+        return []
+    x0, y0, x1, y1 = inner.bounds
+    lines = []
+    y, rows = y0 + 0.4, 0
+    while y + depth <= y1:  # rows back to back in pairs, an aisle after each pair
+        x = x0 + width / 2
+        while x <= x1:
+            seg = LineString([(x, y), (x, y + depth)])
+            if inner.contains(seg):
+                lines.append(seg)
+            x += width
+        rows += 1
+        y += depth + (aisle if rows % 2 == 0 else 0.0)
+    return lines
 
 
 def playground(ground, solid, above, pg, paint, W, H, mpt):
