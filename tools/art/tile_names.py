@@ -91,6 +91,13 @@ PROPS = {
     "church": dict(w=6, h=8, top=4, building=True),   # the red brick church: front gable, bell tower, green spire
     "rectory": dict(w=5, h=5, top=2, building=True),  # the white two-story house beside the church
 }
+# parked cars around the neighborhood: generic cars (no plates) in a few colors, nose toward the
+# viewer (in driveways and lots) or side-on (along a curb)
+CAR_COLORS = ["red", "blue", "white", "black", "silver", "green"]
+for _c in CAR_COLORS:
+    PROPS[f"carf_{_c}"] = dict(w=2, h=2, top=1)
+    PROPS[f"cars_{_c}"] = dict(w=3, h=2, top=1)
+CAR_PROPS = [f"carf_{c}" for c in CAR_COLORS] + [f"cars_{c}" for c in CAR_COLORS]
 
 
 def _prop_tiles(keys):
@@ -100,14 +107,15 @@ def _prop_tiles(keys):
 FIRST_PROPS = ["barricade", "library", "durango", "gti", "barn"]
 PLAY_PROPS = ["playset", "picnic"]
 CHURCH_PROPS = ["church", "rectory"]
-PROP_TILES = _prop_tiles(FIRST_PROPS) + _prop_tiles(PLAY_PROPS) + _prop_tiles(CHURCH_PROPS)
+PROP_TILES = _prop_tiles(FIRST_PROPS) + _prop_tiles(PLAY_PROPS) + _prop_tiles(CHURCH_PROPS) + _prop_tiles(CAR_PROPS)
 # the church's parking lots: asphalt, and asphalt with a white stall line
 LOT = ["parking", "parking_stripe"]
 PROP_TOP = {f"{k}_{r}_{c}" for k, v in PROPS.items() for r in range(v["top"]) for c in range(v["w"])}
 
 # append only: a tile's number is its place in this list, and the maps store those numbers
 TILE_NAMES = (BASE + OUTDOOR + HOUSE + HOME + COURT + SLOPE + GATE + PIC_TILES + FARM + _prop_tiles(FIRST_PROPS)
-              + FIRS + PLAY + _prop_tiles(PLAY_PROPS) + LOT + _prop_tiles(CHURCH_PROPS))
+              + FIRS + PLAY + _prop_tiles(PLAY_PROPS) + LOT + _prop_tiles(CHURCH_PROPS)
+              + _prop_tiles(CAR_PROPS))
 # the court's back half is fenced: its top row and the upper half of both sides block walking
 COURT_FENCED = {f"court_0_{c}" for c in range(COURT_W)} | {
     f"court_{r}_{c}" for r in range(1, COURT_H // 2) for c in (0, COURT_W - 1)}

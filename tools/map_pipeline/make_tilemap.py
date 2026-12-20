@@ -31,7 +31,7 @@ from shapely.prepared import prep
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art"))
 from paint_ground import paint, property_value, smooth_creek, smooth_line, write_chunks  # noqa: E402
-from tile_names import (COLS, COURT_H, COURT_W, HOME, HOME_H, HOME_W, HOUSE_PICS, HOUSE_STYLES, PROP_TOP,  # noqa: E402
+from tile_names import (CAR_COLORS, COLS, COURT_H, COURT_W, HOME, HOME_H, HOME_W, HOUSE_PICS, HOUSE_STYLES, PROP_TOP,  # noqa: E402
                         PROPS, SOLID, TILE_NAMES, TREE_TOPS, WALKABLE, pic_layout)
 
 GID = {n: i + 1 for i, n in enumerate(TILE_NAMES)}
@@ -367,6 +367,7 @@ def rasterize(feats, dims, home_hint, seed=1):
     play_area = playground(ground, solid, above, ex.get("playground"), paint, W, H, mpt)
     church_grounds(ground, solid, above, ex.get("church"), paint, W, H, mpt)
     ex["areas"] = farm_and_props(ground, solid, above, ex, W, H, mpt)
+    parked_cars(ground, solid, above, houses, W, H, seed)
     if play_area:
         ex["areas"]["playground"] = play_area
     paint["fire_lanes"] = [line.buffer(2 * mpt) for line in ex.get("fire_lanes", [])]  # red curb near these
@@ -451,6 +452,89 @@ def farm_and_props(ground, solid, above, ex, W, H, mpt):
                     if above[y][x] in TREE_TOPS.values():
                         above[y][x] = None
     return areas
+
+
+def parked_cars(ground, solid, above, houses, W, H, seed=1):
+    """Generic parked cars (tile_names.CAR_PROPS): nose-out in most driveways, side-on along
+    some curbs, and a few in the church lot. Its own random stream, so the rest of the map doesn't
+    change when this does. A car never covers a door step, a gate, a sidewalk or a road's center line,
+    and a street keeps at least two open lanes beside a curb car."""
+    rnd = random.Random(seed * 1009 + 77)
+    colors = list(CAR_COLORS)
+
+    def free(cells, grounds):
+        return all(0 <= x < W and 0 <= y < H and ground[y][x] in grounds and not solid[y][x] and not above[y][x]
+                   for x, y in cells)
+
+    def put(key, bx, by):
+        v = PROPS[key]
+        for r in range(v["h"]):
+            for c in range(v["w"]):
+                name = f"{key}_{r}_{c}"
+                if name in PROP_TOP:
+                    above[by + r][bx + c] = name
+                else:
+                    solid[by + r][bx + c] = name
+
+    def front(bx, by, grounds):
+        cells = [(bx + c, by + r) for r in range(2) for c in range(2)]
+        if free(cells, grounds):
+            put(f"carf_{rnd.choice(colors)}", bx, by)
+            return True
+        return False
+
+    def side(bx, by, grounds):
+        cells = [(bx + c, by + r) for r in range(2) for c in range(3)]
+        if free(cells, grounds):
+            put(f"cars_{rnd.choice(colors)}", bx, by)
+            return True
+        return False
+
+    # driveways
+    for h in houses:
+        if h["home"] or rnd.random() > 0.75:
+            continue
+        bx0, bx1, by0, by1 = h["box"]
+        drive = [(x, y) for y in range(max(0, by0 - 4), min(H, by1 + 5)) for x in range(max(0, bx0 - 5), min(W, bx1 + 6))
+                 if ground[y][x] == "driveway" and (x, y) not in h["cells"]]
+        if not drive:
+            continue
+        if h["face"] == "down":
+            xs = sorted({x for x, y in drive if y == by1 + 1})
+            if len(xs) >= 2:
+                front(xs[0], by1 + 1, ("driveway",)) or front(xs[0], by1 + 2, ("driveway",))
+        elif h["face"] == "up":
+            xs = sorted({x for x, y in drive if y == by0 - 1})
+            if len(xs) >= 2:
+                front(xs[0], by0 - 2, ("driveway",)) or front(xs[0], by0 - 3, ("driveway",))
+        else:
+            ys = sorted({y for x, y in drive if x in (bx0 - 1, bx1 + 1)})
+            if len(ys) >= 2:
+                side(bx1 + 1 if h["face"] == "right" else bx0 - 3, ys[0], ("driveway",))
+
+    # curbs: side-on along streets that run across the screen, nose-out along those that run up and down
+    last = {}
+    for y in range(1, H - 4):
+        for x in range(1, W - 4):
+            if rnd.random() > 0.15:
+                continue
+            if all(ground[y - 1][x + c] == "sidewalk" for c in range(3)) and all(
+                    ground[y + r][x + c] == "road" for r in range(4) for c in range(3)):
+                if abs(x - last.get(("h", y), -99)) >= 7 and side(x, y, ("road",)):
+                    last[("h", y)] = x
+            elif all(ground[y + r][x - 1] == "sidewalk" for r in range(2)) and all(
+                    ground[y + r][x + c] == "road" for r in range(2) for c in range(4)):
+                if abs(y - last.get(("v", x), -99)) >= 6 and front(x, y, ("road",)):
+                    last[("v", x)] = y
+
+    # a few in the church lot
+    lot = [(x, y) for y in range(H - 1) for x in range(W - 1) if ground[y][x] in ("parking", "parking_stripe")]
+    rnd.shuffle(lot)
+    placed = 0
+    for x, y in lot:
+        if placed >= 8:
+            break
+        placed += front(x, y, ("parking", "parking_stripe"))
 
 
 def church_grounds(ground, solid, above, ch, paint, W, H, mpt):
