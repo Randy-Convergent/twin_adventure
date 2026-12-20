@@ -75,7 +75,7 @@ GATE = ["gate"]
 # top: how many of the top rows are drawn over the twins (roofs) instead of blocking them.
 FARM = ["wire_fence", "farm_gate", "hydrant", "street_sign"]
 PROPS = {
-    "barricade": dict(w=2, h=5, top=0),  # the curved red-and-white dead-end barricade with its sign
+    "barricade": dict(w=2, h=5, top=0),  # the straight red-and-white dead-end barricade with its sign
     "library": dict(w=1, h=2, top=1),    # a little free-library box on a post
     "durango": dict(w=2, h=2, top=1),    # Mom's silver SUV with a roof rack, seen from the front
     "gti": dict(w=3, h=2, top=1),        # Dad's dark hatchback, seen from the side

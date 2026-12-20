@@ -36,22 +36,25 @@ def _font(size):
 
 
 def barricade() -> Image.Image:
-    """2 x 5 tiles: the road ends at its right side. White posts on a curve that bows away from the
-    road, with three boards striped red and white, and the "DEAD END" sign on the middle posts."""
+    """2 x 5 tiles: the road ends at its right side. A straight row of white posts across the road end,
+    three boards striped red and white, and the "DEAD END" sign on the middle posts."""
     img, d = _canvas("barricade")
     H = img.height
 
-    def at(t):  # a point on the curve, t from 0 (top) to 1 (bottom)
-        return 100 - 52 * math.sin(math.pi * t), 30 + t * (H - 70)
+    def at(t):  # a point along the barricade, t from 0 (top) to 1 (bottom)
+        return 84.0, 30 + t * (H - 70)
 
     d.line([(x - 4, y + 34) for x, y in (at(k / 40) for k in range(41))], fill=(0, 0, 0, 50), width=12)  # shadow
-    for level in (2, 1, 0):  # boards, top board last so it sits in front
-        rise = level * 11
-        pts = [at(k / 60) for k in range(61)]
-        for k, ((xa, ya), (xb, yb)) in enumerate(zip(pts, pts[1:])):
-            col = RED if (k // 4) % 2 == 0 else WHITE
-            d.line([(xa, ya + 22 - rise), (xb, yb + 22 - rise)], fill=col, width=9)
-        d.line([(x - 5, y + 17 - rise) for x, y in pts], fill=(120, 30, 30), width=1)
+    top, bottom = at(0)[1], at(1)[1]
+    for level in (2, 1, 0):  # three boards, top one last; each a band with diagonal red-and-white stripes
+        x0 = 76 + level * 3
+        y0, y1 = top + 14 - level * 11, bottom + 22 - level * 11
+        band = Image.new("RGBA", (16, int(y1 - y0)), WHITE)
+        bd = ImageDraw.Draw(band)
+        for k in range(-16, band.height + 16, 16):
+            bd.polygon([(0, k), (16, k - 8), (16, k), (0, k + 8)], fill=RED)
+        img.alpha_composite(band, (x0, int(y0)))
+        d.rectangle([x0, y0, x0 + 15, y1], outline=(120, 30, 30))
     for i in range(6):  # white posts in front of the boards
         x, y = at(i / 5)
         d.rectangle([x - 4, y - 6, x + 4, y + 34], fill=WHITE, outline=OUTLINE)
