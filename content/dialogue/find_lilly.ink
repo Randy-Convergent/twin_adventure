@@ -151,6 +151,7 @@ She must be close. {friend3_name} is shooting hoops at the court. Maybe she saw 
 - else:
   { shuffle:
   - Want to see my new drawing? It's a dog with wings. # speaker: {friend3_name}
+    Ta-da! I call it Super {dog}! # speaker: {friend3_name} # show: drawing
   - I hope {dog} is okay! # speaker: {friend3_name}
   - {cat} is the fluffiest cat in the whole world. # speaker: {friend3_name}
   }

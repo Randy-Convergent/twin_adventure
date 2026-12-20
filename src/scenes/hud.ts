@@ -30,6 +30,8 @@ export class HudScene extends Phaser.Scene {
   private faceFrame!: Phaser.GameObjects.Rectangle;
   private face!: Phaser.GameObjects.Image;
   private hasFace = false;
+  /** A picture a friend holds up during a line (their drawing), above the dialogue box. */
+  private picture?: Phaser.GameObjects.Container;
   private boxWidth = 600;
   private choiceButtons: Phaser.GameObjects.Container[] = [];
   private selected = 0;
@@ -199,6 +201,7 @@ export class HudScene extends Phaser.Scene {
 
   private show(step: Step): void {
     this.clearChoices();
+    this.showPicture(step.line?.show);
     if (step.done) {
       this.box.setVisible(false);
       this.inDialogue = false;
@@ -226,6 +229,24 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     if (step.choices) this.showChoices(step.choices);
+  }
+
+  /**
+   * Hold up a picture (`picture-<key>`) above the dialogue box while its line is up, or take the
+   * last one down. The picture pops in with a little bounce: a Phaser tween eases the container's
+   * scale from 0 to 1 over a few frames.
+   */
+  private showPicture(key: string | undefined): void {
+    this.picture?.destroy();
+    this.picture = undefined;
+    const tex = key ? `picture-${key}` : '';
+    if (!key || !this.textures.exists(tex)) return;
+    const { width, height } = viewSize(this);
+    const img = this.add.image(0, 0, tex).setScale(0.5); // 320 x 240 px shown at 160 x 120 points: sharp under the 2x UI zoom
+    const shadow = this.add.rectangle(4, 5, img.displayWidth, img.displayHeight, 0x000000, 0.3);
+    const y = Math.max(img.displayHeight / 2 + 8, height - 96 - 16 - img.displayHeight / 2);
+    this.picture = this.add.container(width / 2, y, [shadow, img]).setDepth(99).setAngle(-3).setScale(0);
+    this.tweens.add({ targets: this.picture, scale: 1, duration: 260, ease: 'Back.easeOut' });
   }
 
   /** Put the speaker's portrait (or, if there is none yet, their sprite) in the frame. */
