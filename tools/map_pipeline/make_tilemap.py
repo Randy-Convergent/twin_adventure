@@ -416,8 +416,9 @@ def farm_and_props(ground, solid, above, ex, W, H, mpt):
                 solid[y][x] = "farm_gate"
     for line in ex.get("electric_fences", []):  # new wire fence across open ground, trees cleared
         for x, y in _line_cells(line, mpt, W, H):
-            if ground[y][x] in ROADS + ("sidewalk", "driveway", "trail", "water", "creek_bank", "court", "court_line"):
-                continue
+            g = ground[y][x] or ""
+            if g in ROADS + ("sidewalk", "driveway", "trail", "water", "creek_bank") or g.startswith("court"):
+                continue  # court tiles are court, court_line and court_<row>_<col>
             if solid[y][x] in (None, "fence", "bush", *TREE_TOPS):
                 clear(x, y)
                 solid[y][x] = "wire_fence"
