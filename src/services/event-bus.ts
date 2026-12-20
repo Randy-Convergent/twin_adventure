@@ -8,5 +8,7 @@ import * as Phaser from 'phaser';
  *   swap                         leader-changed (index)
  *   mute-toggle (asks the AudioDirector to flip the sound on or off)
  *   update-safe (bool: whether a new version may reload the page now)
+ *   menu-open (bool: the pause menu opened or closed; World pauses)   volume-set (0..1)
+ *   restart (start the adventure over)   go-title (back to the title screen)
  */
 export const bus = new Phaser.Events.EventEmitter();

@@ -192,6 +192,13 @@ export class WorldScene extends Phaser.Scene {
     const onSwap = () => this.swap();
     const onMap = () => this.toggleMap();
     const onResize = () => this.fitMapCamera();
+    // the pause menu (drawn by the HUD): pausing stops this scene's update, physics, tweens and timers
+    const onMenu = (open: boolean) => (open ? this.scene.pause() : this.scene.resume());
+    const onRestart = () => this.scene.restart();
+    const onTitle = () => this.scene.start('title');
+    bus.on('menu-open', onMenu);
+    bus.on('restart', onRestart);
+    bus.on('go-title', onTitle);
     bus.on('dialogue-end', onEnd);
     bus.on('swap', onSwap);
     bus.on('map-toggle', onMap);
@@ -200,6 +207,9 @@ export class WorldScene extends Phaser.Scene {
       bus.off('dialogue-end', onEnd);
       bus.off('swap', onSwap);
       bus.off('map-toggle', onMap);
+      bus.off('menu-open', onMenu);
+      bus.off('restart', onRestart);
+      bus.off('go-title', onTitle);
       this.scale.off('resize', onResize);
       this.scene.stop('hud');
     });

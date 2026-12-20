@@ -1,0 +1,34 @@
+import { describe, expect, it } from 'vitest';
+import { CONTROLS, MENU_ITEMS, VOLUME_STEPS, needsConfirm, stepVolume, volumeBars } from '../../src/services/menu';
+
+describe('pause menu', () => {
+  it('has resume first, and every action once', () => {
+    expect(MENU_ITEMS[0]!.action).toBe('resume');
+    const actions = MENU_ITEMS.map((m) => m.action);
+    expect(new Set(actions).size).toBe(actions.length);
+    expect([...actions].sort()).toEqual(['controls', 'map', 'restart', 'resume', 'sound', 'title']);
+  });
+
+  it('asks before throwing away the adventure, and only then', () => {
+    expect(MENU_ITEMS.filter((m) => needsConfirm(m.action)).map((m) => m.action)).toEqual(['restart', 'title']);
+  });
+
+  it('lists the controls, including the menu itself', () => {
+    expect(CONTROLS.map(([k]) => k)).toEqual(expect.arrayContaining(['Walk', 'Talk', 'Jump', 'Map', 'Menu']));
+  });
+
+  it('steps the volume up and down and stays within 0..1', () => {
+    expect(stepVolume(0.5, 1)).toBe(0.75);
+    expect(stepVolume(0.5, -1)).toBe(0.25);
+    expect(stepVolume(1, 1)).toBe(1);
+    expect(stepVolume(0, -1)).toBe(0);
+    expect(stepVolume(0.6, 1)).toBe(0.75); // an odd saved value snaps to the nearest step first
+    for (const v of VOLUME_STEPS) expect(stepVolume(stepVolume(v, 1), -1)).toBe(v === 1 ? 0.75 : v);
+  });
+
+  it('draws the volume as five bars', () => {
+    expect(volumeBars(0)).toBe('▯▯▯▯▯');
+    expect(volumeBars(0.25)).toBe('▮▮▯▯▯');
+    expect(volumeBars(1)).toBe('▮▮▮▮▮');
+  });
+});
