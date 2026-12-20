@@ -8,10 +8,13 @@
 import type { Stage } from './quest';
 
 export const MUSIC = ['music-waltz', 'music-stroll'] as const;
-export const SOUNDS = ['jingle-reunion', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap'] as const;
+export const SOUNDS = ['jingle-reunion', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump'] as const;
 export type MusicKey = (typeof MUSIC)[number];
 export type SoundKey = (typeof SOUNDS)[number];
 export const AUDIO_KEYS: readonly (MusicKey | SoundKey)[] = [...MUSIC, ...SOUNDS];
+
+/** Keyboard key that turns sound on and off (M opens the map). */
+export const MUTE_KEY = 'n';
 
 /** Give up on an audio file after this long, so a stuck download can't hold up the game. */
 export const AUDIO_TIMEOUT_MS = 20_000;
@@ -55,7 +58,7 @@ export interface KeyValueStore {
   setItem(key: string, value: string): void;
 }
 
-const MUTE_KEY = 'twin-adventure.muted';
+const MUTE_STORAGE_KEY = 'twin-adventure.muted';
 
 /** The mute setting, remembered between visits. Storage errors (private mode) are ignored. */
 export class AudioSettings {
@@ -64,7 +67,7 @@ export class AudioSettings {
   constructor(private readonly store: KeyValueStore | null) {
     let saved: string | null = null;
     try {
-      saved = store?.getItem(MUTE_KEY) ?? null;
+      saved = store?.getItem(MUTE_STORAGE_KEY) ?? null;
     } catch {
       saved = null;
     }
@@ -79,7 +82,7 @@ export class AudioSettings {
   toggle(): boolean {
     this.value = !this.value;
     try {
-      this.store?.setItem(MUTE_KEY, this.value ? '1' : '0');
+      this.store?.setItem(MUTE_STORAGE_KEY, this.value ? '1' : '0');
     } catch {
       // nothing to do: the setting still works until the page reloads
     }

@@ -9,9 +9,10 @@ export const inputState = {
   /** Set by a button tap; the reader clears it. */
   talk: false,
   swap: false,
+  jump: false,
 };
 
-export function consume(flag: 'talk' | 'swap'): boolean {
+export function consume(flag: 'talk' | 'swap' | 'jump'): boolean {
   const v = inputState[flag];
   inputState[flag] = false;
   return v;

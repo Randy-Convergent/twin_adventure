@@ -6,6 +6,8 @@ import { faceFor, family, nameVars } from '../services/family';
 import { inputState } from '../services/input-state';
 import { STAGES, fillNames, type Stage } from '../services/quest';
 import { addMuteButton } from '../audio/mute-button';
+import { addMapButton } from '../ui/map-button';
+import type { MapView } from '../services/map-view';
 import { useUiCamera, viewSize } from '../ui/view';
 
 const CLUES = ['clue_tag', 'clue_prints', 'clue_ball'] as const;
@@ -36,6 +38,11 @@ export class HudScene extends Phaser.Scene {
   private typing?: Phaser.Time.TimerEvent;
   private touchUi: Phaser.GameObjects.GameObject[] = [];
   private mute!: Phaser.GameObjects.Container;
+  private mapButton!: Phaser.GameObjects.Container;
+  /** Frame, title and dimmed edges around the map popout (the World scene draws the map). */
+  private mapOverlay!: Phaser.GameObjects.Container;
+  private mapOpen = false;
+  private mapClosedFrame = -1;
   private stick?: { base: Phaser.GameObjects.Arc; knob: Phaser.GameObjects.Arc; id: number; x: number; y: number };
   private stage: Stage = 'intro';
   private leader = 0;
@@ -69,6 +76,9 @@ export class HudScene extends Phaser.Scene {
     this.leader = 0;
     this.updateGoal();
     this.mute = addMuteButton(this, 0, 0);
+    this.mapButton = addMapButton(this, 0, 0);
+    this.mapOverlay = this.add.container(0, 0).setDepth(150).setVisible(false);
+    this.mapOpen = false;
     this.buildDialogueBox();
     if (this.isTouch()) this.buildTouchControls();
     this.layout();
@@ -92,11 +102,14 @@ export class HudScene extends Phaser.Scene {
     bus.on('quest-updated', onQuest);
     bus.on('clue-collected', onClue);
     bus.on('leader-changed', onLeader);
+    const onMap = (open: boolean, view?: MapView) => this.showMapOverlay(open, view);
+    bus.on('map-changed', onMap);
     this.events.once('shutdown', () => {
       bus.off('dialogue-start', onStart);
       bus.off('quest-updated', onQuest);
       bus.off('clue-collected', onClue);
       bus.off('leader-changed', onLeader);
+      bus.off('map-changed', onMap);
       this.scale.off('resize', this.layout, this);
       inputState.stickX = inputState.stickY = 0;
     });
@@ -133,6 +146,7 @@ export class HudScene extends Phaser.Scene {
       this.slots[i].setPosition(x, 22);
     }
     this.mute.setPosition(width - 24, 62);
+    this.mapButton.setPosition(width - 24, 104);
     const bw = Math.min(width - 16, 620);
     this.box.setPosition(width / 2, height - 8);
     this.boxWidth = bw;
@@ -155,8 +169,14 @@ export class HudScene extends Phaser.Scene {
     this.box = this.add.container(0, 0, [this.boxBg, this.faceFrame, this.face, this.speaker, this.body, this.more])
       .setDepth(100).setVisible(false);
     // tap anywhere advances; choice buttons and the box handle their own taps
+    this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (this.mapOpen && !over.includes(this.mapButton) && !over.includes(this.mute)) {
+        this.mapClosedFrame = this.game.loop.frame; // so this tap doesn't also open the joystick
+        bus.emit('map-toggle');
+      }
+    });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (this.inDialogue && !this.choiceButtons.length && over.every((o) => !this.touchUi.includes(o) && o !== this.mute)) {
+      if (this.inDialogue && !this.choiceButtons.length && over.every((o) => !this.touchUi.includes(o) && o !== this.mute && o !== this.mapButton)) {
         void p;
         this.advance();
       }
@@ -285,18 +305,44 @@ export class HudScene extends Phaser.Scene {
     this.choiceButtons = [];
   }
 
+  // ------------------------------------------------------------------ map popout
+  private showMapOverlay(open: boolean, view?: MapView): void {
+    this.mapOpen = open;
+    this.mapOverlay.removeAll(true);
+    this.mapOverlay.setVisible(open);
+    this.setTouchVisible(!open && !this.inDialogue);
+    if (!open || !view) return;
+    const { width, height } = viewSize(this);
+    const { x, y, width: w, height: h } = view;
+    const dim = (rx: number, ry: number, rw: number, rh: number) => this.add.rectangle(rx, ry, rw, rh, 0x000000, 0.6).setOrigin(0, 0);
+    this.mapOverlay.add([
+      dim(0, 0, width, y), dim(0, y + h, width, height - y - h), dim(0, y, x, h), dim(x + w, y, width - x - w, h),
+      this.add.rectangle(x, y, w, h).setOrigin(0, 0).setStrokeStyle(3, COLORS.panelEdge),
+      this.add.text(width / 2, y - 14, 'Map  (tap to close)', {
+        fontFamily: FONT, fontSize: '15px', color: '#ffffff', fontStyle: 'bold',
+      }).setOrigin(0.5).setStroke('#000000', 4),
+      this.add.circle(x + 10, y + h + 9, 5, 0xff6b6b).setStrokeStyle(1.5, 0xffffff),
+      this.add.text(x + 18, y + h + 9, 'you', { fontFamily: FONT, fontSize: '11px', color: '#ffffff' }).setOrigin(0, 0.5),
+      this.add.circle(x + 58, y + h + 9, 5, 0xffd166).setStrokeStyle(1.5, 0x1d1b2e),
+      this.add.text(x + 66, y + h + 9, 'goal', { fontFamily: FONT, fontSize: '11px', color: '#ffffff' }).setOrigin(0, 0.5),
+      this.add.rectangle(x + 108, y + h + 9, 9, 9, 0x3f7ac8).setStrokeStyle(1.5, 0xffffff),
+      this.add.text(x + 116, y + h + 9, 'home', { fontFamily: FONT, fontSize: '11px', color: '#ffffff' }).setOrigin(0, 0.5),
+    ]);
+  }
+
   // ------------------------------------------------------------------ touch controls
   /**
-   * Floating joystick on the left half (it appears where the thumb lands), Talk and Swap buttons
-   * on the right. Buttons are at least 44 points, as Apple recommends (R12).
+   * Floating joystick on the left half (it appears where the thumb lands), Talk, Swap and Jump
+   * buttons on the right. Buttons are at least 44 points, as Apple recommends (R12).
    */
   private buildTouchControls(): void {
     const talk = this.makeButton('talk', 'Talk', 0x3f7ac8, () => (inputState.talk = true));
     const swap = this.makeButton('swap', 'Swap', 0xac3232, () => (inputState.swap = true));
-    this.touchUi.push(...talk, ...swap);
+    const jump = this.makeButton('jump', 'Jump', 0x4b9a3c, () => (inputState.jump = true));
+    this.touchUi.push(...talk, ...swap, ...jump);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (this.inDialogue || this.stick || p.worldX > viewSize(this).width / 2 || over.length) return;
+      if (this.inDialogue || this.mapOpen || this.game.loop.frame === this.mapClosedFrame || this.stick || p.worldX > viewSize(this).width / 2 || over.length) return;
       const base = this.add.circle(p.worldX, p.worldY, 40, 0xffffff, 0.18).setStrokeStyle(3, 0xffffff, 0.5).setDepth(50);
       const knob = this.add.circle(p.worldX, p.worldY, 18, 0xffffff, 0.55).setDepth(51);
       this.stick = { base, knob, id: p.id, x: p.worldX, y: p.worldY };
@@ -347,6 +393,7 @@ export class HudScene extends Phaser.Scene {
     };
     place('talk', width - 52, height - 60);
     place('swap', width - 122, height - 36);
+    place('jump', width - 112, height - 106);
   }
 
   private setTouchVisible(v: boolean): void {
