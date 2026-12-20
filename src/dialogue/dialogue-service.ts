@@ -1,9 +1,12 @@
 import { Story } from 'inkjs';
 import storyJson from '../../content/dialogue/find_lilly.ink';
+import { parseTags } from './tags';
 
 export interface Line {
   speaker: string;
   text: string;
+  /** A picture to show while this line is up (`# show: drawing`). */
+  show?: string;
 }
 
 export interface Step {
@@ -35,7 +38,8 @@ export class DialogueService {
     while (this.story.canContinue) {
       const text = (this.story.Continue() ?? '').trim();
       if (!text) continue;
-      return { line: { speaker: this.speaker(), text }, done: false };
+      const { speaker, show } = parseTags(this.story.currentTags);
+      return { line: show ? { speaker, text, show } : { speaker, text }, done: false };
     }
     if (this.story.currentChoices.length) {
       return { choices: this.story.currentChoices.map((c) => c.text), done: false };
@@ -45,13 +49,5 @@ export class DialogueService {
 
   choose(i: number): void {
     this.story.ChooseChoiceIndex(i);
-  }
-
-  private speaker(): string {
-    for (const t of this.story.currentTags ?? []) {
-      const m = /^speaker:\s*(.+)$/.exec(t.trim());
-      if (m) return m[1];
-    }
-    return '';
   }
 }
