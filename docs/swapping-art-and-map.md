@@ -81,3 +81,23 @@ python3 tools/map_pipeline/make_tilemap.py --area ~/TwinAdventurePrivate/map/are
 
 `fetch_overture.py` reads OpenStreetMap-derived data from the Overture Maps open data bucket on
 AWS (no account needed). The home is the building nearest the center of `area.json`.
+
+## Music and sound (`public/assets/audio/`)
+
+| File | Plays |
+|---|---|
+| `music-waltz.mp3` | title and end screens (loops) |
+| `music-stroll.mp3` | while exploring (loops) |
+| `jingle-reunion.mp3` | once, when the twins find Lilly (the music dips under it) |
+| `sfx-clue.mp3`, `sfx-talk.mp3`, `sfx-goal.mp3`, `sfx-swap.mp3`, `sfx-tap.mp3` | clue found, someone talks, new goal, swap twins, sound button |
+
+All of it is original and made by `python3 tools/audio/make_audio.py` (numpy and ffmpeg). The
+tunes are written as notes near the bottom of that script, so they are easy to change. To use
+other music, save an `.mp3` with the same name. Only use music you made or that is clearly
+licensed for reuse (CC0, or royalty-free with the credit added to `docs/credits.md`). A looping
+track loops best when its length is a whole number of bars. Which file plays when is set in
+`src/services/audio-plan.ts`.
+
+Sound starts after the first tap (browsers don't allow sound before that). The speaker button
+(or the M key) turns all sound off and on, and the game remembers the choice. If the iPad stays
+quiet, check its volume and that it isn't in silent mode.

@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import { family } from '../services/family';
+import { addMuteButton } from '../audio/mute-button';
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -31,10 +32,19 @@ export class TitleScene extends Phaser.Scene {
     this.tweens.add({ targets: prompt, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
     this.add.text(width - 6, height - 4, `v${__APP_VERSION__}`, { fontFamily: FONT, fontSize: '10px', color: '#ffffff' }).setOrigin(1, 1);
 
+    const mute = addMuteButton(this, 28, height - 28);
+    let started = false;
     const go = () => {
+      if (started) return;
+      started = true;
       this.scene.start('world');
     };
-    this.input.once('pointerdown', go);
-    this.input.keyboard?.once('keydown', go);
+    // a tap on the sound button should not start the game
+    this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      if (!over.includes(mute)) go();
+    });
+    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      if (e.key !== 'm' && e.key !== 'M') go();
+    });
   }
 }

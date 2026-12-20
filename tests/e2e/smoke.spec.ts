@@ -21,6 +21,8 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
   await page.locator('canvas').click();
   await expect.poll(() => activeScenes(page)).toContain('world');
+  // the exploring music starts with the world (it is heard once the first tap unlocks audio)
+  await expect.poll(() => page.evaluate(() => (window as any).game.sound.getAllPlaying().map((s: any) => s.key))).toContain('music-stroll');
 
   await page.waitForTimeout(1000);
   await talkThrough(page); // intro with the parent
@@ -47,5 +49,27 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   await page.waitForTimeout(300);
   await talkThrough(page);
   await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toContain('end');
+  expect(errors).toEqual([]);
+});
+
+test('the game still starts when the sound files fail to load', async ({ page }) => {
+  const errors: string[] = [];
+  // browsers also report each failed decode as an unhandled promise rejection; that one is expected
+  page.on('pageerror', (e) => {
+    if (!/decod/i.test(e.message)) errors.push(e.message); // Chrome: 'Unable to decode audio data', WebKit: 'EncodingError: Decoding failed'
+  });
+  // one file is refused outright, the rest come back as a web page (like a sign-in page would)
+  await page.route('**/*.mp3', (route) =>
+    route.request().url().includes('music-waltz')
+      ? route.abort()
+      : route.fulfill({ status: 200, contentType: 'text/html', body: '<html>Sign in</html>' }),
+  );
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click();
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  await page.waitForTimeout(1000);
+  await talkThrough(page);
+  expect(await stage(page)).toBe('find_tag');
   expect(errors).toEqual([]);
 });

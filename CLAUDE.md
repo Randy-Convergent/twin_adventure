@@ -28,9 +28,11 @@ The parent is an experienced developer who is new to games: explain Phaser ideas
 - `src/scenes/` Boot, Title, World (map + story), HUD (goal, clues, touch controls, dialogue), End
 - `src/services/` quest state machine, event bus, input state, family names
 - `src/objects/` character animation helper, follower trail
+- `src/audio/` audio director (music and effects from bus events) and the mute button
 - `content/family.json` names shown in the game; `content/dialogue/*.ink` dialogue (compiled at build)
 - `public/assets/` maps (.tmj), tilesets, sprites. See `docs/swapping-art-and-map.md`.
-- `tools/map_pipeline/` fetch map data and build the Tiled map; `tools/art/` placeholder art
+- `tools/map_pipeline/` fetch map data and build the Tiled map; `tools/art/` placeholder art;
+  `tools/audio/` original music and sound effects (rendered to `public/assets/audio/`)
 
 ## Commands
 

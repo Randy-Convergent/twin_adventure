@@ -1,6 +1,8 @@
 import * as Phaser from 'phaser';
 import { family, portraitKeys } from '../services/family';
 import { CAT, DOG, PERSON, makeAnims } from '../objects/character';
+import { AudioDirector } from '../audio/audio-director';
+import { AUDIO_KEYS, AUDIO_TIMEOUT_MS, AudioSettings } from '../services/audio-plan';
 
 /** Loads every asset once and builds the animations, then shows the title. */
 export class BootScene extends Phaser.Scene {
@@ -26,6 +28,9 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('items', 'sprites/items.png', { frameWidth: 32, frameHeight: 32 });
     // dialogue portraits made from family photos (tools/photo_pipeline/make_portraits.py)
     for (const k of portraitKeys()) this.load.image(`portrait-${k}`, `portraits/${k}.png`);
+    // Sound is optional: a file that fails or takes too long is skipped (the AudioDirector
+    // plays only what loaded), so a network problem can never stop the game from starting.
+    for (const key of AUDIO_KEYS) this.load.audio(key, `audio/${key}.mp3`, undefined, { responseType: 'arraybuffer', timeout: AUDIO_TIMEOUT_MS });
   }
 
   create(): void {
@@ -34,6 +39,16 @@ export class BootScene extends Phaser.Scene {
     makeAnims(this, 'stormy', CAT, 8);
     this.anims.create({ key: 'lilly-wag', frames: [13, 14].map((frame) => ({ key: 'lilly', frame })), frameRate: 6, repeat: -1 });
     this.anims.create({ key: 'stormy-sit', frames: [0, 0, 0, 0, 1].map((frame) => ({ key: 'stormy', frame })), frameRate: 3, repeat: -1 });
+    new AudioDirector(this.game, new AudioSettings(storage())).start();
     this.scene.start('title');
+  }
+}
+
+/** localStorage, or null where the browser refuses it (some private-browsing modes). */
+function storage(): Storage | null {
+  try {
+    return window.localStorage;
+  } catch {
+    return null;
   }
 }
