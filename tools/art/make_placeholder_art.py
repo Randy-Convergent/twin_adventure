@@ -62,7 +62,7 @@ def save(img: Image.Image, *parts: str) -> None:
 
 
 # ---------------------------------------------------------------- tiles
-from tile_names import HOME, HOME_W, HOUSE_PARTS, HOUSE_STYLES, OUTDOOR, TILE_NAMES  # noqa: E402
+from tile_names import COURT, HOME, HOME_W, HOUSE_PARTS, HOUSE_STYLES, OUTDOOR, TILE_NAMES  # noqa: E402
 import houses  # noqa: E402
 
 
@@ -174,9 +174,17 @@ def make_tileset():
         elif n.split("_", 1)[0] in HOUSE_STYLES:
             style, part = n.split("_", 1)
             img.alpha_composite(houses.house_tile(style, part), (x0, y0))
-        else:
+        elif n not in COURT and n != "path_slope":
             draw_tile(d, i, n)
-    save(x2(img), "tilesets", "neighborhood.png")
+    big = x2(img)
+    court = houses.court_picture()  # drawn at full 64-px detail, pasted after the doubling
+    for i, n in enumerate(TILE_NAMES):
+        if n in COURT:
+            r, c = (int(v) for v in n.split("_")[1:])
+            big.paste(court.crop((c * 64, r * 64, c * 64 + 64, r * 64 + 64)), ((i % 8) * 64, (i // 8) * 64))
+    i = TILE_NAMES.index("path_slope")
+    big.paste(houses.slope_tile(), ((i % 8) * 64, (i // 8) * 64))
+    save(big, "tilesets", "neighborhood.png")
     _ = (HOME_W, HOUSE_PARTS)
 
 

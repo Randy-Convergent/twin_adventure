@@ -17,8 +17,20 @@ HOUSE = [f"{s}_{p}" for s in HOUSE_STYLES for p in HOUSE_PARTS]
 HOME_W, HOME_H = 7, 6
 HOME = [f"home_{r}_{c}" for r in range(HOME_H) for c in range(HOME_W)]
 
-TILE_NAMES = BASE + OUTDOOR + HOUSE + HOME
+# the basketball court behind the house (half court, one hoop), drawn as one picture
+COURT_W, COURT_H = 6, 6
+COURT = [f"court_{r}_{c}" for r in range(COURT_H) for c in range(COURT_W)]
+
+# the paved path from the street up to the court runs downhill toward the street
+SLOPE = ["path_slope"]
+
+TILE_NAMES = BASE + OUTDOOR + HOUSE + HOME + COURT + SLOPE
+# the court's back half is fenced: its top row and the upper half of both sides block walking
+COURT_FENCED = {f"court_0_{c}" for c in range(COURT_W)} | {
+    f"court_{r}_{c}" for r in range(1, COURT_H // 2) for c in (0, COURT_W - 1)}
 SOLID = {"roof", "roof_gray", "home_roof", "bush", "water", "hedge", "fence", "tree_trunk", "hoop",
-         *HOUSE, *HOME}
+         *HOUSE, *HOME, *COURT_FENCED}
+
 WALKABLE = {"grass", "grass_flowers", "road", "road_line", "sidewalk", "driveway", "park", "mud", "sand",
-            "porch", "field", "trail", "court", "court_line", "creek_bank"}
+            "porch", "field", "trail", "court", "court_line", "creek_bank", "path_slope",
+            *(set(COURT) - COURT_FENCED)}

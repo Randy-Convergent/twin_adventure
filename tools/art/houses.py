@@ -178,3 +178,88 @@ def home_facade() -> Image.Image:
     d.line([(0, 0), (0, 70)], fill=dk(roof, 0.6), width=2)
     d.line([(Wp - 1, 0), (Wp - 1, 70)], fill=dk(roof, 0.6), width=2)
     return img
+
+
+def court_picture() -> Image.Image:
+    """The half court from the satellite view, at full 64-px detail (COURT_W x COURT_H tiles).
+
+    One hoop at the top, the key and free-throw circle below it, a low curb on three sides,
+    a bench in the corner, and the open side at the bottom where the path comes in.
+    """
+    from tile_names import COURT_H, COURT_W
+
+    S = 64
+    Wp, Hp = COURT_W * S, COURT_H * S
+    img = Image.new("RGBA", (Wp, Hp), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    rnd = random.Random(5)
+    pave, pave_dk, line = (122, 126, 130), (108, 112, 116), (238, 238, 232)
+    d.rectangle([0, 0, Wp - 1, Hp - 1], fill=pave)
+    for _ in range(900):
+        x, y = rnd.randrange(Wp), rnd.randrange(Hp)
+        d.point((x, y), fill=rnd.choice([pave_dk, (134, 138, 142)]))
+    for _ in range(6):  # cracks
+        x, y = rnd.randrange(40, Wp - 40), rnd.randrange(40, Hp - 40)
+        d.line([(x, y), (x + rnd.randint(-30, 30), y + rnd.randint(10, 40))], fill=pave_dk)
+    # low concrete curb around the top, left and right
+    curb, curb_dk = (176, 174, 168), (90, 90, 94)
+    d.rectangle([0, 0, Wp - 1, 13], fill=curb); d.rectangle([0, 14, Wp - 1, 17], fill=curb_dk)
+    d.rectangle([0, 0, 13, Hp - 1], fill=curb); d.rectangle([14, 18, 17, Hp - 1], fill=curb_dk)
+    d.rectangle([Wp - 14, 0, Wp - 1, Hp - 1], fill=curb); d.rectangle([Wp - 18, 18, Wp - 15, Hp - 1], fill=(140, 140, 142))
+    cx = Wp // 2
+    # key (the painted lane), free-throw circle and three-point arc
+    d.rectangle([cx - 56, 40, cx + 56, 210], outline=line, width=4)
+    d.arc([cx - 56, 154, cx + 56, 266], 0, 180, fill=line, width=4)
+    d.arc([cx - 56, 154, cx + 56, 266], 180, 360, fill=(170, 172, 172), width=2)
+    d.arc([cx - 160, -110, cx + 160, 290], 0, 180, fill=line, width=4)
+    d.line([(cx - 160, 18), (cx - 160, 90)], fill=line, width=4)
+    d.line([(cx + 159, 18), (cx + 159, 90)], fill=line, width=4)
+    # hoop: pole, backboard, rim and net
+    d.ellipse([cx - 14, 26, cx + 14, 36], fill=(80, 82, 86))
+    d.rectangle([cx - 4, 14, cx + 3, 32], fill=(60, 62, 68))
+    d.rectangle([cx - 34, 10, cx + 33, 24], fill=WHITE, outline=(60, 62, 68))
+    d.rectangle([cx - 12, 13, cx + 11, 21], outline=(220, 70, 50), width=2)
+    d.ellipse([cx - 14, 26, cx + 13, 40], outline=(236, 110, 40), width=3)
+    for x in range(cx - 10, cx + 11, 5):
+        d.line([(x, 38), (x + 2, 48)], fill=(240, 240, 240))
+    # dark railing fence around the back half (top and the upper half of both sides)
+    rail, post = (44, 46, 52), (30, 32, 36)
+    for y in (4, 9):
+        d.line([(4, y), (Wp - 5, y)], fill=rail, width=2)
+    for x in (4, Wp - 6):
+        for xx in (x, x + 1):
+            d.line([(xx, 4), (xx, Hp // 2)], fill=rail)
+        d.line([(x + 4, 4), (x + 4, Hp // 2)], fill=rail)
+    for x in range(4, Wp - 4, 16):
+        d.rectangle([x, 0, x + 2, 12], fill=post)
+    for y in range(4, Hp // 2 + 1, 16):
+        d.rectangle([2, y, 8, y + 2], fill=post); d.rectangle([Wp - 9, y, Wp - 3, y + 2], fill=post)
+    # bench in the top-left corner
+    d.rectangle([30, 26, 96, 40], fill=(150, 96, 60))
+    for yy in (30, 35):
+        d.line([(30, yy), (96, yy)], fill=(110, 70, 44))
+    d.rectangle([34, 40, 38, 48], fill=(70, 70, 74)); d.rectangle([88, 40, 92, 48], fill=(70, 70, 74))
+    # a basketball left by the bench
+    d.ellipse([104, 40, 120, 56], fill=(226, 120, 40), outline=(120, 60, 20))
+    d.line([(112, 40), (112, 56)], fill=(120, 60, 20)); d.arc([100, 40, 116, 56], 300, 60, fill=(120, 60, 20))
+    return img
+
+
+def slope_tile() -> Image.Image:
+    """The asphalt path that runs downhill from the court to the street (64 px).
+
+    Shading gets darker toward the bottom and faint chevrons point down the slope."""
+    S = 64
+    img = Image.new("RGBA", (S, S), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    rnd = random.Random(9)
+    for y in range(S):
+        v = int(132 - y * 0.35)
+        d.line([(0, y), (S - 1, y)], fill=(v, v + 3, v + 6))
+    for _ in range(120):
+        d.point((rnd.randrange(S), rnd.randrange(S)), fill=(104, 108, 112))
+    for cy in (14, 40):
+        d.line([(22, cy), (32, cy + 8), (42, cy)], fill=(150, 154, 158), width=2)
+    d.line([(0, 0), (0, S - 1)], fill=(96, 98, 100), width=2)  # curb edges
+    d.line([(S - 1, 0), (S - 1, S - 1)], fill=(160, 160, 156), width=2)
+    return img

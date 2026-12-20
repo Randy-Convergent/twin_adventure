@@ -30,7 +30,7 @@ from shapely.ops import transform, unary_union  # noqa: F401  (transform kept fo
 from shapely.prepared import prep
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art"))
-from tile_names import HOME, HOME_H, HOME_W, HOUSE_STYLES, SOLID, TILE_NAMES, WALKABLE  # noqa: E402
+from tile_names import COURT_H, COURT_W, HOME, HOME_H, HOME_W, HOUSE_STYLES, SOLID, TILE_NAMES, WALKABLE  # noqa: E402
 
 GID = {n: i + 1 for i, n in enumerate(TILE_NAMES)}
 
@@ -95,7 +95,7 @@ def load_extras(path, turn):
     """
     raw = json.load(open(os.path.expanduser(path)))
     pts = lambda seq: [turn(x, y) for x, y in seq]
-    out = {k: [LineString(pts(line)) for line in raw.get(k, [])] for k in ("fences", "paths", "trails", "streets")}
+    out = {k: [LineString(pts(line)) for line in raw.get(k, [])] for k in ("fences", "paths", "trails", "streets", "gravel")}
     out["circles"] = [Point(turn(x, y)).buffer(r) for x, y, r in raw.get("cul_de_sacs", [])]
     out["court"] = None
     if raw.get("court"):  # courts are drawn square to the screen: the turned outline's box, shrunk to keep its area
@@ -190,7 +190,7 @@ def rasterize(feats, dims, home_hint, seed=1):
         cls = p.get("class") or p.get("subtype") or "residential"
         if p.get("subtype") and p.get("subtype") != "road":
             continue  # rail / water segments
-        if any(g.hausdorff_distance(line) < 6 for line in street_lines):
+        if any(g.hausdorff_distance(line) < 6 for line in street_lines + ex0.get("paths", [])):
             continue  # drawn as a street from extras instead
         w = ROAD_WIDTH_M.get(cls, 6)
         if cls in ("footway", "path", "sidewalk", "pedestrian", "cycleway", "track"):
@@ -218,19 +218,20 @@ def rasterize(feats, dims, home_hint, seed=1):
                 ground[ty][tx] = "field"
     for line in ex.get("paths", []):
         for tx, ty in cells(line.buffer(1.4)):
-            if ground[ty][tx] not in ("road", "road_line"):
-                ground[ty][tx] = "sidewalk"
-    if ex.get("court") is not None:
-        court = ex["court"]
-        for tx, ty in cells(court):
-            ground[ty][tx] = "court"
-        cy = int(court.centroid.y / mpt)  # half-court line across the middle
-        for tx, ty in cells(court):
-            if ty == cy:
-                ground[ty][tx] = "court_line"
-        if ex.get("hoops"):  # one hoop at the top end of the court, in the middle
-            minx, miny, maxx, _ = court.bounds
-            solid[int(miny / mpt) + 1][int((minx + maxx) / 2 / mpt)] = "hoop"
+            if ground[ty][tx] not in ("road", "road_line", "sidewalk") and not ground[ty][tx].startswith("court_"):
+                ground[ty][tx] = "path_slope"  # the paved path runs downhill to the street
+    for line in ex.get("gravel", []):  # gravel spurs
+        for tx, ty in cells(line.buffer(1.4)):
+            if ground[ty][tx] in ("grass", "grass_flowers", "park", "field"):
+                ground[ty][tx] = "driveway"
+    if ex.get("court") is not None:  # the court picture, centred where the satellite view shows it
+        c = ex["court"].centroid
+        cx0, cy0 = int(c.x / mpt) - COURT_W // 2, int(c.y / mpt) - COURT_H // 2
+        for r in range(COURT_H):
+            for col in range(COURT_W):
+                if 0 <= cy0 + r < H and 0 <= cx0 + col < W:
+                    ground[cy0 + r][cx0 + col] = f"court_{r}_{col}"
+                    solid[cy0 + r][cx0 + col] = None
     trails = list(ex.get("trails", []))
     if ex.get("trail_to_water") is not None:
         waters = [(tx, ty) for ty in range(H) for tx in range(W) if ground[ty][tx] == "water"]
