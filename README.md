@@ -15,8 +15,8 @@ npm run dev
 
 Open the address Vite prints. On the iPad, use the "Network" address (same Wi-Fi).
 
-**Controls.** Keyboard: arrows or WASD to walk, Space/E to talk and continue, Q or Tab to swap
-twins, J to jump, M for the map (M, Esc or a tap closes it), N to turn sound off and on.
+**Controls.** Keyboard: arrows or WASD to walk, E or Enter to talk, Space or E to continue talking,
+Q or Tab to swap twins, Space (or J) to jump, M for the map (M, Esc or a tap closes it), N to turn sound off and on.
 iPad: put a thumb anywhere on the left half to walk; Talk, Swap and Jump buttons on the right;
 tap to continue talking. The round buttons at the top right turn sound off and on and open the
 map. A yellow arrow always points to the next place to go.

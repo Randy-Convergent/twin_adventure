@@ -151,9 +151,14 @@ export class WorldScene extends Phaser.Scene {
         // the key press that closed a conversation must not open a new one
         if (!this.talking && this.game.loop.frame !== this.dialogueEndFrame) inputState.talk = true;
       };
-      for (const k of ['E', 'ENTER', 'SPACE']) kb.on(`keydown-${k}`, talk);
+      for (const k of ['E', 'ENTER']) kb.on(`keydown-${k}`, talk);
       for (const k of ['Q', 'TAB']) kb.on(`keydown-${k}`, () => (inputState.swap = true));
-      kb.on('keydown-J', () => (inputState.jump = true));
+      // Space (or J) jumps. In a conversation Space moves the dialogue on instead (HUD scene),
+      // and the press that closes a conversation doesn't also jump.
+      const jump = () => {
+        if (!this.talking && this.game.loop.frame !== this.dialogueEndFrame) inputState.jump = true;
+      };
+      for (const k of ['SPACE', 'J']) kb.on(`keydown-${k}`, jump);
       kb.on('keydown-M', () => this.toggleMap());
       kb.on('keydown-ESC', () => this.mapCam && this.toggleMap());
     }
@@ -253,8 +258,9 @@ export class WorldScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ interactions
   private near(x: number, y: number, r = REACH): boolean {
+    // measured from the feet on the ground, so a jump never changes what is in reach
     const s = this.twins[this.leader].sprite;
-    return Phaser.Math.Distance.Between(s.x, s.y - 16, x, y) <= r;
+    return Phaser.Math.Distance.Between(s.x, s.y + this.jumpHeight - 16, x, y) <= r;
   }
 
   /** Walk-over events: clues, finding Lilly, getting home. Also shows "!" over people in reach. */
@@ -298,7 +304,7 @@ export class WorldScene extends Phaser.Scene {
     let bestD = Infinity;
     const s = this.twins[this.leader].sprite;
     for (const n of this.npcs) {
-      const d = Phaser.Math.Distance.Between(s.x, s.y, n.ch.sprite.x, n.ch.sprite.y);
+      const d = Phaser.Math.Distance.Between(s.x, s.y + this.jumpHeight, n.ch.sprite.x, n.ch.sprite.y);
       if (d < bestD) {
         bestD = d;
         best = n;
@@ -314,6 +320,7 @@ export class WorldScene extends Phaser.Scene {
   private talk(knot: string, npc?: Npc): void {
     if (this.talking) return;
     this.talking = true;
+    if (this.mapCam) this.toggleMap(); // a conversation always closes the map
     const lead = this.twins[this.leader];
     if (npc) {
       npc.ch.faceToward(lead.sprite.x, lead.sprite.y);
