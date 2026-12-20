@@ -266,6 +266,15 @@ def paint(ground, paint_geoms, dims, seed=1) -> Image.Image:
     _fill(d, paths, (176, 176, 172), s)
     _speckle(img, paths, [(156, 156, 152)], s, 20, seed + 5)
 
+    # the little playground: bark chips under the playset, and a dark asphalt path from the sidewalk
+    for zone in paint_geoms.get("bark", []):
+        _fill(d, zone.buffer(0.3), (92, 60, 40), s)
+        _fill(d, zone, (122, 84, 56), s)
+        _speckle(img, zone, [(92, 60, 40), (156, 114, 80)], s, 60, seed + 9)
+    for zone in paint_geoms.get("play_paths", []):
+        _fill(d, zone, (62, 62, 64), s)
+        _speckle(img, zone, [(48, 48, 50), (84, 84, 86)], s, 30, seed + 10)
+
     # house driveways from the tile grid (they are rectangles anyway)
     smooth = prep(unary_union([g for g in (paint_geoms.get("service"), gravel, paths) if g is not None]))
     for ty in range(H):

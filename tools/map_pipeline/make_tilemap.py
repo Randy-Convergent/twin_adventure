@@ -91,7 +91,9 @@ def load_extras(path, turn):
      "house_markers": {"friend1": [x, y]}, "trail_to_water": [x, y], "woods": [[[x, y], ...], ...],
      "pasture": [[x, y], ...], "pasture_gate": [x, y], "animals": {"goat": 3, "horse": 2},
      "wire_fences": [[[x, y], ...]], "props": {"barricade": [x, y], ...}, "house_designs": {"ellie": [x, y]},
-     "hydrants": [[x, y]], "street_signs": [[x, y]], "fire_lanes": [[[x, y], ...]]}
+     "hydrants": [[x, y]], "street_signs": [[x, y]], "fire_lanes": [[[x, y], ...]],
+     "playground": {"lot": [[x, y], ...], "bark": [[x, y], ...], "path": [[x, y], ...],
+                    "fence": [[[x, y], ...]], "trees": [[x, y]]}}
     markers put a story spot at that point; house_markers put it at the door of the house nearest
     that point (for friends who live on the street).
     streets are drawn as residential roads (for streets the map data calls "service" roads);
@@ -100,6 +102,9 @@ def load_extras(path, turn):
     pasture is a field fenced with wire (animals graze inside), wire_fences turn yard fences they cross
     into wire, props put a picture (tile_names.PROPS) with its top-left tile at that point (a building
     under the barn is left out), house_designs give the house nearest the point that picture.
+    playground is a small park on the street: its lawn (cleared of trees), bark chips under the
+    playset, a curving asphalt path from the sidewalk, tall wood fences and young trees. Its playset
+    and picnic table are ordinary props.
     """
     raw = json.load(open(os.path.expanduser(path)))
     pts = lambda seq: [turn(x, y) for x, y in seq]
@@ -124,6 +129,11 @@ def load_extras(path, turn):
     out["wire_fences"] = [LineString(pts(line)) for line in raw.get("wire_fences", [])]
     out["fire_lanes"] = [LineString(pts(line)) for line in raw.get("fire_lanes", [])]
     out["props"] = {k: Point(turn(*v)) for k, v in raw.get("props", {}).items()}
+    pg = raw.get("playground")
+    out["playground"] = None if not pg else {
+        "lot": Polygon(pts(pg["lot"])), "bark": Polygon(pts(pg["bark"])), "path": LineString(pts(pg["path"])),
+        "fence": [LineString(pts(line)) for line in pg.get("fence", [])],
+        "trees": [Point(turn(x, y)) for x, y in pg.get("trees", [])]}
     out["house_designs"] = {k: Point(turn(*v)) for k, v in raw.get("house_designs", {}).items()}
     out["hydrants"] = [Point(turn(*v)) for v in raw.get("hydrants", [])]
     out["street_signs"] = [Point(turn(*v)) for v in raw.get("street_signs", [])]
@@ -340,7 +350,10 @@ def rasterize(feats, dims, home_hint, seed=1):
     home_h = next((h for h in houses if h["home"]), None)
     if home_h:
         open_paths(ground, solid, above, home_h["door"], W, H)
+    play_area = playground(ground, solid, above, ex.get("playground"), paint, W, H, mpt)
     ex["areas"] = farm_and_props(ground, solid, above, ex, W, H, mpt)
+    if play_area:
+        ex["areas"]["playground"] = play_area
     paint["fire_lanes"] = [line.buffer(2 * mpt) for line in ex.get("fire_lanes", [])]  # red curb near these
     return ground, solid, above, houses, (W, H, mpt), paint
 
@@ -415,6 +428,45 @@ def farm_and_props(ground, solid, above, ex, W, H, mpt):
                     if above[y][x] in TREE_TOPS.values():
                         above[y][x] = None
     return areas
+
+
+def playground(ground, solid, above, pg, paint, W, H, mpt):
+    """The little playground on the street (see load_extras). Its playset and picnic table are
+    placed with the other props (farm_and_props). Returns the bark area's box in tiles."""
+    if not pg:
+        return None
+    for x, y in _line_cells(pg["lot"], mpt, W, H):  # an open lawn: no wild trees or bushes
+        if ground[y][x] in ROADS + ("sidewalk",):
+            continue
+        if solid[y][x] in TREE_TOPS or solid[y][x] == "bush":
+            if y > 0 and above[y - 1][x] in TREE_TOPS.values():
+                above[y - 1][x] = None
+            solid[y][x] = None
+        if ground[y][x] == "grass_flowers":
+            ground[y][x] = "grass"
+    bark = pg["bark"].buffer(mpt * 0.4, join_style=1).buffer(-mpt * 0.3, join_style=1)  # soft corners
+    paint["bark"] = [bark]
+    for x, y in _line_cells(pg["bark"], mpt, W, H):
+        if ground[y][x] not in ROADS + ("sidewalk",) and not solid[y][x]:
+            ground[y][x] = "bark"
+    path = pg["path"].buffer(mpt * 0.6)
+    paint["play_paths"] = [path]
+    for x, y in _line_cells(pg["path"], mpt, W, H):
+        if ground[y][x] not in ROADS + ("sidewalk",) and not solid[y][x]:
+            ground[y][x] = "play_path"
+    for line in pg["fence"]:
+        for x, y in _line_cells(line, mpt, W, H):
+            if ground[y][x] not in ROADS + ("sidewalk", "driveway", "play_path") and solid[y][x] in (None, "fence"):
+                solid[y][x] = "tall_fence"
+                if ground[y][x] == "gate":
+                    ground[y][x] = "grass"
+    for p in pg["trees"]:
+        x, y = int(p.x // mpt), int(p.y // mpt)
+        if 0 < y < H and 0 <= x < W and not solid[y][x]:
+            solid[y][x] = "sapling_trunk"
+            above[y - 1][x] = "sapling_top"
+    x0, y0, x1, y1 = (int(v // mpt) for v in pg["bark"].bounds)
+    return (x0, y0, x1, y1)
 
 
 def _line_cells(geom, mpt, W, H):
@@ -863,8 +915,9 @@ def write_tmj(path, ground, solid, above, markers, dims, ground_info=None, areas
     for i, (name, (x, y)) in enumerate(sorted(markers.items()), start=1):
         objects.append({"id": i, "name": name, "type": "marker", "x": x * T + T / 2, "y": y * T + T / 2,
                         "width": 0, "height": 0, "point": True, "rotation": 0, "visible": True})
-    for name, (ax0, ay0, ax1, ay1) in sorted((areas or {}).items()):  # areas: rectangles (the pasture)
-        props_ = [{"name": k, "type": "int", "value": n} for k, n in sorted((animals or {}).items())]
+    for name, (ax0, ay0, ax1, ay1) in sorted((areas or {}).items()):  # areas: rectangles (the pasture, the playground)
+        props_ = [{"name": k, "type": "int", "value": n}
+                  for k, n in sorted((animals or {}).items())] if name == "pasture" else []
         objects.append({"id": len(objects) + 1, "name": name, "type": "area", "x": ax0 * T, "y": ay0 * T,
                         "width": (ax1 - ax0 + 1) * T, "height": (ay1 - ay0 + 1) * T, "rotation": 0,
                         "visible": True, "properties": props_})

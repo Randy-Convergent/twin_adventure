@@ -17,7 +17,8 @@ const blocked = (x: number, y: number) =>
 const markers: Record<string, [number, number]> = Object.fromEntries(
   map.layers
     .find((l: { name: string }) => l.name === 'markers')
-    .objects.map((o: { name: string; x: number; y: number }) => [o.name, [Math.floor(o.x / map.tilewidth), Math.floor(o.y / map.tileheight)]]),
+    .objects.filter((o: { type: string }) => o.type !== 'area') // areas (pasture, playground) are tested on their own
+    .map((o: { name: string; x: number; y: number }) => [o.name, [Math.floor(o.x / map.tilewidth), Math.floor(o.y / map.tileheight)]]),
 );
 
 describe('neighborhood map', () => {
@@ -72,6 +73,26 @@ describe('neighborhood map', () => {
       while (!blocked(b, y)) b++;
       expect(b - a - 1, `open path beside the home in row ${y}`).toBeGreaterThanOrEqual(1);
     }
+  });
+
+  it('has the little playground: a playset on bark chips that the twins can walk to', () => {
+    const objects: { name: string; type: string; x: number; y: number; width: number; height: number; properties?: unknown[] }[] =
+      map.layers.find((l: { name: string }) => l.name === 'markers').objects;
+    const play = objects.find((o) => o.type === 'area' && o.name === 'playground')!;
+    expect(play).toBeDefined();
+    expect(play.properties ?? []).toEqual([]); // no animals in the playground
+    const x0 = play.x / map.tilewidth, y0 = play.y / map.tileheight;
+    const x1 = x0 + play.width / map.tilewidth, y1 = y0 + play.height / map.tileheight;
+    const seen = reachable();
+    let open = 0, things = 0;
+    for (let y = y0; y < y1; y++) {
+      for (let x = x0; x < x1; x++) {
+        if (blocked(x, y)) things++; // the playset and the picnic table
+        else if (seen.has(y * W + x)) open++;
+      }
+    }
+    expect(things).toBeGreaterThan(0);
+    expect(open).toBeGreaterThan(4);
   });
 
   it('can reach every story spot on foot from the front door', () => {

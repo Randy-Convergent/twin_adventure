@@ -76,25 +76,42 @@ GATE = ["gate"]
 FARM = ["wire_fence", "farm_gate", "hydrant", "street_sign"]
 # tall firs (the creek woods): a top in the "above" layer, a trunk that blocks, like tree_top/tree_trunk
 FIRS = ["fir_top", "fir_trunk"]
-TREE_TOPS = {"tree_trunk": "tree_top", "fir_trunk": "fir_top"}  # trunk -> the top drawn above it
+# the little playground on the street: bark chips, a dark asphalt path, a tall wood privacy fence,
+# and young street trees (a sapling's top is drawn above its trunk, like the big trees)
+PLAY = ["bark", "play_path", "tall_fence", "sapling_top", "sapling_trunk"]
+TREE_TOPS = {"tree_trunk": "tree_top", "fir_trunk": "fir_top", "sapling_trunk": "sapling_top"}  # trunk -> the top drawn above it
 PROPS = {
     "barricade": dict(w=2, h=5, top=0),  # the straight red-and-white dead-end barricade with its sign
     "library": dict(w=1, h=2, top=1),    # a little free-library box on a post
     "durango": dict(w=2, h=2, top=1),    # Mom's silver SUV with a roof rack, seen from the front
     "gti": dict(w=3, h=2, top=1),        # Dad's dark hatchback, seen from the side
     "barn": dict(w=5, h=4, top=2),       # the white barn in the field
+    "playset": dict(w=3, h=3, top=1),    # the little playground's playset with its curly green slide
+    "picnic": dict(w=2, h=1, top=0),     # a wooden picnic table
 }
-PROP_TILES = [f"{k}_{r}_{c}" for k, v in PROPS.items() for r in range(v["h"]) for c in range(v["w"])]
+
+
+def _prop_tiles(keys):
+    return [f"{k}_{r}_{c}" for k in keys for r in range(PROPS[k]["h"]) for c in range(PROPS[k]["w"])]
+
+
+FIRST_PROPS = ["barricade", "library", "durango", "gti", "barn"]
+PLAY_PROPS = ["playset", "picnic"]
+PROP_TILES = _prop_tiles(FIRST_PROPS) + _prop_tiles(PLAY_PROPS)
 PROP_TOP = {f"{k}_{r}_{c}" for k, v in PROPS.items() for r in range(v["top"]) for c in range(v["w"])}
 
-TILE_NAMES = BASE + OUTDOOR + HOUSE + HOME + COURT + SLOPE + GATE + PIC_TILES + FARM + PROP_TILES + FIRS
+# append only: a tile's number is its place in this list, and the maps store those numbers
+TILE_NAMES = (BASE + OUTDOOR + HOUSE + HOME + COURT + SLOPE + GATE + PIC_TILES + FARM + _prop_tiles(FIRST_PROPS)
+              + FIRS + PLAY + _prop_tiles(PLAY_PROPS))
 # the court's back half is fenced: its top row and the upper half of both sides block walking
 COURT_FENCED = {f"court_0_{c}" for c in range(COURT_W)} | {
     f"court_{r}_{c}" for r in range(1, COURT_H // 2) for c in (0, COURT_W - 1)}
 SOLID = {"roof", "roof_gray", "home_roof", "bush", "water", "hedge", "fence", "tree_trunk", "hoop",
          *HOUSE, *HOME, *PIC_TILES, *COURT_FENCED, "wire_fence", "hydrant", "street_sign", "fir_trunk",
+         "tall_fence", "sapling_trunk",
          *(set(PROP_TILES) - PROP_TOP)}
 
 WALKABLE = {"grass", "grass_flowers", "road", "road_line", "sidewalk", "driveway", "park", "mud", "sand",
             "porch", "gate", "farm_gate", "field", "trail", "court", "court_line", "creek_bank", "path_slope",
+            "bark", "play_path",
             *(set(COURT) - COURT_FENCED)}
