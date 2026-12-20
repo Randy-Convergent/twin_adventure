@@ -54,9 +54,9 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
 
 test('the game still starts when the sound files fail to load', async ({ page }) => {
   const errors: string[] = [];
-  // Chrome also reports each failed decode as an unhandled promise rejection; that one is expected
+  // browsers also report each failed decode as an unhandled promise rejection; that one is expected
   page.on('pageerror', (e) => {
-    if (!/decode audio/i.test(e.message)) errors.push(e.message);
+    if (!/decod/i.test(e.message)) errors.push(e.message); // Chrome: 'Unable to decode audio data', WebKit: 'EncodingError: Decoding failed'
   });
   // one file is refused outright, the rest come back as a web page (like a sign-in page would)
   await page.route('**/*.mp3', (route) =>
