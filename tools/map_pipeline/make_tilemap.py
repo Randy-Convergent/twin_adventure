@@ -570,10 +570,15 @@ def fence_backyards(ground, solid, houses, W, H, depth=5):
     Each yard runs `depth` tiles back from the back of the house. Between two houses in a row the
     side fence sits once, in the gap, and comes forward to a quarter of the way back from the front
     of the house nearer the street, where a cross fence with a gate closes the gap. A house with no
-    close neighbor gets its own side fence and gate. The home's back fence also has a gate (to the
-    court). Fences only go on open grass.
+    close neighbor gets its own side fence and gate; where a path runs right beside the house (as
+    between the home and its neighbor) that fence stands just inside the lot, behind the house. The
+    home's back fence also has a gate (to the court). Fences only go on open grass.
     """
     open_ground = ("grass", "grass_flowers", "park", "field")
+
+    def is_open(xy):
+        x, y = xy
+        return 0 <= x < W and 0 <= y < H and ground[y][x] in open_ground and not solid[y][x]
 
     def put(xy, tile):
         x, y = xy
@@ -622,11 +627,18 @@ def fence_backyards(ground, solid, houses, W, H, depth=5):
             gates = {m, m + 1}
         for u in range(l0, l1 + 1):
             put(to(u, I["fence"]), "gate" if u in gates else "fence")
-        for u, own in ((I["u0"] - 1, I["l0"] is None), (I["u1"] + 1, I["l1"] is None)):
-            if own:
-                for d in range(I["gate"] + 1, I["fence"]):
-                    put(to(u, d), "fence")
-                put(to(u, I["gate"]), "gate")
+        for u, inner, own in ((I["u0"] - 1, I["u0"], I["l0"] is None), (I["u1"] + 1, I["u1"], I["l1"] is None)):
+            if not own:
+                continue
+            if not is_open(to(u, I["back"] + 1)):
+                # a path (or a street) runs right beside the house, like the one between the home
+                # and its neighbor: the yard's own fence stands just inside the lot, behind the house
+                for d in range(I["back"] + 1, I["fence"]):
+                    put(to(inner, d), "fence")
+                continue
+            for d in range(I["gate"] + 1, I["fence"]):
+                put(to(u, d), "fence")
+            put(to(u, I["gate"]), "gate")
     for A, B in pairs:  # the shared side fence and the gate across the gap
         to, mid = A["to"], A["l1"]
         cross = min(A["gate"], B["gate"])  # a quarter back from the front of the house nearer the street

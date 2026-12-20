@@ -56,6 +56,24 @@ describe('neighborhood map', () => {
     expect(gates).toBeGreaterThan(0);
   });
 
+  it('fences the home yard on its own, with the path to the neighbor outside it', () => {
+    // There's a path between the home and the next house, so they don't share a side fence: each
+    // yard has its own, and the path runs between them.
+    const [hx, hy] = markers.home_door!;
+    let edge = hx; // the house's right wall, along the row just above the door step
+    while (blocked(edge + 1, hy - 1)) edge++;
+    let top = hy - 1; // the back of the house
+    while (blocked(hx, top)) top--;
+    for (const y of [top, top - 1, top - 2]) {
+      let a = hx;
+      while (!blocked(a, y)) a++;
+      expect(a, `home's own side fence in row ${y}`).toBeLessThanOrEqual(edge + 1);
+      let b = a + 1;
+      while (!blocked(b, y)) b++;
+      expect(b - a - 1, `open path beside the home in row ${y}`).toBeGreaterThanOrEqual(1);
+    }
+  });
+
   it('can reach every story spot on foot from the front door', () => {
     const seen = reachable();
     for (const [name, [x, y]] of Object.entries(markers)) {
