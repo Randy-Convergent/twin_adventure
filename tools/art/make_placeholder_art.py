@@ -383,6 +383,7 @@ if __name__ == "__main__":
     save(person((160, 188, 150), (40, 40, 48), (58, 38, 32), "long"), "sprites", "twin1.png")
     save(person((60, 180, 200), (90, 60, 140), (120, 70, 40), "pony"), "sprites", "twin2.png")
     save(person((60, 140, 90), (70, 70, 90), (80, 50, 30), "short"), "sprites", "parent.png")
+    save(person((200, 90, 120), (60, 70, 110), (110, 70, 45), "long"), "sprites", "parent2.png")
     save(person((230, 180, 60), (120, 90, 60), (200, 200, 205), "long", "skin2"), "sprites", "neighbor1.png")
     save(person((120, 110, 200), (60, 60, 70), (40, 30, 25), "short"), "sprites", "neighbor2.png")
     dog_sheet()

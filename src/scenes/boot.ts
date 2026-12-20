@@ -18,7 +18,7 @@ export class BootScene extends Phaser.Scene {
     this.load.image('tiles', 'tilesets/neighborhood.png');
     this.load.spritesheet('tilesheet', 'tilesets/neighborhood.png', { frameWidth: 32, frameHeight: 32 });
     this.load.tilemapTiledJSON('map', `maps/${family.map}.tmj`);
-    for (const key of ['twin1', 'twin2', 'parent', 'neighbor1', 'neighbor2']) {
+    for (const key of ['twin1', 'twin2', 'parent', 'parent2', 'neighbor1', 'neighbor2']) {
       this.load.spritesheet(key, `sprites/${key}.png`, { frameWidth: 32, frameHeight: 48 });
     }
     this.load.spritesheet('lilly', 'sprites/lilly.png', { frameWidth: 32, frameHeight: 32 });
@@ -27,7 +27,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    for (const key of ['twin1', 'twin2', 'parent', 'neighbor1', 'neighbor2']) makeAnims(this, key, PERSON);
+    for (const key of ['twin1', 'twin2', 'parent', 'parent2', 'neighbor1', 'neighbor2']) makeAnims(this, key, PERSON);
     makeAnims(this, 'lilly', DOG, 10);
     makeAnims(this, 'stormy', CAT, 8);
     this.anims.create({ key: 'lilly-wag', frames: [13, 14].map((frame) => ({ key: 'lilly', frame })), frameRate: 6, repeat: -1 });

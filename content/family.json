@@ -1,12 +1,33 @@
 {
   "$comment": "Names and words the game shows. Edit freely; the game reloads on save in dev mode.",
   "twins": [
-    { "id": "twin1", "name": "Amelia", "sprite": "twin1" },
-    { "id": "twin2", "name": "Twin", "sprite": "twin2" }
+    {
+      "id": "twin1",
+      "name": "Amelia",
+      "sprite": "twin1"
+    },
+    {
+      "id": "twin2",
+      "name": "Madison",
+      "sprite": "twin2"
+    }
   ],
-  "parent": { "name": "Dad", "sprite": "parent" },
-  "neighbor1": { "name": "Mrs. Rosa", "sprite": "neighbor1" },
-  "neighbor2": { "name": "Mr. Ben", "sprite": "neighbor2" },
+  "parent": {
+    "name": "Dad",
+    "sprite": "parent"
+  },
+  "parent2": {
+    "name": "Mom",
+    "sprite": "parent2"
+  },
+  "neighbor1": {
+    "name": "Mrs. Rosa",
+    "sprite": "neighbor1"
+  },
+  "neighbor2": {
+    "name": "Mr. Ben",
+    "sprite": "neighbor2"
+  },
   "dog": "Lilly",
   "cat": "Stormy",
   "map": "neighborhood",

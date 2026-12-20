@@ -11,7 +11,7 @@ type ClueKey = keyof typeof CLUE_STAGE;
 const CLUE_FRAME: Record<ClueKey, number> = { clue_tag: 0, clue_prints: 1, clue_ball: 2 };
 
 interface Npc {
-  id: 'parent' | 'neighbor1' | 'neighbor2';
+  id: 'parent' | 'parent2' | 'neighbor1' | 'neighbor2';
   ch: Character;
   bubble: Phaser.GameObjects.Text;
 }
@@ -85,8 +85,9 @@ export class WorldScene extends Phaser.Scene {
     this.trail.reset({ x: spawn.x, y: spawn.y + 8 }, { x: spawn.x, y: spawn.y - 30 });
 
     // ---- people
-    for (const id of ['parent', 'neighbor1', 'neighbor2'] as const) {
-      const p = at(id);
+    for (const id of ['parent', 'parent2', 'neighbor1', 'neighbor2'] as const) {
+      // older maps have no parent2 marker: stand Mom next to Dad
+      const p = id === 'parent2' && !this.markers.has('parent2') ? at('parent').clone().add({ x: -28, y: 0 }) : at(id);
       const s = this.physics.add.staticSprite(p.x, p.y + 12, family[id].sprite, 0).setOrigin(0.5, 1);
       (s.body as Phaser.Physics.Arcade.StaticBody).setSize(20, 12).setOffset(6, 36);
       s.refreshBody();
@@ -251,7 +252,8 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private isTarget(id: string): boolean {
-    return this.quest.info.target === id && this.quest.stage !== 'done';
+    const target = this.quest.info.target;
+    return (target === id || (target === 'parent' && id === 'parent2')) && this.quest.stage !== 'done';
   }
 
   private tryInteract(): void {
@@ -290,6 +292,7 @@ export class WorldScene extends Phaser.Scene {
     this.dialogueEndFrame = this.game.loop.frame;
     const q = this.quest;
     if (knot === 'intro') q.handle({ type: 'talked', who: 'parent' });
+    else if (knot === 'parent2') q.handle({ type: 'talked', who: 'parent' });
     else if (knot === 'neighbor1' || knot === 'neighbor2' || knot === 'parent') q.handle({ type: 'talked', who: knot });
     else if (knot === 'reunion') {
       q.handle({ type: 'found_lilly' });

@@ -15,7 +15,7 @@ reloads the game on save.
 
 | File | Frame size | Layout |
 |---|---|---|
-| `twin1.png`, `twin2.png`, `parent.png`, `neighbor1.png`, `neighbor2.png` | 32 x 48 | 3 columns (stand, step, step) x 4 rows (down, left, right, up) |
+| `twin1.png`, `twin2.png`, `parent.png`, `parent2.png`, `neighbor1.png`, `neighbor2.png` | 32 x 48 | 3 columns (stand, step, step) x 4 rows (down, left, right, up) |
 | `lilly.png` | 32 x 32 | rows: walk left, walk right, walk down, walk up (3 frames each); row 5: sit, wag, wag |
 | `stormy.png` | 32 x 32 | row 1: sit, blink; row 2: walk left x3; row 3: walk right x3 |
 | `items.png` | 32 x 32 | collar tag, paw prints, tennis ball, sparkle |
@@ -37,7 +37,7 @@ the order (add new tiles at the end). Solid tiles are marked in the map's tilese
   `content/family.json` → `"map"` picks which one loads.
 - To edit: open the `.tmj` in [Tiled](https://www.mapeditor.org). Paint on `ground` (walkable
   ground), `solid` (roofs, bushes, anything that blocks), `above` (tree tops drawn over people).
-- **Story markers** are points in the `markers` object layer: `spawn`, `home_door`, `parent`,
+- **Story markers** are points in the `markers` object layer: `spawn`, `home_door`, `parent`, `parent2`,
   `clue_tag`, `neighbor1`, `clue_prints`, `neighbor2`, `clue_ball`, `stormy`, `lilly_spot`.
   The generator places them automatically along walkable paths; drag them to the real spots
   (Lilly's favorite hiding place, the neighbors' front yards) and save.

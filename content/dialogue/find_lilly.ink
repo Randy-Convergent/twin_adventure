@@ -11,22 +11,23 @@ VAR stage = "intro"
 VAR leader = "Amelia"
 VAR other = "Twin"
 VAR parent_name = "Dad"
+VAR parent2_name = "Mom"
 VAR neighbor1_name = "Mrs. Rosa"
 VAR neighbor2_name = "Mr. Ben"
 VAR dog = "Lilly"
 VAR cat = "Stormy"
 
 === intro ===
-# speaker: {parent_name}
+# speaker: {parent2_name}
 {leader}! {other}! Come quick!
 # speaker: {parent_name}
 Somebody left the back gate open... and {dog} is gone!
 # speaker: {other}
 Oh no! Where could she be?
-# speaker: {parent_name}
+# speaker: {parent2_name}
 She can't have gone far. Look around for clues, and ask the neighbors.
 # speaker: {parent_name}
-I'll stay here in case she comes back. Good luck, detectives!
+We'll stay here in case she comes back. Good luck, detectives!
 -> END
 
 === parent ===
@@ -42,6 +43,23 @@ I'll stay here in case she comes back. Good luck, detectives!
   - Keep looking! Follow the sparkly arrow if you get stuck. # speaker: {parent_name}
   - {dog} loves squirrels. And tennis balls. And squirrels. # speaker: {parent_name}
   - I'll keep the porch light on for her. # speaker: {parent_name}
+  }
+}
+-> END
+
+=== parent2 ===
+{ stage:
+- "go_home":
+  # speaker: {parent2_name}
+  There she is! Oh, {dog}, you muddy girl!
+- "done":
+  # speaker: {parent2_name}
+  I'm so proud of you two.
+- else:
+  { shuffle:
+  - Check under bushes. {dog} loves hiding spots. # speaker: {parent2_name}
+  - The neighbors see everything. Ask them! # speaker: {parent2_name}
+  - Stay on the sidewalk and look both ways, detectives. # speaker: {parent2_name}
   }
 }
 -> END
@@ -141,7 +159,7 @@ Come on, {dog}. Let's go home!
 -> END
 
 === home_end ===
-# speaker: {parent_name}
+# speaker: {parent2_name}
 {dog}! You're home! And covered in mud...
 # speaker: {parent_name}
 Thank you, detectives. You saved the day.

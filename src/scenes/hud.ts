@@ -108,7 +108,7 @@ export class HudScene extends Phaser.Scene {
 
   private updateGoal(): void {
     const names = nameVars(this.leader);
-    this.goal.setText(`★ ${fillNames(STAGES[this.stage].goal, { ...names, parent: family.parent.name })}`);
+    this.goal.setText(`★ ${fillNames(STAGES[this.stage].goal, names)}`);
     this.leaderName.setText(`Playing as ${family.twins[this.leader].name}`);
   }
 

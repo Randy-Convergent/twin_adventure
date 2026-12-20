@@ -12,6 +12,8 @@ export function nameVars(leaderIndex: number): Record<string, string> {
     other: other.name,
     parent: family.parent.name,
     parent_name: family.parent.name,
+    parent2_name: family.parent2.name,
+    parents: `${family.parent2.name} and ${family.parent.name}`,
     neighbor1: family.neighbor1.name,
     neighbor1_name: family.neighbor1.name,
     neighbor2: family.neighbor2.name,

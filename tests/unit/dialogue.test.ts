@@ -31,19 +31,20 @@ describe('find_lilly.ink', () => {
   });
 
   it('has a knot for every character and clue the game uses', () => {
-    for (const k of ['intro', 'parent', 'neighbor1', 'neighbor2', 'stormy', 'clue_tag', 'clue_prints', 'clue_ball', 'reunion', 'home_end']) {
+    for (const k of ['intro', 'parent', 'parent2', 'neighbor1', 'neighbor2', 'stormy', 'clue_tag', 'clue_prints', 'clue_ball', 'reunion', 'home_end']) {
       expect(story.KnotContainerWithName(k), k).not.toBeNull();
     }
   });
 
   it('uses the names from the game, with a speaker on every line', () => {
-    const lines = play(story, 'intro', { leader: 'Amelia', other: 'Sis', parent_name: 'Mom' });
-    expect(lines[0]).toEqual({ speaker: 'Mom', text: 'Amelia! Sis! Come quick!' });
+    const lines = play(story, 'intro', { leader: 'Amelia', other: 'Madison', parent_name: 'Dad', parent2_name: 'Mom' });
+    expect(lines[0]).toEqual({ speaker: 'Mom', text: 'Amelia! Madison! Come quick!' });
+    expect(lines[1].speaker).toBe('Dad');
     expect(lines.every((l) => l.speaker)).toBe(true);
   });
 
   it('every knot gives each line a speaker', () => {
-    for (const k of ['parent', 'neighbor1', 'neighbor2', 'stormy', 'clue_tag', 'clue_ball', 'reunion', 'home_end']) {
+    for (const k of ['parent', 'parent2', 'neighbor1', 'neighbor2', 'stormy', 'clue_tag', 'clue_ball', 'reunion', 'home_end']) {
       for (const stage of ['find_tag', 'go_home']) {
         for (const l of play(story, k, { stage })) expect(l.speaker, `${k}: ${l.text}`).not.toBe('');
       }

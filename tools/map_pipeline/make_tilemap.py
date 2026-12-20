@@ -11,7 +11,7 @@ Layers written:
   ground   walkable and non-walkable ground tiles (grass, road, sidewalk, water ...)
   solid    roofs, bushes, hedges (tiles with the "collides" property block movement)
   above    tree tops drawn over the characters
-  markers  object layer: spawn, parent, neighbor1, neighbor2, clue_tag, clue_prints,
+  markers  object layer: spawn, parent, parent2, neighbor1, neighbor2, clue_tag, clue_prints,
            clue_ball, stormy, lilly_spot, home_door
 """
 from __future__ import annotations
@@ -293,8 +293,10 @@ def place_markers(ground, solid, above, home, dims, seed=1):
         if 0 <= x < W and 0 <= y < H and walkable(ground, solid, x, y) and (x, y) not in chosen:
             solid[y][x] = "bush"
 
+    parent2 = next(((door[0] + dx, door[1] + dy) for dx, dy in ((-1, 0), (1, 0), (0, 1), (-2, 0), (2, 0))
+                    if (door[0] + dx, door[1] + dy) in dist and (door[0] + dx, door[1] + dy) not in chosen), parent)
     markers = {
-        "spawn": spawn, "home_door": door, "parent": parent, "clue_tag": tag, "neighbor1": n1,
+        "spawn": spawn, "parent2": parent2, "home_door": door, "parent": parent, "clue_tag": tag, "neighbor1": n1,
         "clue_prints": prints, "neighbor2": n2, "clue_ball": ball, "stormy": stormy, "lilly_spot": lilly,
     }
     return markers

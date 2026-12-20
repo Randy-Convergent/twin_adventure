@@ -32,7 +32,7 @@ export interface StageInfo {
 }
 
 export const STAGES: Record<Stage, StageInfo> = {
-  intro: { target: 'parent', goal: 'Talk to {parent}' },
+  intro: { target: 'parent', goal: 'Talk to {parents}' },
   find_tag: { target: 'clue_tag', goal: 'Look for clues near home' },
   ask_neighbor1: { target: 'neighbor1', goal: 'Ask {neighbor1} if she saw Lilly' },
   find_prints: { target: 'clue_prints', goal: 'Find the muddy spot' },
