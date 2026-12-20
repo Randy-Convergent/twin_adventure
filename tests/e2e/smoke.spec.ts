@@ -51,3 +51,25 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toContain('end');
   expect(errors).toEqual([]);
 });
+
+test('the game still starts when the sound files fail to load', async ({ page }) => {
+  const errors: string[] = [];
+  // Chrome also reports each failed decode as an unhandled promise rejection; that one is expected
+  page.on('pageerror', (e) => {
+    if (!/decode audio/i.test(e.message)) errors.push(e.message);
+  });
+  // one file is refused outright, the rest come back as a web page (like a sign-in page would)
+  await page.route('**/*.mp3', (route) =>
+    route.request().url().includes('music-waltz')
+      ? route.abort()
+      : route.fulfill({ status: 200, contentType: 'text/html', body: '<html>Sign in</html>' }),
+  );
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click();
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  await page.waitForTimeout(1000);
+  await talkThrough(page);
+  expect(await stage(page)).toBe('find_tag');
+  expect(errors).toEqual([]);
+});

@@ -63,8 +63,14 @@ export class AudioDirector {
     this.sfx('sfx-tap');
   }
 
+  /** False when a file failed to load: the game carries on without that sound. */
+  private has(key: MusicKey | SoundKey): boolean {
+    return this.game.cache.audio.exists(key);
+  }
+
   private playMusic(key: MusicKey, scene: Phaser.Scene): void {
     if (this.musicKey === key && this.music?.isPlaying) return;
+    if (!this.has(key)) return;
     const old = this.music;
     if (old) {
       scene.tweens.add({ targets: old, volume: 0, duration: 400, onComplete: () => old.destroy() });
@@ -77,13 +83,13 @@ export class AudioDirector {
   }
 
   private sfx(key: SoundKey, volume: number = VOLUME.sfx): void {
-    if (this.game.sound.locked) return;
+    if (this.game.sound.locked || !this.has(key)) return;
     this.game.sound.play(key, { volume });
   }
 
   /** The reunion fanfare: the music dips while it plays, then comes back up. */
   private fanfare(): void {
-    if (this.game.sound.locked) return;
+    if (this.game.sound.locked || !this.has('jingle-reunion')) return;
     const music = this.music;
     const scene = this.game.scene.getScene('world');
     if (music) music.volume = VOLUME.musicDucked;

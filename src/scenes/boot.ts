@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { family } from '../services/family';
 import { CAT, DOG, PERSON, makeAnims } from '../objects/character';
 import { AudioDirector } from '../audio/audio-director';
-import { AUDIO_KEYS, AudioSettings } from '../services/audio-plan';
+import { AUDIO_KEYS, AUDIO_TIMEOUT_MS, AudioSettings } from '../services/audio-plan';
 
 /** Loads every asset once and builds the animations, then shows the title. */
 export class BootScene extends Phaser.Scene {
@@ -26,7 +26,9 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('lilly', 'sprites/lilly.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('stormy', 'sprites/stormy.png', { frameWidth: 32, frameHeight: 32 });
     this.load.spritesheet('items', 'sprites/items.png', { frameWidth: 32, frameHeight: 32 });
-    for (const key of AUDIO_KEYS) this.load.audio(key, `audio/${key}.mp3`);
+    // Sound is optional: a file that fails or takes too long is skipped (the AudioDirector
+    // plays only what loaded), so a network problem can never stop the game from starting.
+    for (const key of AUDIO_KEYS) this.load.audio(key, `audio/${key}.mp3`, undefined, { responseType: 'arraybuffer', timeout: AUDIO_TIMEOUT_MS });
   }
 
   create(): void {

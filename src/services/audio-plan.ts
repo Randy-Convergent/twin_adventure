@@ -13,6 +13,9 @@ export type MusicKey = (typeof MUSIC)[number];
 export type SoundKey = (typeof SOUNDS)[number];
 export const AUDIO_KEYS: readonly (MusicKey | SoundKey)[] = [...MUSIC, ...SOUNDS];
 
+/** Give up on an audio file after this long, so a stuck download can't hold up the game. */
+export const AUDIO_TIMEOUT_MS = 20_000;
+
 /** Background music for each scene. Scenes that share a track keep it playing without a restart. */
 export const SCENE_MUSIC: Record<string, MusicKey> = {
   title: 'music-waltz',
