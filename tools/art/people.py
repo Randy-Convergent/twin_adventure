@@ -307,7 +307,7 @@ def frame(p: dict, facing: str, f: int) -> Image.Image:
         elif p.get("part") == "center":  # hair parted in the middle, falling to both sides
             PG([(31, 8), (16, 14), (16, 26), (22, 16)], hair)
             PG([(32, 8), (47, 14), (47, 26), (41, 16)], hair)
-            L([(31, 5), (31, 10)], sh(skin, 0.95))
+            L([(31, 6), (31, 9)], lt(hair, 1.3))  # soft part line, a hint of lighter hair
         else:
             R(17, 12, 46, 19, hair, 3)  # bangs
             for x in range(19, 45, 5):
