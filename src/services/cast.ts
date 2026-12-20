@@ -12,19 +12,22 @@ export interface CastMember {
   pet?: boolean;
 }
 
-/** Everyone in the game, for the title screen: the family in the middle, friends at the sides. */
+/**
+ * Everyone in the game, for the title screen: the twins side by side in the middle, Mom on one
+ * side and Dad on the other, then the pets, with the friends at the ends.
+ */
 export function castMembers(): CastMember[] {
   const person = (p: { name: string; sprite: string }): CastMember => ({ name: p.name, sprite: p.sprite, frame: 0 });
   return [
     person(family.friend1),
     person(family.friend2),
+    { name: family.dog, sprite: 'lilly', frame: 12, anim: 'lilly-wag', pet: true },
     person(family.parent2),
     person(family.twins[0]!),
-    { name: family.dog, sprite: 'lilly', frame: 12, anim: 'lilly-wag', pet: true },
-    { name: family.cat, sprite: 'stormy', frame: 0, anim: 'stormy-sit', pet: true },
-    { name: family.cat2, sprite: 'cubby', frame: 0, anim: 'cubby-sit', pet: true },
     person(family.twins[1]!),
     person(family.parent),
+    { name: family.cat, sprite: 'stormy', frame: 0, anim: 'stormy-sit', pet: true },
+    { name: family.cat2, sprite: 'cubby', frame: 0, anim: 'cubby-sit', pet: true },
     person(family.friend3),
   ];
 }
