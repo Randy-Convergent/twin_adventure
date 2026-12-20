@@ -1,11 +1,19 @@
 import * as Phaser from 'phaser';
 import { registerSW } from 'virtual:pwa-register';
-import { GAME_HEIGHT, GAME_WIDTH } from './config';
+import { GAME_HEIGHT, GAME_WIDTH, UI_ZOOM } from './config';
 import { BootScene } from './scenes/boot';
 import { TitleScene } from './scenes/title';
 import { WorldScene } from './scenes/world';
 import { HudScene } from './scenes/hud';
 import { EndScene } from './scenes/end';
+
+// Text is drawn at UI_ZOOM resolution so it stays sharp under the zoomed UI camera.
+type TextFactory = (x: number, y: number, text: string | string[], style?: Phaser.Types.GameObjects.Text.TextStyle) => Phaser.GameObjects.Text;
+const factory = Phaser.GameObjects.GameObjectFactory.prototype as unknown as { text: TextFactory };
+const makeText = factory.text;
+factory.text = function (this: Phaser.GameObjects.GameObjectFactory, x, y, text, style) {
+  return makeText.call(this, x, y, text, { resolution: UI_ZOOM, ...style });
+};
 
 const game = new Phaser.Game({
   type: Phaser.AUTO,
@@ -14,7 +22,7 @@ const game = new Phaser.Game({
   pixelArt: true,
   roundPixels: true,
   scale: {
-    // EXPAND keeps 640x360 as the minimum and grows the visible area to fill the iPad's 4:3
+    // EXPAND keeps 1280x720 as the minimum and grows the visible area to fill the iPad's 4:3
     // screen, so there are no black bars (design 2.5).
     mode: Phaser.Scale.EXPAND,
     autoCenter: Phaser.Scale.CENTER_BOTH,

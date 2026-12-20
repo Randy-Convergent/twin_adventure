@@ -11,6 +11,9 @@ from __future__ import annotations
 
 import os
 import random
+import sys
+
+sys.path.insert(0, os.path.dirname(__file__))
 
 from PIL import Image, ImageDraw
 
@@ -45,6 +48,12 @@ C = {
 random.seed(7)
 
 
+def x2(img: Image.Image) -> Image.Image:
+    """Double a 32-px drawing to the game's 64-px grid (nearest neighbour keeps the pixels crisp).
+    Art not yet redrawn at full detail goes through this."""
+    return img.resize((img.width * 2, img.height * 2), Image.NEAREST)
+
+
 def save(img: Image.Image, *parts: str) -> None:
     path = os.path.join(OUT, *parts)
     os.makedirs(os.path.dirname(path), exist_ok=True)
@@ -53,11 +62,8 @@ def save(img: Image.Image, *parts: str) -> None:
 
 
 # ---------------------------------------------------------------- tiles
-TILE_NAMES = [
-    "grass", "grass_flowers", "road", "road_line", "sidewalk", "driveway", "park", "water",
-    "roof", "roof_gray", "home_roof", "bush", "tree_top", "fence", "mud", "flower_bed",
-    "hedge", "sand", "porch", "door", "tree_trunk",
-]
+from tile_names import COURT, HOME, HOME_W, HOUSE_PARTS, HOUSE_STYLES, OUTDOOR, TILE_NAMES  # noqa: E402
+import houses  # noqa: E402
 
 
 def speckle(d, x0, y0, base, dots, n=18):
@@ -157,9 +163,29 @@ def make_tileset():
     rows = (len(TILE_NAMES) + 7) // 8
     img = Image.new("RGBA", (8 * T, rows * T), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
+    facade = houses.home_facade()
     for i, n in enumerate(TILE_NAMES):
-        draw_tile(d, i, n)
-    save(img, "tilesets", "neighborhood.png")
+        x0, y0 = (i % 8) * T, (i // 8) * T
+        if n in OUTDOOR:
+            img.alpha_composite(houses.outdoor_tile(n, C), (x0, y0))
+        elif n in HOME:
+            r, c = (int(v) for v in n.split("_")[1:])
+            img.alpha_composite(facade.crop((c * T, r * T, c * T + T, r * T + T)), (x0, y0))
+        elif n.split("_", 1)[0] in HOUSE_STYLES:
+            style, part = n.split("_", 1)
+            img.alpha_composite(houses.house_tile(style, part), (x0, y0))
+        elif n not in COURT and n != "path_slope":
+            draw_tile(d, i, n)
+    big = x2(img)
+    court = houses.court_picture()  # drawn at full 64-px detail, pasted after the doubling
+    for i, n in enumerate(TILE_NAMES):
+        if n in COURT:
+            r, c = (int(v) for v in n.split("_")[1:])
+            big.paste(court.crop((c * 64, r * 64, c * 64 + 64, r * 64 + 64)), ((i % 8) * 64, (i // 8) * 64))
+    i = TILE_NAMES.index("path_slope")
+    big.paste(houses.slope_tile(), ((i % 8) * 64, (i // 8) * 64))
+    save(big, "tilesets", "neighborhood.png")
+    _ = (HOME_W, HOUSE_PARTS)
 
 
 # ---------------------------------------------------------------- people (32x48, 3 frames x 4 rows: down, left, right, up)
@@ -298,7 +324,7 @@ def dog_sheet():
             R(15, 14, 17, 16, (230, 110, 130))  # tongue out
             tx = 24 if f == 1 else 4
             R(tx, 20, tx + 4, 22, body)  # wagging tail
-    save(img, "sprites", "lilly.png")
+    save(x2(img), "sprites", "lilly.png")
 
 
 def cat_sheet():
@@ -339,7 +365,7 @@ def cat_sheet():
             if flip:
                 fr = fr.transpose(Image.FLIP_LEFT_RIGHT)
             img.paste(fr, (f * W, row * H), fr)
-    save(img, "sprites", "stormy.png")
+    save(x2(img), "sprites", "stormy.png")
 
 
 def items():
@@ -369,7 +395,7 @@ def items():
     ox = 3 * S
     d.polygon([(ox + 16, 2), (ox + 19, 13), (ox + 30, 16), (ox + 19, 19), (ox + 16, 30), (ox + 13, 19), (ox + 2, 16), (ox + 13, 13)], fill=C["flower_y"])
     d.polygon([(ox + 16, 8), (ox + 18, 14), (ox + 24, 16), (ox + 18, 18), (ox + 16, 24), (ox + 14, 18), (ox + 8, 16), (ox + 14, 14)], fill=C["white"])
-    save(img, "sprites", "items.png")
+    save(x2(img), "sprites", "items.png")
 
 
 def icons():
@@ -388,18 +414,10 @@ def icons():
 
 if __name__ == "__main__":
     make_tileset()
-    # Amelia: dark brown shoulder-length hair, sage-green top, black leggings (from family photos)
-    save(person((160, 188, 150), (40, 40, 48), (58, 38, 32), "long"), "sprites", "twin1.png")
-    # Madison: long light-brown hair, cream tee, light denim shorts (from family photos)
-    save(person((236, 226, 208), (140, 170, 205), (140, 95, 60), "long"), "sprites", "twin2.png")
-    save(person((60, 140, 90), (70, 70, 90), (80, 50, 30), "short"), "sprites", "parent.png")
-    # Mom: dark brown hair pulled up, glasses, mint hoodie, gray shorts (from family photos)
-    save(person((150, 210, 190), (120, 125, 145), (70, 45, 35), "pony", glasses=True), "sprites", "parent2.png")
-    # the twins' friends (placeholders until the Friend Maker; no photos of other children)
-    # Marge: long wavy blonde hair, purple hoodie, dark shorts (from family photos)
-    save(person((110, 70, 160), (40, 40, 50), (225, 190, 120), "long"), "sprites", "friend1.png")
-    save(person((120, 110, 200), (60, 60, 70), (40, 30, 25), "long", "skin2"), "sprites", "friend2.png")
-    save(person((240, 120, 90), (80, 60, 110), (150, 80, 40), "long"), "sprites", "friend3.png")
+    # people: detailed sprites described in tools/art/people.py
+    from people import PEOPLE, person_sheet
+    for key, look in PEOPLE.items():
+        save(person_sheet(look), "sprites", f"{key}.png")
     dog_sheet()
     cat_sheet()
     items()

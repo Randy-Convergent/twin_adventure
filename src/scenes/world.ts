@@ -73,27 +73,27 @@ export class WorldScene extends Phaser.Scene {
     // ---- twins: the leader has a physics body; the other twin follows the trail
     const spawn = at('spawn');
     this.twins = family.twins.map((t, i) => {
-      const s = this.physics.add.sprite(spawn.x + (i ? -20 : 0), spawn.y + 8, t.sprite, 0).setOrigin(0.5, 1);
+      const s = this.physics.add.sprite(spawn.x + (i ? -40 : 0), spawn.y + 16, t.sprite, 0).setOrigin(0.5, 1);
       const body = s.body as Phaser.Physics.Arcade.Body;
-      body.setSize(16, 10).setOffset(8, 37).setCollideWorldBounds(true);
+      body.setSize(32, 20).setOffset(16, 74).setCollideWorldBounds(true);
       return new Character(s, t.sprite, PERSON);
     });
     for (const t of this.twins) {
       this.physics.add.collider(t.sprite, ground);
       this.physics.add.collider(t.sprite, solid);
     }
-    this.trail.reset({ x: spawn.x, y: spawn.y + 8 }, { x: spawn.x, y: spawn.y - 30 });
+    this.trail.reset({ x: spawn.x, y: spawn.y + 16 }, { x: spawn.x, y: spawn.y - 60 });
 
     // ---- people
     for (const id of ['parent', 'parent2', 'friend1', 'friend2', 'friend3'] as const) {
       // older maps have no parent2 marker: stand Mom next to Dad
-      const p = id === 'parent2' && !this.markers.has('parent2') ? at('parent').clone().add({ x: -28, y: 0 }) : at(id);
-      const s = this.physics.add.staticSprite(p.x, p.y + 12, family[id].sprite, 0).setOrigin(0.5, 1);
-      (s.body as Phaser.Physics.Arcade.StaticBody).setSize(20, 12).setOffset(6, 36);
+      const p = id === 'parent2' && !this.markers.has('parent2') ? at('parent').clone().add({ x: -56, y: 0 }) : at(id);
+      const s = this.physics.add.staticSprite(p.x, p.y + 24, family[id].sprite, 0).setOrigin(0.5, 1);
+      (s.body as Phaser.Physics.Arcade.StaticBody).setSize(40, 24).setOffset(12, 72);
       s.refreshBody();
-      const bubble = this.add.text(p.x, p.y - 40, '!', { fontFamily: 'sans-serif', fontSize: '18px', color: '#ffd166', fontStyle: 'bold' })
-        .setOrigin(0.5).setStroke('#000', 4).setVisible(false).setDepth(9_000);
-      this.tweens.add({ targets: bubble, y: p.y - 46, duration: 400, yoyo: true, repeat: -1 });
+      const bubble = this.add.text(p.x, p.y - 80, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+        .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(9_000);
+      this.tweens.add({ targets: bubble, y: p.y - 92, duration: 400, yoyo: true, repeat: -1 });
       for (const t of this.twins) this.physics.add.collider(t.sprite, s);
       this.npcs.push({ id, ch: new Character(s, family[id].sprite, PERSON), bubble });
     }
@@ -108,9 +108,9 @@ export class WorldScene extends Phaser.Scene {
 
     // ---- Lilly hides at her spot; Stormy waits nearby until the ball is found
     const ls = at('lilly_spot');
-    this.lilly = new Character(this.add.sprite(ls.x, ls.y + 8, 'lilly', 12).setOrigin(0.5, 1).setVisible(false), 'lilly', DOG);
+    this.lilly = new Character(this.add.sprite(ls.x, ls.y + 16, 'lilly', 12).setOrigin(0.5, 1).setVisible(false), 'lilly', DOG);
     const st = at('stormy');
-    this.stormy = new Character(this.add.sprite(st.x, st.y + 8, 'stormy', 0).setOrigin(0.5, 1).setVisible(false), 'stormy', CAT);
+    this.stormy = new Character(this.add.sprite(st.x, st.y + 16, 'stormy', 0).setOrigin(0.5, 1).setVisible(false), 'stormy', CAT);
 
     this.guide = this.add.graphics().setDepth(9_500);
 
@@ -187,7 +187,7 @@ export class WorldScene extends Phaser.Scene {
     lead.sprite.setDepth(lead.sprite.y);
 
     // followers walk the leader's trail
-    this.trail.push({ x: lead.sprite.x, y: lead.sprite.y });
+    this.trail.push({ x: lead.sprite.x, y: lead.sprite.y }, 4);
     this.follow(this.twins[1 - this.leader], FOLLOW_GAP, dtMs);
     if (this.lillyFollowing) this.follow(this.lilly, FOLLOW_GAP * 2, dtMs);
 
@@ -210,20 +210,20 @@ export class WorldScene extends Phaser.Scene {
     s.x += dx * k;
     s.y += dy * k;
     if (s.body) (s.body as Phaser.Physics.Arcade.Body).reset(s.x, s.y);
-    ch.animate(Math.abs(dx) > 0.5 ? dx : 0, Math.abs(dy) > 0.5 ? dy : 0);
+    ch.animate(Math.abs(dx) > 1 ? dx : 0, Math.abs(dy) > 1 ? dy : 0);
     s.setDepth(s.y - 0.5);
   }
 
   // ------------------------------------------------------------------ interactions
   private near(x: number, y: number, r = REACH): boolean {
     const s = this.twins[this.leader].sprite;
-    return Phaser.Math.Distance.Between(s.x, s.y - 8, x, y) <= r;
+    return Phaser.Math.Distance.Between(s.x, s.y - 16, x, y) <= r;
   }
 
   /** Walk-over events: clues, finding Lilly, getting home. Also shows "!" over people in reach. */
   private checkProximity(): void {
     for (const [key, s] of this.clues) {
-      if (s.visible && this.near(s.x, s.y, REACH - 8)) {
+      if (s.visible && this.near(s.x, s.y, REACH - 16)) {
         s.setVisible(false);
         this.quest.handle({ type: 'picked', item: key });
         bus.emit('clue-collected', key);
@@ -231,12 +231,12 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
     }
-    if (this.quest.stage === 'find_lilly' && this.near(this.lilly.sprite.x, this.lilly.sprite.y - 12, REACH + 8)) {
+    if (this.quest.stage === 'find_lilly' && this.near(this.lilly.sprite.x, this.lilly.sprite.y - 24, REACH + 16)) {
       // Lilly bounds out of the bushes to the twins
       const lead = this.twins[this.leader].sprite;
       const l = this.lilly.sprite;
-      const side = l.x <= lead.x ? -22 : 22;
-      this.tweens.add({ targets: l, x: lead.x + side, y: lead.y + 2, duration: 350, ease: 'Quad.Out' });
+      const side = l.x <= lead.x ? -44 : 44;
+      this.tweens.add({ targets: l, x: lead.x + side, y: lead.y + 4, duration: 350, ease: 'Quad.Out' });
       this.tweens.add({ targets: l, scaleY: 1.2, duration: 120, yoyo: true, repeat: 1 });
       l.anims.play('lilly-wag');
       this.cameras.main.shake(200, 0.004);
@@ -248,7 +248,7 @@ export class WorldScene extends Phaser.Scene {
       this.talk('home_end', this.npcs[0]);
       return;
     }
-    for (const n of this.npcs) n.bubble.setVisible(this.near(n.ch.sprite.x, n.ch.sprite.y - 20, REACH + 12) || this.isTarget(n.id));
+    for (const n of this.npcs) n.bubble.setVisible(this.near(n.ch.sprite.x, n.ch.sprite.y - 40, REACH + 24) || this.isTarget(n.id));
   }
 
   private isTarget(id: string): boolean {
@@ -267,11 +267,11 @@ export class WorldScene extends Phaser.Scene {
         best = n;
       }
     }
-    if (best && bestD <= REACH + 12) {
+    if (best && bestD <= REACH + 24) {
       this.talk(best.id, best);
       return;
     }
-    if (this.stormy.sprite.visible && this.near(this.stormy.sprite.x, this.stormy.sprite.y - 8, REACH + 8)) this.talk('stormy');
+    if (this.stormy.sprite.visible && this.near(this.stormy.sprite.x, this.stormy.sprite.y - 16, REACH + 16)) this.talk('stormy');
   }
 
   private talk(knot: string, npc?: Npc): void {
@@ -313,9 +313,9 @@ export class WorldScene extends Phaser.Scene {
     const stage: Stage = this.quest.stage;
     for (const [key, s] of this.clues) s.setVisible(this.quest.canPick(key));
     if (stage === 'find_lilly' && !this.stormy.sprite.visible) {
-      // Stormy pops out next to Ellie, then leads the way to Lilly's bush (see leadStormy)
+      // Stormy pops out next to friend3 (Olivia, at the court), then leads the way to Lilly's bush (see leadStormy)
       const from = this.markers.get('friend3') ?? this.markers.get('clue_ball')!;
-      this.stormy.sprite.setPosition(from.x + 28, from.y + 12).setVisible(true);
+      this.stormy.sprite.setPosition(from.x + 56, from.y + 24).setVisible(true);
       this.lilly.sprite.setVisible(true).setFrame(12);
     }
     bus.emit('quest-updated', stage);
@@ -327,10 +327,10 @@ export class WorldScene extends Phaser.Scene {
     const spot = this.markers.get('stormy');
     if (!spot || this.talking) return;
     const lead = this.twins[this.leader].sprite;
-    const toSpot = new Phaser.Math.Vector2(spot.x - cat.x, spot.y + 8 - cat.y);
-    const close = Phaser.Math.Distance.Between(cat.x, cat.y, lead.x, lead.y) < 110;
+    const toSpot = new Phaser.Math.Vector2(spot.x - cat.x, spot.y + 16 - cat.y);
+    const close = Phaser.Math.Distance.Between(cat.x, cat.y, lead.x, lead.y) < 220;
     if (toSpot.length() > 2 && close) {
-      toSpot.setLength(Math.min(toSpot.length(), (70 * dtMs) / 1000));
+      toSpot.setLength(Math.min(toSpot.length(), (140 * dtMs) / 1000));
       cat.x += toSpot.x;
       cat.y += toSpot.y;
       this.stormy.animate(toSpot.x, 0);
@@ -365,22 +365,22 @@ export class WorldScene extends Phaser.Scene {
     if (!target) return;
     const s = this.twins[this.leader].sprite;
     const cx = s.x;
-    const cy = s.y - 24;
+    const cy = s.y - 48;
     const d = Phaser.Math.Distance.Between(cx, cy, target.x, target.y);
     if (d < TILE * 2.5) return;
     const a = Math.atan2(target.y - cy, target.x - cx);
-    const bob = Math.sin(this.time.now / 180) * 3;
-    const r = 34 + bob;
-    const tip = { x: cx + Math.cos(a) * (r + 10), y: cy + Math.sin(a) * (r + 10) };
+    const bob = Math.sin(this.time.now / 180) * 6;
+    const r = 68 + bob;
+    const tip = { x: cx + Math.cos(a) * (r + 20), y: cy + Math.sin(a) * (r + 20) };
     const l = { x: cx + Math.cos(a + 0.35) * r, y: cy + Math.sin(a + 0.35) * r };
     const rr = { x: cx + Math.cos(a - 0.35) * r, y: cy + Math.sin(a - 0.35) * r };
-    g.fillStyle(0x000000, 0.35).fillTriangle(tip.x + 1, tip.y + 2, l.x + 1, l.y + 2, rr.x + 1, rr.y + 2);
+    g.fillStyle(0x000000, 0.35).fillTriangle(tip.x + 2, tip.y + 4, l.x + 2, l.y + 4, rr.x + 2, rr.y + 4);
     g.fillStyle(0xffd166, 1).fillTriangle(tip.x, tip.y, l.x, l.y, rr.x, rr.y);
-    g.lineStyle(2, 0x1d1b2e, 1).strokeTriangle(tip.x, tip.y, l.x, l.y, rr.x, rr.y);
+    g.lineStyle(4, 0x1d1b2e, 1).strokeTriangle(tip.x, tip.y, l.x, l.y, rr.x, rr.y);
   }
 
   private targetPoint(): Phaser.Math.Vector2 | undefined {
-    if (this.quest.stage === 'find_lilly') return new Phaser.Math.Vector2(this.lilly.sprite.x, this.lilly.sprite.y - 12);
+    if (this.quest.stage === 'find_lilly') return new Phaser.Math.Vector2(this.lilly.sprite.x, this.lilly.sprite.y - 24);
     return this.markers.get(this.quest.info.target);
   }
 
@@ -389,8 +389,8 @@ export class WorldScene extends Phaser.Scene {
     const p = this.markers.get(marker);
     if (!p) return;
     const s = this.twins[this.leader].sprite;
-    (s.body as Phaser.Physics.Arcade.Body).reset(p.x, p.y + 20);
-    this.trail.reset({ x: p.x, y: p.y + 20 });
+    (s.body as Phaser.Physics.Arcade.Body).reset(p.x, p.y + 40);
+    this.trail.reset({ x: p.x, y: p.y + 40 });
   }
 
   get stage(): Stage {

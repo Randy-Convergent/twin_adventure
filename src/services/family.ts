@@ -24,3 +24,35 @@ export function nameVars(leaderIndex: number): Record<string, string> {
     cat: family.cat,
   };
 }
+
+export interface Face {
+  /** Portrait image key (public/assets/portraits/<key>.png), if there is one. */
+  portrait?: string;
+  /** Walking sprite key, used as a stand-in portrait. */
+  sprite?: string;
+}
+
+/** Who a dialogue speaker is, by the name shown in the dialogue box. */
+export function faceFor(speaker: string): Face | undefined {
+  const people: { name: string; sprite?: string; portrait?: string }[] = [
+    ...family.twins,
+    family.parent,
+    family.parent2,
+    family.friend1,
+    family.friend2,
+    family.friend3,
+  ];
+  const p = people.find((x) => x.name === speaker);
+  if (p) return { portrait: p.portrait, sprite: p.sprite };
+  if (speaker === family.dog) return { portrait: family.pets.dog.portrait, sprite: 'lilly' };
+  if (speaker === family.cat) return { portrait: family.pets.cat.portrait, sprite: 'stormy' };
+  return undefined;
+}
+
+/** Every portrait key the game should load. */
+export function portraitKeys(): string[] {
+  const keys = [...family.twins, family.parent, family.parent2, family.friend1, family.friend2, family.friend3]
+    .map((p) => (p as { portrait?: string }).portrait)
+    .concat(family.pets.dog.portrait, family.pets.cat.portrait);
+  return [...new Set(keys.filter((k): k is string => !!k))];
+}

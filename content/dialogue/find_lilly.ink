@@ -12,9 +12,9 @@ VAR leader = "Amelia"
 VAR other = "Madison"
 VAR parent_name = "Dad"
 VAR parent2_name = "Mom"
-VAR friend1_name = "Marge"
-VAR friend2_name = "Olivia"
-VAR friend3_name = "Ellie"
+VAR friend1_name = "Ellie"
+VAR friend2_name = "Marge"
+VAR friend3_name = "Olivia"
 VAR dog = "Lilly"
 VAR cat = "Stormy"
 
@@ -69,7 +69,7 @@ We'll stay here in case she comes back. Good luck, detectives!
 # speaker: {leader}
 Look! It's {dog}'s collar tag! It must have fallen off.
 # speaker: {other}
-She went this way. Let's ask {friend1_name}. She sees everything from her front yard.
+She went this way. Let's ask {friend1_name} across the street. She sees everything from her front yard.
 -> END
 
 === friend1 ===
@@ -82,7 +82,7 @@ She went this way. Let's ask {friend1_name}. She sees everything from her front 
   # speaker: {friend1_name}
   YES! A big golden dog zoomed past, chasing a squirrel!
   # speaker: {friend1_name}
-  They went through the wet grass over there. Watch out, it's muddy!
+  They ran up the street. Watch out, the grass is muddy!
   -> choice
 - else:
   # speaker: {friend1_name}
@@ -106,7 +106,7 @@ She went this way. Let's ask {friend1_name}. She sees everything from her front 
 # speaker: {other}
 Paw prints in the mud! Big ones!
 # speaker: {leader}
-They go toward {friend2_name}'s house. Let's ask her!
+They go up the street toward {friend2_name}'s house. Let's ask her!
 -> END
 
 === friend2 ===
@@ -115,7 +115,7 @@ They go toward {friend2_name}'s house. Let's ask her!
   # speaker: {friend2_name}
   Hey! Are you looking for {dog}? She was just here!
   # speaker: {friend2_name}
-  She sniffed my bike, then ran off with something yellow in her mouth.
+  She sniffed my bike, then ran down the path to the court with something yellow in her mouth.
   # speaker: {other}
   Her tennis ball! She never goes anywhere without it.
   # speaker: {friend2_name}
@@ -133,14 +133,14 @@ They go toward {friend2_name}'s house. Let's ask her!
 # speaker: {leader}
 Her tennis ball! It's all slobbery.
 # speaker: {other}
-She must be close. {friend3_name} lives right there. Maybe she saw her!
+She must be close. {friend3_name} is shooting hoops at the court. Maybe she saw her!
 -> END
 
 === friend3 ===
 { stage:
 - "ask_friend3":
   # speaker: {friend3_name}
-  {leader}! {other}! I heard barking behind the bushes!
+  {leader}! {other}! I heard barking down the trail, past the big field!
   # speaker: {cat}
   Mrrrow!
   # speaker: {other}
