@@ -1,12 +1,14 @@
 import * as Phaser from 'phaser';
 import { groundKey, paintedGround } from '../services/painted-ground';
-import { FOLLOW_GAP, REACH, TILE, WALK_SPEED } from '../config';
+import { FOLLOW_GAP, REACH, TILE, UI_ZOOM, WALK_SPEED } from '../config';
 import { CAT, Character, DOG, PERSON } from '../objects/character';
 import { Trail } from '../objects/trail';
 import { bus } from '../services/event-bus';
 import { family, nameVars } from '../services/family';
 import { consume, inputState } from '../services/input-state';
 import { CLUE_STAGE, Quest, type Stage } from '../services/quest';
+import { Jump } from '../services/jump';
+import { fitMap } from '../services/map-view';
 
 type ClueKey = keyof typeof CLUE_STAGE;
 const CLUE_FRAME: Record<ClueKey, number> = { clue_tag: 0, clue_prints: 1, clue_ball: 2 };
@@ -25,6 +27,12 @@ interface Npc {
  *  - The Tiled map has tile layers (drawn) and an object layer of named "markers" (where things go).
  *  - Arcade physics gives the leader a small body at the feet that collides with solid tiles.
  *  - The camera follows the leader and stops at the map edges.
+ *  - Jumping moves only the picture, not the physics body: the sprite goes up by the jump
+ *    height and the body's offset goes down by the same amount, so the feet (the body) stay on
+ *    the ground and a jump never lets anyone through a wall.
+ *  - The map popout is a second camera on the same scene, zoomed out to show the whole map.
+ *    Cameras can ignore objects: the main view ignores the map's markers, the map ignores the
+ *    guide arrow.
  */
 export class WorldScene extends Phaser.Scene {
   private quest!: Quest;
@@ -42,6 +50,11 @@ export class WorldScene extends Phaser.Scene {
   private dialogueEndFrame = -1;
   private keys!: Record<string, Phaser.Input.Keyboard.Key>;
   private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
+  private jump = new Jump();
+  private jumpHeight = 0;
+  private shadow!: Phaser.GameObjects.Ellipse;
+  private mapCam?: Phaser.Cameras.Scene2D.Camera;
+  private mapMarks!: Phaser.GameObjects.Graphics;
 
   constructor() {
     super('world');
@@ -55,6 +68,9 @@ export class WorldScene extends Phaser.Scene {
     this.clues.clear();
     this.markers.clear();
     this.leader = 0;
+    this.jump = new Jump();
+    this.jumpHeight = 0;
+    this.mapCam = undefined;
 
     // ---- map
     const map = this.make.tilemap({ key: 'map' });
@@ -122,6 +138,8 @@ export class WorldScene extends Phaser.Scene {
     this.stormy = new Character(this.add.sprite(st.x, st.y + 16, 'stormy', 0).setOrigin(0.5, 1).setVisible(false), 'stormy', CAT);
 
     this.guide = this.add.graphics().setDepth(9_500);
+    this.shadow = this.add.ellipse(0, 0, 40, 12, 0x000000, 0.3).setVisible(false);
+    this.mapMarks = this.add.graphics().setDepth(20_000);
 
     // ---- camera
     const cam = this.cameras.main;
@@ -129,6 +147,7 @@ export class WorldScene extends Phaser.Scene {
     cam.startFollow(this.twins[0].sprite, true, 0.15, 0.15);
     cam.setRoundPixels(true);
     cam.fadeIn(400);
+    cam.ignore(this.mapMarks);
 
     // ---- input
     const kb = this.input.keyboard;
@@ -141,18 +160,32 @@ export class WorldScene extends Phaser.Scene {
         // the key press that closed a conversation must not open a new one
         if (!this.talking && this.game.loop.frame !== this.dialogueEndFrame) inputState.talk = true;
       };
-      for (const k of ['E', 'ENTER', 'SPACE']) kb.on(`keydown-${k}`, talk);
+      for (const k of ['E', 'ENTER']) kb.on(`keydown-${k}`, talk);
       for (const k of ['Q', 'TAB']) kb.on(`keydown-${k}`, () => (inputState.swap = true));
+      // Space (or J) jumps. In a conversation Space moves the dialogue on instead (HUD scene),
+      // and the press that closes a conversation doesn't also jump.
+      const jump = () => {
+        if (!this.talking && this.game.loop.frame !== this.dialogueEndFrame) inputState.jump = true;
+      };
+      for (const k of ['SPACE', 'J']) kb.on(`keydown-${k}`, jump);
+      kb.on('keydown-M', () => this.toggleMap());
+      kb.on('keydown-ESC', () => this.mapCam && this.toggleMap());
     }
 
     // ---- events
     const onEnd = (knot: string) => this.afterDialogue(knot);
     const onSwap = () => this.swap();
+    const onMap = () => this.toggleMap();
+    const onResize = () => this.fitMapCamera();
     bus.on('dialogue-end', onEnd);
     bus.on('swap', onSwap);
+    bus.on('map-toggle', onMap);
+    this.scale.on('resize', onResize);
     this.events.once('shutdown', () => {
       bus.off('dialogue-end', onEnd);
       bus.off('swap', onSwap);
+      bus.off('map-toggle', onMap);
+      this.scale.off('resize', onResize);
       this.scene.stop('hud');
     });
 
@@ -169,7 +202,13 @@ export class WorldScene extends Phaser.Scene {
 
     let vx = 0;
     let vy = 0;
-    if (!this.talking) {
+    if (this.mapCam) {
+      // the map is open: everyone stands still until it closes
+      consume('swap');
+      consume('talk');
+      consume('jump');
+      this.drawMapMarks();
+    } else if (!this.talking) {
       const k = this.keys;
       const c = this.cursors;
       if (c?.left.isDown || k?.A.isDown) vx -= 1;
@@ -187,16 +226,19 @@ export class WorldScene extends Phaser.Scene {
       }
       if (consume('swap')) this.swap();
       if (consume('talk')) this.tryInteract();
+      if (consume('jump') && this.jump.start()) bus.emit('jumped');
     } else {
       consume('swap');
       consume('talk');
+      consume('jump');
     }
     body.setVelocity(vx * WALK_SPEED, vy * WALK_SPEED);
     lead.animate(vx, vy);
-    lead.sprite.setDepth(lead.sprite.y);
+    const groundY = this.updateJump(dtMs);
+    lead.sprite.setDepth(groundY);
 
-    // followers walk the leader's trail
-    this.trail.push({ x: lead.sprite.x, y: lead.sprite.y }, 4);
+    // followers walk the leader's trail (on the ground, so they don't copy the hop)
+    this.trail.push({ x: lead.sprite.x, y: groundY }, 4);
     this.follow(this.twins[1 - this.leader], FOLLOW_GAP, dtMs);
     if (this.lillyFollowing) this.follow(this.lilly, FOLLOW_GAP * 2, dtMs);
 
@@ -225,8 +267,9 @@ export class WorldScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ interactions
   private near(x: number, y: number, r = REACH): boolean {
+    // measured from the feet on the ground, so a jump never changes what is in reach
     const s = this.twins[this.leader].sprite;
-    return Phaser.Math.Distance.Between(s.x, s.y - 16, x, y) <= r;
+    return Phaser.Math.Distance.Between(s.x, s.y + this.jumpHeight - 16, x, y) <= r;
   }
 
   /** Walk-over events: clues, finding Lilly, getting home. Also shows "!" over people in reach. */
@@ -270,7 +313,7 @@ export class WorldScene extends Phaser.Scene {
     let bestD = Infinity;
     const s = this.twins[this.leader].sprite;
     for (const n of this.npcs) {
-      const d = Phaser.Math.Distance.Between(s.x, s.y, n.ch.sprite.x, n.ch.sprite.y);
+      const d = Phaser.Math.Distance.Between(s.x, s.y + this.jumpHeight, n.ch.sprite.x, n.ch.sprite.y);
       if (d < bestD) {
         bestD = d;
         best = n;
@@ -286,6 +329,7 @@ export class WorldScene extends Phaser.Scene {
   private talk(knot: string, npc?: Npc): void {
     if (this.talking) return;
     this.talking = true;
+    if (this.mapCam) this.toggleMap(); // a conversation always closes the map
     const lead = this.twins[this.leader];
     if (npc) {
       npc.ch.faceToward(lead.sprite.x, lead.sprite.y);
@@ -348,8 +392,98 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  // ------------------------------------------------------------------ jump
+  /** Raises the leader's picture by the jump height and returns where the feet touch the ground. */
+  private updateJump(dtMs: number): number {
+    const s = this.twins[this.leader].sprite;
+    const groundY = s.y + this.jumpHeight;
+    if (this.talking) this.jump.land();
+    const h = this.jump.update(dtMs);
+    if (h !== this.jumpHeight) {
+      // lift the picture and push the body's offset down by the same amount: the body (the
+      // feet, which is what collides) stays exactly where it was
+      s.y -= h - this.jumpHeight;
+      (s.body as Phaser.Physics.Arcade.Body).setOffset(16, 74 + h);
+      this.cameras.main.setFollowOffset(0, -h);
+      this.jumpHeight = h;
+    }
+    this.shadow.setVisible(h > 0);
+    if (h > 0) {
+      const k = 1 - (0.4 * h) / this.jump.peak;
+      this.shadow.setPosition(s.x, groundY - 4).setScale(k).setDepth(groundY - 1);
+    }
+    return groundY;
+  }
+
+  /** Puts the current leader back on the ground at once (before a swap). */
+  private landNow(): void {
+    this.jump.land();
+    const s = this.twins[this.leader].sprite;
+    const body = s.body as Phaser.Physics.Arcade.Body;
+    if (this.jumpHeight) {
+      s.y += this.jumpHeight;
+      body.setOffset(16, 74);
+    }
+    this.jumpHeight = 0;
+    this.cameras.main.setFollowOffset(0, 0);
+    this.shadow.setVisible(false);
+  }
+
+  // ------------------------------------------------------------------ map popout
+  /** Opens or closes the map. It doesn't open during a conversation. */
+  private toggleMap(): void {
+    if (this.mapCam) {
+      this.cameras.remove(this.mapCam);
+      this.mapCam = undefined;
+      this.mapMarks.clear();
+      bus.emit('map-changed', false);
+      return;
+    }
+    if (this.talking || this.quest.stage === 'done') return;
+    const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
+    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble)]);
+    this.mapCam = cam;
+    this.fitMapCamera();
+    this.drawMapMarks();
+  }
+
+  private fitMapCamera(): void {
+    const cam = this.mapCam;
+    if (!cam) return;
+    const b = this.physics.world.bounds;
+    // fitMap works in the HUD's logical points; the world camera works in canvas pixels
+    const v = fitMap(b.width, b.height, this.scale.width / UI_ZOOM, this.scale.height / UI_ZOOM);
+    const z = UI_ZOOM;
+    cam.setViewport(v.x * z, v.y * z, v.width * z, v.height * z).setZoom(v.zoom * z).centerOn(b.width / 2, b.height / 2);
+    bus.emit('map-changed', true, v);
+  }
+
+  /** "You are here" and the next goal, drawn big enough to see when zoomed out. */
+  private drawMapMarks(): void {
+    const cam = this.mapCam;
+    if (!cam) return;
+    const g = this.mapMarks;
+    const u = UI_ZOOM / cam.zoom; // one HUD point, in world pixels
+    const pulse = 1 + 0.25 * Math.sin(this.time.now / 160);
+    g.clear();
+    const home = this.markers.get('home_door');
+    if (home) {
+      g.fillStyle(0x3f7ac8, 1).lineStyle(2 * u, 0xffffff, 1);
+      g.fillRect(home.x - 6 * u, home.y - 6 * u, 12 * u, 12 * u).strokeRect(home.x - 6 * u, home.y - 6 * u, 12 * u, 12 * u);
+    }
+    const target = this.targetPoint();
+    if (target && this.quest.stage !== 'done') {
+      g.fillStyle(0xffd166, 1).lineStyle(2 * u, 0x1d1b2e, 1);
+      g.fillCircle(target.x, target.y, 8 * u * pulse).strokeCircle(target.x, target.y, 8 * u * pulse);
+    }
+    const s = this.twins[this.leader].sprite;
+    g.fillStyle(0xff6b6b, 1).lineStyle(2 * u, 0xffffff, 1);
+    g.fillCircle(s.x, s.y - 16, 7 * u).strokeCircle(s.x, s.y - 16, 7 * u);
+  }
+
   private swap(): void {
     if (this.talking) return;
+    this.landNow();
     const old = this.twins[this.leader];
     this.leader = 1 - this.leader;
     const now = this.twins[this.leader];

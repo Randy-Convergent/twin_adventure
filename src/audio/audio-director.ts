@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { bus } from '../services/event-bus';
 import type { Stage } from '../services/quest';
 import {
-  AudioSettings, SCENE_MUSIC, VOLUME, cueForDialogue, cueForStage, type MusicKey, type SoundKey,
+  AudioSettings, MUTE_KEY, SCENE_MUSIC, VOLUME, cueForDialogue, cueForStage, type MusicKey, type SoundKey,
 } from '../services/audio-plan';
 
 type Track = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
@@ -21,6 +21,7 @@ type Track = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.
  *  - Every scene emits a CREATE event after its create() runs. The director listens for it to
  *    switch tracks, so the scenes need no audio code at all.
  *  - `sound.mute` silences everything at once; the choice is saved in localStorage.
+ *    The N key toggles it too (M opens the map).
  */
 export class AudioDirector {
   private music?: Track;
@@ -53,8 +54,10 @@ export class AudioDirector {
       else if (cue) this.sfx(cue);
     });
     bus.on('mute-toggle', () => this.toggleMute());
+    bus.on('jumped', () => this.sfx('sfx-jump'));
+    bus.on('map-changed', () => this.sfx('sfx-tap'));
     window.addEventListener('keydown', (e) => {
-      if (e.key === 'm' || e.key === 'M') this.toggleMute();
+      if (e.key === MUTE_KEY || e.key === MUTE_KEY.toUpperCase()) this.toggleMute();
     });
   }
 

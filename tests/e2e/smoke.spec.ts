@@ -24,9 +24,25 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   // the exploring music starts with the world (it is heard once the first tap unlocks audio)
   await expect.poll(() => page.evaluate(() => (window as any).game.sound.getAllPlaying().map((s: any) => s.key))).toContain('music-stroll');
 
-  await page.waitForTimeout(1000);
+  // opening the map before the intro starts: the intro conversation closes it again
+  await page.keyboard.press('m');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').cameras.cameras.length), { timeout: 10_000 }).toBe(1);
   await talkThrough(page); // intro with the parent
   expect(await stage(page)).toBe('find_tag');
+
+  // jump: the picture rises while the feet (the physics body) stay put
+  await warp(page, 'clue_prints'); // away from people, so nothing is in reach to talk to
+  await page.waitForTimeout(300);
+  const bodyY = await page.evaluate(() => (window as any).game.scene.getScene('world').twins[0].sprite.body.y);
+  await page.keyboard.press('Space'); // Space jumps when nobody is talking
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').jumpHeight)).toBeGreaterThan(10);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').twins[0].sprite.body.y)).toBeCloseTo(bodyY, 0);
+  // the map popout is a second camera; M opens it, M closes it
+  const cameras = () => page.evaluate(() => (window as any).game.scene.getScene('world').cameras.cameras.length as number);
+  await page.keyboard.press('m');
+  await expect.poll(cameras).toBe(2);
+  await page.keyboard.press('m');
+  await expect.poll(cameras).toBe(1);
 
   const steps: [string, boolean, string][] = [
     ['clue_tag', false, 'ask_friend1'],
