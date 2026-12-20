@@ -586,10 +586,11 @@ def place_markers(ground, solid, above, houses, dims, seed=1, fixed=None, at_hou
         chosen.append(best)
         return best
 
+    neighbor_doors = {h["door"] for h in houses if not h["home"]}
+
     def near_other_house(c):
-        x, y = c
-        return any(0 <= x + dx < W and 0 <= y + dy < H and (solid[y + dy][x + dx] or "").split("_")[0] in HOUSE_STYLES
-                   for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)))
+        """A neighbor's front door step: friends wait at their own doors."""
+        return c in neighbor_doors
 
     def on_grass(c):
         return ground[c[1]][c[0]] in ("grass", "grass_flowers", "park", "field")

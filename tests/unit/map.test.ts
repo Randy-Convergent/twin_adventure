@@ -62,3 +62,18 @@ describe('houses and yards', () => {
     for (const [, i] of spots) expect(seen.has(i), `step or gate at ${i % W},${Math.floor(i / W)}`).toBe(true);
   });
 });
+
+describe('placeholder map', () => {
+  // without hand-placed spots, each friend waits at a neighbor's front door step
+  it('puts each friend at a neighbor door step', () => {
+    const pm = JSON.parse(readFileSync('public/assets/maps/placeholder.tmj', 'utf8'));
+    const PORCH = 19; // tile id of "porch" (tools/art/tile_names.py BASE order + 1)
+    const g: number[] = pm.layers.find((l: { name: string }) => l.name === 'ground').data;
+    const objs = pm.layers.find((l: { name: string }) => l.name === 'markers').objects;
+    for (const f of ['friend1', 'friend2', 'friend3']) {
+      const o = objs.find((m: { name: string }) => m.name === f);
+      const [x, y] = [Math.floor(o.x / pm.tilewidth), Math.floor(o.y / pm.tileheight)];
+      expect(g[y * pm.width + x], `${f} at ${x},${y}`).toBe(PORCH);
+    }
+  });
+});
