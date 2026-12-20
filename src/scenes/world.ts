@@ -64,6 +64,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   create(): void {
+    bus.emit('update-safe', false); // see services/update-gate.ts
     this.quest = new Quest();
     this.talking = false;
     this.lillyFollowing = false;

@@ -7,5 +7,6 @@ import * as Phaser from 'phaser';
  *   dialogue-start (knot, vars)  dialogue-end (knot)
  *   swap                         leader-changed (index)
  *   mute-toggle (asks the AudioDirector to flip the sound on or off)
+ *   update-safe (bool: whether a new version may reload the page now)
  */
 export const bus = new Phaser.Events.EventEmitter();
