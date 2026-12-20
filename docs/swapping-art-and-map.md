@@ -89,7 +89,7 @@ AWS (no account needed). The home is the building nearest the center of `area.js
 | `music-waltz.mp3` | title and end screens (loops) |
 | `music-stroll.mp3` | while exploring (loops) |
 | `jingle-reunion.mp3` | once, when the twins find Lilly (the music dips under it) |
-| `sfx-clue.mp3`, `sfx-talk.mp3`, `sfx-goal.mp3`, `sfx-swap.mp3`, `sfx-tap.mp3` | clue found, someone talks, new goal, swap twins, sound button |
+| `sfx-clue.mp3`, `sfx-talk.mp3`, `sfx-goal.mp3`, `sfx-swap.mp3`, `sfx-tap.mp3`, `sfx-jump.mp3` | clue found, someone talks, new goal, swap twins, buttons and map, jump |
 
 All of it is original and made by `python3 tools/audio/make_audio.py` (numpy and ffmpeg). The
 tunes are written as notes near the bottom of that script, so they are easy to change. To use
@@ -99,5 +99,5 @@ track loops best when its length is a whole number of bars. Which file plays whe
 `src/services/audio-plan.ts`.
 
 Sound starts after the first tap (browsers don't allow sound before that). The speaker button
-(or the M key) turns all sound off and on, and the game remembers the choice. If the iPad stays
+(or the N key) turns all sound off and on, and the game remembers the choice. If the iPad stays
 quiet, check its volume and that it isn't in silent mode.

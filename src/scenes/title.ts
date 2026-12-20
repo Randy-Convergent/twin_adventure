@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import { family } from '../services/family';
 import { addMuteButton } from '../audio/mute-button';
+import { MUTE_KEY } from '../services/audio-plan';
 import { useUiCamera, viewSize } from '../ui/view';
 
 export class TitleScene extends Phaser.Scene {
@@ -46,7 +47,7 @@ export class TitleScene extends Phaser.Scene {
       if (!over.includes(mute)) go();
     });
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
-      if (e.key !== 'm' && e.key !== 'M') go();
+      if (e.key.toLowerCase() !== MUTE_KEY) go();
     });
   }
 }

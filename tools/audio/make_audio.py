@@ -366,6 +366,19 @@ def sfx_swap() -> np.ndarray:
     return sfx(0.4, draw, 0.1)
 
 
+def sfx_jump() -> np.ndarray:
+    """Jump: a soft springy 'boing' that rises."""
+    n = int(0.3 * SR)
+    t = np.arange(n) / SR
+    f = 260 + 520 * (1 - np.exp(-t / 0.08))
+    wobble = 1 + 0.03 * np.sin(2 * np.pi * 18 * t)
+    sig = np.sin(2 * np.pi * np.cumsum(f * wobble) / SR) * env(n, 0.005, 0.12, 0.0, 0.05)
+
+    def draw(m: Mix) -> None:
+        m.add(0, sig, 0.5)
+    return sfx(0.35, draw, 0.08)
+
+
 def sfx_tap() -> np.ndarray:
     """Button tap: a tiny wooden 'tock'."""
     def draw(m: Mix) -> None:
@@ -382,3 +395,4 @@ if __name__ == "__main__":
     write_mp3("sfx-goal", sfx_goal(), mono=True, kbps=96)
     write_mp3("sfx-swap", sfx_swap(), mono=True, kbps=96)
     write_mp3("sfx-tap", sfx_tap(), mono=True, kbps=96)
+    write_mp3("sfx-jump", sfx_jump(), mono=True, kbps=96)
