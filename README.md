@@ -142,6 +142,14 @@ over the target and Action, Space or a tap lets the arrow go. The rings score 10
 and 2, and each turn is five arrows. With two players the twins take turns and the most points
 wins. Rules in `services/archery.ts`, the screen in `ui/archery-range.ts`.
 
+**Bikes.** Two bikes (pink for the first twin, mint for the second) stand on the grass just past
+the end of the home driveway (or at a `bikes` marker, if a map has one). Action beside one hops
+on, riding is faster than walking, and Action again hops off and parks the bike right there.
+With one player both twins ride together; with two each twin hops on and off by themselves.
+The people aren't redrawn: the bike, drawn in code (`objects/bike.ts`), sits in front of the
+rider, who is lifted a few pixels onto the seat, so the walking frames read as pedaling. Rules
+in `services/bikes.ts`.
+
 **Horse ride.** Inside the pasture (through its gate), Action next to a horse saddles it up. The
 horse trots along a side-view trail on its own; Action or a tap hops it over logs (a bump is gentle:
 it stops and steps over) and up to apples hanging from branches, while apples in the grass are
@@ -262,6 +270,8 @@ See [docs/parent-setup.md](docs/parent-setup.md).
   screen (see "Two players" above). iPad touch stays single-player, and 1-player is the default.
 
 **After the demo** (ideas the parent parked, roughly by interest):
+
+- Activities: laser tag, a family bike ride with Mom and Dad.
 
 - Activities: basketball at the court, archery in the field, a horse ride in the pasture, laser tag, a bike ride.
 - Places to visit: inside the family's house (with a surprise visitor), friends' houses when

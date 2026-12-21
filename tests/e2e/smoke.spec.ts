@@ -900,6 +900,59 @@ test('horse ride: Action at a horse inside the pasture saddles up, the horse hop
   expect(errors).toEqual([]);
 });
 
+test('the twins hop on their bikes at home, ride faster than walking, and hop off', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await page.waitForTimeout(1000);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  const riders = () => page.evaluate(() => (window as any).game.scene.getScene('world').bikes.riders.map((r: number | undefined) => r ?? -1) as number[]);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').bikeSprites.length)).toBe(2);
+  // stand the leader beside the leader's own bike, then press Action (E)
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const b = w.bikeSprites[w.leader];
+    w.twins[w.leader].sprite.body.reset(b.x - 30, b.y);
+  });
+  await page.waitForTimeout(200);
+  await expect(async () => {
+    await page.keyboard.press('e');
+    await expect.poll(riders, { timeout: 2_000 }).toEqual([0, 1]); // with one player both twins ride, each their own
+  }).toPass({ timeout: 10_000 });
+
+  // riding is faster than walking (WALK_SPEED is 240 px a second)
+  await page.keyboard.down('ArrowDown');
+  await page.waitForTimeout(200);
+  const speed = await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return w.twins[w.leader].sprite.body.velocity.length();
+  });
+  await page.keyboard.up('ArrowDown');
+  expect(speed).toBeGreaterThan(300);
+
+  await page.waitForTimeout(300);
+  // ride up to Dad and hop off: the next Action talks to him, it doesn't hop back on the bike
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const dad = w.npcs.find((n: any) => n.id === 'parent').ch.sprite;
+    w.twins[w.leader].sprite.body.reset(dad.x + 70, dad.y);
+  });
+  await page.waitForTimeout(200);
+  await page.keyboard.press('e');
+  await expect.poll(riders).toEqual([-1, -1]);
+  await page.waitForTimeout(200);
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
+  expect(await riders()).toEqual([-1, -1]);
+  expect(errors).toEqual([]);
+});
+
 test('neighbors walk the sidewalks, and one stops to chat when a twin talks to them', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
