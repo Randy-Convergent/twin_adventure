@@ -300,6 +300,28 @@ test('the twins walk right up to a fence and along behind it, drawn behind the b
   const along = await leader();
   expect(along.x).toBeGreaterThan(behind.x + 40);
   expect(along.y).toBeCloseTo(behind.y, 0);
+
+  // a house (or other solid tile) at the end of a fence run still blocks from the fence's walkable side
+  const edge = await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const solid = w.blockers[1];
+    const solidAt = (x: number, y: number) => { const t = solid.getTileAt(x, y); return t?.collides && !w.fenceTiles.has(t.index); };
+    for (let y = 1; y < solid.layer.height - 1; y++) {
+      for (let x = 1; x < solid.layer.width - 2; x++) {
+        const t = solid.getTileAt(x, y);
+        if (!t || !w.fenceTiles.has(t.index) || solid.getTileAt(x - 1, y)?.index !== t.index || !solidAt(x + 1, y) || w.blockers.some((l: any) => l.getTileAt(x, y - 1)?.collides)) continue;
+        w.twins[w.leader].sprite.body.reset(x * 64 + 12, y * 64 + 44);
+        return { right: (x + 1) * 64 }; // the fence's upper part is open: stood there, left of the house
+      }
+    }
+    return null;
+  });
+  expect(edge).not.toBeNull();
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(600);
+  await page.keyboard.up('ArrowRight');
+  const body = await page.evaluate(() => { const w = (window as any).game.scene.getScene('world'); return w.twins[w.leader].sprite.body.right as number; });
+  expect(body).toBeLessThanOrEqual(edge!.right + 1);
   expect(errors).toEqual([]);
 });
 

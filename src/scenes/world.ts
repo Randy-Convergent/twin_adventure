@@ -857,6 +857,18 @@ export class WorldScene extends Phaser.Scene {
     solid.forEachTile((t) => {
       if (!this.fenceTiles.has(t.index)) return;
       const name = tileNames[t.index - firstGid]!;
+      // Phaser only checks the "faces" of a colliding tile that border open ground; the side
+      // shared with this fence was left off because the fence counted as solid. The fence is
+      // now mostly walkable, so turn those faces of solid neighbors (a house, a hedge) back on.
+      const n = (dx: number, dy: number) => {
+        const o = solid.getTileAt(t.x + dx, t.y + dy);
+        return o?.collides && !this.fenceTiles.has(o.index) ? o : undefined;
+      };
+      const [l, r, u, d] = [n(-1, 0), n(1, 0), n(0, -1), n(0, 1)];
+      if (l) l.faceRight = true;
+      if (r) r.faceLeft = true;
+      if (u) u.faceBottom = true;
+      if (d) d.faceTop = true;
       const list = this.lowTiles.has(t.index) ? low : high;
       for (const p of fenceShape(name, TILE) ?? []) list.push({ ...p, x: p.x + t.x * TILE, y: p.y + t.y * TILE });
       if (!isFaceOn(name)) return; // an edge-on run is a strip on the ground: it stays under everyone
