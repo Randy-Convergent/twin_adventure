@@ -168,6 +168,23 @@ function reachable(): Set<number> {
   return seen;
 }
 
+describe('roundabout', () => {
+  it('has a bark island with trees, ringed by road on every side', () => {
+    const ground = layer('ground');
+    const solid = layer('solid');
+    const isRoad = (x: number, y: number) => ['road', 'road_line'].map(gid).includes(ground[y * W + x]!);
+    const hubs = solid
+      .map((g, i) => [g, i] as const)
+      .filter(([g, i]) => g === gid('tree_trunk') && ground[i] === gid('bark'))
+      .map(([, i]) => cell(i))
+      .filter(([x, y]) => [[1, 0], [-1, 0], [0, 1], [0, -1]].every(([dx, dy]) => {
+        for (let k = 1; k <= 8; k++) if (isRoad(x + dx * k, y + dy * k)) return true;
+        return false;
+      }));
+    expect(hubs.length).toBeGreaterThan(0);
+  });
+});
+
 describe('houses and yards', () => {
   // the decor layer holds door steps and yard gates (and the court floor): you must be able to
   // walk to every one of them, so no house door or gate is boxed in by fences or another house
