@@ -3,34 +3,192 @@
 A small top-down adventure for two 9-year-old twins, set in their own neighborhood. Lilly the dog
 slipped out of the gate. Follow the clues, ask their friends for help and bring her home.
 
-Built with Phaser 4, TypeScript and Vite, with Tiled maps and Ink dialogue. Plays in a desktop
-browser and on the iPad (Safari, installable to the Home Screen).
+Built with Phaser 4, TypeScript and Vite, with Tiled maps and Ink dialogue. It plays in a desktop
+browser and on the iPad (Safari, installable to the Home Screen). It's a gift, built with coding
+agents: the parent is an experienced developer who is new to games.
 
-## Play it locally
+- Rules for coding agents (and humans): [CLAUDE.md](CLAUDE.md)
+- Replacing art, photos, music and the map: [docs/swapping-art-and-map.md](docs/swapping-art-and-map.md)
+- Hosting for the family (Cloudflare Pages and Access): [docs/parent-setup.md](docs/parent-setup.md)
+- Credits: [docs/credits.md](docs/credits.md)
+
+## Play it
 
 ```bash
 npm install
 npm run dev
 ```
 
-Open the address Vite prints. On the iPad, use the "Network" address (same Wi-Fi).
+Open the address Vite prints. On the iPad, use the "Network" address (same Wi-Fi). The family
+plays the deployed copy (see "Deploying" below).
 
-**Controls.** Keyboard: arrows or WASD to walk, E or Enter to talk, Space or E to continue talking,
-Q or Tab to swap twins, Space (or J) to jump, M for the map (M, Esc or a tap closes it), N to turn sound off and on.
-iPad: put a thumb anywhere on the left half to walk; Talk, Swap and Jump buttons on the right;
-tap to continue talking. The round buttons at the top right turn sound off and on and open the
-map. A yellow arrow always points to the next place to go.
+**Keyboard.** Arrows or WASD walk. E or Enter talks, and Space or E continues a conversation. Q or
+Tab swaps twins. Space or J jumps. M opens the map, and M, Esc or a tap outside it closes it. N
+turns sound off and on. Esc or P opens the pause menu.
+
+**iPad.** Put a thumb anywhere on the left half to walk. Talk, Swap and Jump buttons are on the
+right. Tap to continue talking. The round buttons at the top right are sound, map and the menu
+(☰). A yellow arrow always points to the next place to go.
+
+**Map and teleport.** One tap on the map puts a green ring on that spot. A quick second tap
+(a double tap) takes the twins there, landing on the nearest open ground.
+
+**Pause menu.** Resume, Map, Controls, Sound (volume steps), Start over and Title screen. The
+last two ask first.
 
 ## Develop
 
 | Command | What it does |
 |---|---|
-| `npm test` | Unit tests (quest rules, dialogue, follower trail) |
+| `npm test` | Unit tests (Vitest): quest rules, menu, teleport, dialogue tags, the generated map, and more |
 | `npm run typecheck` | TypeScript strict check |
-| `npm run build` | Production build into `dist/` (installable web app, works offline) |
-| `npm run test:e2e` | Plays the demo start to finish in WebKit (`npx playwright install webkit` first) |
-| `npm run art` | Redraws the placeholder art |
+| `npm run build` | Typecheck plus a production build into `dist/` (installable web app, works offline) |
+| `npm run test:e2e` | Plays the demo start to finish in WebKit, and tests map teleport (`npx playwright install webkit` first) |
+| `PW_BROWSER=chromium npx playwright test` | The same in Chromium (set `CHROMIUM_PATH` to use a preinstalled one) |
+| `npm run art` | Redraws the tileset, sprites and props (`tools/art/`) |
+| `npm run map:placeholder` | Rebuilds the made-up placeholder map (no private data needed) |
 
-- How the code is laid out and the rules agents follow: [CLAUDE.md](CLAUDE.md)
-- Replacing placeholder art, photos and the map: [docs/swapping-art-and-map.md](docs/swapping-art-and-map.md)
-- Credits: [docs/credits.md](docs/credits.md)
+CI (GitHub Actions) runs typecheck, unit tests, build and the WebKit e2e test on every PR and on
+`main`.
+
+### Architecture in one page
+
+Phaser runs a set of **scenes**, each with its own objects and update loop. Several can run at
+once:
+
+- `BootScene` loads every asset (spritesheets, the tilemap, audio, portraits).
+- `TitleScene` shows the cast with names and waits for a tap.
+- `WorldScene` owns the tilemap, characters, physics, the story and the map popout (a second
+  camera zoomed out over the same world). It also does the map teleport.
+- `HudScene` runs on top of it. It holds the goal line, clue slots, touch controls, the
+  dialogue box and portraits, the pause menu, and the frame around the map popout.
+- `EndScene` is the ending.
+
+**Scenes never call each other.** They talk through one event bus (`src/services/event-bus.ts`,
+whose header lists every event): `dialogue-start`, `quest-updated`, `map-toggle`, `map-pick`,
+`menu-open`, `restart` and so on. The rules live in plain TypeScript in `src/services/`, with
+Vitest tests:
+
+- `quest.ts`: the story's state machine.
+- `menu.ts`: menu items and volume steps.
+- `teleport.ts`: the double-tap rule and snapping to open ground.
+- `map-view.ts`, `jump.ts`, `update-gate.ts`, `cast.ts`, `grazing.ts` and others.
+
+Scenes just draw and route input.
+
+**The map** is a Tiled `.tmj` file with these layers:
+
+- `ground`: what you walk on. It is hidden when painted ground is used.
+- `decor`: door steps and gates.
+- `solid`: walls, houses, fences, trees, headstones. Collision is per tile, via a `collides`
+  property in the tileset.
+- `above`: roofs and treetops, drawn over the characters.
+- `markers`: an object layer of named story spots, such as `spawn`, `home_door`, `friend1` and
+  `lilly_spot`.
+
+The smooth curvy roads, lawns and creek are **painted ground**: big JPEG chunks next to the map
+(`neighborhood.ground_<row>_<col>.jpg`). `GroundStreamer` loads them around the camera. The tile
+layers still decide where you can walk.
+
+**Characters** are 64 x 96 spritesheets with rows for down, left, right and up. Only the leader
+has an Arcade physics body that collides. The other twin, and later Lilly, follow a breadcrumb
+trail (`objects/trail.ts`).
+
+**Dialogue** is Ink (`content/dialogue/find_lilly.ink`), compiled at build time by a small Vite
+plugin. Lines carry tags: `# speaker: Name` picks the portrait, and `# show: drawing` pops up a
+picture. Names come from `content/family.json`, so the game can be re-cast without code changes.
+
+**Audio.** `AudioDirector` plays music and effects in response to bus events. Volume and mute
+are saved in `localStorage`. All music and effects are original, rendered by
+`tools/audio/make_audio.py`.
+
+**Offline and updates.** `vite-plugin-pwa` makes it an installable web app with a service worker.
+A new version downloads in the background but only takes over on the title screen or the ending,
+so nobody loses an adventure in progress (`services/update-gate.ts`). If a parent says "I don't
+see the new changes", the fix is to go back to the title screen, or close and reopen the app (a
+refresh or two in a desktop browser).
+
+### Art and map pipelines (Python)
+
+`python3 -m pip install -r tools/requirements.txt` installs Pillow, Shapely, PyArrow, s3fs and
+rembg.
+
+- **Art:** `cd tools/art && python3 make_placeholder_art.py`.
+  - It writes the tileset (`public/assets/tilesets/neighborhood.png`), the sprites, the props and
+    `tools/art/tile_names.json`.
+  - Everything is drawn in code: houses (`houses.py`), people (`people.py`), and props, trees,
+    cars, fences and headstones (`props.py`).
+  - It also rewrites the app icons. Run `git checkout public/icons` afterwards unless you meant to
+    change them.
+  - The tile list is in `tile_names.py` and is **append-only**.
+- **Map:** `tools/map_pipeline/make_tilemap.py` builds the `.tmj` and the painted ground. It has
+  two modes:
+  - `--placeholder --out public/assets/maps/placeholder.tmj` is a made-up town that needs no
+    private data. Regenerate it whenever the tile list changes.
+  - The real neighborhood needs the parent's **private** files, which are never in Git:
+    `--area area.json --raw raw_street/ --extras extras.json --out public/assets/maps/neighborhood.tmj`.
+    - `area.json` holds the center, rotation and frame.
+    - `raw_street/` holds the Overture map extract, fetched by `fetch_overture.py`.
+    - `extras.json` holds hand-placed things the map data doesn't have, in meters from home: the
+      court, trails, fences, the pasture, props, house designs, the playground, the church
+      grounds, roundabouts and story markers. `load_extras()` documents every key.
+    - Cemeteries come from the map data's land use.
+- **Portraits:** `tools/photo_pipeline/make_portraits.py --photos <private photos> --config portraits.json`.
+  - It crops each photo, removes the background locally (rembg) and reduces it to pixel art.
+  - It writes `public/assets/portraits/<id>.png` with no metadata.
+  - Per-portrait options (tint, recolor, rotate, squash) live in the private `portraits.json`.
+- **Audio:** `python3 tools/audio/make_audio.py` (needs numpy and ffmpeg).
+
+### Private material
+
+The photos, the map extract and the hand-drawn extras are private. The parent hands them over
+separately (a private bundle, not in this repo). Keep them in a folder outside the repo and pass
+paths to the tools. Never commit them, or anything derived from them other than stylized
+sprites, portraits and the tile map.
+
+## Deploying
+
+`main` deploys itself: Cloudflare Pages builds every push to `main` (`npm run build`, output
+`dist`). Every PR branch gets a preview URL, posted on the PR by the Cloudflare bot. Cloudflare
+Access puts a family-only sign-in (email one-time code) in front of production and the previews.
+See [docs/parent-setup.md](docs/parent-setup.md).
+
+## How we work
+
+- Small PRs, merged quickly. Unfinished work goes in the next PR.
+- Every PR gets a Codex review (comment `@codex review`). Fix the findings that are real, reply on
+  each thread and resolve it, then ask again. Merge once Codex finds no major issues and CI and
+  Cloudflare Pages are green.
+- PR descriptions explain the Phaser ideas involved, for a developer new to games.
+- Privacy rules in [CLAUDE.md](CLAUDE.md) are non-negotiable.
+
+## Roadmap
+
+**Demo (Dec 27): "Find Lilly"**, playable on the iPad.
+
+- Done: the real neighborhood map and story, title cast, photo portraits, the pause menu with
+  volume, map teleport, parked cars, the church and cemetery, the playground, the pasture with
+  goats and horses.
+- **Same-screen 2-player (in demo scope).**
+  - One twin per game controller, using the Gamepad API (Joy-Cons and Pro Controller work in
+    iPad Safari), plus a split keyboard on desktop (WASD and arrows).
+  - iPad touch stays single-player, and 1-player stays the default.
+  - Planned as small PRs: an input abstraction per player, a second physics body instead of the
+    follower, a camera that keeps both in view, and a join/leave flow.
+- **Drawn sprites.** The parent is making new character sheets with an image model. When they
+  arrive (`<name>-sheet.png` and `<name>-portrait.png`), slice them into the 64 x 96 frame layout
+  and swap them in as their own PR.
+
+**After the demo** (ideas the parent parked, roughly by interest):
+
+- Activities: basketball at the court, archery in the field, laser tag, a bike ride.
+- Places to visit: inside the family's house (with a surprise visitor), friends' houses when
+  invited, a grocery store with shopping (needs money and an inventory), and the school by
+  school bus.
+- A livelier neighborhood: moving cars, NPCs who walk around, friends who join the group, and
+  more sound effects (footsteps, doors, gates, the dog, ambience).
+- Settings: a day/night cycle, and seasonal looks (holiday lights, Halloween).
+- Multi-device multiplayer, which needs a server.
+- Saves (an adventure is not saved yet).
+
+**Birthday target (March 21):** a decent playable version; feature freeze around March 7.

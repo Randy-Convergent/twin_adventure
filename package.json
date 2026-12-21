@@ -11,7 +11,7 @@
     "test": "vitest run",
     "test:e2e": "playwright test",
     "art": "python3 tools/art/make_placeholder_art.py",
-    "map:placeholder": "python3 tools/map_pipeline/make_tilemap.py --placeholder --out public/assets/maps/neighborhood.tmj"
+    "map:placeholder": "python3 tools/map_pipeline/make_tilemap.py --placeholder --out public/assets/maps/placeholder.tmj"
   },
   "dependencies": {
     "inkjs": "2.4.0",
