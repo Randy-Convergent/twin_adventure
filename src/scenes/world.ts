@@ -514,7 +514,7 @@ export class WorldScene extends Phaser.Scene {
     return (target === id || (target === 'parent' && id === 'parent2')) && this.quest.stage !== 'done';
   }
 
-  /** The Action button for twin i: talk to whoever is near, else open or close a gate, else pet a pet. */
+  /** The Action button for twin i: talk to whoever is near, else open or close a gate, else talk to a pet or a pasture animal. */
   private tryInteract(i: number = this.leader): void {
     this.setLeader(i);
     let best: Npc | undefined;
@@ -544,13 +544,20 @@ export class WorldScene extends Phaser.Scene {
       this.moveGate(g, !g.open);
       return;
     }
-    // the pets that are not lost have a few lines each (a knot named after the pet)
+    // every pet has a few lines (a knot named after the pet); the lost one only once it is found
+    const found = this.quest.stage === 'go_home' || this.quest.stage === 'done';
     for (const id of PET_IDS) {
       const p = this.pets[id].sprite;
-      if (id !== this.scenario.pet && p.visible && this.near(p.x, p.y - 16, REACH + 16)) {
+      if ((id !== this.scenario.pet || found) && p.visible && this.near(p.x, p.y - 16, REACH + 16)) {
         this.talk(id);
         return;
       }
+    }
+    // the goats and horses can be talked to over the pasture fence (knots goat and horse)
+    const animal = this.herd?.nearest(s.x, s.y + h, REACH + 48);
+    if (animal) {
+      this.herd!.greet(animal.index, s.x);
+      this.talk(animal.kind);
     }
   }
 

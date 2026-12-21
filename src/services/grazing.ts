@@ -75,6 +75,15 @@ export function stepGrazer(s: GrazerState, area: Area, kind: GrazerKind, dt: num
   return n;
 }
 
+/**
+ * An animal the twins are talking to: it stops where it is, turns to face them (at x) and keeps
+ * still for at least pauseMs. Returns a new state; the input is not changed.
+ */
+export function greetGrazer(s: GrazerState, x: number, pauseMs: number): GrazerState {
+  const facing = Math.abs(x - s.x) > 1 ? (x < s.x ? 'left' : 'right') : s.facing;
+  return { ...s, mode: 'graze', tx: s.x, ty: s.y, facing, wait: Math.max(s.wait, pauseMs) };
+}
+
 function randomSpot(area: Area, kind: GrazerKind, rand: Rand): [number, number] {
   const m = Math.min(kind.margin, area.width / 2, area.height / 2);
   return [area.x + m + rand() * (area.width - 2 * m), area.y + m + rand() * (area.height - 2 * m)];

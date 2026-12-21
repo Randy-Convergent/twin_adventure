@@ -1,5 +1,5 @@
 import * as Phaser from 'phaser';
-import { GOAT, HORSE, spawnGrazer, stepGrazer, type Area, type GrazerKind, type GrazerState } from '../services/grazing';
+import { GOAT, HORSE, greetGrazer, spawnGrazer, stepGrazer, type Area, type GrazerKind, type GrazerState } from '../services/grazing';
 
 /** Spritesheets of the field animals: 5 frames a row (walk x3, graze x2), row 0 faces left, row 1 right. */
 export const ANIMALS = [
@@ -31,7 +31,8 @@ interface Animal {
 
 /**
  * The goats and horses in the pasture by the dead end. They are decoration: they wander inside
- * the pasture (the rules are in services/grazing.ts) and don't block the twins.
+ * the pasture (the rules are in services/grazing.ts) and don't block the twins. The twins can talk
+ * to them over the fence (the goat and horse knots in the dialogue).
  */
 export class Herd {
   private animals: Animal[] = [];
@@ -52,6 +53,28 @@ export class Herd {
       a.state = stepGrazer(a.state, this.area, a.kind, Math.min(dtMs, 100), this.rand);
       this.show(a);
     }
+  }
+
+  /** The closest animal whose feet are within r pixels of (x, y): 'goat' or 'horse', or undefined. */
+  nearest(x: number, y: number, r: number): { kind: 'goat' | 'horse'; index: number } | undefined {
+    let best: { kind: 'goat' | 'horse'; index: number } | undefined;
+    let bestD = r;
+    this.animals.forEach((a, index) => {
+      const d = Math.hypot(a.state.x - x, a.state.y - y);
+      if (d <= bestD) {
+        bestD = d;
+        best = { kind: a.key === 'goat' ? 'goat' : 'horse', index };
+      }
+    });
+    return best;
+  }
+
+  /** The animal stops, looks at the twin at x and stays put for a while (it is being talked to). */
+  greet(index: number, x: number, pauseMs = 6000): void {
+    const a = this.animals[index];
+    if (!a) return;
+    a.state = greetGrazer(a.state, x, pauseMs);
+    this.show(a);
   }
 
   private show(a: Animal): void {

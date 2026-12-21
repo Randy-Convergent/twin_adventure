@@ -186,6 +186,22 @@ That's {cat}'s fur! She squeezed through here. Let's ask {friend3_name}. She kno
 }
 -> END
 
+=== stormy ===
+// Stormy, once the twins have found her (she is hidden until then)
+{ stage:
+- "go_home":
+  { shuffle:
+  - Mew! ({cat} has a piece of hay stuck to her ear.) # speaker: {cat}
+  - Prrrrrr. ({cat} purrs like a tiny motor. She is glad you came.) # speaker: {cat}
+  }
+- else:
+  { shuffle:
+  - Mrrp! ({cat} is watching for butterflies. Just watching. For now.) # speaker: {cat}
+  - Prrrrr... ({cat} bumps her head on {leader}'s hand. Cat for "thank you".) # speaker: {cat}
+  }
+}
+-> END
+
 === reunion ===
 # speaker: {cat}
 Mrrrow!
@@ -208,4 +224,52 @@ Good nose, {dog}! Come on, {cat}. Let's go home!
 Thank you, girls. And {dog}, you get a treat too.
 # speaker: {other}
 Can we have a snack now?
+-> END
+
+=== goat ===
+// The goats in the pasture by the dead end. The twins talk to them over the fence.
+{ stage:
+- "done":
+  { shuffle:
+  - Meeeh! (The goat is happy {pet} is home. Probably.) # speaker: Goat
+  - Mehehehe! (The goat does a little hop. Goats love good news.) # speaker: Goat
+  }
+- "find_pet":
+  { shuffle:
+  - Meeeh! (The goat looks at the barn. Something small and gray is in the hay!) # speaker: Goat
+  - Mehh! (The goat points its horns at the barn. Go look!) # speaker: Goat
+  }
+- "go_home":
+  Meeeh! (The goat and {cat} stare at each other. Nobody blinks.) # speaker: Goat
+- else:
+  { shuffle:
+  - Meeeh! (The goat saw a tiny gray kitten chasing a butterfly!) # speaker: Goat
+  - Mehh? (The goat nibbles the fence. Is that gray fur stuck on it?) # speaker: Goat
+  - Meh-eh-eh! (The goat would like to eat that butterfly. Wait, no. Goats eat grass.) # speaker: Goat
+  }
+}
+-> END
+
+=== horse ===
+// The two horses in the pasture by the dead end.
+{ stage:
+- "done":
+  { shuffle:
+  - Neigh! (The horse tosses its mane. Hooray for {pet}!) # speaker: Horse
+  - Pfffbbt. (The horse blows a happy raspberry.) # speaker: Horse
+  }
+- "find_pet":
+  { shuffle:
+  - Neigh! (The horse looks at the barn. That's where the warm hay is.) # speaker: Horse
+  - Hrrrm. (The horse heard a tiny "mew" from the barn.) # speaker: Horse
+  }
+- "go_home":
+  Nicker. (The horse sniffs {cat}. {cat} sneezes.) # speaker: Horse
+- else:
+  { shuffle:
+  - Neigh! (The horse saw a butterfly flutter by... and a gray kitten bouncing after it!) # speaker: Horse
+  - Pfffbbt. (The horse thinks kittens are very small horses.) # speaker: Horse
+  - Nicker. (The horse swishes its tail. Check the goat fence!) # speaker: Horse
+  }
+}
 -> END

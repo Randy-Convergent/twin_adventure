@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { COLORS, FONT } from '../config';
 import { DialogueService, type Step } from '../dialogue/dialogue-service';
 import { bus } from '../services/event-bus';
-import { faceFor, family, nameVars } from '../services/family';
+import { FIELD_ANIMALS, faceFor, family, nameVars } from '../services/family';
 import { inputState } from '../services/input-state';
 import { PAD, PadReader, connectedPads, playerCount } from '../services/players';
 import { CLUE_SLOTS, STAGES, fillNames, type ClueSlot, type Stage } from '../services/quest';
@@ -398,7 +398,10 @@ export class HudScene extends Phaser.Scene {
         this.face.setTexture(key).setScale(0.5); // 192-px portrait shown at 96 points: full detail under the 2x UI zoom
       } else {
         const pet = PETS[key as PetId] as (typeof PETS)[PetId] | undefined;
-        this.face.setTexture(key, pet ? pet.restFrame : 0).setScale(pet ? 1.5 : 1);
+        this.face.setTexture(key, pet ? pet.restFrame : 0);
+        // pets and goats (64 px) are shown at 96 points; a horse frame (128 px) is shrunk to fit
+        const animal = Object.values(FIELD_ANIMALS).includes(key);
+        this.face.setScale(pet ? 1.5 : animal ? 96 / Math.max(this.face.frame.width, 1) : 1);
       }
     }
     this.layoutText();

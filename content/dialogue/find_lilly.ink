@@ -2,7 +2,8 @@
 //
 // How the game uses this file:
 //  - Each character or clue has a knot (=== name ===). Every scenario's file has the same knots:
-//    intro, parent, parent2, friend1-3, clue1-3, the pets at home, reunion, home_end.
+//    intro, parent, parent2, friend1-3, clue1-3, a knot per pet (lilly, stormy, cubby; the lost
+//    pet's knot is used once she is found), goat and horse (the pasture animals), reunion, home_end.
 //    The game jumps to a knot when the twins talk to that character or pick up that clue.
 //  - {stage} is the quest stage (src/services/quest.ts): intro, find_clue1, ask_friend1, ...,
 //    find_pet, go_home, done.
@@ -190,6 +191,22 @@ She must be close. {friend3_name} is shooting hoops at the court. Maybe she saw 
 }
 -> END
 
+=== lilly ===
+// Lilly, once the twins have found her (she is hidden until then)
+{ stage:
+- "go_home":
+  { shuffle:
+  - WOOF! ({dog} licks {leader}'s hand. Then {other}'s. Then {leader}'s again.) # speaker: {dog}
+  - (happy wiggles) ({dog} is SO glad to see you two.) # speaker: {dog}
+  }
+- else:
+  { shuffle:
+  - Woof! ({dog} drops her slobbery tennis ball at your feet. Again?) # speaker: {dog}
+  - Hrrrumph. ({dog} flops over for a tummy rub. She earned it.) # speaker: {dog}
+  }
+}
+-> END
+
 === reunion ===
 # speaker: {dog}
 WOOF! WOOF!
@@ -210,4 +227,52 @@ Come on, {dog}. Let's go home!
 Thank you, girls. You saved the day.
 # speaker: {other}
 Can we have a snack now?
+-> END
+
+=== goat ===
+// The goats in the pasture by the dead end. The twins talk to them over the fence.
+{ stage:
+- "done":
+  { shuffle:
+  - Meeeh! (The goat is happy {pet} is home. Probably.) # speaker: Goat
+  - Mehehehe! (The goat does a little hop. Goats love good news.) # speaker: Goat
+  }
+- "find_pet":
+  { shuffle:
+  - Meeeh! (The goat heard barking down the trail, past the field.) # speaker: Goat
+  - Mehh! (The goat stares down the trail. Something golden went that way!) # speaker: Goat
+  }
+- "go_home":
+  Meeeh! (The goat sniffs {dog} through the fence. {dog} sniffs back.) # speaker: Goat
+- else:
+  { shuffle:
+  - Meeeh! (The goat saw a squirrel zoom by. And a big golden dog zoom after it!) # speaker: Goat
+  - Mehh? (The goat chews some grass and thinks. Your friends might know more.) # speaker: Goat
+  - Meh-eh-eh! (The goat would like a snack, please.) # speaker: Goat
+  }
+}
+-> END
+
+=== horse ===
+// The two horses in the pasture by the dead end.
+{ stage:
+- "done":
+  { shuffle:
+  - Neigh! (The horse tosses its mane. Hooray for {pet}!) # speaker: Horse
+  - Pfffbbt. (The horse blows a happy raspberry.) # speaker: Horse
+  }
+- "find_pet":
+  { shuffle:
+  - Neigh! (The horse swishes its tail toward the trail.) # speaker: Horse
+  - Hrrrm. (The horse's ears point down the trail. It hears a dog!) # speaker: Horse
+  }
+- "go_home":
+  Nicker nicker. (The horse says hello to {dog}. {dog} wags back.) # speaker: Horse
+- else:
+  { shuffle:
+  - Neigh! (The horse heard a dog barking somewhere. Keep looking!) # speaker: Horse
+  - Pfffbbt. (The horse nuzzles the fence. It wants an apple, not questions.) # speaker: Horse
+  - Nicker. (The horse thinks your friends saw where {dog} went.) # speaker: Horse
+  }
+}
 -> END

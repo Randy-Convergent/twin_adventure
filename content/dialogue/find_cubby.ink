@@ -182,6 +182,22 @@ A ball of yarn, all unraveled!
 }
 -> END
 
+=== cubby ===
+// Cubby, once the twins have found her (she is hidden until then)
+{ stage:
+- "go_home":
+  { shuffle:
+  - Mrrrow? ({cat2} yawns. She doesn't know what all the fuss was about.) # speaker: {cat2}
+  - Prrrrr. ({cat2} stretches. Best. Nap. Ever.) # speaker: {cat2}
+  }
+- else:
+  { shuffle:
+  - Prrrrr... ({cat2} is back in her nap spot, sleepy and happy.) # speaker: {cat2}
+  - Mew. ({cat2} blinks slowly at {leader} and {other}. That means "I love you" in cat.) # speaker: {cat2}
+  }
+}
+-> END
+
 === reunion ===
 # speaker: {cat2}
 Prrrrrrrr... ({cat2} stretches and yawns a big yawn.)
@@ -202,4 +218,52 @@ Come on, {cat2}. Let's go home!
 Thank you, girls. You found our sleepiest cat.
 # speaker: {other}
 Can we have a snack now?
+-> END
+
+=== goat ===
+// The goats in the pasture by the dead end. The twins talk to them over the fence.
+{ stage:
+- "done":
+  { shuffle:
+  - Meeeh! (The goat is happy {pet} is home. Probably.) # speaker: Goat
+  - Mehehehe! (The goat does a little hop. Goats love good news.) # speaker: Goat
+  }
+- "find_pet":
+  { shuffle:
+  - Meeeh! (The goat yawns. Somebody else is taking a nap in the sun, too.) # speaker: Goat
+  - Mehh! (The goat heard the playground swings creak. Hmm!) # speaker: Goat
+  }
+- "go_home":
+  Meeeh! ({cat2} is still too sleepy to say hi to the goat.) # speaker: Goat
+- else:
+  { shuffle:
+  - Meeeh. (The goat has not seen any cats today. Only grass. Yummy grass.) # speaker: Goat
+  - Mehh? (The goat found a feather once. It ate it.) # speaker: Goat
+  - Meh-eh-eh! (The goat thinks {cat2} is napping somewhere sunny.) # speaker: Goat
+  }
+}
+-> END
+
+=== horse ===
+// The two horses in the pasture by the dead end.
+{ stage:
+- "done":
+  { shuffle:
+  - Neigh! (The horse tosses its mane. Hooray for {pet}!) # speaker: Horse
+  - Pfffbbt. (The horse blows a happy raspberry.) # speaker: Horse
+  }
+- "find_pet":
+  { shuffle:
+  - Neigh! (The horse looks toward the playground. Sunny spot over there!) # speaker: Horse
+  - Hrrrm. (The horse is napping standing up. {cat2} would approve.) # speaker: Horse
+  }
+- "go_home":
+  Nicker. (The horse and {cat2} both look very sleepy.) # speaker: Horse
+- else:
+  { shuffle:
+  - Neigh! (The horse naps standing up. Somebody else loves a sunny nap, too...) # speaker: Horse
+  - Pfffbbt. (The horse would like a carrot, please.) # speaker: Horse
+  - Nicker. (The horse thinks you should follow the toys.) # speaker: Horse
+  }
+}
 -> END

@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Compiler } from 'inkjs/full';
 import { Story } from 'inkjs';
 import family from '../../content/family.json';
+import { FIELD_ANIMALS } from '../../src/services/family';
 import { PETS, PET_IDS, SCENARIOS } from '../../src/services/scenarios';
 
 function play(story: Story, knot: string, vars: Record<string, string> = {}) {
@@ -26,6 +27,7 @@ const STAGES = ['intro', 'find_clue1', 'ask_friend1', 'find_clue2', 'ask_friend2
 const NAMES = [
   ...family.twins.map((t) => t.name), family.parent.name, family.parent2.name,
   family.friend1.name, family.friend2.name, family.friend3.name, family.dog, family.cat, family.cat2,
+  ...Object.keys(FIELD_ANIMALS),
 ];
 
 for (const sc of SCENARIOS) {
@@ -35,8 +37,8 @@ for (const sc of SCENARIOS) {
   describe(file, () => {
     const compiler = new Compiler(src);
     const story = compiler.Compile();
-    // the pets that are not lost can be talked to: each needs a knot named after it
-    const homePets = PET_IDS.filter((p) => p !== sc.pet);
+    // every pet can be talked to (the lost one once found), and so can the goats and horses
+    const homePets = [...PET_IDS, 'goat', 'horse'];
 
     it('compiles without errors or warnings', () => {
       expect(compiler.errors).toEqual([]);
@@ -76,6 +78,26 @@ for (const sc of SCENARIOS) {
       const said = (k: string) => play(story, k, { stage: 'intro', dog: family.dog, cat: family.cat, cat2: family.cat2 }).map((l) => l.text).join(' ');
       expect(said('intro')).toContain(lost);
       expect(said('home_end')).toContain(lost);
+    });
+
+    it('the pasture animals give hints while the pet is lost, and cheer at the end', () => {
+      const vars = { dog: family.dog, cat: family.cat, cat2: family.cat2, pet: family[PETS[sc.pet].name] };
+      for (const k of ['goat', 'horse']) {
+        for (const stage of STAGES) {
+          const lines = play(story, k, { ...vars, stage });
+          expect(lines.length, `${k} (${stage})`).toBeGreaterThan(0);
+          for (const l of lines) expect(l.speaker, `${k} (${stage})`).toBe(k === 'goat' ? 'Goat' : 'Horse');
+        }
+        expect(play(story, k, { ...vars, stage: 'done' }).map((l) => l.text).join(' ')).not.toBe('');
+      }
+    });
+
+    it('the lost pet has happy lines once she is found', () => {
+      const lost = family[PETS[sc.pet].name];
+      for (const stage of ['go_home', 'done']) {
+        const lines = play(story, sc.pet, { stage, dog: family.dog, cat: family.cat, cat2: family.cat2 });
+        expect(lines.map((l) => l.speaker)).toEqual([lost]);
+      }
     });
 
     it('never calls the twins "detectives" (the parent asked for that)', () => {
