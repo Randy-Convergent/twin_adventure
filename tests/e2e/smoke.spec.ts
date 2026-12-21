@@ -311,8 +311,14 @@ test('two players steer one twin each, with half the keyboard or a controller', 
   await page.keyboard.press('Enter');
   await expect.poll(() => activeScenes(page)).toContain('world');
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').playerCount)).toBe(2);
-  await talkThrough(page); // the intro
-  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+  // the intro: keep pressing Space until it ends (WebKit in CI can need more presses than talkThrough's 30)
+  const inTalk = () => page.evaluate(() => (window as any).game.scene.getScene('world').talking as boolean);
+  await talkThrough(page);
+  for (let i = 0; i < 60 && (await inTalk()); i++) {
+    await page.keyboard.press('Space');
+    await page.waitForTimeout(100);
+  }
+  expect(await inTalk()).toBe(false);
   await warp(page, 'clue2'); // open lawn
   await page.waitForTimeout(300);
 
