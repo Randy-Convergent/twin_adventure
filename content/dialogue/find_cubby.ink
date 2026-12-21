@@ -1,0 +1,205 @@
+// "Find Cubby" dialogue (the scenario where Cubby is lost; see src/services/scenarios.ts).
+// Same knots and variables as find_lilly.ink; read the notes at the top of that file.
+// The story: Cubby, the sleepiest cat, wandered off for a sunny nap under the playground's curly
+// slide. Clues: the toy mouse, the feather toy, a ball of yarn. Stormy leads the way at the end.
+
+VAR stage = "intro"
+VAR leader = "Amelia"
+VAR other = "Madison"
+VAR parent_name = "Dad"
+VAR parent2_name = "Mom"
+VAR friend1_name = "Ellie"
+VAR friend2_name = "Marge"
+VAR friend3_name = "Olivia"
+VAR dog = "Lilly"
+VAR cat = "Stormy"
+VAR cat2 = "Cubby"
+VAR pet = "Cubby"
+VAR guide = "Stormy"
+
+=== intro ===
+# speaker: {parent_name}
+{leader}! {other}! Has anyone seen {cat2}?
+# speaker: {parent2_name}
+{cat2} always naps right by the front door... but the spot is empty!
+# speaker: {other}
+But {cat2} never goes anywhere. {cat2} is too sleepy!
+# speaker: {leader}
+Then {cat2} can't be far. We'll find {cat2}!
+# speaker: {parent_name}
+Maybe {cat2} went looking for a sunnier nap spot. Look for clues, and ask your friends.
+# speaker: {parent2_name}
+We'll stay here in case {cat2} comes back. Good luck, you two!
+-> END
+
+=== parent ===
+{ stage:
+- "go_home":
+  # speaker: {parent_name}
+  You found {cat2}!! Was the nap worth it, buddy?
+- "done":
+  # speaker: {parent_name}
+  Best cat-finders in the whole neighborhood.
+- else:
+  { shuffle:
+  - Keep looking! Follow the sparkly arrow if you get stuck. # speaker: {parent_name}
+  - {cat2} loves sunshine more than anything. Except maybe naps. # speaker: {parent_name}
+  - I'll keep the porch light on for {cat2}. # speaker: {parent_name}
+  }
+}
+-> END
+
+=== parent2 ===
+{ stage:
+- "go_home":
+  # speaker: {parent2_name}
+  There you are, {cat2}! Still sleepy, I see.
+- "done":
+  # speaker: {parent2_name}
+  I'm so proud of you two.
+- else:
+  { shuffle:
+  - Look for warm, sunny spots. That's where {cat2} likes to nap. # speaker: {parent2_name}
+  - Your friends see everything. Ask them! # speaker: {parent2_name}
+  - Stay on the sidewalk and look both ways, girls. # speaker: {parent2_name}
+  }
+}
+-> END
+
+=== clue1 ===
+# speaker: {leader}
+Look! {cat2}'s toy mouse! It still squeaks.
+# speaker: {other}
+{cat2} never leaves this behind. Let's ask {friend1_name}. She sees everything from her front yard.
+-> END
+
+=== friend1 ===
+{ stage:
+- "ask_friend1":
+  # speaker: {friend1_name}
+  Hi {leader}! Hi {other}! What's wrong?
+  # speaker: {leader}
+  {cat2} is missing! Have you seen a stripy brown cat?
+  # speaker: {friend1_name}
+  YES! A stripy cat walked by with a feather toy, really slowly.
+  # speaker: {friend1_name}
+  It kept stopping to roll around in every sunny spot!
+  -> choice
+- else:
+  # speaker: {friend1_name}
+  { shuffle:
+  - Did you know a cat can squeeze through any gap its head fits through? # speaker: {friend1_name}
+  - {cat2} once fell asleep on my porch swing! # speaker: {friend1_name}
+  - Go go go, you two! # speaker: {friend1_name}
+  }
+  -> END
+}
+= choice
+* [Thanks, {friend1_name}!]
+  # speaker: {friend1_name}
+  Good luck! Tell me when you find {cat2}!
+* [Want to help us look?]
+  # speaker: {friend1_name}
+  I have to stay home, but I'll keep watch from here!
+- -> END
+
+=== clue2 ===
+# speaker: {other}
+A feather toy, with a little bell on it!
+# speaker: {leader}
+It's {cat2}'s! {friend2_name}'s house is up the street. Let's ask her!
+-> END
+
+=== friend2 ===
+{ stage:
+- "ask_friend2":
+  # speaker: {friend2_name}
+  A stripy brown cat? Yes! {cat2} was batting a ball of yarn down the sidewalk!
+  # speaker: {other}
+  {cat2} loves yarn. Even more than naps. Almost.
+  # speaker: {friend2_name}
+  Then follow the yarn!
+- else:
+  { shuffle:
+  - Watch my cartwheel! ...okay, after we find {cat2}. # speaker: {friend2_name}
+  - {cat2} is the snuggliest cat. Like a warm loaf of bread. # speaker: {friend2_name}
+  - You two are the best searchers ever. # speaker: {friend2_name}
+  }
+}
+-> END
+
+=== clue3 ===
+# speaker: {leader}
+A ball of yarn, all unraveled!
+# speaker: {other}
+{cat2} was here. {friend3_name} is at the court. Maybe she saw which way {cat2} went!
+-> END
+
+=== friend3 ===
+{ stage:
+- "ask_friend3":
+  # speaker: {friend3_name}
+  {cat2}? I drew {cat2} yesterday, curled up like a cinnamon roll!
+  # speaker: {friend3_name}
+  {cat2}'s favorite sunny spot is under the curly slide at the playground. It's warm all day.
+  # speaker: {cat}
+  Mrrrow!
+  # speaker: {other}
+  {cat}?! Did you come to help us find {cat2}?
+  # speaker: {friend3_name}
+  {cat} knows the way. Follow {cat}!
+- else:
+  { shuffle:
+  - Want to see my new drawing? It's a dog with wings. # speaker: {friend3_name}
+    Ta-da! I call it Super {dog}! # speaker: {friend3_name} # show: drawing
+  - I hope {cat2} is okay! # speaker: {friend3_name}
+  - {cat} is the fluffiest cat in the whole world. # speaker: {friend3_name}
+  }
+}
+-> END
+
+=== lilly ===
+// Lilly waits at home the whole time
+{ shuffle:
+- Woof! ({dog} wags her tail so hard her whole body wiggles.) # speaker: {dog}
+- Woof? ({dog} sniffs {cat2}'s empty nap spot.) # speaker: {dog}
+}
+-> END
+
+=== stormy ===
+// Stormy waits at home, then leads the way to Cubby (stage find_pet)
+{ stage:
+- "find_pet":
+  { shuffle:
+  - Mrrp! ({cat} looks down the street toward the playground.) # speaker: {cat}
+  - Mew. ({cat} flicks her tail and trots ahead.) # speaker: {cat}
+  }
+- else:
+  { shuffle:
+  - Mrrp? ({cat} is sitting in {cat2}'s nap spot.) # speaker: {cat}
+  - Mew. ({cat} misses {cat2}.) # speaker: {cat}
+  }
+}
+-> END
+
+=== reunion ===
+# speaker: {cat2}
+Prrrrrrrr... ({cat2} stretches and yawns a big yawn.)
+# speaker: {leader}
+{cat2}!!! You were napping under the slide this whole time!
+# speaker: {other}
+You sleepy cat. We were so worried!
+# speaker: {cat}
+Mrrp! ({cat} bumps noses with {cat2}.)
+# speaker: {leader}
+Come on, {cat2}. Let's go home!
+-> END
+
+=== home_end ===
+# speaker: {parent_name}
+{cat2}! Back in the favorite nap spot.
+# speaker: {parent2_name}
+Thank you, girls. You found our sleepiest cat.
+# speaker: {other}
+Can we have a snack now?
+-> END

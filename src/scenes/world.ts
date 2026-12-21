@@ -8,7 +8,9 @@ import { Herd } from '../objects/herd';
 import { bus } from '../services/event-bus';
 import { family, nameVars } from '../services/family';
 import { consume, inputState } from '../services/input-state';
-import { CLUE_STAGE, Quest, type Stage } from '../services/quest';
+import { CLUE_SLOTS, Quest, type ClueSlot, type Stage } from '../services/quest';
+import { HOME_SPOTS, PETS, PET_IDS, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
+import { corners, findPath, nearestSpot, reachable, type Grid } from '../services/grid';
 import { Jump, LOW_TILES } from '../services/jump';
 import { canClose, gateInReach, groupGates, shouldClose, type Gate, type GateCell } from '../services/gates';
 import tileNames from '../../tools/art/tile_names.json';
@@ -16,8 +18,10 @@ import { nearestOpenTile } from '../services/teleport';
 import { fitMap } from '../services/map-view';
 import { overheadDepths } from '../services/depth';
 
-type ClueKey = keyof typeof CLUE_STAGE;
-const CLUE_FRAME: Record<ClueKey, number> = { clue_tag: 0, clue_prints: 1, clue_ball: 2 };
+/** How far ahead of the twins the guiding pet may get before it stops and waits (pixels). */
+const GUIDE_WAIT = 260;
+/** The guiding pet's walking speed (pixels per second), a little slower than the twins. */
+const GUIDE_SPEED = 200;
 
 interface Npc {
   id: 'parent' | 'parent2' | 'friend1' | 'friend2' | 'friend3';
@@ -26,7 +30,8 @@ interface Npc {
 }
 
 /**
- * The neighborhood: tilemap, the twins, parents, friends, clues, Stormy, Cubby and Lilly.
+ * The neighborhood: tilemap, the twins, parents, friends, clues and the three pets. Which pet is
+ * lost, where the clues lie and who leads the way come from the scenario (services/scenarios.ts).
  *
  * Phaser ideas used here (for anyone new to Phaser):
  *  - A Scene is one screen of the game with its own create() and update() loop.
@@ -45,13 +50,18 @@ export class WorldScene extends Phaser.Scene {
   private twins: Character[] = [];
   private leader = 0;
   private trail = new Trail(200);
-  private lilly!: Character;
-  private lillyFollowing = false;
-  private stormy!: Character;
-  private cubby!: Character;
+  private scenario!: Scenario;
+  private pets = {} as Record<PetId, Character>;
+  /** The lost pet follows the twins home once found. */
+  private petFollowing = false;
+  /** Corners of the guiding pet's walk to the hiding place, and the next one it heads for. */
+  private guidePath: Phaser.Math.Vector2[] = [];
+  private guideStep = 0;
   private npcs: Npc[] = [];
-  private clues = new Map<ClueKey, Phaser.GameObjects.Sprite>();
+  private clues = new Map<ClueSlot, Phaser.GameObjects.Sprite>();
   private markers = new Map<string, Phaser.Math.Vector2>();
+  /** The scenario's places in world pixels: clue1-3, hide, guide_from, guide_to. */
+  private spots = new Map<string, Phaser.Math.Vector2>();
   private guide!: Phaser.GameObjects.Graphics;
   private groundStreamer?: GroundStreamer;
   private herd?: Herd;
@@ -83,8 +93,12 @@ export class WorldScene extends Phaser.Scene {
   create(): void {
     bus.emit('update-safe', false); // see services/update-gate.ts
     this.quest = new Quest();
+    this.scenario = scenario();
     this.talking = false;
-    this.lillyFollowing = false;
+    this.petFollowing = false;
+    this.guidePath = [];
+    this.guideStep = 0;
+    this.spots.clear();
     this.npcs = [];
     this.clues.clear();
     this.markers.clear();
@@ -159,23 +173,35 @@ export class WorldScene extends Phaser.Scene {
       this.npcs.push({ id, ch: new Character(s, family[id].sprite, PERSON), bubble });
     }
 
-    // ---- clues: shown (sparkling) only when it is their turn
-    for (const key of Object.keys(CLUE_FRAME) as ClueKey[]) {
-      const p = at(key);
-      const s = this.add.sprite(p.x, p.y, 'items', CLUE_FRAME[key]).setVisible(false);
-      this.tweens.add({ targets: s, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
-      this.clues.set(key, s);
+    // ---- the scenario's places, moved onto open ground the twins can walk to
+    const place = this.placeSpots(map, [ground, solid, above], spawn);
+    const sc = this.scenario;
+    sc.clues.forEach((c, i) => this.spots.set(CLUE_SLOTS[i]!, place(c.spot, true)));
+    this.spots.set('hide', place(sc.hide, false));
+    if (sc.guide) {
+      this.spots.set('guide_from', place(sc.guide.from, false));
+      this.spots.set('guide_to', place(sc.guide.to, false));
     }
 
-    // ---- Lilly hides at her spot; Stormy waits nearby until the ball is found
-    const ls = at('lilly_spot');
-    this.lilly = new Character(this.add.sprite(ls.x, ls.y + 16, 'lilly', 12).setOrigin(0.5, 1).setVisible(false), 'lilly', DOG);
-    const st = at('stormy');
-    this.stormy = new Character(this.add.sprite(st.x, st.y + 16, 'stormy', 0).setOrigin(0.5, 1).setVisible(false), 'stormy', CAT);
-    // Cubby, the other cat, naps near the front door the whole time (older maps: beside the door)
-    const cb = this.markers.get('cubby') ?? at('home_door').clone().add({ x: 128, y: 64 });
-    this.cubby = new Character(this.add.sprite(cb.x, cb.y + 16, 'cubby', 0).setOrigin(0.5, 1), 'cubby', CAT);
-    this.cubby.sprite.anims.play('cubby-sit');
+    // ---- clues: shown (sparkling) only when it is their turn
+    sc.clues.forEach((c, i) => {
+      const key = CLUE_SLOTS[i]!;
+      const p = this.spots.get(key)!;
+      const s = this.add.sprite(p.x, p.y, 'items', c.icon).setVisible(false);
+      this.tweens.add({ targets: s, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
+      this.clues.set(key, s);
+    });
+
+    // ---- pets: the lost one is hidden until the last stage; the others wait at home
+    for (const id of PET_IDS) {
+      const look = PETS[id];
+      const lost = id === sc.pet;
+      const p = lost ? this.spots.get('hide')! : place(HOME_SPOTS[id], false);
+      const sprite = this.add.sprite(p.x, p.y + 16, look.sprite, look.restFrame).setOrigin(0.5, 1).setVisible(!lost);
+      this.pets[id] = new Character(sprite, look.sprite, look.kind === 'dog' ? DOG : CAT);
+      sprite.setFrame(look.restFrame);
+      if (!lost && look.kind === 'cat') sprite.anims.play(look.restAnim);
+    }
 
     this.guide = this.add.graphics().setDepth(depth.guide);
     this.shadow = this.add.ellipse(0, 0, 40, 12, 0x000000, 0.3).setVisible(false);
@@ -299,17 +325,15 @@ export class WorldScene extends Phaser.Scene {
     // followers walk the leader's trail (on the ground, so they don't copy the hop)
     this.trail.push({ x: lead.sprite.x, y: groundY }, 4);
     this.follow(this.twins[1 - this.leader], FOLLOW_GAP, dtMs);
-    if (this.lillyFollowing) this.follow(this.lilly, FOLLOW_GAP * 2, dtMs);
+    if (this.petFollowing) this.follow(this.pets[this.scenario.pet], FOLLOW_GAP * 2, dtMs);
 
     for (const n of this.npcs) n.ch.sprite.setDepth(n.ch.sprite.y);
-    this.stormy.sprite.setDepth(this.stormy.sprite.y);
-    this.cubby.sprite.setDepth(this.cubby.sprite.y);
-    this.lilly.sprite.setDepth(this.lilly.sprite.y);
+    for (const id of PET_IDS) this.pets[id].sprite.setDepth(this.pets[id].sprite.y);
     this.herd?.update(dtMs);
 
     this.closeGatesBehind();
     if (!this.talking) this.checkProximity();
-    if (this.quest.stage === 'find_lilly') this.leadStormy(dtMs);
+    if (this.quest.stage === 'find_pet') this.leadTheWay(dtMs);
     this.drawGuide();
   }
 
@@ -334,7 +358,7 @@ export class WorldScene extends Phaser.Scene {
     return Phaser.Math.Distance.Between(s.x, s.y + this.jumpHeight - 16, x, y) <= r;
   }
 
-  /** Walk-over events: clues, finding Lilly, getting home. Also shows "!" over people in reach. */
+  /** Walk-over events: clues, finding the lost pet, getting home. Also shows "!" over people in reach. */
   private checkProximity(): void {
     for (const [key, s] of this.clues) {
       if (s.visible && this.near(s.x, s.y, REACH - 16)) {
@@ -345,14 +369,14 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
     }
-    if (this.quest.stage === 'find_lilly' && this.near(this.lilly.sprite.x, this.lilly.sprite.y - 24, REACH + 16)) {
-      // Lilly bounds out of the bushes to the twins
+    const pet = this.pets[this.scenario.pet].sprite;
+    if (this.quest.stage === 'find_pet' && this.near(pet.x, pet.y - 24, REACH + 16)) {
+      // the lost pet bounds out of its hiding place to the twins
       const lead = this.twins[this.leader].sprite;
-      const l = this.lilly.sprite;
-      const side = l.x <= lead.x ? -44 : 44;
-      this.tweens.add({ targets: l, x: lead.x + side, y: lead.y + 4, duration: 350, ease: 'Quad.Out' });
-      this.tweens.add({ targets: l, scaleY: 1.2, duration: 120, yoyo: true, repeat: 1 });
-      l.anims.play('lilly-wag');
+      const side = pet.x <= lead.x ? -44 : 44;
+      this.tweens.add({ targets: pet, x: lead.x + side, y: lead.y + 4, duration: 350, ease: 'Quad.Out' });
+      this.tweens.add({ targets: pet, scaleY: 1.2, duration: 120, yoyo: true, repeat: 1 });
+      pet.anims.play(PETS[this.scenario.pet].restAnim);
       this.cameras.main.shake(200, 0.004);
       this.talk('reunion');
       return;
@@ -390,8 +414,14 @@ export class WorldScene extends Phaser.Scene {
       this.moveGate(g, !g.open);
       return;
     }
-    if (this.stormy.sprite.visible && this.near(this.stormy.sprite.x, this.stormy.sprite.y - 16, REACH + 16)) this.talk('stormy');
-    else if (this.near(this.cubby.sprite.x, this.cubby.sprite.y - 16, REACH + 16)) this.talk('cubby');
+    // the pets that are not lost have a few lines each (a knot named after the pet)
+    for (const id of PET_IDS) {
+      const p = this.pets[id].sprite;
+      if (id !== this.scenario.pet && p.visible && this.near(p.x, p.y - 16, REACH + 16)) {
+        this.talk(id);
+        return;
+      }
+    }
   }
 
   private talk(knot: string, npc?: Npc): void {
@@ -416,10 +446,12 @@ export class WorldScene extends Phaser.Scene {
     else if (knot === 'parent2') q.handle({ type: 'talked', who: 'parent' });
     else if (knot === 'friend1' || knot === 'friend2' || knot === 'friend3' || knot === 'parent') q.handle({ type: 'talked', who: knot });
     else if (knot === 'reunion') {
-      q.handle({ type: 'found_lilly' });
-      this.lillyFollowing = true;
-      this.trail.reset({ x: this.twins[this.leader].sprite.x, y: this.twins[this.leader].sprite.y }, { x: this.lilly.sprite.x, y: this.lilly.sprite.y });
-      this.stormy.sprite.anims.play('stormy-sit');
+      q.handle({ type: 'found_pet' });
+      this.petFollowing = true;
+      const pet = this.pets[this.scenario.pet].sprite;
+      this.trail.reset({ x: this.twins[this.leader].sprite.x, y: this.twins[this.leader].sprite.y }, { x: pet.x, y: pet.y });
+      const g = this.scenario.guide;
+      if (g) this.pets[g.pet].sprite.anims.play(PETS[g.pet].restAnim);
     } else if (knot === 'home_end') {
       q.handle({ type: 'reached', marker: 'home_door' });
       this.cameras.main.fadeOut(900);
@@ -429,35 +461,114 @@ export class WorldScene extends Phaser.Scene {
     this.refreshStage();
   }
 
-  /** Show what the current stage needs: sparkling clue, Stormy, Lilly. */
+  /** Show what the current stage needs: the sparkling clue, or the lost pet and its guide. */
   private refreshStage(): void {
     const stage: Stage = this.quest.stage;
     for (const [key, s] of this.clues) s.setVisible(this.quest.canPick(key));
-    if (stage === 'find_lilly' && !this.stormy.sprite.visible) {
-      // Stormy pops out next to friend3 (Olivia, at the court), then leads the way to Lilly's bush (see leadStormy)
-      const from = this.markers.get('friend3') ?? this.markers.get('clue_ball')!;
-      this.stormy.sprite.setPosition(from.x + 56, from.y + 24).setVisible(true);
-      this.lilly.sprite.setVisible(true).setFrame(12);
+    const lost = this.pets[this.scenario.pet].sprite;
+    if (stage === 'find_pet' && !lost.visible) {
+      lost.setVisible(true).setFrame(PETS[this.scenario.pet].restFrame);
+      this.startGuide();
     }
     bus.emit('quest-updated', stage);
   }
 
-  /** Stormy walks toward Lilly, but waits whenever the twins fall behind. */
-  private leadStormy(dtMs: number): void {
-    const cat = this.stormy.sprite;
-    const spot = this.markers.get('stormy');
-    if (!spot || this.talking) return;
+  /**
+   * The guiding pet steps out at its starting place (next to Olivia, or Lilly from home) and
+   * works out its walk to the hiding place along open ground, so it goes around houses.
+   */
+  private startGuide(): void {
+    const g = this.scenario.guide;
+    const from = this.spots.get('guide_from');
+    const to = this.spots.get('guide_to');
+    if (!g || !from || !to) return;
+    const sprite = this.pets[g.pet].sprite;
+    sprite.anims.stop();
+    sprite.setPosition(from.x, from.y + 16).setVisible(true);
+    const tile = (v: Phaser.Math.Vector2): TilePos => ({ x: Math.floor(v.x / TILE), y: Math.floor(v.y / TILE) });
+    const path = corners(findPath(this.walkGrid(), tile(from), tile(to)));
+    this.guidePath = (path.length ? path : [tile(to)]).map((t) => new Phaser.Math.Vector2(t.x * TILE + TILE / 2, t.y * TILE + TILE / 2 + 16));
+    this.guideStep = 0;
+  }
+
+  /** The guiding pet walks its path, but waits whenever the twins fall behind. */
+  private leadTheWay(dtMs: number): void {
+    const g = this.scenario.guide;
+    if (!g || this.talking) return;
+    const pet = this.pets[g.pet];
+    const s = pet.sprite;
+    const next = this.guidePath[this.guideStep];
     const lead = this.twins[this.leader].sprite;
-    const toSpot = new Phaser.Math.Vector2(spot.x - cat.x, spot.y + 16 - cat.y);
-    const close = Phaser.Math.Distance.Between(cat.x, cat.y, lead.x, lead.y) < 220;
-    if (toSpot.length() > 2 && close) {
-      toSpot.setLength(Math.min(toSpot.length(), (140 * dtMs) / 1000));
-      cat.x += toSpot.x;
-      cat.y += toSpot.y;
-      this.stormy.animate(toSpot.x, 0);
-    } else if (cat.anims.currentAnim?.key !== 'stormy-sit') {
-      cat.anims.play('stormy-sit');
+    const close = Phaser.Math.Distance.Between(s.x, s.y, lead.x, lead.y) < GUIDE_WAIT;
+    if (next && close) {
+      const step = new Phaser.Math.Vector2(next.x - s.x, next.y - s.y);
+      const len = step.length();
+      const move = (GUIDE_SPEED * dtMs) / 1000;
+      if (len <= move) {
+        s.setPosition(next.x, next.y);
+        this.guideStep++;
+      } else {
+        step.setLength(move);
+        s.x += step.x;
+        s.y += step.y;
+      }
+      pet.animate(step.x, step.y);
+    } else if (s.anims.currentAnim?.key !== PETS[g.pet].restAnim || !s.anims.isPlaying) {
+      s.anims.play(PETS[g.pet].restAnim);
     }
+  }
+
+  /** True once the guiding pet has walked its whole path (or there is no guide). */
+  private guideArrived(): boolean {
+    return !this.scenario.guide || this.guideStep >= this.guidePath.length;
+  }
+
+  // ------------------------------------------------------------------ places
+  private walkGridCache?: Grid;
+
+  /** Open tiles (nothing that blocks walking). Gates count as open: they can be opened. */
+  private walkGrid(): Grid {
+    if (this.walkGridCache) return this.walkGridCache;
+    const layer = this.blockers[0]!;
+    this.walkGridCache = {
+      width: layer.layer.width,
+      height: layer.layer.height,
+      open: (x, y) => !this.blockers.some((l) => l.getTileAt(x, y)?.collides ?? false),
+    };
+    return this.walkGridCache;
+  }
+
+  /**
+   * Returns a function that turns a scenario Spot into a world position on open ground that the
+   * twins can walk to from the front door. Clues also keep clear of fences, gates and walls.
+   */
+  private placeSpots(
+    map: Phaser.Tilemaps.Tilemap,
+    layers: (Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer)[],
+    spawn: Phaser.Math.Vector2,
+  ): (spot: Spot, clear: boolean) => Phaser.Math.Vector2 {
+    this.walkGridCache = undefined;
+    const walk = this.walkGrid();
+    const toTile = (v: Phaser.Math.Vector2): TilePos => ({ x: Math.floor(v.x / TILE), y: Math.floor(v.y / TILE) });
+    const markers = new Map<string, TilePos>([...this.markers].map(([k, v]) => [k, toTile(v)]));
+    const firstGid = map.tilesets[0]?.firstgid ?? 1;
+    const cells: { name: string; x: number; y: number }[] = [];
+    for (const l of layers) {
+      l.forEachTile((t) => {
+        const name = t.index >= firstGid ? tileNames[t.index - firstGid] : undefined;
+        if (name) cells.push({ name, x: t.x, y: t.y });
+      });
+    }
+    const props = propTiles(cells);
+    // clues stay off gate tiles too (they are walkable, but a gate swings there)
+    const clearGrid: Grid = { ...walk, open: (x, y) => walk.open(x, y) && !this.closedGateTiles.has(`${x},${y}`) };
+    const ok = reachable(walk, toTile(spawn));
+    const fallback = toTile(spawn);
+    return (spot, clear) => {
+      const want = spotTile(spot, markers, props) ?? fallback;
+      const t = nearestSpot(clear ? clearGrid : walk, want, ok, clear) ?? want;
+      return new Phaser.Math.Vector2(t.x * TILE + TILE / 2, t.y * TILE + TILE / 2);
+    };
   }
 
   // ------------------------------------------------------------------ jump
@@ -694,9 +805,9 @@ export class WorldScene extends Phaser.Scene {
         const tp = this.trail.at(FOLLOW_GAP);
         if (other.body) (other.body as Phaser.Physics.Arcade.Body).reset(tp.x, tp.y);
         else other.setPosition(tp.x, tp.y);
-        if (this.lillyFollowing) {
+        if (this.petFollowing) {
           const lp = this.trail.at(FOLLOW_GAP * 2);
-          this.lilly.sprite.setPosition(lp.x, lp.y);
+          this.pets[this.scenario.pet].sprite.setPosition(lp.x, lp.y);
         }
         cam.centerOn(p.x, p.y);
         cam.fadeIn(250);
@@ -748,13 +859,19 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private targetPoint(): Phaser.Math.Vector2 | undefined {
-    if (this.quest.stage === 'find_lilly') return new Phaser.Math.Vector2(this.lilly.sprite.x, this.lilly.sprite.y - 24);
-    return this.markers.get(this.quest.info.target);
+    const target = this.quest.info.target;
+    if (target === 'pet') {
+      // follow the guiding pet until it gets there, then the arrow points at the lost pet
+      const g = this.scenario.guide;
+      const s = (g && !this.guideArrived() ? this.pets[g.pet] : this.pets[this.scenario.pet]).sprite;
+      return new Phaser.Math.Vector2(s.x, s.y - 24);
+    }
+    return this.spots.get(target) ?? this.markers.get(target);
   }
 
-  /** Used by the Playwright smoke test: jump the leader to a marker. */
+  /** Used by the Playwright smoke test: jump the leader to a marker or a scenario place (clue1, hide). */
   debugWarp(marker: string): void {
-    const p = this.markers.get(marker);
+    const p = this.spots.get(marker) ?? this.markers.get(marker);
     if (!p) return;
     const s = this.twins[this.leader].sprite;
     (s.body as Phaser.Physics.Arcade.Body).reset(p.x, p.y + 40);

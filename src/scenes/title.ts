@@ -1,7 +1,12 @@
 import * as Phaser from 'phaser';
 import { bus } from '../services/event-bus';
 import { FONT } from '../config';
-import { family } from '../services/family';
+import { family, petName } from '../services/family';
+import { fillNames } from '../services/quest';
+import {
+  PETS, SCENARIOS, defaultScenario, rememberScenario, scenarioLabel, setScenario, stepScenario, type Scenario,
+} from '../services/scenarios';
+import { storage } from '../services/storage';
 import { castLayout, castMembers } from '../services/cast';
 import { addMuteButton } from '../audio/mute-button';
 import { MUTE_KEY } from '../services/audio-plan';
@@ -24,11 +29,40 @@ export class TitleScene extends Phaser.Scene {
     this.add.rectangle(width / 2, 92, width - 80, 110, 0x1d1b2e, 0.85).setStrokeStyle(3, 0xf4e9c8);
     this.add.text(width / 2, 70, family.title, { fontFamily: FONT, fontSize: '40px', color: '#ffd166', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 6);
-    this.add.text(width / 2, 118, family.subtitle, { fontFamily: FONT, fontSize: '26px', color: '#ffffff', fontStyle: 'bold' })
+    const subtitle = this.add.text(width / 2, 118, '', { fontFamily: FONT, fontSize: '26px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 5);
 
+    // ---- which pet is lost: three buttons, the next one in the rotation picked to start with
+    let chosen: Scenario = defaultScenario(storage());
+    const label = this.add.text(width / 2, 155, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold' })
+      .setOrigin(0.5).setStroke('#000000', 4);
+    const buttons = SCENARIOS.map((sc, i) => {
+      const look = PETS[sc.pet];
+      const bg = this.add.rectangle(0, 0, 112, 44, 0x1d1b2e, 0.8).setStrokeStyle(2, 0xf4e9c8);
+      const pic = this.add.sprite(-34, 8, look.sprite, look.restFrame).setOrigin(0.5, 1).setScale(look.kind === 'dog' ? 0.5 : 0.55);
+      if (look.kind === 'dog') pic.setFrame(look.restFrame).setY(10);
+      const name = this.add.text(12, 0, petName(sc.pet), { fontFamily: FONT, fontSize: '14px', color: '#ffffff', fontStyle: 'bold' })
+        .setOrigin(0.5).setStroke('#000000', 4);
+      const b = this.add.container(width / 2 + (i - (SCENARIOS.length - 1) / 2) * 124, 192, [bg, pic, name])
+        .setSize(112, 44).setInteractive({ useHandCursor: true });
+      b.on('pointerdown', () => show(sc));
+      return { sc, bg, b };
+    });
+    const show = (sc: Scenario) => {
+      chosen = sc;
+      setScenario(sc);
+      subtitle.setText(fillNames(family.subtitle, { pet: petName(sc.pet) }));
+      label.setText(scenarioLabel(sc, petName(sc.pet)));
+      for (const x of buttons) {
+        const on = x.sc === sc;
+        x.bg.setFillStyle(on ? 0x3a7d44 : 0x1d1b2e, on ? 0.95 : 0.8).setStrokeStyle(on ? 3 : 2, on ? 0xffd166 : 0xf4e9c8);
+        x.b.setScale(on ? 1.08 : 1);
+      }
+    };
+    show(chosen);
+
     // the whole cast in a line, each with a name tag under their feet
-    const feet = height - 76;
+    const feet = height - 70;
     const cast = castMembers();
     castLayout(cast.length, width).forEach((x, i) => {
       const m = cast[i]!;
@@ -38,7 +72,7 @@ export class TitleScene extends Phaser.Scene {
         .setOrigin(0.5, 0).setStroke('#000000', 4);
     });
 
-    const prompt = this.add.text(width / 2, height - 36, 'Tap to start', { fontFamily: FONT, fontSize: '22px', color: '#ffffff', fontStyle: 'bold' })
+    const prompt = this.add.text(width / 2, height - 22, 'Tap to start', { fontFamily: FONT, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 5);
     this.tweens.add({ targets: prompt, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
     this.add.text(width - 6, height - 4, `v${__APP_VERSION__}`, { fontFamily: FONT, fontSize: '10px', color: '#ffffff' }).setOrigin(1, 1);
@@ -48,14 +82,20 @@ export class TitleScene extends Phaser.Scene {
     const go = () => {
       if (started) return;
       started = true;
+      setScenario(chosen);
+      rememberScenario(storage(), chosen); // next time the title screen offers the next pet
       this.scene.start('world');
     };
-    // a tap on the sound button should not start the game
+    // a tap on the sound button or a pet button should not start the game
+    const pets = buttons.map((x) => x.b as Phaser.GameObjects.GameObject);
     this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (!over.includes(mute)) go();
+      if (!over.includes(mute) && !over.some((o) => pets.includes(o))) go();
     });
+    // the arrow keys pick the pet; any other key starts
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
-      if (e.key.toLowerCase() !== MUTE_KEY) go();
+      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') show(stepScenario(chosen, -1));
+      else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') show(stepScenario(chosen, 1));
+      else if (e.key.toLowerCase() !== MUTE_KEY) go();
     });
   }
 }

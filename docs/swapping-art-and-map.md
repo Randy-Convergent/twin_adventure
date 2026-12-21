@@ -7,7 +7,8 @@ private folder (for example `~/TwinAdventurePrivate/`), never in this repo.
 ## Names and words
 
 Edit `content/family.json`: the twins' names, the parents, the friends, the map to load and
-the end-screen line. Dialogue is in `content/dialogue/find_lilly.ink`. Open it in
+the end-screen line. Dialogue is in `content/dialogue/find_lilly.ink`, `find_stormy.ink` and
+`find_cubby.ink` (one per lost pet). Open them in
 [Inky](https://www.inklestudios.com/ink/) to play it through, or edit it as text. `npm run dev`
 reloads the game on save.
 

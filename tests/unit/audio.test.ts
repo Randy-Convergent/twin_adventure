@@ -30,18 +30,18 @@ describe('audio plan', () => {
   });
 
   it('leaves clue conversations to the clue sparkle', () => {
-    expect(cueForDialogue('clue_tag')).toBeNull();
+    expect(cueForDialogue('clue1')).toBeNull();
   });
 
   it('chimes for a new search goal only', () => {
-    expect(cueForStage('intro', 'find_tag')).toBe('sfx-goal');
-    expect(cueForStage('ask_friend3', 'find_lilly')).toBe('sfx-goal');
-    expect(cueForStage('find_tag', 'ask_friend1')).toBeNull(); // the clue sparkle covers this
-    expect(cueForStage('find_lilly', 'go_home')).toBeNull(); // the fanfare covers this
+    expect(cueForStage('intro', 'find_clue1')).toBe('sfx-goal');
+    expect(cueForStage('ask_friend3', 'find_pet')).toBe('sfx-goal');
+    expect(cueForStage('find_clue1', 'ask_friend1')).toBeNull(); // the clue sparkle covers this
+    expect(cueForStage('find_pet', 'go_home')).toBeNull(); // the fanfare covers this
   });
 
   it('stays quiet when the stage repeats or on the first update', () => {
-    expect(cueForStage('find_tag', 'find_tag')).toBeNull(); // swapping twins re-sends the stage
+    expect(cueForStage('find_clue1', 'find_clue1')).toBeNull(); // swapping twins re-sends the stage
     expect(cueForStage(undefined, 'intro')).toBeNull();
     expect(cueForStage('done', 'intro')).toBeNull(); // playing again
   });

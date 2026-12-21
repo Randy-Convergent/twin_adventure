@@ -51,13 +51,13 @@ Start with [README.md](README.md) for the architecture, pipelines and roadmap.
 
 - `src/scenes/` Boot, Title, World (map, story, map popout, teleport), HUD (goal, clues, touch
   controls, dialogue, pause menu, map frame), End
-- `src/services/` plain-TypeScript rules: quest state machine, event bus, input state, family
+- `src/services/` plain-TypeScript rules: quest state machine, lost-pet scenarios (data), walking grid, event bus, input state, family
   names, cast order, menu, teleport, map view, jump, update gate, painted ground, grazing
 - `src/ui/` HUD widgets (pause menu, map and menu buttons, 640 x 360 view helper)
 - `src/objects/` character animation helper, follower trail, ground streamer, grazing herd
 - `src/dialogue/` Ink runner and line tags (`# speaker:`, `# show:`)
 - `src/audio/` audio director (music and effects from bus events) and the mute button
-- `content/family.json` names shown in the game; `content/dialogue/*.ink` dialogue (compiled at build)
+- `content/family.json` names shown in the game; `content/dialogue/find_<pet>.ink` dialogue, one per scenario (compiled at build)
 - `public/assets/` maps (.tmj and painted ground pictures), tilesets, sprites, portraits, pictures,
   audio. See `docs/swapping-art-and-map.md`.
 - `tools/map_pipeline/` fetch map data and build the Tiled map; `tools/art/` the drawn art (`import_sheets.py` brings in the image-model character sheets);

@@ -38,7 +38,7 @@ export const VOLUME = {
 /** The sound for a conversation starting, if any. Clue knots get the clue sparkle instead. */
 export function cueForDialogue(knot: string): SoundKey | null {
   if (knot === 'reunion') return 'jingle-reunion';
-  if (knot.startsWith('clue_')) return null;
+  if (/^clue\d/.test(knot)) return null;
   return 'sfx-talk';
 }
 
