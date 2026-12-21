@@ -64,16 +64,15 @@ describe('neighborhood map', () => {
   it('runs the electric pasture fence from beside the home out to the tree line', () => {
     // The wire fence beside the house keeps going straight back past the yard, all the way to the
     // trees by the creek (the satellite view): one long run of wire fence posts.
-    const objects: { name: string; type: string; x: number; y: number }[] =
-      map.layers.find((l: { name: string }) => l.name === 'markers').objects;
-    const pasture = objects.find((o) => o.type === 'area' && o.name === 'pasture')!;
-    const wire = layer('solid')[(pasture.y / map.tileheight - 1) * W + pasture.x / map.tilewidth]!; // the pasture's top fence
+    // the run goes up and down the screen, so it is drawn with the edge-on wire fence tile, with
+    // face-on pieces where the pasture's cross fences meet it
+    const wire = new Set([gid('wire_fence_v'), gid('wire_fence')]);
     const [hx, hy] = markers.home_door!;
     let best = { len: 0, x: 0, bottom: 0 };
     for (let x = 0; x < W; x++) {
       let run = 0;
       for (let y = 0; y < H; y++) {
-        run = layer('solid')[y * W + x] === wire ? run + 1 : 0;
+        run = wire.has(layer('solid')[y * W + x]!) ? run + 1 : 0;
         if (run > best.len) best = { len: run, x, bottom: y };
       }
     }
@@ -225,5 +224,37 @@ describe('placeholder map', () => {
       const [x, y] = [Math.floor(o.x / pm.tilewidth), Math.floor(o.y / pm.tileheight)];
       expect(g[y * pm.width + x], `${f} at ${x},${y}`).toBe(PORCH);
     }
+  });
+});
+
+describe('fence directions', () => {
+  // a fence running up and down the screen is seen edge-on, and one running across is seen face-on
+  const FACE = ['fence', 'tall_fence', 'wire_fence', 'gate'];
+  const SIDE = ['fence_v', 'tall_fence_v', 'wire_fence_v', 'gate_v'];
+  const fenceTiles = new Set([...FACE, ...SIDE, 'farm_gate'].map(gid));
+  const tileAt = (x: number, y: number): number[] =>
+    x < 0 || y < 0 || x >= W || y >= H ? [] : ['ground', 'decor', 'solid'].map((l) => layer(l)?.[y * W + x] ?? 0);
+  const isFence = (x: number, y: number) => tileAt(x, y).some((g) => fenceTiles.has(g));
+
+  it('draws runs going up and down edge-on, and runs going across face-on', () => {
+    let side = 0;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        const here = tileAt(x, y);
+        const across = isFence(x - 1, y) || isFence(x + 1, y);
+        const along = isFence(x, y - 1) || isFence(x, y + 1);
+        if (FACE.some((n) => here.includes(gid(n)))) expect(along && !across, `face-on fence in an up-down run at ${x},${y}`).toBe(false);
+        if (SIDE.some((n) => here.includes(gid(n)))) {
+          side++;
+          expect(across, `edge-on fence in an across run at ${x},${y}`).toBe(false);
+        }
+      }
+    }
+    expect(side).toBeGreaterThan(50);
+  });
+
+  it('keeps edge-on fences solid and edge-on gates walkable', () => {
+    for (const n of ['fence_v', 'tall_fence_v', 'wire_fence_v']) expect(collides.has(gid(n)), n).toBe(true);
+    expect(collides.has(gid('gate_v'))).toBe(false);
   });
 });
