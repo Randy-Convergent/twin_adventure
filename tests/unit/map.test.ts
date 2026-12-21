@@ -281,6 +281,21 @@ describe('fence directions', () => {
     expect(joints).toBeGreaterThan(20);
   });
 
+  it('never runs an edge-on fence straight into a gate (a gate has no middle post to meet)', () => {
+    const edgeOn = new Set(['fence_v', 'tall_fence_v', 'wire_fence_v'].map(gid));
+    const gate = gid('gate');
+    const solidAt = (x: number, y: number) => (x < 0 || y < 0 || x >= W || y >= H ? 0 : layer('solid')[y * W + x]!);
+    let gates = 0;
+    for (let y = 0; y < H; y++) {
+      for (let x = 0; x < W; x++) {
+        if (!tileAt(x, y).includes(gate)) continue;
+        gates++;
+        expect(edgeOn.has(solidAt(x, y - 1)) || edgeOn.has(solidAt(x, y + 1)), `edge-on fence into the gate at ${x},${y}`).toBe(false);
+      }
+    }
+    expect(gates).toBeGreaterThan(5);
+  });
+
   it('keeps edge-on fences solid and edge-on gates walkable', () => {
     for (const n of ['fence_v', 'tall_fence_v', 'wire_fence_v', ...JOINTS]) expect(collides.has(gid(n)), n).toBe(true);
     expect(collides.has(gid('gate_v'))).toBe(false);
