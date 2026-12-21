@@ -9,7 +9,7 @@ import { bus } from '../services/event-bus';
 import { family, nameVars } from '../services/family';
 import { consume, inputState } from '../services/input-state';
 import { CLUE_STAGE, Quest, type Stage } from '../services/quest';
-import { Jump } from '../services/jump';
+import { Jump, LOW_TILES } from '../services/jump';
 import { canClose, gateInReach, groupGates, shouldClose, type Gate, type GateCell } from '../services/gates';
 import tileNames from '../../tools/art/tile_names.json';
 import { nearestOpenTile } from '../services/teleport';
@@ -62,6 +62,8 @@ export class WorldScene extends Phaser.Scene {
   private jump = new Jump();
   private jumpHeight = 0;
   private shadow!: Phaser.GameObjects.Ellipse;
+  /** Tile numbers (as the map stores them) a jump can clear: fences, hedges, bushes. */
+  private lowTiles = new Set<number>();
   private mapCam?: Phaser.Cameras.Scene2D.Camera;
   private mapMarks!: Phaser.GameObjects.Graphics;
   /** The layers whose tiles block walking (used to land a map teleport on open ground). */
@@ -107,6 +109,9 @@ export class WorldScene extends Phaser.Scene {
     ground.setCollisionByProperty({ collides: true });
     solid.setCollisionByProperty({ collides: true });
     this.blockers = [ground, solid];
+    // a tile's number in the map is its place in the tile list plus the tileset's first id
+    const firstGid = map.tilesets[0]?.firstgid ?? 1;
+    this.lowTiles = new Set(tileNames.flatMap((name, i) => (LOW_TILES.has(name) ? [i + firstGid] : [])));
     this.mapPick = undefined;
     this.teleporting = false;
     this.herd = undefined;
@@ -129,9 +134,12 @@ export class WorldScene extends Phaser.Scene {
       body.setSize(32, 20).setOffset(16, 74).setCollideWorldBounds(true);
       return new Character(s, t.sprite, PERSON);
     });
+    // the process callback lets a collision happen or not: in the air, low tiles don't block
+    const blocks: Phaser.Types.Physics.Arcade.ArcadePhysicsCallback = (_s, tile) =>
+      !(this.jump.airborne && this.lowTiles.has((tile as Phaser.Tilemaps.Tile).index));
     for (const t of this.twins) {
-      this.physics.add.collider(t.sprite, ground);
-      this.physics.add.collider(t.sprite, solid);
+      this.physics.add.collider(t.sprite, ground, undefined, blocks);
+      this.physics.add.collider(t.sprite, solid, undefined, blocks);
     }
     this.trail.reset({ x: spawn.x, y: spawn.y + 16 }, { x: spawn.x, y: spawn.y - 60 });
 
@@ -277,6 +285,11 @@ export class WorldScene extends Phaser.Scene {
       consume('swap');
       consume('action');
       consume('jump');
+    }
+    if (this.jump.carrying && !this.mapCam && !this.talking) {
+      // coming down on a fence: glide on the way the twin faces until clear of it
+      const d = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[lead.dir];
+      [vx, vy] = d;
     }
     body.setVelocity(vx * WALK_SPEED, vy * WALK_SPEED);
     lead.animate(vx, vy);
@@ -452,8 +465,10 @@ export class WorldScene extends Phaser.Scene {
   private updateJump(dtMs: number): number {
     const s = this.twins[this.leader].sprite;
     const groundY = s.y + this.jumpHeight;
-    if (this.talking) this.jump.land();
-    const h = this.jump.update(dtMs);
+    if (this.talking && this.jump.airborne) this.landNow();
+    const wasUp = this.jump.airborne;
+    const h = this.jump.update(dtMs, this.underFeet((i) => this.lowTiles.has(i)));
+    if (wasUp && !this.jump.airborne) this.landNow(); // touched down: back on the ground, and out of any fence
     if (h !== this.jumpHeight) {
       // lift the picture and push the body's offset down by the same amount: the body (the
       // feet, which is what collides) stays exactly where it was
@@ -470,8 +485,38 @@ export class WorldScene extends Phaser.Scene {
     return groundY;
   }
 
+  /** Is any tile under the leader's feet (the physics body, shrunk by a pixel) one that collides and passes the test? */
+  private underFeet(test: (index: number) => boolean): boolean {
+    const b = this.twins[this.leader].sprite.body as Phaser.Physics.Arcade.Body;
+    const x0 = Math.floor((b.x + 1) / TILE), x1 = Math.floor((b.right - 1) / TILE);
+    const y0 = Math.floor((b.y + 1) / TILE), y1 = Math.floor((b.bottom - 1) / TILE);
+    for (let ty = y0; ty <= y1; ty++) {
+      for (let tx = x0; tx <= x1; tx++) {
+        for (const l of this.blockers) {
+          const t = l.getTileAt(tx, ty);
+          if (t?.collides && test(t.index)) return true;
+        }
+      }
+    }
+    return false;
+  }
+
+  /**
+   * A jump that comes down inside a fence (it ran out of glide against a wall, or a conversation
+   * or a swap cut it short) puts the twin on the nearest open spot instead.
+   */
+  private unstick(): void {
+    if (!this.underFeet(() => true)) return;
+    const s = this.twins[this.leader].sprite;
+    const b = s.body as Phaser.Physics.Arcade.Body;
+    const open = nearestOpenTile(Math.floor(b.center.x / TILE), Math.floor(b.center.y / TILE), (x, y) => this.blockedTile(x, y));
+    if (!open) return;
+    b.reset(open.x * TILE + TILE / 2, open.y * TILE + TILE - 4);
+  }
+
   /** Puts the current leader back on the ground at once (before a swap). */
   private landNow(): void {
+    const wasUp = this.jump.airborne || this.jumpHeight > 0;
     this.jump.land();
     const s = this.twins[this.leader].sprite;
     const body = s.body as Phaser.Physics.Arcade.Body;
@@ -482,6 +527,7 @@ export class WorldScene extends Phaser.Scene {
     this.jumpHeight = 0;
     this.cameras.main.setFollowOffset(0, 0);
     this.shadow.setVisible(false);
+    if (wasUp) this.unstick();
   }
 
   // ------------------------------------------------------------------ map popout

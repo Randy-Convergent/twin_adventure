@@ -50,5 +50,9 @@ describe('gates', () => {
     expect(standsIn(g!, inGate.x, inGate.y, T)).toBe(true);
     expect(canClose(g!, [inGate], T)).toBe(false);
     expect(canClose(g!, [{ x: 5.5 * T, y: 7 * T }], T)).toBe(true);
+    // feet just below the gate, but the body above the feet still reaches into it
+    const gateBottom = g!.cells[0]!.y * T + T;
+    expect(canClose(g!, [{ x: 5.5 * T, y: gateBottom + 6 }], T)).toBe(false);
+    expect(canClose(g!, [{ x: 5.5 * T, y: gateBottom + 23 }], T)).toBe(true);
   });
 });

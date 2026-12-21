@@ -72,9 +72,16 @@ export function gateInReach(gates: readonly Gate[], px: number, py: number, reac
   return best;
 }
 
-/** True if a point (px, py) is inside one of the gate's tiles. */
+/**
+ * A twin's physics body around the feet at (px, py): 32 wide, from 22 to 2 pixels above the feet
+ * (WorldScene sets body size 32 x 20 at offset (16, 74) on a 64 x 96 sprite with its origin at the feet).
+ */
+export const FOOTPRINT = { halfWidth: 16, top: 22, bottom: 2 };
+
+/** True if the body around the feet at (px, py) overlaps one of the gate's tiles. */
 export function standsIn(g: Gate, px: number, py: number, tile: number): boolean {
-  return g.cells.some((c) => px >= c.x * tile && px < (c.x + 1) * tile && py >= c.y * tile && py < (c.y + 1) * tile);
+  const l = px - FOOTPRINT.halfWidth, r = px + FOOTPRINT.halfWidth, t = py - FOOTPRINT.top, b = py - FOOTPRINT.bottom;
+  return g.cells.some((c) => r > c.x * tile && l < (c.x + 1) * tile && b > c.y * tile && t < (c.y + 1) * tile);
 }
 
 /** Should this open gate swing shut now? Only when every twin is well away and nobody stands in it. */
