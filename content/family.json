@@ -26,7 +26,8 @@
   },
   "friend1": {
     "name": "Ellie",
-    "sprite": "friend3"
+    "sprite": "friend3",
+    "portrait": "ellie"
   },
   "friend2": {
     "name": "Marge",
