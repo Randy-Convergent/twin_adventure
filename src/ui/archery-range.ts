@@ -143,7 +143,7 @@ export class ArcheryRange {
     }
     const two = g.shooters.length > 1;
     const left = g.arrowsLeft;
-    this.status.setVisible(true).setText(`${two ? `${this.names[g.turn]}'s turn · ` : ''}${left} ${left === 1 ? 'arrow' : 'arrows'} left · shoot when the sight is on the gold!`);
+    this.status.setVisible(true).setText(`${two ? `${this.names[g.turn]}'s turn · ` : ''}${left} ${left === 1 ? 'arrow' : 'arrows'} left · aim for the gold!`);
     this.shootButton.setVisible(true);
     this.drawBoard();
   }
@@ -338,9 +338,10 @@ export class ArcheryRange {
     this.flyer = s.add.graphics();
     this.add(this.flyer);
 
-    // words: whose turn, and what the last arrow did
-    this.status = s.add.text(cx, height - 62 - 96, '', {
-      fontFamily: FONT, fontSize: '14px', color: '#ffffff', fontStyle: 'bold', align: 'center', backgroundColor: '#1d1b2ecc',
+    // words: whose turn (along the bottom, under the archer's feet, clear of the target and the
+    // sight's whole loop), and what the last arrow did
+    this.status = s.add.text(cx - 30, height - 18, '', {
+      fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold', align: 'center', backgroundColor: '#1d1b2ecc',
       padding: { x: 8, y: 4 },
     }).setOrigin(0.5);
     this.add(this.status);
