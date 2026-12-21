@@ -20,6 +20,7 @@ import tileNames from '../../tools/art/tile_names.json';
 import { nearestOpenTile } from '../services/teleport';
 import { fitMap } from '../services/map-view';
 import { overheadDepths } from '../services/depth';
+import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
 
 /** How far ahead of the twins the guiding pet may get before it stops and waits (pixels). */
 const GUIDE_WAIT = 260;
@@ -96,6 +97,9 @@ export class WorldScene extends Phaser.Scene {
   private gates: { gate: Gate; parts: { sprite: Phaser.GameObjects.Sprite; body: Phaser.Physics.Arcade.StaticBody }[] }[] = [];
   /** Closed gate tiles by "x,y", so a map teleport never lands in one. */
   private closedGateTiles = new Set<string>();
+  /** Tile numbers of fences and gates: they block only along their foot (services/fences.ts), not the whole tile. */
+  private fenceTiles = new Set<number>();
+  private solidMap?: Phaser.Tilemaps.Tilemap;
 
   constructor() {
     super('world');
@@ -165,12 +169,16 @@ export class WorldScene extends Phaser.Scene {
       return new Character(s, t.sprite, PERSON);
     });
     // the process callback lets a collision happen or not: in the air, low tiles don't block
-    const blocks: Phaser.Types.Physics.Arcade.ArcadePhysicsCallback = (_s, tile) =>
-      !(this.jumps[this.twins.findIndex((t) => t.sprite === _s)]?.airborne && this.lowTiles.has((tile as Phaser.Tilemaps.Tile).index));
+    // fences don't block as whole tiles: buildFences gives them thin bodies along their foot
+    const blocks: Phaser.Types.Physics.Arcade.ArcadePhysicsCallback = (_s, tile) => {
+      const index = (tile as Phaser.Tilemaps.Tile).index;
+      return !this.fenceTiles.has(index) && !(this.airborne(_s) && this.lowTiles.has(index));
+    };
     for (const t of this.twins) {
       this.physics.add.collider(t.sprite, ground, undefined, blocks);
       this.physics.add.collider(t.sprite, solid, undefined, blocks);
     }
+    this.buildFences(map, tiles, solid);
     this.trail.reset({ x: spawn.x, y: spawn.y + 16 }, { x: spawn.x, y: spawn.y - 60 });
 
     this.buildGates(map, ground);
@@ -716,11 +724,15 @@ export class WorldScene extends Phaser.Scene {
     const b = this.twins[i]!.sprite.body as Phaser.Physics.Arcade.Body;
     const x0 = Math.floor((b.x + 1) / TILE), x1 = Math.floor((b.right - 1) / TILE);
     const y0 = Math.floor((b.y + 1) / TILE), y1 = Math.floor((b.bottom - 1) / TILE);
+    const feet: Box = { x: b.x + 1, y: b.y + 1, w: b.width - 2, h: b.height - 2 };
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
         for (const l of this.blockers) {
           const t = l.getTileAt(tx, ty);
-          if (t?.collides && test(t.index)) return true;
+          if (!t?.collides || !test(t.index)) continue;
+          // a fence only counts where its thin blocking strip is, not anywhere in its tile
+          const shape = this.fenceTiles.has(t.index) ? fenceShape(tileNames[t.index - this.firstGid] ?? '', TILE) : undefined;
+          if (!shape || shape.some((p) => overlaps(feet, { ...p, x: p.x + tx * TILE, y: p.y + ty * TILE }))) return true;
         }
       }
     }
@@ -816,6 +828,58 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  // ------------------------------------------------------------------ fences
+  /** Is the twin with this sprite in the air? */
+  private airborne(sprite: unknown): boolean {
+    return this.jumps[this.twins.findIndex((t) => t.sprite === sprite)]?.airborne ?? false;
+  }
+
+  /** The tileset's first tile number (the map stores a tile's place in the tile list plus this). */
+  private get firstGid(): number {
+    return this.solidMap?.tilesets[0]?.firstgid ?? 1;
+  }
+
+  /**
+   * Fences block only a thin strip along their foot (see services/fences.ts), so the twins can walk
+   * right up to one and along behind it. Each run of fence becomes one static physics body (a
+   * "zone": an invisible rectangle). Face-on fence tiles also come off the tile layer and become
+   * images whose depth is the line where the boards meet the ground: the scene draws objects in
+   * depth order, and the twins' depth is the y of their feet, so a twin behind a fence is drawn
+   * under it (the boards hide their legs) and a twin in front is drawn over it.
+   */
+  private buildFences(map: Phaser.Tilemaps.Tilemap, tiles: Phaser.Tilemaps.Tileset, solid: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer): void {
+    this.solidMap = map;
+    const firstGid = this.firstGid;
+    this.fenceTiles = new Set(tileNames.flatMap((name, i) => (isFence(name) ? [i + firstGid] : [])));
+    const texture = this.textures.get('tiles');
+    const low: Box[] = [];
+    const high: Box[] = [];
+    solid.forEachTile((t) => {
+      if (!this.fenceTiles.has(t.index)) return;
+      const name = tileNames[t.index - firstGid]!;
+      const list = this.lowTiles.has(t.index) ? low : high;
+      for (const p of fenceShape(name, TILE) ?? []) list.push({ ...p, x: p.x + t.x * TILE, y: p.y + t.y * TILE });
+      if (!isFaceOn(name)) return; // an edge-on run is a strip on the ground: it stays under everyone
+      const frame = `tile${t.index}`;
+      if (!texture.has(frame)) {
+        const at = tiles.getTileTextureCoordinates(t.index) as { x: number; y: number } | null;
+        if (!at) return;
+        texture.add(frame, 0, at.x, at.y, TILE, TILE);
+      }
+      this.add.image(t.x * TILE, t.y * TILE, 'tiles', frame).setOrigin(0, 0).setDepth(fenceDepth(t.y * TILE, TILE));
+      t.setVisible(false);
+    });
+    for (const [boxes, jumpable] of [[low, true], [high, false]] as const) {
+      const group = this.physics.add.staticGroup();
+      for (const b of mergeBoxes(boxes)) {
+        const zone = this.add.zone(b.x + b.w / 2, b.y + b.h / 2, b.w, b.h);
+        group.add(zone);
+      }
+      // in the air, a twin clears a low fence (not the electric field fence)
+      for (const t of this.twins) this.physics.add.collider(t.sprite, group, undefined, (s) => !(jumpable && this.airborne(s)));
+    }
+  }
+
   // ------------------------------------------------------------------ gates
   /**
    * The map stores gates as walkable ground tiles. Here each one becomes a sprite that can swing
@@ -845,9 +909,13 @@ export class WorldScene extends Phaser.Scene {
       const parts = gate.cells.map((c, k) => {
         const key = c.side ? 'gate_side' : 'gate';
         const sprite = this.add.sprite(c.x * TILE + TILE / 2, (c.y + 1) * TILE, key, 0).setOrigin(0.5, 1);
+        // a gate across the screen sorts with the twins like the fence around it
+        if (!c.side) sprite.setDepth(fenceDepth(c.y * TILE, TILE));
         // a double gate opens from both outer posts: the right-hand half is the left one mirrored
         if (!c.side && gate.cells.length > 1 && k === gate.cells.length - 1) sprite.setFlipX(true);
-        const zone = this.add.zone(c.x * TILE + TILE / 2, c.y * TILE + TILE / 2, TILE, TILE);
+        // a closed gate blocks the same thin strip as the fence it stands in
+        const box = fenceShape(c.side ? 'gate_v' : 'gate', TILE)![0]!;
+        const zone = this.add.zone(c.x * TILE + box.x + box.w / 2, c.y * TILE + box.y + box.h / 2, box.w, box.h);
         this.physics.add.existing(zone, true);
         for (const t of this.twins) this.physics.add.collider(t.sprite, zone);
         this.closedGateTiles.add(`${c.x},${c.y}`);

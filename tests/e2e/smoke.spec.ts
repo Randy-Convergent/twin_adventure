@@ -239,6 +239,70 @@ test('a jump clears a fence or bush, but walking into one is still blocked', asy
   expect(errors).toEqual([]);
 });
 
+test('the twins walk right up to a fence and along behind it, drawn behind the boards', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await page.waitForTimeout(1000);
+
+  // a straight run of three face-on cedar fence tiles with open ground above it; stand the
+  // leader two tiles above the middle one
+  const top = await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const solid = w.blockers[1];
+    const fence = w.fenceTiles;
+    const blocked = (x: number, y: number) => w.blockers.some((l: any) => l.getTileAt(x, y)?.collides);
+    const name = (x: number, y: number) => { const t = solid.getTileAt(x, y); return t ? t.index : -1; };
+    const lead = w.twins[w.leader].sprite;
+    const sx = Math.floor(lead.x / 64), sy = Math.floor(lead.y / 64);
+    let best: { x: number; y: number; d: number } | null = null;
+    for (let y = 3; y < solid.layer.height - 1; y++) {
+      for (let x = 2; x < solid.layer.width - 2; x++) {
+        const i = name(x, y);
+        if (!fence.has(i) || name(x - 1, y) !== i || name(x + 1, y) !== i || !w.lowTiles.has(i)) continue;
+        if ([-1, 0, 1].some((dx) => blocked(x + dx, y - 1) || blocked(x + dx, y - 2))) continue;
+        const d = Math.abs(x - sx) + Math.abs(y - sy);
+        if (!best || d < best.d) best = { x, y, d };
+      }
+    }
+    w.twins[1 - w.leader].sprite.setPosition(best!.x * 64 + 32, (best!.y - 3) * 64);
+    lead.body.reset(best!.x * 64 + 32, (best!.y - 2) * 64 + 40);
+    return best!.y * 64; // top edge of the fence tile
+  });
+  const leader = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const s = w.twins[w.leader].sprite;
+    const fenceImg = w.children.list.find((o: any) => o.type === 'Image' && o.texture?.key === 'tiles' && Math.abs(o.y + 32 - s.y) < 64 && Math.abs(o.x + 32 - s.x) < 40);
+    return { x: s.x as number, y: s.y as number, depth: s.depth as number, fenceDepth: fenceImg?.depth as number | undefined };
+  });
+
+  // walking down into the fence from behind: the feet get well into its tile, behind the boards
+  await page.keyboard.down('ArrowDown');
+  await page.waitForTimeout(1000);
+  await page.keyboard.up('ArrowDown');
+  const behind = await leader();
+  expect(behind.y).toBeGreaterThan(top + 32); // the old whole-tile block stopped the feet at `top`
+  expect(behind.y).toBeLessThan(top + 64); // but not through it
+  expect(behind.fenceDepth).toBeDefined();
+  expect(behind.depth).toBeLessThan(behind.fenceDepth!); // drawn under the boards
+
+  // walking along behind it, pressed against it: slides sideways without catching
+  await page.keyboard.down('ArrowDown');
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(350);
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.up('ArrowDown');
+  const along = await leader();
+  expect(along.x).toBeGreaterThan(behind.x + 40);
+  expect(along.y).toBeCloseTo(behind.y, 0);
+  expect(errors).toEqual([]);
+});
+
 test('a closed gate blocks; Action opens it, and it shuts again behind the twins', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
