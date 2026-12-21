@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  KEYS, NO_INPUT, PAD, PadReader, connectedPads, keyAxes, keyButton, leash, loadPlayerCount, savePlayerCount, type KeyValueStore, type PadState,
+  KEYS, NO_INPUT, PAD, PadReader, connectedPads, keyAxes, keyButton, leash, loadPlayerCount, padsForTwo, savePlayerCount, type KeyValueStore, type PadState,
 } from '../../src/services/players';
 
 function pad(pressed: number[] = [], axes: number[] = [0, 0]): PadState {
@@ -100,5 +100,28 @@ describe('player count setting', () => {
     savePlayerCount(store, 2);
     expect(loadPlayerCount(store)).toBe(2);
     expect(loadPlayerCount(null)).toBe(1);
+  });
+});
+
+describe('controllers with two players', () => {
+  it('gives two controllers one each, in slot order', () => {
+    expect(padsForTwo(['a', 'b'])).toEqual(['a', 'b']);
+  });
+
+  it('gives a lone controller to player 2 (player 1 has the keyboard or the touch controls)', () => {
+    expect(padsForTwo(['a'])).toEqual([undefined, 'a']);
+    expect(padsForTwo([])).toEqual([undefined, undefined]);
+  });
+});
+
+describe('PadReader.reset', () => {
+  it('treats a button still held after a reset as already down, not a new press', () => {
+    const r = new PadReader();
+    r.read(pad());
+    r.read(pad([PAD.a])); // A pressed in the pause menu
+    r.reset(); // the game resumes
+    expect(r.read(pad([PAD.a])).action).toBe(false);
+    expect(r.read(pad()).action).toBe(false);
+    expect(r.read(pad([PAD.a])).action).toBe(true);
   });
 });

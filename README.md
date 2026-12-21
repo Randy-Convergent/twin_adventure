@@ -36,7 +36,8 @@ the right. Tap to continue talking. The round buttons at the top right are sound
 switch to 2 players; the choice is remembered on the device. Amelia is player 1 and Madison is
 player 2. On a keyboard, player 1 uses WASD, E for Action and Space to jump; player 2 uses the
 arrows, Enter or / for Action and Right Shift or . to jump. Game controllers (Joy-Con, Pro
-Controller, Xbox or PlayStation pads, through the browser's Gamepad API) take one twin each:
+Controller, Xbox or PlayStation pads, through the browser's Gamepad API) take one twin each (a
+lone controller is player 2's):
 the stick or d-pad walks, A is Action, B jumps, Start opens the menu. On the title screen the
 d-pad picks the pet, Y switches 1 or 2 players and A starts. The camera follows the midpoint and a
 leash keeps both twins on screen. Either twin can talk or pick up a clue. Swapping is off in

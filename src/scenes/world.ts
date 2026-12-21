@@ -9,7 +9,7 @@ import { bus } from '../services/event-bus';
 import { family, nameVars } from '../services/family';
 import { consume, inputState } from '../services/input-state';
 import {
-  KEYS, NO_INPUT, PadReader, connectedPads, keyAxes, keyButton, leash, playerCount, type PlayerCount, type PlayerInput,
+  KEYS, NO_INPUT, PadReader, connectedPads, keyAxes, keyButton, leash, padsForTwo, playerCount, type PlayerCount, type PlayerInput,
 } from '../services/players';
 import { CLUE_SLOTS, Quest, type ClueSlot, type Stage } from '../services/quest';
 import { HOME_SPOTS, PETS, PET_IDS, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
@@ -272,6 +272,8 @@ export class WorldScene extends Phaser.Scene {
     // the pause menu (drawn by the HUD): pausing stops this scene's update, physics, tweens and timers
     const onMenu = (open: boolean) => {
       this.clearHeld();
+      // the controller button that closed the menu (A on Resume, B to go back) isn't a gameplay press
+      for (const p of this.pads) p.reset();
       if (open) this.scene.pause();
       else this.scene.resume();
     };
@@ -344,8 +346,8 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * What each player does this frame: keys, controllers and (one player only) the iPad's touch
-   * controls. With one player any controller steers; with two, the first controller is player 1
-   * and the second is player 2.
+   * controls. With one player any controller steers; with two, see padsForTwo (a lone controller is
+   * player 2's).
    */
   private readInputs(): PlayerInput[] {
     const pads = connectedPads(navigator.getGamepads?.() ?? []);
@@ -367,9 +369,10 @@ export class WorldScene extends Phaser.Scene {
     // never left with nobody to move (player 2 then needs a controller). Swap does nothing here.
     const touch = { x: inputState.stickX, y: inputState.stickY, action: consume('action'), jump: consume('jump') };
     consume('swap');
+    const two = padsForTwo(pads);
     return ([KEYS.p1, KEYS.p2] as const).map((layout, i) => {
       const k = keyAxes(layout, this.held);
-      const p = this.pads[i]!.read(pads[i]);
+      const p = this.pads[i]!.read(two[i]);
       const press = this.pending[i]!;
       const t = i === 0 ? touch : { x: 0, y: 0, action: false, jump: false };
       const out: PlayerInput = busy ? { ...NO_INPUT, map: p.map } : {

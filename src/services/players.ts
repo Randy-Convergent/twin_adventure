@@ -111,11 +111,27 @@ export class PadReader {
     this.before = pad.buttons.map((b) => b.pressed);
     return out;
   }
+
+  /** Forget the last frame, so buttons held right now count as already down (not as new presses).
+   * Used when the game resumes from the pause menu: the A that picked Resume mustn't also talk. */
+  reset(): void {
+    this.before = undefined;
+    this.pressed = new Set();
+  }
 }
 
 /** The connected controllers in a steady order (by slot), skipping empty slots. */
 export function connectedPads<T extends PadState & { connected?: boolean }>(list: readonly (T | null)[]): T[] {
   return list.filter((p): p is T => !!p && p.connected !== false);
+}
+
+/**
+ * Which controller each player uses with two players. Two controllers: one each, in slot order.
+ * Only one: it's player 2's, because player 1 always has another way to play (WASD on a keyboard, or
+ * the touch controls on an iPad), while player 2 on an iPad has nothing else.
+ */
+export function padsForTwo<T>(pads: readonly T[]): [T | undefined, T | undefined] {
+  return pads.length >= 2 ? [pads[0], pads[1]] : [undefined, pads[0]];
 }
 
 // ---------------------------------------------------------------- staying together
