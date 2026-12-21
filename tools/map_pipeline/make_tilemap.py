@@ -1031,6 +1031,33 @@ def open_paths(ground, solid, above, start, W, H):
             c = prev[c]
 
 
+FENCE_SIDE = {"fence": "fence_v", "tall_fence": "tall_fence_v", "wire_fence": "wire_fence_v"}
+FENCE_LIKE = set(FENCE_SIDE) | set(FENCE_SIDE.values()) | {"farm_gate"}
+
+
+def orient_fences(ground, solid, W, H):
+    """Fences are first laid as face-on runs. A fence tile (or gate) whose fence neighbors are only
+    above or below it runs up and down the screen, so it gets the edge-on tile instead. Corners and
+    runs across the screen keep the face-on tile."""
+    def fence_at(x, y):
+        return 0 <= x < W and 0 <= y < H and (solid[y][x] in FENCE_LIKE or ground[y][x] in ("gate", "gate_v"))
+
+    flips = []
+    for y in range(H):
+        for x in range(W):
+            if not fence_at(x, y):
+                continue
+            across = fence_at(x - 1, y) or fence_at(x + 1, y)
+            along = fence_at(x, y - 1) or fence_at(x, y + 1)
+            if along and not across:
+                flips.append((x, y))
+    for x, y in flips:  # decided first, changed after, so the order of the scan doesn't matter
+        if solid[y][x] in FENCE_SIDE:
+            solid[y][x] = FENCE_SIDE[solid[y][x]]
+        elif ground[y][x] == "gate" and solid[y][x] is None:
+            ground[y][x] = "gate_v"
+
+
 def walkable(ground, solid, x, y):
     return ground[y][x] in WALKABLE and (solid[y][x] is None or solid[y][x] in WALKABLE)
 
@@ -1144,7 +1171,7 @@ def place_markers(ground, solid, above, houses, dims, seed=1, fixed=None, at_hou
 
 
 # ------------------------------------------------------------------ output
-DECOR = {"porch", "gate", "mud"}  # ground tiles drawn over the painted ground (mud is a story clue)
+DECOR = {"porch", "gate", "gate_v", "mud"}  # ground tiles drawn over the painted ground (mud is a story clue)
 
 
 def write_tmj(path, ground, solid, above, markers, dims, ground_info=None, areas=None, animals=None):
@@ -1215,6 +1242,7 @@ def main(argv=None):
             ap.error("--area and --raw are required unless --placeholder")
         feats, dims, hint = load_real(a.area, a.raw, a.extras)
     ground, solid, above, houses, tdims, paint_geoms = rasterize(feats, dims, hint, a.seed)
+    orient_fences(ground, solid, tdims[0], tdims[1])
     ex = feats.get("extras") or {}
     markers = place_markers(ground, solid, above, houses, tdims, a.seed, ex.get("markers"), ex.get("house_markers"),
                             ex.get("lilly_hint"))

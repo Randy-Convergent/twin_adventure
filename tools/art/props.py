@@ -764,6 +764,62 @@ def cedar_gate_overlay() -> Image.Image:
     return img
 
 
+def _side_run(d, light, mid, dark, post, posts=True):
+    """A fence running up and down the screen, seen edge-on in 3/4 view: a narrow strip (the boards'
+    top edges and the cap rail) with its shadow on the grass to the right, and a post at the tile's
+    top so runs of tiles read as one fence. Lines up with the posts of the face-on tile."""
+    d.rectangle([37, 0, 44, T - 1], fill=(0, 0, 0, 45))  # shadow on the grass
+    d.rectangle([26, 0, 37, T - 1], fill=mid, outline=dark)
+    d.line([(27, 0), (27, T - 1)], fill=light, width=2)  # lit cap rail along the top edge
+    for y in range(5, T, 7):  # board ends along the run
+        d.line([(30, y), (36, y)], fill=dark)
+    if posts:
+        d.rectangle([24, 0, 39, 9], fill=post, outline=dark)
+        d.line([(25, 1), (38, 1)], fill=light)
+
+
+def cedar_fence_side_tile() -> Image.Image:
+    """The cedar plank fence running up and down the screen (edge-on)."""
+    img = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    _side_run(ImageDraw.Draw(img), (170, 152, 130), CEDAR_OLD[0], CEDAR_DK, (104, 90, 78))
+    return img
+
+
+def cedar_gate_side_overlay() -> Image.Image:
+    """A cedar gate in a fence running up and down the screen, seen edge-on: lighter new boards
+    between two posts, a black hinge and a latch (transparent around it, over grass)."""
+    img = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    _side_run(d, (196, 160, 122), CEDAR_NEW[0], CEDAR_DK, (104, 90, 78), posts=False)
+    for y in (0, T - 10):  # gate posts at both ends
+        d.rectangle([24, y, 39, y + 9], fill=(104, 90, 78), outline=CEDAR_DK)
+    d.rectangle([22, 14, 26, 18], fill=(40, 38, 40))  # hinge
+    d.rectangle([22, T - 20, 26, T - 16], fill=(200, 200, 190), outline=(60, 60, 60))  # latch
+    return img
+
+
+def tall_fence_side_tile() -> Image.Image:
+    """The playground's tall gray-brown privacy fence running up and down the screen."""
+    img = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    _side_run(ImageDraw.Draw(img), (160, 146, 128), FENCE_BOARD, FENCE_BOARD_DK, (122, 108, 92))
+    return img
+
+
+def wire_fence_side_tile() -> Image.Image:
+    """The field fence running up and down the screen: woven wire seen edge-on, a post, the electric strand."""
+    img = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    for x in (30, 33):
+        d.line([(x, 0), (x, T - 1)], fill=(150, 156, 160))
+    d.line([(36, 0), (36, T - 1)], fill=(210, 212, 214))  # the electric strand
+    d.rectangle([28, 10, 35, 30], fill=(126, 92, 62), outline=(74, 52, 36))  # post (seen from above, a bit of its face)
+    d.rectangle([35, 12, 39, 16], fill=(240, 200, 40), outline=(160, 120, 20))  # insulator
+    return img
+
+
+TILE_DRAW.update({"fence_v": cedar_fence_side_tile, "tall_fence_v": tall_fence_side_tile, "wire_fence_v": wire_fence_side_tile})
+
+
 # ---------------------------------------------------------------- the cemetery behind the church
 STONE, STONE_LT, STONE_DK = (168, 170, 172), (198, 200, 202), (110, 112, 118)
 
