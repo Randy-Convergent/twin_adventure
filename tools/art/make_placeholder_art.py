@@ -480,6 +480,8 @@ if __name__ == "__main__":
     cat_sheet()
     cat_sheet("cubby", C["cubby"], C["cubby_dk"], C["cubby"], C["cubby_eye"], tabby=True, white=C["cubby_white"])
     save(props.goat_sheet(), "sprites", "goat.png")
+    save(props.gate_sheet(), "sprites", "gate.png")  # yard gates swinging open (played by the World scene)
+    save(props.gate_side_sheet(), "sprites", "gate_side.png")
     save(props.horse_sheet(), "sprites", "horse.png")
     save(props.horse_sheet(coat=(232, 226, 214), mane=(170, 160, 150), socks=False), "sprites", "horse2.png")
     items()

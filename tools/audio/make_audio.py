@@ -386,6 +386,21 @@ def sfx_tap() -> np.ndarray:
     return sfx(0.2, draw, 0.05)
 
 
+def sfx_gate() -> np.ndarray:
+    """A wooden yard gate: the latch clicks, then a short, friendly hinge creak."""
+    n = int(0.32 * SR)
+    t = np.arange(n) / SR
+    f = 620 - 240 * (t / t[-1]) + 40 * np.sin(2 * np.pi * 23 * t)  # a wobbly squeak sliding down
+    creak = np.sign(np.sin(2 * np.pi * np.cumsum(f) / SR)) * 0.25 + np.sin(2 * np.pi * np.cumsum(f) / SR)
+    creak *= env(n, 0.02, 0.2, 0.0, 0.08)
+
+    def draw(m: Mix) -> None:
+        m.add(0, marimba(freq("A5"), 0.02), 0.35)  # latch click
+        m.add(0, noise_hit(0.03, 1.0, 5), 0.15)
+        m.add(0.05, creak, 0.12)
+    return sfx(0.45, draw, 0.08)
+
+
 if __name__ == "__main__":
     write_mp3("music-stroll", stroll())
     write_mp3("music-waltz", waltz())
@@ -396,3 +411,4 @@ if __name__ == "__main__":
     write_mp3("sfx-swap", sfx_swap(), mono=True, kbps=96)
     write_mp3("sfx-tap", sfx_tap(), mono=True, kbps=96)
     write_mp3("sfx-jump", sfx_jump(), mono=True, kbps=96)
+    write_mp3("sfx-gate", sfx_gate(), mono=True, kbps=96)

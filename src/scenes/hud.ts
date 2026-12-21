@@ -420,14 +420,15 @@ export class HudScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ touch controls
   /**
-   * Floating joystick on the left half (it appears where the thumb lands), Talk, Swap and Jump
+   * Floating joystick on the left half (it appears where the thumb lands), Action, Swap and Jump
    * buttons on the right. Buttons are at least 44 points, as Apple recommends (R12).
    */
   private buildTouchControls(): void {
-    const talk = this.makeButton('talk', 'Talk', 0x3f7ac8, () => (inputState.talk = true));
+    // Action does whatever fits where you stand: talk to someone, open or close a gate
+    const action = this.makeButton('action', 'Action', 0x3f7ac8, () => (inputState.action = true));
     const swap = this.makeButton('swap', 'Swap', 0xac3232, () => (inputState.swap = true));
     const jump = this.makeButton('jump', 'Jump', 0x4b9a3c, () => (inputState.jump = true));
-    this.touchUi.push(...talk, ...swap, ...jump);
+    this.touchUi.push(...action, ...swap, ...jump);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (this.inDialogue || this.mapOpen || this.menu.isOpen || this.game.loop.frame === this.mapClosedFrame || this.stick || p.worldX > viewSize(this).width / 2 || over.length) return;
@@ -479,7 +480,7 @@ export class HudScene extends Phaser.Scene {
       (this.children.getByName(`btn-${name}`) as Phaser.GameObjects.Arc).setPosition(x, y);
       (this.children.getByName(`lbl-${name}`) as Phaser.GameObjects.Text).setPosition(x, y);
     };
-    place('talk', width - 52, height - 60);
+    place('action', width - 52, height - 60);
     place('swap', width - 122, height - 36);
     place('jump', width - 112, height - 106);
   }

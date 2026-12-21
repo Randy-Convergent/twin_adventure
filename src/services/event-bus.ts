@@ -11,5 +11,6 @@ import * as Phaser from 'phaser';
  *   menu-open (bool: the pause menu opened or closed; World pauses)   volume-set (0..1)
  *   restart (start the adventure over)   go-title (back to the title screen)
  *   map-pick (fx, fy, go: a tap on the map popout; go = it was a double tap)   teleported
+ *   jumped   gate-moved (open: a yard gate swung open, or shut)
  */
 export const bus = new Phaser.Events.EventEmitter();

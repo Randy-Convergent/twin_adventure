@@ -22,12 +22,13 @@ npm run dev
 Open the address Vite prints. On the iPad, use the "Network" address (same Wi-Fi). The family
 plays the deployed copy (see "Deploying" below).
 
-**Keyboard.** Arrows or WASD walk. E or Enter talks, and Space or E continues a conversation. Q or
+**Keyboard.** Arrows or WASD walk. E or Enter is the Action key: it talks to whoever is near, or
+opens and closes a yard gate. Space or E continues a conversation. Q or
 Tab swaps twins. Space or J jumps. M opens the map, and M, Esc or a tap outside it closes it. N
 turns sound off and on. Esc or P opens the pause menu.
 
-**iPad.** Put a thumb anywhere on the left half to walk. Talk, Swap and Jump buttons are on the
-right. Tap to continue talking. The round buttons at the top right are sound, map and the menu
+**iPad.** Put a thumb anywhere on the left half to walk. Action, Swap and Jump buttons are on
+the right. Tap to continue talking. The round buttons at the top right are sound, map and the menu
 (☰). A yellow arrow always points to the next place to go.
 
 **Map and teleport.** One tap on the map puts a green ring on that spot. A quick second tap

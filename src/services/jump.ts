@@ -8,8 +8,13 @@ export const JUMP_MS = 420;
 /** Peak height in pixels (the twins are about 96 px tall). */
 export const JUMP_HEIGHT = 30;
 
+/** Corner and T pieces of a fence: "<fence>_j<mask>" (see tools/art/tile_names.py FENCE_JOINTS). */
+const joints = (fence: string): string[] => Array.from({ length: 16 }, (_, m) => m).filter((m) => m & 12).map((m) => `${fence}_j${m}`);
+
 /** Tiles a jump clears. Tall things (houses, trees, cars, water) and the electric field fence don't. */
-export const LOW_TILES: ReadonlySet<string> = new Set(['fence', 'fence_v', 'tall_fence', 'tall_fence_v', 'hedge', 'bush']);
+export const LOW_TILES: ReadonlySet<string> = new Set([
+  'fence', 'fence_v', ...joints('fence'), 'tall_fence', 'tall_fence_v', ...joints('tall_fence'), 'hedge', 'bush',
+]);
 /** If a jump would come down on top of a fence, it glides on at this height... */
 export const HOLD_MS = 60;
 /** ...for at most this long (about two tiles at walking speed) before landing anyway. */

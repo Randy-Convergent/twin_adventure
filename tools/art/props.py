@@ -817,7 +817,82 @@ def wire_fence_side_tile() -> Image.Image:
     return img
 
 
+def gate_sheet() -> Image.Image:
+    """4 frames (64 x 64 each) of the cedar gate swinging open, hinged on its left post: closed,
+    turning, nearly edge-on, open. The game plays them forward to open and backward to close
+    (the right half of a double gate is the same picture flipped)."""
+    closed = cedar_gate_overlay()
+    sheet = Image.new("RGBA", (4 * T, T), (0, 0, 0, 0))
+    sheet.alpha_composite(closed, (0, 0))
+    panel = closed.crop((5, 0, T - 5, T))  # the gate between its posts
+    for k, w in enumerate((36, 16, 6), start=1):
+        f = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+        d = ImageDraw.Draw(f)
+        for x in (0, T - 5):  # the posts stay put
+            d.rectangle([x, 1, x + 4, 60], fill=(104, 90, 78), outline=CEDAR_DK)
+        swung = panel.resize((w, T), Image.NEAREST)
+        f.alpha_composite(swung, (5, 0 if k < 3 else 4))
+        sheet.alpha_composite(f, (k * T, 0))
+    return sheet
+
+
+def gate_side_sheet() -> Image.Image:
+    """4 frames of the edge-on gate (in a fence running up and down) swinging open into the yard,
+    hinged on its top post: the edge-on strip gets shorter while the gate's face turns toward us."""
+    closed = cedar_gate_side_overlay()
+    face = cedar_gate_overlay().crop((5, 0, T - 5, T))
+    sheet = Image.new("RGBA", (4 * T, T), (0, 0, 0, 0))
+    sheet.alpha_composite(closed, (0, 0))
+    for k, (strip, w) in enumerate(((30, 14), (12, 24), (0, 30)), start=1):
+        f = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+        d = ImageDraw.Draw(f)
+        if strip:
+            d.rectangle([26, 10, 37, 10 + strip], fill=CEDAR_NEW[0], outline=CEDAR_DK)
+        f.alpha_composite(face.resize((w, 40), Image.NEAREST), (34, 8))
+        for y in (0, T - 10):  # the posts stay put
+            d.rectangle([24, y, 39, y + 9], fill=(104, 90, 78), outline=CEDAR_DK)
+        sheet.alpha_composite(f, (k * T, 0))
+    return sheet
+
+
 TILE_DRAW.update({"fence_v": cedar_fence_side_tile, "tall_fence_v": tall_fence_side_tile, "wire_fence_v": wire_fence_side_tile})
+
+
+def fence_joint_tile(base: str, mask: int) -> Image.Image:
+    """A face-on fence tile where a fence running up and down the screen meets it (a corner or a T).
+
+    mask: 1 = fence to the left, 2 = to the right, 4 = above, 8 = below (see FENCE_JOINTS). On a side
+    with no fence beside it the boards stop at a corner post in the middle of the tile, the same
+    place the edge-on run's strip sits (x 26 to 37), and the edge-on strip is joined on above and
+    below the boards, so the two runs share one post with no gap or overhang."""
+    face = {"fence": cedar_fence_tile, "tall_fence": tall_fence_tile, "wire_fence": wire_fence_tile}[base]()
+    side = {"fence": cedar_fence_side_tile, "tall_fence": tall_fence_side_tile, "wire_fence": wire_fence_side_tile}[base]()
+    left, right = 26, 37  # the edge-on strip's left and right edges
+    img = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    # the edge-on run going away (above) is behind the boards; the one coming closer (below) is in front
+    if mask & 4:
+        img.alpha_composite(side.crop((0, 0, T, T // 2)), (0, 0))
+    keep = face.copy()
+    if not mask & 1:
+        keep.paste((0, 0, 0, 0), (0, 0, left, T))
+    if not mask & 2:
+        keep.paste((0, 0, 0, 0), (right + 1, 0, T, T))
+    img.alpha_composite(keep)
+    if mask & 8:
+        img.alpha_composite(side.crop((0, T // 2 + 24, T, T)), (0, T // 2 + 24))
+    d = ImageDraw.Draw(img)
+    if base == "wire_fence":  # the wire fence already has its post in the middle; just add the insulator back
+        d.rectangle([28, 10, 35, 58], fill=(126, 92, 62), outline=(74, 52, 36))
+        d.rectangle([35, 12, 39, 16], fill=(240, 200, 40), outline=(160, 120, 20))
+    else:
+        post, dark = ((104, 90, 78), CEDAR_DK) if base == "fence" else ((122, 108, 92), FENCE_BOARD_DK)
+        d.rectangle([left - 1, 1, right + 1, 60], fill=post, outline=dark)
+        d.line([(left, 2), (right, 2)], fill=(170, 152, 130))
+    return img
+
+
+TILE_DRAW.update({f"{b}_j{m}": (lambda b=b, m=m: fence_joint_tile(b, m))
+                  for b in ("fence", "tall_fence", "wire_fence") for m in range(16) if m & 12})
 
 
 # ---------------------------------------------------------------- the cemetery behind the church
