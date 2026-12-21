@@ -630,3 +630,67 @@ test('the little library opens, a book can be read page by page, and it closes a
   expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
   expect(errors).toEqual([]);
 });
+
+test('the basketball court: Action on the court starts the game, a shot flies, and Done hands the game back', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const hoops = () => page.evaluate(() => {
+    const h = (window as any).game.scene.getScene('hud').hoops;
+    return { open: h.isOpen as boolean, phase: h.game?.phase as string | undefined, left: h.game?.shotsLeft as number | undefined };
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await page.waitForTimeout(1000);
+
+  // stand the leader on the court, under the hoop
+  const placed = await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const c = w.court;
+    if (!c) return false;
+    const blocked = (x: number, y: number) => w.blockers.some((l: any) => l.getTileAt(x, y)?.collides);
+    const spot = [2, 3, 1].map((dy) => [c.hoop.x, c.top + dy]).find(([x, y]) => !blocked(x!, y!))!;
+    w.twins[w.leader].sprite.body.reset(spot[0]! * 64 + 32, spot[1]! * 64 + 40);
+    return true;
+  });
+  expect(placed).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+  await expect(async () => {
+    await page.keyboard.press('e');
+    await expect.poll(async () => (await hoops()).open, { timeout: 2_000 }).toBe(true);
+  }).toPass({ timeout: 10_000 });
+  expect(await hoops()).toEqual({ open: true, phase: 'aim', left: 5 }); // the E that opened it didn't also shoot
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'test-results/hoops-aim.png' });
+
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await hoops()).left).toBe(4);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/hoops-flying.png' });
+  await expect.poll(async () => (await hoops()).phase, { timeout: 5_000 }).toBe('aim'); // ready for the next shot
+
+  await page.keyboard.press('Escape'); // Done: back to the game, without opening the pause menu
+  await expect.poll(async () => (await hoops()).open).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+
+  // leaving in the middle of a shot (the shooter mid-hop, the ball in the air) is fine too
+  await page.waitForTimeout(100);
+  await expect(async () => {
+    await page.keyboard.press('e');
+    await expect.poll(async () => (await hoops()).open, { timeout: 2_000 }).toBe(true);
+  }).toPass({ timeout: 10_000 });
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(60);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await hoops()).open).toBe(false);
+  await page.waitForTimeout(1500); // long enough for any leftover tween or timer to fire
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+  expect(errors).toEqual([]);
+});

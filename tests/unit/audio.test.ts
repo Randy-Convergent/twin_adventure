@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AUDIO_KEYS, AudioSettings, PET_MUSIC, SCENE_MUSIC, cueForDialogue, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AUDIO_KEYS, AudioSettings, PET_MUSIC, SCENE_MUSIC, cueForDialogue, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -100,5 +100,15 @@ describe('AudioSettings', () => {
     expect(a.setVolume(-1)).toBe(0);
     store.setItem('twin-adventure.volume', 'junk');
     expect(new AudioSettings(store).volume).toBe(1);
+  });
+});
+
+describe('basketball sounds', () => {
+  it('sparkles for a basket, taps off the rim and stays quiet for a miss', () => {
+    expect(cueForShot('swish')).toBe('sfx-clue');
+    expect(cueForShot('rim-in')).toBe('sfx-clue');
+    expect(cueForShot('rim-out')).toBe('sfx-tap');
+    expect(cueForShot('short')).toBeNull();
+    expect(cueForShot('long')).toBeNull();
   });
 });
