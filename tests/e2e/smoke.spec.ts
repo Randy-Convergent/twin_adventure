@@ -694,3 +694,65 @@ test('the basketball court: Action on the court starts the game, a shot flies, a
   expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
   expect(errors).toEqual([]);
 });
+
+test('archery in the field: Action at the target starts the game, an arrow sticks, and Done hands the game back', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const archery = () => page.evaluate(() => {
+    const a = (window as any).game.scene.getScene('hud').archery;
+    return { open: a.isOpen as boolean, phase: a.game?.phase as string | undefined, left: a.game?.arrowsLeft as number | undefined };
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await page.waitForTimeout(1000);
+
+  // stand the leader just in front of the target
+  const placed = await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const t = w.archeryTarget;
+    if (!t) return false;
+    w.twins[w.leader].sprite.body.reset(t.x, t.y + 70);
+    return true;
+  });
+  expect(placed).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/archery-field.png' });
+  await expect(async () => {
+    await page.keyboard.press('e');
+    await expect.poll(async () => (await archery()).open, { timeout: 2_000 }).toBe(true);
+  }).toPass({ timeout: 10_000 });
+  expect(await archery()).toEqual({ open: true, phase: 'aim', left: 5 }); // the E that opened it didn't also shoot
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'test-results/archery-aim.png' });
+
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await archery()).left).toBe(4);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/archery-stuck.png' });
+  await expect.poll(async () => (await archery()).phase, { timeout: 5_000 }).toBe('aim'); // ready for the next arrow
+
+  await page.keyboard.press('Escape'); // Done: back to the game, without opening the pause menu
+  await expect.poll(async () => (await archery()).open).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+
+  // leaving with an arrow in the air is fine too
+  await page.waitForTimeout(100);
+  await expect(async () => {
+    await page.keyboard.press('e');
+    await expect.poll(async () => (await archery()).open, { timeout: 2_000 }).toBe(true);
+  }).toPass({ timeout: 10_000 });
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(60);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await archery()).open).toBe(false);
+  await page.waitForTimeout(1500);
+  expect(errors).toEqual([]);
+});

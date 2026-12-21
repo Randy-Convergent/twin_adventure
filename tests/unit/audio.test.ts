@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AUDIO_KEYS, AudioSettings, PET_MUSIC, SCENE_MUSIC, cueForDialogue, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AUDIO_KEYS, AudioSettings, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForDialogue, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -110,5 +110,14 @@ describe('basketball sounds', () => {
     expect(cueForShot('rim-out')).toBe('sfx-tap');
     expect(cueForShot('short')).toBeNull();
     expect(cueForShot('long')).toBeNull();
+  });
+});
+
+describe('archery sounds', () => {
+  it('sparkles for a bullseye, thwops on the target and stays quiet for a miss', () => {
+    expect(cueForArrow(10)).toBe('sfx-clue');
+    expect(cueForArrow(8)).toBe('sfx-tap');
+    expect(cueForArrow(2)).toBe('sfx-tap');
+    expect(cueForArrow(0)).toBeNull();
   });
 });

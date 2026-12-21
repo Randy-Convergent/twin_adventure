@@ -133,6 +133,12 @@ tap shoots. Green goes in, gold hits the rim, and each turn is five shots. With 
 twins take turns and the most baskets wins the round. Rules in `services/hoops.ts`, the screen in
 `ui/hoops-court.ts`.
 
+**Archery.** A target on a wooden stand stands in the big field behind the house (the map's
+`archery` marker). Action next to it starts kid archery with suction-cup arrows: a sight drifts
+over the target and Action, Space or a tap lets the arrow go. The rings score 10 (gold), 8, 6, 4
+and 2, and each turn is five arrows. With two players the twins take turns and the most points
+wins. Rules in `services/archery.ts`, the screen in `ui/archery-range.ts`.
+
 **Audio.** `AudioDirector` plays music and effects in response to bus events. Volume and mute
 are saved in `localStorage`. All music and effects are original, rendered by
 `tools/audio/make_audio.py`.

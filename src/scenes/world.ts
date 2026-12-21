@@ -21,6 +21,7 @@ import { nearestOpenTile } from '../services/teleport';
 import { fitMap } from '../services/map-view';
 import { overheadDepths } from '../services/depth';
 import { courtArea, onCourt, type CourtArea } from '../services/hoops';
+import { RINGS, TARGET_REACH, atTarget } from '../services/archery';
 import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
 
 /** How far ahead of the twins the guiding pet may get before it stops and waits (pixels). */
@@ -102,6 +103,9 @@ export class WorldScene extends Phaser.Scene {
   /** The basketball court (in tiles), if the map has one, and the "!" over its hoop. */
   private court?: CourtArea;
   private courtHint?: Phaser.GameObjects.Text;
+  /** The foot of the archery target's stand in the big field (world pixels), if the map has one, and its "!". */
+  private archeryTarget?: Phaser.Math.Vector2;
+  private archeryHint?: Phaser.GameObjects.Text;
   /** Yard gates: each has a sprite and a blocking body per tile while closed. */
   private gates: { gate: Gate; parts: { sprite: Phaser.GameObjects.Sprite; body: Phaser.Physics.Arcade.StaticBody }[] }[] = [];
   /** Closed gate tiles by "x,y", so a map teleport never lands in one. */
@@ -139,6 +143,8 @@ export class WorldScene extends Phaser.Scene {
     this.libraryHint = undefined;
     this.court = undefined;
     this.courtHint = undefined;
+    this.archeryTarget = undefined;
+    this.archeryHint = undefined;
 
     // ---- map
     const map = this.make.tilemap({ key: 'map' });
@@ -237,6 +243,8 @@ export class WorldScene extends Phaser.Scene {
       this.tweens.add({ targets: this.courtHint, y: y - 32, duration: 400, yoyo: true, repeat: -1 });
     }
 
+    this.buildArcheryTarget(depth.bubble);
+
     // ---- clues: shown (sparkling) only when it is their turn
     sc.clues.forEach((c, i) => {
       const key = CLUE_SLOTS[i]!;
@@ -317,6 +325,7 @@ export class WorldScene extends Phaser.Scene {
     };
     const onLibraryClose = () => this.afterReading();
     const onHoopsClose = () => this.afterReading();
+    const onArcheryClose = () => this.afterReading();
     const onRestart = () => this.scene.restart();
     const onTitle = () => this.scene.start('title');
     bus.on('menu-open', onMenu);
@@ -325,6 +334,7 @@ export class WorldScene extends Phaser.Scene {
     bus.on('dialogue-end', onEnd);
     bus.on('library-close', onLibraryClose);
     bus.on('hoops-close', onHoopsClose);
+    bus.on('archery-close', onArcheryClose);
     bus.on('swap', onSwap);
     bus.on('map-toggle', onMap);
     bus.on('map-pick', onPick);
@@ -333,6 +343,7 @@ export class WorldScene extends Phaser.Scene {
       bus.off('dialogue-end', onEnd);
       bus.off('library-close', onLibraryClose);
       bus.off('hoops-close', onHoopsClose);
+      bus.off('archery-close', onArcheryClose);
       bus.off('swap', onSwap);
       bus.off('map-toggle', onMap);
       bus.off('map-pick', onPick);
@@ -534,6 +545,7 @@ export class WorldScene extends Phaser.Scene {
     for (const n of this.npcs) n.bubble.setVisible(this.near(n.ch.sprite.x, n.ch.sprite.y - 40, REACH + 24) || this.isTarget(n.id));
     if (this.library && this.libraryHint) this.libraryHint.setVisible(this.near(this.library.x, this.library.y, LIBRARY_REACH));
     if (this.courtHint) this.courtHint.setVisible(this.twins.some((_, i) => this.onCourt(i)));
+    if (this.archeryHint) this.archeryHint.setVisible(this.twins.some((_, i) => this.atArchery(i)));
   }
 
   private isTarget(id: string): boolean {
@@ -568,7 +580,12 @@ export class WorldScene extends Phaser.Scene {
     }
     // on the basketball court: shoot some hoops
     if (this.onCourt(i)) {
-      this.startHoops(i);
+      this.startMinigame('hoops-open', i);
+      return;
+    }
+    // at the archery target in the field: shoot some arrows
+    if (this.atArchery(i)) {
+      this.startMinigame('archery-open', i);
       return;
     }
     const g = gateInReach(this.gates.map((e) => e.gate), s.x, s.y + h);
@@ -629,8 +646,17 @@ export class WorldScene extends Phaser.Scene {
     return onCourt(this.court, s.x, s.y + this.heights[i]!, TILE);
   }
 
-  /** Stop the twins and ask the HUD to start the basketball game, with twin i shooting first. */
-  private startHoops(i: number): void {
+  /** Whether twin i is close to the archery target (where Action starts the archery game). */
+  private atArchery(i: number): boolean {
+    const s = this.twins[i]?.sprite;
+    const t = this.archeryTarget;
+    if (!t || !s) return false;
+    if (this.players === 1 && i !== this.leader) return false; // the follower isn't steering
+    return atTarget(t.x, t.y, s.x, s.y + this.heights[i]!, TARGET_REACH);
+  }
+
+  /** Stop the twins and ask the HUD to start a minigame (hoops-open or archery-open), with twin i shooting first. */
+  private startMinigame(event: 'hoops-open' | 'archery-open', i: number): void {
     if (this.talking) return;
     this.talking = true;
     if (this.mapCam) this.toggleMap();
@@ -638,7 +664,37 @@ export class WorldScene extends Phaser.Scene {
       (t.sprite.body as Phaser.Physics.Arcade.Body | null)?.setVelocity(0, 0);
       t.animate(0, 0);
     }
-    bus.emit('hoops-open', i);
+    bus.emit(event, i);
+  }
+
+  /**
+   * The archery target in the big field: a round target on a wooden stand, drawn once into a
+   * texture (Graphics.generateTexture) so it can be an ordinary sprite. Its foot blocks walking
+   * like a person does, and a "!" bobs over it when a twin is close enough to play.
+   */
+  private buildArcheryTarget(bubbleDepth: number): void {
+    const m = this.markers.get('archery');
+    if (!m) return;
+    const key = 'archery-target';
+    if (!this.textures.exists(key)) {
+      const g = this.make.graphics({}, false);
+      g.lineStyle(6, 0x8a5a2b, 1).lineBetween(14, 94, 22, 40).lineBetween(50, 94, 42, 40);
+      g.lineStyle(5, 0x6b4420, 1).lineBetween(32, 96, 32, 60);
+      for (const ring of [...RINGS].reverse()) g.fillStyle(ring.color, 1).fillCircle(32, 36, 1 + ring.reach * 29);
+      g.lineStyle(1.5, 0x2b2b33, 1).strokeCircle(32, 36, 30);
+      g.generateTexture(key, 64, 98);
+      g.destroy();
+    }
+    const x = m.x + TILE / 2;
+    const y = m.y + TILE - 8;
+    const s = this.physics.add.staticSprite(x, y, key).setOrigin(0.5, 1).setDepth(y);
+    (s.body as Phaser.Physics.Arcade.StaticBody).setSize(44, 18).setOffset(10, 80);
+    s.refreshBody();
+    for (const t of this.twins) this.physics.add.collider(t.sprite, s);
+    this.archeryTarget = new Phaser.Math.Vector2(x, y);
+    this.archeryHint = this.add.text(x, y - 120, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+      .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(bubbleDepth);
+    this.tweens.add({ targets: this.archeryHint, y: y - 132, duration: 400, yoyo: true, repeat: -1 });
   }
 
   private afterReading(): void {
@@ -880,7 +936,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking || this.quest.stage === 'done') return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : [])]);
+    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : [])]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();

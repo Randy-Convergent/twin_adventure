@@ -1234,6 +1234,10 @@ def bfs(ground, solid, start, W, H):
     return dist
 
 
+# fixed story spots that need open ground all around (like clues): the archery target stands there
+OPEN_SPOTS = {"archery"}
+
+
 def place_markers(ground, solid, above, houses, dims, seed=1, fixed=None, at_house=None, lilly_hint=None):
     """Story spots. fixed: {name: Point in map meters}; at_house: {name: Point near a house}.
 
@@ -1275,7 +1279,7 @@ def place_markers(ground, solid, above, houses, dims, seed=1, fixed=None, at_hou
         edge = [c for c in dist if any((c[0] + dx, c[1] + dy) in h["cells"] for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)))]
         return min(edge, key=lambda c: dist[c]) if edge else snap(pt)
 
-    preset = {k: snap(v, k.startswith("clue_")) for k, v in fixed.items()}
+    preset = {k: snap(v, k.startswith("clue_") or k in OPEN_SPOTS) for k, v in fixed.items()}
     preset.update({k: house_door(v) for k, v in at_house.items()})
     chosen = [door, *preset.values()]
 
@@ -1335,6 +1339,8 @@ def place_markers(ground, solid, above, houses, dims, seed=1, fixed=None, at_hou
         "spawn": spawn, "parent2": parent2, "cubby": cubby, "home_door": door, "parent": parent, "clue_tag": tag, "friend1": n1, "friend3": n3,
         "clue_prints": prints, "friend2": n2, "clue_ball": ball, "stormy": stormy, "lilly_spot": lilly,
     }
+    for k, v in preset.items():  # other fixed spots (the archery target) are kept as they are
+        markers.setdefault(k, v)
     return markers
 
 
