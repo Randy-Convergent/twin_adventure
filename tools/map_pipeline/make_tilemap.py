@@ -1235,7 +1235,7 @@ def bfs(ground, solid, start, W, H):
 
 
 # fixed story spots that need open ground all around (like clues): the archery target stands there
-OPEN_SPOTS = {"archery"}
+OPEN_SPOTS = {"archery", "trampoline"}
 
 
 def place_markers(ground, solid, above, houses, dims, seed=1, fixed=None, at_house=None, lilly_hint=None):
