@@ -319,6 +319,137 @@ def reunion() -> np.ndarray:
     return finish(out * fade[:, None], 0.85)
 
 
+# ---------------------------------------------------------------------------------- one theme per lost pet
+# Lilly's scenario uses "Neighborhood Stroll" and the reunion fanfare above. Stormy and Cubby each
+# get their own exploring theme and their own reunion cue (src/services/scenarios.ts picks them).
+
+def glide(points: list[tuple[float, float]], dur: float) -> np.ndarray:
+    """A sliding voice (a meow, a yawn): the pitch moves through (time 0..1, frequency) points."""
+    n = int(dur * SR)
+    t = np.linspace(0, 1, n)
+    f = np.interp(t, [p[0] for p in points], [p[1] for p in points])
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    sig = np.sin(phase) + 0.3 * np.sin(2 * phase) + 0.1 * np.sin(3 * phase)
+    return sig * env(n, 0.04, 10, 1, 0.15)
+
+
+# "Tiptoe Kitty": Stormy's theme. Sneaky, playful plucks on tiptoe (C major, 112 BPM)
+TIPTOE_CHORDS = ["Dm", "G7", "C", "Am", "Dm", "G7", "C", "C", "F", "Fm", "C", "Am", "Dm", "G7", "C", "C"]
+TIPTOE_MELODY = [
+    [("D5", .5), ("-", .5), ("F5", .5), ("-", .5), ("A5", .5), ("G5", .5), ("F5", 1)],
+    [("G5", .5), ("-", .5), ("B4", .5), ("-", .5), ("D5", .5), ("F5", .5), ("E5", 1)],
+    [("E5", .5), ("G5", .5), ("C6", 1), ("B5", .5), ("A5", .5), ("G5", 1)],
+    [("A5", 1.5), ("E5", .5), ("C5", 2)],
+    [("F5", .5), ("-", .5), ("D5", .5), ("-", .5), ("F5", .5), ("A5", .5), ("D6", 1)],
+    [("C6", .5), ("B5", .5), ("A5", .5), ("G5", .5), ("F5", 1), ("D5", 1)],
+    [("E5", .5), ("D5", .5), ("C5", .5), ("E5", .5), ("G5", 1), ("E5", 1)],
+    [("C5", 2), ("-", 1), ("G4", 1)],
+    [("A4", .5), ("C5", .5), ("F5", 1), ("E5", .5), ("F5", .5), ("A5", 1)],
+    [("Ab5", 1.5), ("G5", .5), ("F5", 1), ("C5", 1)],
+    [("E5", .5), ("-", .5), ("G5", .5), ("-", .5), ("E5", .5), ("D5", .5), ("C5", 1)],
+    [("A4", 1), ("C5", 1), ("E5", 1), ("A5", 1)],
+    [("F5", .5), ("E5", .5), ("D5", .5), ("F5", .5), ("A5", 1), ("F5", 1)],
+    [("G5", .5), ("F5", .5), ("E5", .5), ("D5", .5), ("B4", 1), ("G4", 1)],
+    [("C5", .5), ("E5", .5), ("G5", .5), ("C6", .5), ("B5", .5), ("G5", .5), ("E5", 1)],
+    [("C5", 1), ("-", 1), ("G4", .5), ("A4", .5), ("B4", 1)],
+]
+
+
+def tiptoe() -> np.ndarray:
+    beat = 60 / 112
+    seconds = len(TIPTOE_CHORDS) * 4 * beat
+
+    def draw(mix: Mix, start: float) -> None:
+        play_melody(mix, start, beat, TIPTOE_MELODY, marimba, 0.34, pan=0.15)
+        play_melody(mix, start, beat, [[(n[:-1] + str(int(n[-1]) + 1) if n != "-" else n, b) for n, b in bar] for bar in TIPTOE_MELODY],
+                    music_box, 0.05, pan=0.3)  # a faint sparkle an octave up
+        for i, sym in enumerate(TIPTOE_CHORDS):
+            bar = start + i * 4 * beat
+            low = chord_tones(sym, 2)
+            for k, f in enumerate([low[0], low[2], low[0] * 2, low[2]]):  # plucked walking bass
+                mix.add(bar + k * beat, marimba(f, 0.3 * beat), 0.30, pan=-0.2)
+            for k in (1, 3):  # soft chord stabs and a finger snap on 2 and 4
+                for f in chord_tones(sym, 4)[:3]:
+                    mix.add(bar + k * beat, music_box(f, 0.2 * beat), 0.05, pan=-0.35)
+                mix.add(bar + k * beat, noise_hit(0.05, 0.012, 3), 0.05, pan=0.3)
+            mix.add(bar, pad(chord_tones(sym, 3), 4 * beat), 0.05)
+
+    return finish(render_loop(seconds, draw), 0.85)
+
+
+# "Sunny Nap": Cubby's theme. A slow, sleepy lullaby on a warm afternoon (G major, 76 BPM)
+NAP_CHORDS = ["G", "Em", "C", "D7", "G", "Bm", "C", "D", "Em", "C", "G", "D", "C", "D7", "G", "G"]
+NAP_MELODY = [
+    [("B4", 1.5), ("D5", .5), ("G5", 2)],
+    [("E5", 1), ("G5", 1), ("B4", 2)],
+    [("C5", 1), ("E5", 1), ("G5", 1.5), ("E5", .5)],
+    [("D5", 3), ("-", 1)],
+    [("D5", 1), ("B4", 1), ("D5", 1), ("G5", 1)],
+    [("F#5", 2), ("D5", 1), ("B4", 1)],
+    [("E5", 1.5), ("D5", .5), ("C5", 1), ("E5", 1)],
+    [("D5", 3), ("A4", 1)],
+    [("B4", 1), ("E5", 1), ("G5", 1.5), ("F#5", .5)],
+    [("E5", 2), ("C5", 2)],
+    [("D5", 1), ("G5", 1), ("B5", 1.5), ("A5", .5)],
+    [("A5", 2), ("F#5", 2)],
+    [("G5", 1), ("E5", 1), ("C5", 1), ("E5", 1)],
+    [("D5", 1), ("F#5", 1), ("A5", 1), ("C5", 1)],
+    [("B4", 2), ("D5", 1), ("G4", 1)],
+    [("G4", 3), ("-", 1)],
+]
+
+
+def nap() -> np.ndarray:
+    beat = 60 / 76
+    seconds = len(NAP_CHORDS) * 4 * beat
+
+    def draw(mix: Mix, start: float) -> None:
+        play_melody(mix, start, beat, NAP_MELODY, flute, 0.28, pan=0.1)
+        for i, sym in enumerate(NAP_CHORDS):
+            bar = start + i * 4 * beat
+            mix.add(bar, pad(chord_tones(sym, 3), 4 * beat), 0.13)
+            tones = chord_tones(sym, 4)
+            for k, f in enumerate([tones[0], tones[1], tones[2], tones[1]]):  # a slow music-box rocking
+                mix.add(bar + k * beat, music_box(f, beat), 0.08, pan=-0.3)
+            mix.add(bar, bass(chord_tones(sym, 2)[0], 3.6 * beat), 0.24)
+
+    return finish(render_loop(seconds, draw), 0.8)
+
+
+def reunion_stormy() -> np.ndarray:
+    """Stormy is found: a happy 'mrrrow!' and a bouncy plucked fanfare (about 4.5 seconds)."""
+    beat = 60 / 132
+    mix = Mix(6)
+    mix.add(0.02, glide([(0, freq("A5")), (0.35, freq("E6")), (1, freq("C6"))], 0.45), 0.10, pan=0.2)  # mrrrow!
+    melody = [[("C5", .5), ("E5", .5), ("G5", .5), ("C6", .5), ("A5", .5), ("C6", .5), ("E6", 3)]]
+    play_melody(mix, 0.55, beat, melody, marimba, 0.30, pan=-0.1)
+    play_melody(mix, 0.55, beat, melody, music_box, 0.12, pan=0.3)
+    for at, sym, beats in ((0, "C", 2), (2, "F", 1), (3, "C", 3)):
+        mix.add(0.55 + at * beat, pad(chord_tones(sym, 4), beats * beat), 0.20)
+        mix.add(0.55 + at * beat, bass(chord_tones(sym, 2)[0], beats * beat * 0.9), 0.32)
+    for k, f in enumerate(["G6", "C7", "E7", "G7"]):
+        mix.add(0.55 + 3 * beat + k * 0.06, music_box(freq(f), 0.2), 0.06, pan=0.4)
+    out = reverb(mix.buf[: int(4.6 * SR)], 1.2, 0.22)
+    fade = np.clip((4.6 - np.arange(len(out)) / SR) / 0.5, 0, 1)
+    return finish(out * fade[:, None], 0.85)
+
+
+def reunion_cubby() -> np.ndarray:
+    """Cubby is found: a big sleepy yawn, then a soft, warm music-box fanfare (about 5 seconds)."""
+    beat = 60 / 100
+    mix = Mix(7)
+    mix.add(0.02, glide([(0, freq("D5")), (0.3, freq("A5")), (1, freq("D4"))], 0.9), 0.09, pan=-0.1)  # yaaawn
+    melody = [[("D5", .5), ("G5", .5), ("B5", .5), ("D6", .5), ("C6", 1), ("B5", 1), ("G5", 3)]]
+    play_melody(mix, 1.0, beat, melody, flute, 0.22)
+    play_melody(mix, 1.0, beat, melody, music_box, 0.16, pan=0.3)
+    for at, sym, beats in ((0, "G", 2), (2, "C", 1), (3, "D", 1), (4, "G", 3)):
+        mix.add(1.0 + at * beat, pad(chord_tones(sym, 4), beats * beat), 0.20)
+        mix.add(1.0 + at * beat, bass(chord_tones(sym, 2)[0], beats * beat * 0.9), 0.30)
+    out = reverb(mix.buf[: int(5.6 * SR)], 1.6, 0.26)
+    fade = np.clip((5.6 - np.arange(len(out)) / SR) / 0.6, 0, 1)
+    return finish(out * fade[:, None], 0.85)
+
+
 # ---------------------------------------------------------------------------------- sound effects
 def sfx(length: float, draw, room: float = 0.15) -> np.ndarray:
     mix = Mix(length)
@@ -412,3 +543,8 @@ if __name__ == "__main__":
     write_mp3("sfx-tap", sfx_tap(), mono=True, kbps=96)
     write_mp3("sfx-jump", sfx_jump(), mono=True, kbps=96)
     write_mp3("sfx-gate", sfx_gate(), mono=True, kbps=96)
+    # added after the others so the files above come out exactly the same (they share one random seed)
+    write_mp3("music-tiptoe", tiptoe())
+    write_mp3("music-nap", nap())
+    write_mp3("jingle-stormy", reunion_stormy())
+    write_mp3("jingle-cubby", reunion_cubby())

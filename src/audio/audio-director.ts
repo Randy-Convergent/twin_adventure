@@ -2,8 +2,9 @@ import * as Phaser from 'phaser';
 import { bus } from '../services/event-bus';
 import type { Stage } from '../services/quest';
 import {
-  AudioSettings, MUTE_KEY, SCENE_MUSIC, VOLUME, cueForDialogue, cueForStage, type MusicKey, type SoundKey,
+  AudioSettings, MUTE_KEY, SCENE_MUSIC, VOLUME, cueForDialogue, cueForStage, jingleFor, musicFor, type MusicKey, type SoundKey,
 } from '../services/audio-plan';
+import { scenario } from '../services/scenarios';
 
 type Track = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
 
@@ -37,9 +38,13 @@ export class AudioDirector {
     this.game.sound.setMute(this.settings.muted);
     this.game.sound.setVolume(this.settings.volume); // the menu's volume: scales every sound at once
 
-    for (const [key, track] of Object.entries(SCENE_MUSIC)) {
+    for (const key of Object.keys(SCENE_MUSIC)) {
       const scene = this.game.scene.getScene(key);
-      scene?.events.on(Phaser.Scenes.Events.CREATE, () => this.playMusic(track, scene));
+      // asked when the scene starts, so the world plays the theme of the pet that is lost this time
+      scene?.events.on(Phaser.Scenes.Events.CREATE, () => {
+        const track = musicFor(key, scenario().id);
+        if (track) this.playMusic(track, scene);
+      });
     }
 
     bus.on('quest-updated', (stage: Stage) => {
@@ -97,13 +102,14 @@ export class AudioDirector {
     this.game.sound.play(key, { volume });
   }
 
-  /** The reunion fanfare: the music dips while it plays, then comes back up. */
+  /** The reunion fanfare (each pet has its own): the music dips while it plays, then comes back up. */
   private fanfare(): void {
-    if (this.game.sound.locked || !this.has('jingle-reunion')) return;
+    const key = jingleFor(scenario().id);
+    if (this.game.sound.locked || !this.has(key)) return;
     const music = this.music;
     const scene = this.game.scene.getScene('world');
     if (music) music.volume = VOLUME.musicDucked;
-    const jingle = this.game.sound.add('jingle-reunion', { volume: VOLUME.jingle }) as Track;
+    const jingle = this.game.sound.add(key, { volume: VOLUME.jingle }) as Track;
     jingle.once(Phaser.Sound.Events.COMPLETE, () => {
       jingle.destroy();
       if (music && music === this.music && scene?.sys.isActive()) {

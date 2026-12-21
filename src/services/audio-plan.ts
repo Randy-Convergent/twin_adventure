@@ -7,8 +7,8 @@
  */
 import type { Stage } from './quest';
 
-export const MUSIC = ['music-waltz', 'music-stroll'] as const;
-export const SOUNDS = ['jingle-reunion', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate'] as const;
+export const MUSIC = ['music-waltz', 'music-stroll', 'music-tiptoe', 'music-nap'] as const;
+export const SOUNDS = ['jingle-reunion', 'jingle-stormy', 'jingle-cubby', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate'] as const;
 export type MusicKey = (typeof MUSIC)[number];
 export type SoundKey = (typeof SOUNDS)[number];
 export const AUDIO_KEYS: readonly (MusicKey | SoundKey)[] = [...MUSIC, ...SOUNDS];
@@ -19,12 +19,33 @@ export const MUTE_KEY = 'n';
 /** Give up on an audio file after this long, so a stuck download can't hold up the game. */
 export const AUDIO_TIMEOUT_MS = 20_000;
 
-/** Background music for each scene. Scenes that share a track keep it playing without a restart. */
+/**
+ * Background music for each scene. Scenes that share a track keep it playing without a restart.
+ * The world's track is the default; each lost-pet scenario has its own (see musicFor).
+ */
 export const SCENE_MUSIC: Record<string, MusicKey> = {
   title: 'music-waltz',
   world: 'music-stroll',
   end: 'music-waltz',
 };
+
+/** Each lost pet's exploring theme and reunion cue (Lilly: "Neighborhood Stroll"). */
+export const PET_MUSIC: Record<string, { music: MusicKey; jingle: SoundKey }> = {
+  lilly: { music: 'music-stroll', jingle: 'jingle-reunion' },
+  stormy: { music: 'music-tiptoe', jingle: 'jingle-stormy' },
+  cubby: { music: 'music-nap', jingle: 'jingle-cubby' },
+};
+
+/** The track for a scene while a scenario is being played: the world plays that pet's theme. */
+export function musicFor(scene: string, scenarioId: string): MusicKey | undefined {
+  if (scene === 'world') return PET_MUSIC[scenarioId]?.music ?? SCENE_MUSIC.world;
+  return SCENE_MUSIC[scene];
+}
+
+/** The reunion cue for a scenario. */
+export function jingleFor(scenarioId: string): SoundKey {
+  return PET_MUSIC[scenarioId]?.jingle ?? 'jingle-reunion';
+}
 
 /** Mixing levels (0 to 1). Music sits under the dialogue; effects are a little louder. */
 export const VOLUME = {
