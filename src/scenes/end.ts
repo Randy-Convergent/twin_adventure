@@ -6,7 +6,7 @@ import { PETS, scenario } from '../services/scenarios';
 import { addMuteButton } from '../audio/mute-button';
 import { MUTE_KEY } from '../services/audio-plan';
 import { useUiCamera, viewSize } from '../ui/view';
-import { loadSave, setResume } from '../services/save';
+import { latestSave, loadSave, setResume } from '../services/save';
 import { storage } from '../services/storage';
 
 /**
@@ -49,7 +49,7 @@ export class EndScene extends Phaser.Scene {
       const again = () => {
         if (left) return;
         left = true;
-        setResume(loadSave(storage()));
+        setResume(latestSave() ?? loadSave(storage())); // the save World just wrote, even if the browser refused to store it
         this.scene.start('world');
       };
       this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {

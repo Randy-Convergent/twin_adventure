@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ORDER } from '../../src/services/quest';
 import {
   FILE_KIND, INTRO_QUEST, SAVE_KEY, canContinue, clearSave, exportFile, exportFileName, importFile, introEntry, introStage,
-  loadSave, newer, parseSave, setResume, takeResume, writeSave, type SaveStore,
+  latestSave, loadSave, newer, parseSave, setResume, takeResume, writeSave, type SaveStore,
 } from '../../src/services/save';
 
 class MemoryStore implements SaveStore {
@@ -59,6 +59,8 @@ describe('saved game', () => {
       key: () => null,
     };
     expect(() => writeSave(angry, mid)).not.toThrow();
+    // the save is still kept in memory for the rest of the visit
+    expect(latestSave()?.scenario).toBe('stormy');
     expect(loadSave(angry)).toBeNull();
     expect(() => clearSave(angry)).not.toThrow();
     expect(loadSave(null)).toBeNull();
