@@ -437,6 +437,8 @@ for (const [presses, id, label] of [[1, 'stormy', 'Scenario 2 of 3: Stormy is lo
 test('two players steer one twin each, with half the keyboard or a controller', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // games stay locked here, so Dad has his usual lines rather than the golf invite (a choice)
+  await page.addInitScript(() => localStorage.setItem('twin-adventure.unlock-all', '0'));
   // a fake controller the test can press (the browser's Gamepad API can't be driven from a test)
   await page.addInitScript(() => {
     const w = window as any;
