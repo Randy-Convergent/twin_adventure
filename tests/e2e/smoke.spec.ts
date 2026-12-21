@@ -159,3 +159,57 @@ test('a double tap on the map teleports; a single tap only picks the spot', asyn
   expect(gap).toBeLessThan(200);
   expect(errors).toEqual([]);
 });
+
+test('a jump clears a fence or bush, but walking into one is still blocked', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click();
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await page.waitForTimeout(1000);
+
+  // stand the leader just below the nearest low tile that has open ground on both sides
+  const placeBelowLowTile = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const solid = w.blockers[1];
+    const blocked = (x: number, y: number) => w.blockers.some((l: any) => l.getTileAt(x, y)?.collides);
+    const lead = w.twins[w.leader].sprite;
+    const sx = Math.floor(lead.x / 64), sy = Math.floor(lead.y / 64);
+    let best: { x: number; y: number; d: number } | null = null;
+    for (let y = 2; y < solid.layer.height - 2; y++) {
+      for (let x = 1; x < solid.layer.width - 1; x++) {
+        const t = solid.getTileAt(x, y);
+        if (!t || !w.lowTiles.has(t.index)) continue;
+        if (blocked(x, y + 1) || blocked(x, y - 1) || blocked(x, y - 2) || blocked(x - 1, y + 1) || blocked(x + 1, y + 1)) continue;
+        const d = Math.abs(x - sx) + Math.abs(y - sy);
+        if (!best || d < best.d) best = { x, y, d };
+      }
+    }
+    lead.body.reset(best!.x * 64 + 32, (best!.y + 1) * 64 + 40);
+    return best!.y * 64; // top edge of the low tile
+  });
+  const leaderY = () => page.evaluate(() => { const w = (window as any).game.scene.getScene('world'); return w.twins[w.leader].sprite.y; });
+
+  // walking up into it: stopped below it
+  let top = await placeBelowLowTile();
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(900);
+  await page.keyboard.up('ArrowUp');
+  expect(await leaderY()).toBeGreaterThanOrEqual(top + 64);
+
+  // jumping while walking up: over it and on the far side, on the ground
+  top = await placeBelowLowTile();
+  await page.waitForTimeout(200);
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(80);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(900);
+  await page.keyboard.up('ArrowUp');
+  await page.waitForTimeout(400);
+  expect(await leaderY()).toBeLessThan(top);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').jump.airborne)).toBe(false);
+  expect(errors).toEqual([]);
+});
