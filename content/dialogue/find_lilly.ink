@@ -275,6 +275,7 @@ Can we have a snack now?
   - Nicker. (The horse thinks your friends saw where {dog} went.) # speaker: Horse
   }
 }
+Nicker? (The horse nods at the pasture gate. Come in and hop on for a ride!) # speaker: Horse
 -> END
 
 // ---- Neighbors who walk around the neighborhood (src/services/strollers.ts). Made-up people,
