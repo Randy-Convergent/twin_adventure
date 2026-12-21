@@ -117,7 +117,8 @@ rembg.
   - It writes the tileset (`public/assets/tilesets/neighborhood.png`), the sprites, the props and
     `tools/art/tile_names.json`.
   - Everything is drawn in code: houses (`houses.py`), people (`people.py`), and props, trees,
-    cars, fences and headstones (`props.py`).
+    cars, fences and headstones (`props.py`). Sprites listed in `tools/art/drawn_art.json` are
+    skipped, because drawn art replaced them (next item).
   - It also rewrites the app icons. Run `git checkout public/icons` afterwards unless you meant to
     change them.
   - The tile list is in `tile_names.py` and is **append-only**.
@@ -133,10 +134,18 @@ rembg.
       court, trails, fences, the pasture, props, house designs, the playground, the church
       grounds, roundabouts and story markers. `load_extras()` documents every key.
     - Cemeteries come from the map data's land use.
+- **Drawn characters:** `python3 tools/art/import_sheets.py --src <private character-art folder>`.
+  - The people, Lilly and the cats are drawn with an image model from the private
+    `sprite-prompts.md` (`<name>-sheet.png` and `<name>-portrait.png`).
+  - It slices the sheets into the game's frames, scales each kind by one factor so heights stay
+    true, stands every frame on one baseline, writes 192 px portraits, and records the keys in
+    `tools/art/drawn_art.json`.
+  - See `docs/swapping-art-and-map.md` for the frame layouts.
 - **Portraits:** `tools/photo_pipeline/make_portraits.py --photos <private photos> --config portraits.json`.
   - It crops each photo, removes the background locally (rembg) and reduces it to pixel art.
   - It writes `public/assets/portraits/<id>.png` with no metadata.
   - Per-portrait options (tint, recolor, rotate, squash) live in the private `portraits.json`.
+  - It skips portraits that drawn art replaced unless you pass `--force`.
 - **Audio:** `python3 tools/audio/make_audio.py` (needs numpy and ffmpeg).
 
 ### Private material
@@ -166,7 +175,7 @@ See [docs/parent-setup.md](docs/parent-setup.md).
 
 **Demo (Dec 27): "Find Lilly"**, playable on the iPad.
 
-- Done: the real neighborhood map and story, title cast, photo portraits, the pause menu with
+- Done: the real neighborhood map and story, title cast, drawn character sprites and portraits, the pause menu with
   volume, map teleport, parked cars, the church and cemetery, the playground, the pasture with
   goats and horses.
 - **Same-screen 2-player (in demo scope).**
@@ -175,9 +184,6 @@ See [docs/parent-setup.md](docs/parent-setup.md).
   - iPad touch stays single-player, and 1-player stays the default.
   - Planned as small PRs: an input abstraction per player, a second physics body instead of the
     follower, a camera that keeps both in view, and a join/leave flow.
-- **Drawn sprites.** The parent is making new character sheets with an image model. When they
-  arrive (`<name>-sheet.png` and `<name>-portrait.png`), slice them into the 64 x 96 frame layout
-  and swap them in as their own PR.
 
 **After the demo** (ideas the parent parked, roughly by interest):
 

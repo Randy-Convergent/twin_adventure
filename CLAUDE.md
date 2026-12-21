@@ -39,7 +39,7 @@ Start with [README.md](README.md) for the architecture, pipelines and roadmap.
 
 - Never commit raw photos, raw map extracts, coordinates, street names, house numbers or the
   family's address. Raw material lives outside the repo, in the parent's private folder
-  (`area.json`, `extras.json`, `raw_street/`, photos, `portraits.json`). Keep them out of commit
+  (`area.json`, `extras.json`, `raw_street/`, photos, `portraits.json`, `character-art/`). Keep them out of commit
   messages, code comments and PR text too.
 - Generated maps contain only tiles and story markers.
 - Only stylized sprites made from photos go in `public/assets/`. Strip all photo metadata.
@@ -60,7 +60,7 @@ Start with [README.md](README.md) for the architecture, pipelines and roadmap.
 - `content/family.json` names shown in the game; `content/dialogue/*.ink` dialogue (compiled at build)
 - `public/assets/` maps (.tmj and painted ground pictures), tilesets, sprites, portraits, pictures,
   audio. See `docs/swapping-art-and-map.md`.
-- `tools/map_pipeline/` fetch map data and build the Tiled map; `tools/art/` the drawn art;
+- `tools/map_pipeline/` fetch map data and build the Tiled map; `tools/art/` the drawn art (`import_sheets.py` brings in the image-model character sheets);
   `tools/photo_pipeline/` photo portraits; `tools/audio/` original music and sound effects
 
 ## Commands
