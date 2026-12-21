@@ -628,6 +628,8 @@ test('the little library opens, a book can be read page by page, and it closes a
   await expect.poll(view).toEqual({ kind: 'shelf' });
 
   // reading to the very end wins the prize, and the book's gold star is saved for next visit
+  const hudTweens = () => page.evaluate(() => (window as any).game.scene.getScene('hud').tweens.getTweens().length as number);
+  const tweensBefore = await hudTweens();
   await page.keyboard.press('Enter');
   const pages = await page.evaluate(() => (window as any).game.scene.getScene('hud').library.library.books[0].pages.length as number);
   for (let i = 0; i < pages; i++) await page.keyboard.press('ArrowRight');
@@ -635,8 +637,10 @@ test('the little library opens, a book can be read page by page, and it closes a
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('twin-adventure.books-read') ?? '[]'))).toContain(
     await page.evaluate(() => (window as any).game.scene.getScene('hud').library.library.books[0].id),
   );
+  expect(await hudTweens()).toBeGreaterThan(tweensBefore); // the confetti is falling
   await page.keyboard.press('Enter'); // back to the shelf, where the star is
   await expect.poll(view).toEqual({ kind: 'shelf' });
+  expect(await hudTweens()).toBeLessThanOrEqual(tweensBefore); // and its endless tweens were stopped
   await page.keyboard.press('Escape'); // and back to the game, without opening the pause menu
   await expect.poll(libraryOpen).toBe(false);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);

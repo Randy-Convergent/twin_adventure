@@ -35,6 +35,8 @@ export class LibraryShelf {
   private coverIndex: number[] = [];
   /** Finished books (their gold stars) are saved in localStorage, so they're still there next visit. */
   private readonly library = new Library(undefined, storage());
+  /** Objects with tweens on them (the prize's star, trophy and confetti), stopped before a rebuild. */
+  private tweened: Phaser.GameObjects.GameObject[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -54,6 +56,7 @@ export class LibraryShelf {
 
   close(): void {
     if (!this.root) return;
+    this.stopTweens();
     this.root.destroy();
     this.root = undefined;
     this.coverIndex = [];
@@ -83,6 +86,7 @@ export class LibraryShelf {
 
   // ------------------------------------------------------------------ drawing
   private draw(): void {
+    this.stopTweens();
     this.root?.destroy();
     this.coverIndex = [];
     const { width, height } = viewSize(this.scene);
@@ -212,8 +216,9 @@ export class LibraryShelf {
    * and the count of books read. The last new book wins the Super Reader trophy instead.
    *
    * Phaser idea: a tween changes a property (here scale, angle and y) smoothly over time; the
-   * scene's TweenManager runs it every frame, so there's no animation loop to write. The tweens die
-   * with their objects when the container is rebuilt or closed.
+   * scene's TweenManager runs it every frame, so there's no animation loop to write. Phaser ends a
+   * tween once its target is destroyed, but `stopTweens` also kills them by hand before each rebuild,
+   * like the basketball and archery screens do, rather than leaning on that.
    */
   private drawPrize(width: number, height: number): void {
     const s = this.scene;
@@ -233,6 +238,7 @@ export class LibraryShelf {
       const x = width / 2 - pw / 2 + 12 + ((k * 97) % (pw - 24));
       const bit = s.add.rectangle(x, top + 8 + ((k * 37) % 40), 6, 10, colours[k % colours.length]!);
       this.add(bit);
+      this.tweened.push(bit);
       s.tweens.add({ targets: bit, y: top + ph - 10, angle: 360 * (k % 2 ? 1 : -1), duration: 1800 + (k % 7) * 260, delay: (k % 5) * 120, repeat: -1 });
     }
     const title = v.trophy ? 'Super Reader!' : 'You read it!';
@@ -244,6 +250,7 @@ export class LibraryShelf {
     else {
       const star = s.add.star(width / 2, prizeY, 5, 26, 56, GOLD).setStrokeStyle(4, 0x8a5a00).setScale(0.2);
       this.add(star);
+      this.tweened.push(star);
       s.tweens.add({ targets: star, scale: 1, angle: 360, duration: 700, ease: 'Back.Out' });
     }
     const line = v.trophy
@@ -275,7 +282,16 @@ export class LibraryShelf {
     ];
     const cup = s.add.container(x, y, parts).setScale(pop ? 0.2 : scale);
     this.add(cup);
-    if (pop) s.tweens.add({ targets: cup, scale, duration: 700, ease: 'Back.Out' });
+    if (pop) {
+      this.tweened.push(cup);
+      s.tweens.add({ targets: cup, scale, duration: 700, ease: 'Back.Out' });
+    }
+  }
+
+  /** Stop the prize's tweens (the confetti repeats forever) before its objects go. */
+  private stopTweens(): void {
+    if (this.tweened.length) this.scene.tweens.killTweensOf(this.tweened);
+    this.tweened = [];
   }
 
   /** The shelf arrows: show the next or previous four books. */
