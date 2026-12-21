@@ -1172,3 +1172,73 @@ test('the adventure is saved: a reload offers to continue where the twins were',
   expect(await stage(page)).toBe('find_clue2');
   expect(errors).toEqual([]);
 });
+
+test('golf with Dad: the range and the course open, a swing is two presses, and Done hands the game back', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const golf = () => page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').golf;
+    const game = g.course ?? g.range;
+    return { open: g.isOpen as boolean, phase: g.phase as string | undefined, strokes: game?.strokes as number | undefined, balls: game?.ballsLeft as number | undefined };
+  });
+  const start = (mode: string) => page.evaluate((m) => {
+    const w = (window as any).game.scene.getScene('world');
+    w.startMinigame('golf-open', w.leader, m);
+  }, mode);
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  // the course: aim (and steer a little), then swing
+  await start('course');
+  await expect.poll(async () => (await golf()).open).toBe(true);
+  expect(await golf()).toMatchObject({ open: true, phase: 'aim', strokes: 0 });
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
+  await page.keyboard.down('ArrowRight');
+  await page.waitForTimeout(200);
+  await page.keyboard.up('ArrowRight');
+  const turned = await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').golf;
+    return g.aim - g.course.baseAim;
+  });
+  expect(turned).toBeGreaterThan(0.05);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/golf-aim.png' });
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await golf()).phase).toBe('power');
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: 'test-results/golf-power.png' });
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await golf()).strokes).toBeGreaterThan(0);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/golf-flight.png' });
+  await expect.poll(async () => (await golf()).phase, { timeout: 6_000 }).toBe('aim'); // ready for the next swing
+
+  await page.keyboard.press('Escape'); // Done: back to the game, without opening the pause menu
+  await expect.poll(async () => (await golf()).open).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+
+  // the range: five balls; leaving mid-flight is fine
+  await page.waitForTimeout(100);
+  await start('range');
+  await expect.poll(async () => (await golf()).balls).toBe(5);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(900);
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await golf()).balls).toBe(4);
+  await page.waitForTimeout(700);
+  await page.screenshot({ path: 'test-results/golf-range.png' });
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(60);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await golf()).open).toBe(false);
+  await page.waitForTimeout(1500);
+  expect(errors).toEqual([]);
+});
