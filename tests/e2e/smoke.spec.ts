@@ -799,11 +799,12 @@ test('the trampoline in the neighbor\'s backyard: the twins hop on it, and timed
     const w = (window as any).game.scene.getScene('world');
     return w.twins[w.leader].sprite.body.y as number;
   });
-  const y0 = await bodyY();
   // standing on the mat, the twins hop by themselves
   await expect.poll(async () => (await peak()).h, { timeout: 3_000 }).toBeGreaterThan(4);
   expect((await peak()).level).toBe(0);
   await page.waitForTimeout(300);
+  // where the feet are once the twin is hopping (a slow browser may still be settling the placement before)
+  const y0 = await bodyY();
   await page.screenshot({ path: 'test-results/trampoline-hop.png' });
 
   // pressing Space over and over lands a press in every bounce's timing window: up and up
