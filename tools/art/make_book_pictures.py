@@ -494,6 +494,83 @@ def bolt_glow():
     return p
 
 
+def probe(p, x, y, s=1.0, body=(200, 206, 216), light=(110, 200, 255), extra=None):
+    """A little space probe: a round body, a dish on top, two solar-panel wings and a glowing eye."""
+    for side in (-1, 1):
+        p.line([(x + side * 18 * s, y), (x + side * 30 * s, y)], width=2 * s)
+        p.rect((x + side * 30 * s - (0 if side > 0 else 34 * s), y - 10 * s, x + side * 30 * s + (34 * s if side > 0 else 0), y + 10 * s),
+               (60, 90, 160), width=1.5)
+        for k in range(1, 3):
+            gx = x + side * (30 + k * 11) * s
+            p.line([(gx, y - 10 * s), (gx, y + 10 * s)], (140, 170, 220), 1)
+    p.ellipse((x - 20 * s, y - 20 * s, x + 20 * s, y + 20 * s), body)
+    p.line([(x, y - 20 * s), (x, y - 30 * s)], width=2 * s)
+    p.d.chord(p._b((x - 12 * s, y - 40 * s, x + 12 * s, y - 24 * s)), 0, 180, fill=(230, 232, 238), outline=INK, width=int(1.5 * S))
+    p.dot(x, y - 2 * s, 8 * s, light)
+    p.dot(x - 2.5 * s, y - 4.5 * s, 2.5 * s, (255, 255, 255))
+    smile(p, x, y + 11 * s, 9 * s)
+    if extra == "music":
+        for k, (dx, dy) in enumerate(((26, -34), (38, -46))):
+            p.dot(x + dx * s, y + dy * s, 3.5 * s)
+            p.line([(x + dx * s + 3 * s, y + dy * s), (x + dx * s + 3 * s, y + dy * s - 14 * s)], width=1.5 * s)
+    elif extra == "map":
+        p.rect((x - 46 * s, y + 22 * s, x - 18 * s, y + 42 * s), (250, 240, 210), width=1.2)
+        p.line([(x - 42 * s, y + 36 * s), (x - 34 * s, y + 28 * s), (x - 24 * s, y + 34 * s)], (220, 80, 80), 1.5 * s)
+    elif extra == "fast":
+        for k in range(3):
+            p.line([(x - 26 * s - k * 4 * s, y - 8 * s + k * 8 * s), (x - 50 * s - k * 4 * s, y - 8 * s + k * 8 * s)], (250, 250, 255), 2 * s)
+    elif extra == "joke":
+        p.rect((x + 18 * s, y - 56 * s, x + 50 * s, y - 36 * s), (255, 255, 255), width=1.2, radius=6 * s)
+        p.dot(x + 28 * s, y - 46 * s, 2 * s)
+        p.dot(x + 34 * s, y - 46 * s, 2 * s)
+        p.dot(x + 40 * s, y - 46 * s, 2 * s)
+
+
+def copies_bob():
+    p = Pic((10, 14, 40), (30, 30, 70))
+    stars(p, 90, 21, 0, H)
+    p.ellipse((260, 170, 420, 330), (210, 170, 120), None)  # a big ringed planet
+    p.arc((220, 225, 460, 275), 160, 380, (240, 220, 180), 5)
+    p.dot(60, 60, 18, (235, 235, 225))
+    for k in range(4):
+        p.line([(90 - k * 10, 200 + k * 7), (40 - k * 10, 200 + k * 7)], (120, 150, 220), 2)
+    probe(p, 150, 170, 1.4)
+    return p
+
+
+def copies_crew():
+    p = Pic((14, 18, 50), (34, 34, 80))
+    stars(p, 70, 22, 0, H)
+    p.ellipse((-40, 230, 440, 420), (120, 110, 120), None)  # the lumpy asteroid they were built on
+    for x, y, r in ((60, 270, 12), (200, 255, 16), (330, 280, 10)):
+        p.ellipse((x - r, y - r / 2, x + r, y + r / 2), (90, 85, 95), None)
+    crew = [(60, 150, (200, 206, 216), (110, 200, 255), None),        # Bob
+            (130, 110, (214, 196, 160), (255, 200, 90), "music"),     # Sprocket
+            (205, 160, (190, 214, 190), (120, 230, 140), "map"),      # Maple
+            (275, 105, (220, 190, 214), (255, 120, 190), "joke"),     # Ziggy
+            (345, 165, (220, 206, 180), (255, 140, 80), "fast")]      # Comet
+    for x, y, body, light, extra in crew:
+        probe(p, x, y, 0.85, body, light, extra)
+    return p
+
+
+def copies_river():
+    p = Pic((30, 40, 90), (90, 80, 140))
+    stars(p, 40, 23, 0, 110)
+    p.poly([(0, 190), (90, 70), (170, 180), (250, 60), (400, 190), (400, 300), (0, 300)], (90, 80, 120), None)
+    p.poly([(70, 96), (90, 70), (112, 100)], (240, 245, 255), None)  # snowy peaks
+    p.poly([(228, 90), (250, 60), (274, 92)], (240, 245, 255), None)
+    ground(p, 210, (70, 120, 100), wobble=4, seed=14)
+    p.poly([(240, 110), (256, 110), (230, 220), (190, 300), (150, 300), (200, 220)], (110, 180, 240), None)  # the river
+    for x, y in ((90, 250), (120, 270), (260, 255), (300, 275), (340, 248)):
+        firefly(p, x, y, (70, 120, 100))
+        p.ellipse((x - 9, y - 7, x + 9, y + 9), (255, 235, 150), None)  # fuzzy glowing creatures
+        eyes(p, x, y, 6, 1.4)
+    probe(p, 320, 90, 0.7, (220, 190, 214), (255, 120, 190), "joke")
+    probe(p, 90, 140, 0.7)
+    return p
+
+
 PICTURES = {
     "snail-garden": snail_garden, "snail-rain": snail_rain,
     "cloud-rooftops": cloud_rooftops, "cloud-puppy": cloud_puppy,
@@ -503,6 +580,7 @@ PICTURES = {
     "garden-packet": rosie_packet, "garden-rainbow": rosie_rainbow,
     "dragon-cave": ember_cave, "dragon-stars": ember_stars,
     "robot-bubbles": bolt_bubbles, "robot-glow": bolt_glow,
+    "copies-bob": copies_bob, "copies-crew": copies_crew, "copies-river": copies_river,
 }
 
 if __name__ == "__main__":
