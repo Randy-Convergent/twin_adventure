@@ -1,5 +1,5 @@
 {
-  "_note": "Books in the little free library. Original stories written for this game, for 2nd to 3rd grade readers. Keep each page under about 60 words so it fits.",
+  "_note": "Books in the little free library. Original stories written for this game, for 2nd to 3rd grade readers. Keep each page under about 55 words so it fits. The shelf shows four books at a time.",
   "books": [
     {
       "id": "snail",
@@ -59,6 +59,66 @@
         "Everyone lined up behind the giant acorn. \"Ready?\" asked Pip. \"One, two, three, PUSH!\" The acorn began to roll. It bounced over a root, bumped against a rock, and rolled all the way to Pip's oak tree.",
         "The crow grabbed it with her feet and lifted it up to Pip's cozy hole in the tree. Plop! It landed perfectly. Everyone cheered and gave each other high fives, high paws, and one high wing.",
         "That night, Pip cracked the giant acorn open and shared it with all her new friends. There was plenty for everyone. Even the slow turtle got some, because he arrived just in time for dessert.\n\nThe End."
+      ]
+    },
+    {
+      "id": "lighthouse",
+      "title": "Biscuit and the Lighthouse",
+      "cover": "#2f6f8f",
+      "pages": [
+        "On a rocky island far out in the sea stood a tall white lighthouse. At the very top lived an orange cat named Biscuit and an old lighthouse keeper named Mr. Finn.",
+        "Every evening, Mr. Finn climbed the winding stairs and lit the big lamp. Its bright beam swept across the dark water. \"Our light keeps the boats safe,\" he told Biscuit. \"It shows them where the rocks are.\"",
+        "Biscuit loved to sit beside the lamp and watch the beam spin around and around. She counted the boats as they sailed safely past. One, two, three, four.",
+        "One stormy night, the wind howled and the waves crashed against the rocks. Mr. Finn had a bad cold, and he had fallen fast asleep in his chair. The lamp was still dark.",
+        "Biscuit looked out the window. Far away, she saw a tiny fishing boat bobbing in the waves. It was heading straight toward the rocks! Biscuit knew she had to do something.",
+        "She raced to Mr. Finn and meowed as loudly as she could. She tapped his nose with her paw. She even licked his ear. \"Hmm? What is it, Biscuit?\" he mumbled, opening one eye.",
+        "Biscuit dashed to the stairs and looked back at him. Suddenly, Mr. Finn understood. He hurried up the steps and lit the lamp. The bright beam shone across the stormy sea.",
+        "The little boat turned just in time and sailed safely into the harbor. The next morning, the fishermen brought Biscuit a present. It was the biggest, freshest fish she had ever seen.\n\nThe End."
+      ]
+    },
+    {
+      "id": "garden",
+      "title": "Rosie's Rainbow Garden",
+      "cover": "#c86fb0",
+      "pages": [
+        "Rosie found a little paper packet at the back of her grandmother's kitchen drawer. On the front, in curly letters, it said: Rainbow Seeds. Plant with care. Be patient.",
+        "Rosie dug a neat row of holes in the backyard. She dropped one seed into each hole and patted the dirt down gently. Then she watered them with her green watering can.",
+        "The next morning, Rosie ran outside in her pajamas. Nothing had happened. The dirt looked exactly the same. \"Be patient,\" Grandma reminded her with a smile.",
+        "Rosie watered her seeds every single day. She pulled out the weeds. She even sang songs to the dirt. Her little brother thought that was silly, but Rosie didn't mind.",
+        "After two whole weeks, tiny green sprouts poked out of the ground. Rosie was so excited that she did a happy dance. The sprouts grew taller and taller every day.",
+        "Then one sunny morning, the buds finally opened. Rosie gasped. There were red, orange, yellow, green, blue and purple flowers, all in a perfect row.",
+        "\"It's a real rainbow!\" Rosie shouted. Grandma came outside and clapped her hands. Butterflies and bumblebees came from all over the neighborhood to visit the colorful flowers.",
+        "At the end of the summer, Rosie saved the seeds in a new paper packet. On the front, she wrote in her best letters: Rainbow Seeds. Plant with care. Be patient. It is worth it!\n\nThe End."
+      ]
+    },
+    {
+      "id": "dragon",
+      "title": "Ember Is Afraid of the Dark",
+      "cover": "#6b4fa0",
+      "pages": [
+        "Ember was a young dragon with shiny purple scales and a long, curly tail. She could fly over mountains and breathe warm puffs of smoke. But Ember had a secret. She was afraid of the dark.",
+        "Every night, when the sun went down, Ember lit a little fire beside her cave. She kept it burning all night long. \"Dragons aren't supposed to be scared,\" she whispered to herself.",
+        "One evening, a big rainstorm blew over the mountains. The rain fell harder and harder. Hiss! Ember's little fire went out, and the cave became very, very dark.",
+        "Ember curled into a ball and squeezed her eyes shut. Then she heard a tiny voice. \"Excuse me, may I come in out of the rain?\" Ember peeked. A small yellow light was floating at the cave door.",
+        "It was a firefly named Glim. Her tail glowed like a little lantern. \"Why are your eyes closed?\" Glim asked. Ember felt her cheeks get warm. \"Because I'm scared of the dark,\" she admitted.",
+        "\"Lots of creatures are,\" said Glim kindly. \"But the dark has wonderful things in it. Come and look.\" She led Ember to the mouth of the cave just as the rain clouds drifted away.",
+        "Ember looked up and gasped. The sky was full of twinkling stars. Fireflies blinked over the meadow, and the moon glowed like a silver coin. \"I never saw it before,\" Ember said softly. \"It's beautiful.\"",
+        "From then on, Ember and Glim watched the night sky together. Ember still lit her little fire sometimes, but now it was only for toasting marshmallows. She wasn't afraid anymore.\n\nThe End."
+      ]
+    },
+    {
+      "id": "robot",
+      "title": "Bolt the Helpful Robot",
+      "cover": "#5a7d8c",
+      "pages": [
+        "Bolt was a shiny silver robot with blinking blue lights and wheels instead of feet. He lived with the Lee family, and more than anything, he wanted to be helpful.",
+        "On Monday, Bolt tried to wash the dishes. He scrubbed so hard that soap bubbles filled the whole kitchen. Bubbles floated into the living room and out the window. \"Oops,\" beeped Bolt.",
+        "On Tuesday, he tried to mow the lawn. He zoomed around so fast that he mowed a giant smiley face into the grass. The neighbors thought it was funny, but Mr. Lee scratched his head.",
+        "On Wednesday, Bolt tried to bake cookies. He used one cup of salt instead of one cup of sugar. Everyone took a bite and made a very funny face. Bolt's blue lights blinked sadly.",
+        "\"I am not a good helper,\" Bolt said quietly. He rolled into the corner and turned his lights down low. That night, there was a big thunderstorm, and all the power went out.",
+        "The house was completely dark. The youngest Lee, May, started to cry. \"I can't see anything!\" Then a soft blue glow filled the room. It was Bolt, shining his lights as brightly as he could.",
+        "Bolt rolled from room to room so everyone could find their flashlights. Then he played gentle music from his speaker until May fell asleep. \"Bolt,\" whispered Mrs. Lee, \"you're the best helper we have.\"",
+        "Bolt's lights glowed happily. He learned that everyone is good at something different. And the next time he baked cookies, May helped him read the recipe. They were delicious.\n\nThe End."
       ]
     }
   ]

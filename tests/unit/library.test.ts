@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BOOKS, Library, libraryKey, pageLabel, type Book } from '../../src/services/library';
+import { BOOKS, Library, PER_SHELF, libraryKey, pageLabel, type Book } from '../../src/services/library';
 
 const two: Book[] = [
   { id: 'a', title: 'A', cover: '#112233', pages: ['a1', 'a2', 'a3'] },
@@ -8,8 +8,7 @@ const two: Book[] = [
 
 describe('little library books', () => {
   it('has a few books, each with a title, a cover colour and short pages', () => {
-    expect(BOOKS.length).toBeGreaterThanOrEqual(3);
-    expect(BOOKS.length).toBeLessThanOrEqual(4); // the shelf shows two rows of two
+    expect(BOOKS.length).toBeGreaterThanOrEqual(8);
     expect(new Set(BOOKS.map((b) => b.id)).size).toBe(BOOKS.length);
     for (const b of BOOKS) {
       expect(b.title.length, b.id).toBeGreaterThan(0);
@@ -98,6 +97,46 @@ describe('Library', () => {
     l.pick(0);
     l.open();
     expect(l.view).toEqual({ kind: 'shelf' });
+  });
+});
+
+describe('shelves', () => {
+  const many: Book[] = Array.from({ length: 6 }, (_, i) => ({ id: `b${i}`, title: `B${i}`, cover: '#000000', pages: ['p'] }));
+
+  it('puts four books on a shelf and the rest on the next one', () => {
+    const l = new Library(many);
+    expect(PER_SHELF).toBe(4);
+    expect(l.shelfCount).toBe(2);
+    expect(l.shelf).toBe(0);
+    expect(l.shelfBooks.map((b) => b.index)).toEqual([0, 1, 2, 3]);
+    l.turnShelf(1);
+    expect(l.shelf).toBe(1);
+    expect(l.selected).toBe(4);
+    expect(l.shelfBooks.map((b) => b.book.id)).toEqual(['b4', 'b5']);
+    l.turnShelf(1); // wraps back to the first shelf
+    expect(l.selected).toBe(0);
+    l.turnShelf(-1);
+    expect(l.shelf).toBe(1);
+  });
+
+  it('moves to the next shelf when the highlight walks off the end of one', () => {
+    const l = new Library(many);
+    for (let i = 0; i < 4; i++) l.input('next');
+    expect(l.selected).toBe(4);
+    expect(l.shelf).toBe(1);
+    l.input('prev');
+    expect(l.shelf).toBe(0);
+  });
+
+  it('returns to the shelf of the book just read', () => {
+    const l = new Library(many);
+    l.pick(5);
+    l.back();
+    expect(l.shelf).toBe(1);
+  });
+
+  it('has one shelf when there are four books or fewer', () => {
+    expect(new Library(many.slice(0, 4)).shelfCount).toBe(1);
   });
 });
 
