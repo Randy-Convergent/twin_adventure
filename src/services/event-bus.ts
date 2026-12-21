@@ -27,6 +27,7 @@ import * as Phaser from 'phaser';
  *   horse-ride-over (a round of rides ended)
  *   bounced (level: a big bounce took off on the trampoline, 1 to 4, for its boing)
  *   bike (riding: a twin hopped on a bike, or off it)
+ *   family-ride (on: Mom and Dad set off on the family bike ride, or it ended)
  *   hud-ready (the HUD has started: World answers with quest-updated and clue-collected, for a saved game)
  *   save-now (write the autosave now, e.g. before the pause menu downloads a save file)
  *   load-save (a save file was loaded: World starts again from it; see services/save.ts)

@@ -29,6 +29,7 @@ import { RINGS, TARGET_REACH, atTarget } from '../services/archery';
 import { HORSE_REACH, inPasture } from '../services/horse-ride';
 import { BOUNCE_HEIGHTS, Bounce, MAX_LEVEL, matAt, onMat, type Mat } from '../services/trampoline';
 import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
+import { PARENT_BIKE_COLORS, PARENT_RIDE_SPEED, RideLeader, canInvite, findRoundabouts, rideRoute } from '../services/family-ride';
 import { BIKE_COLORS, BIKE_REACH, Bikes, RIDE_LIFT, bikeKey, bikeView, parkingTiles, speedFor } from '../services/bikes';
 import { BIKE_H, makeBikeTextures } from '../objects/bike';
 
@@ -137,6 +138,10 @@ export class WorldScene extends Phaser.Scene {
   private bikes = new Bikes();
   private bikeSprites: Phaser.GameObjects.Sprite[] = [];
   private bikeHints: Phaser.GameObjects.Text[] = [];
+  /** The family bike ride while it is on: Dad leads (RideLeader), Mom rides on his trail; their bikes and where they stand at home. */
+  private ride?: { dad: RideLeader; momTrail: Trail; bikes: Phaser.GameObjects.Sprite[]; homes: Phaser.Math.Vector2[] };
+  /** Whether the twins already asked Mom and Dad for a ride since they last got on their bikes. */
+  private askedForRide = false;
 
   constructor() {
     super('world');
@@ -173,6 +178,8 @@ export class WorldScene extends Phaser.Scene {
     this.archeryTarget = undefined;
     this.archeryHint = undefined;
     this.bikes = new Bikes();
+    this.ride = undefined;
+    this.askedForRide = false;
     this.bikeSprites = [];
     this.bikeHints = [];
 
@@ -500,6 +507,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.petFollowing) this.follow(this.pets[this.scenario.pet], FOLLOW_GAP * 2, dtMs);
 
     this.updateBikes();
+    if (!this.talking) this.updateFamilyRide(dtMs);
     for (const n of this.npcs) n.ch.sprite.setDepth(n.ch.sprite.y);
     for (const id of PET_IDS) this.pets[id].sprite.setDepth(this.pets[id].sprite.y);
     this.herd?.update(dtMs);
@@ -659,7 +667,8 @@ export class WorldScene extends Phaser.Scene {
       this.talk('home_end', this.npcs[0]);
       return;
     }
-    for (const n of this.npcs) n.bubble.setVisible(this.near(n.ch.sprite.x, n.ch.sprite.y - 40, REACH + 24) || this.isTarget(n.id));
+    // (Mom and Dad's "!" stays home while they are out on the bike ride)
+    for (const n of this.npcs) n.bubble.setVisible(!(this.ride && (n.id === 'parent' || n.id === 'parent2')) && (this.near(n.ch.sprite.x, n.ch.sprite.y - 40, REACH + 24) || this.isTarget(n.id)));
     if (this.library && this.libraryHint) this.libraryHint.setVisible(this.near(this.library.x, this.library.y, LIBRARY_REACH));
     if (this.courtHint) this.courtHint.setVisible(this.twins.some((_, i) => this.onCourt(i)));
     if (this.archeryHint) this.archeryHint.setVisible(this.twins.some((_, i) => this.atArchery(i)));
@@ -691,8 +700,14 @@ export class WorldScene extends Phaser.Scene {
         best = n;
       }
     }
-    // on a bike, Action always hops off (with one player, both twins get off)
+    // on a bike next to Mom or Dad, Action asks them along for a family bike ride (once each time
+    // on the bike); otherwise on a bike, Action hops off (with one player, both twins get off)
     if (this.bikes.riding(i)) {
+      if (best && bestD <= REACH + 24 && (best.id === 'parent' || best.id === 'parent2') && canInvite(true, !!this.ride, this.askedForRide)) {
+        this.askedForRide = true;
+        this.talk('bike_ride', best);
+        return;
+      }
       this.pressBike(i);
       return;
     }
@@ -863,7 +878,7 @@ export class WorldScene extends Phaser.Scene {
    * front of them, so the drawn person seems to sit on it; the rules are in services/bikes.ts.
    */
   private buildBikes(bubbleDepth: number): void {
-    makeBikeTextures(this, BIKE_COLORS);
+    makeBikeTextures(this, [...BIKE_COLORS, ...PARENT_BIKE_COLORS]);
     const ground = this.blockers[0];
     const door = this.markers.get('home_door') ?? this.markers.get('spawn');
     if (!ground || !door) return;
@@ -911,6 +926,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.updateBikes();
     if (changes.length) bus.emit('bike', this.bikes.riding(i));
+    if (!this.bikes.riding(i)) this.askedForRide = false; // off the bike: next time on, they can ask again
   }
 
   /** Keeps every ridden bike under its rider, turned the way they face, drawn just in front of them. */
@@ -922,6 +938,99 @@ export class WorldScene extends Phaser.Scene {
       const { view, flip } = bikeView(twin.dir);
       sprite.setTexture(bikeKey(b, view)).setFlipX(flip).setPosition(twin.sprite.x, twin.sprite.y).setDepth(twin.sprite.depth + 0.1);
     });
+  }
+
+  // ------------------------------------------------------------------ family bike ride
+  /**
+   * Mom and Dad get their bikes out and Dad leads the way: along the streets to the nearest
+   * roundabout, once around it and back home (services/family-ride.ts works out the route on the
+   * road tiles). The parents are static physics bodies while they stand at home; for the ride their
+   * bodies are switched off and they are moved by hand each frame, like the guiding pet.
+   */
+  private startFamilyRide(): void {
+    const dadNpc = this.npcs.find((n) => n.id === 'parent');
+    const momNpc = this.npcs.find((n) => n.id === 'parent2');
+    const ground = this.blockers[0];
+    if (!dadNpc || !momNpc || !ground || this.ride) return;
+    const firstGid = this.firstGid;
+    const roads = new Set(['road', 'road_line'].map((n) => tileNames.indexOf(n) + firstGid));
+    const w = ground.layer.width;
+    const h = ground.layer.height;
+    const road = (x: number, y: number) => x >= 0 && y >= 0 && x < w && y < h && roads.has(ground.getTileAt(x, y)?.index ?? -1);
+    const dad = dadNpc.ch.sprite;
+    const start = nearestOpenTile(Math.floor(dad.x / TILE), Math.floor(dad.y / TILE), (x, y) => !road(x, y));
+    if (!start) return;
+    const tiles = rideRoute({ width: w, height: h, open: road }, findRoundabouts(w, h, road), start);
+    if (!tiles.length) return;
+    const homes = [dadNpc, momNpc].map((n) => new Phaser.Math.Vector2(n.ch.sprite.x, n.ch.sprite.y));
+    // ride the middle of each road tile, then back to where Dad stood
+    const route = [...tiles.map((t) => ({ x: t.x * TILE + TILE / 2, y: t.y * TILE + TILE - 16 })), { x: homes[0]!.x, y: homes[0]!.y }];
+    const bikes = [dadNpc, momNpc].map((n, k) => {
+      const s = n.ch.sprite;
+      (s.body as Phaser.Physics.Arcade.StaticBody).enable = false; // the twins ride alongside, not into them
+      s.setOrigin(0.5, 1 + RIDE_LIFT / s.height); // up on the seat, like the twins
+      return this.add.sprite(s.x, s.y, bikeKey(BIKE_COLORS.length + k, 'side')).setOrigin(0.5, 1);
+    });
+    const momTrail = new Trail(200);
+    momTrail.reset({ x: dad.x, y: dad.y }, { x: momNpc.ch.sprite.x, y: momNpc.ch.sprite.y });
+    this.ride = { dad: new RideLeader(route, { x: dad.x, y: dad.y }), momTrail, bikes, homes };
+    bus.emit('family-ride', true);
+  }
+
+  /** One frame of the ride: Dad rides on (or waits for the twins), Mom follows his trail, and once he is home she rides to her spot. */
+  private updateFamilyRide(dtMs: number): void {
+    const r = this.ride;
+    const dadNpc = this.npcs.find((n) => n.id === 'parent');
+    const momNpc = this.npcs.find((n) => n.id === 'parent2');
+    if (!r || !dadNpc || !momNpc) return;
+    const feet = this.twins.map((t, k) => ({ x: t.sprite.x, y: t.sprite.y + this.heights[k]! }));
+    const dad = dadNpc.ch.sprite;
+    const mom = momNpc.ch.sprite;
+    const moved = r.dad.update(dtMs, feet);
+    dad.setPosition(r.dad.pos.x, r.dad.pos.y);
+    dadNpc.ch.animate(moved.x, moved.y);
+    r.momTrail.push({ x: dad.x, y: dad.y }, 4);
+    // Mom rides a few bike lengths behind Dad; at the end she heads straight to her own spot
+    const target = r.dad.done ? r.homes[1]! : r.momTrail.at(16);
+    const dx = target.x - mom.x;
+    const dy = target.y - mom.y;
+    const len = Math.hypot(dx, dy);
+    const step = Math.min(len, (PARENT_RIDE_SPEED * 1.3 * dtMs) / 1000);
+    if (len > 0.5) mom.setPosition(mom.x + (dx / len) * step, mom.y + (dy / len) * step);
+    momNpc.ch.animate(len > 1 ? dx : 0, len > 1 ? dy : 0);
+    for (const [k, n] of [dadNpc, momNpc].entries()) {
+      const { view, flip } = bikeView(n.ch.dir);
+      r.bikes[k]!.setTexture(bikeKey(BIKE_COLORS.length + k, view)).setFlipX(flip).setPosition(n.ch.sprite.x, n.ch.sprite.y).setDepth(n.ch.sprite.y + 0.1);
+    }
+    if (r.dad.done && len <= 0.5) {
+      const near = feet.some((f) => Phaser.Math.Distance.Between(f.x, f.y, dad.x, dad.y) <= 320);
+      this.endFamilyRide();
+      if (near) this.talk('bike_ride_end', dadNpc);
+    }
+  }
+
+  /** The ride is over (or cut short by a teleport): the parents' bikes are put away and they stand at home again. */
+  private endFamilyRide(): void {
+    const r = this.ride;
+    if (!r) return;
+    this.ride = undefined;
+    for (const b of r.bikes) b.destroy();
+    for (const [k, id] of (['parent', 'parent2'] as const).entries()) {
+      const n = this.npcs.find((m) => m.id === id);
+      if (!n) continue;
+      const s = n.ch.sprite;
+      s.setOrigin(0.5, 1);
+      const body = s.body as Phaser.Physics.Arcade.StaticBody;
+      body.enable = true;
+      body.reset(r.homes[k]!.x, r.homes[k]!.y); // moves the picture there too, with the body at its feet
+      n.ch.face('down');
+    }
+    bus.emit('family-ride', false);
+  }
+
+  /** Where Dad is on the ride: the index of the next point and how many there are (the e2e test reads it). */
+  get familyRide(): { next: number; of: number } | undefined {
+    return this.ride ? { next: this.ride.dad.next, of: this.ride.dad.route.length } : undefined;
   }
 
   /** A "!" over a parked bike when a twin who could hop on is close to it. */
@@ -1028,6 +1137,8 @@ export class WorldScene extends Phaser.Scene {
       this.trail.reset({ x: this.twins[this.leader].sprite.x, y: this.twins[this.leader].sprite.y }, { x: pet.x, y: pet.y });
       const g = this.scenario.guide;
       if (g) this.pets[g.pet].sprite.anims.play(PETS[g.pet].restAnim);
+    } else if (knot === 'bike_ride') {
+      this.startFamilyRide();
     } else if (knot === 'home_end') {
       q.handle({ type: 'reached', marker: 'home_door' });
       this.save();
@@ -1520,6 +1631,7 @@ export class WorldScene extends Phaser.Scene {
         cam.centerOn(p.x, p.y);
         cam.fadeIn(250);
         this.teleporting = false;
+        this.endFamilyRide(); // a teleport leaves Mom and Dad behind: they ride home and put their bikes away
         bus.emit('teleported');
       });
     });

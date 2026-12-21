@@ -3,7 +3,7 @@
 // How the game uses this file:
 //  - Each character or clue has a knot (=== name ===). Every scenario's file has the same knots:
 //    intro, parent, parent2, friend1-3, clue1-3, a knot per pet (lilly, stormy, cubby; the lost
-//    pet's knot is used once she is found), goat and horse (the pasture animals), reunion, home_end.
+//    pet's knot is used once she is found), goat and horse (the pasture animals), reunion, home_end, and bike_ride and bike_ride_end (the family bike ride).
 //    The game jumps to a knot when the twins talk to that character or pick up that clue.
 //  - {stage} is the quest stage (src/services/quest.ts): intro, find_clue1, ask_friend1, ...,
 //    find_pet, go_home, done.
@@ -276,6 +276,24 @@ Can we have a snack now?
   }
 }
 Nicker? (The horse nods at the pasture gate. Come in and hop on for a ride!) # speaker: Horse
+-> END
+
+=== bike_ride ===
+// Riding a bike up to Mom or Dad and pressing Action: they come along on a family bike ride.
+# speaker: {parent_name}
+Bikes out? Count us in! Let's all go for a family bike ride.
+# speaker: {parent2_name}
+We'll ride to the roundabout, go around it, and come back home. Stay right behind us!
+# speaker: {leader}
+Let's go! {other}, ring your bell!
+-> END
+
+=== bike_ride_end ===
+// Back home after the family bike ride.
+# speaker: {parent_name}
+What a ride! You two are great on your bikes.
+# speaker: {parent2_name}
+Our bikes go back in the garage. Yours can stay out for more riding!
 -> END
 
 // ---- Neighbors who walk around the neighborhood (src/services/strollers.ts). Made-up people,
