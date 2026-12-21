@@ -7,6 +7,9 @@ import { inputState } from '../services/input-state';
 import { STAGES, fillNames, type Stage } from '../services/quest';
 import { addMuteButton } from '../audio/mute-button';
 import { addMapButton } from '../ui/map-button';
+import { addMenuButton } from '../ui/menu-button';
+import { PauseMenu } from '../ui/pause-menu';
+import { MENU_KEYS } from '../services/menu';
 import type { MapView } from '../services/map-view';
 import { useUiCamera, viewSize } from '../ui/view';
 
@@ -41,6 +44,8 @@ export class HudScene extends Phaser.Scene {
   private touchUi: Phaser.GameObjects.GameObject[] = [];
   private mute!: Phaser.GameObjects.Container;
   private mapButton!: Phaser.GameObjects.Container;
+  private menuButton!: Phaser.GameObjects.Container;
+  private menu!: PauseMenu;
   /** Frame, title and dimmed edges around the map popout (the World scene draws the map). */
   private mapOverlay!: Phaser.GameObjects.Container;
   private mapOpen = false;
@@ -79,6 +84,19 @@ export class HudScene extends Phaser.Scene {
     this.updateGoal();
     this.mute = addMuteButton(this, 0, 0);
     this.mapButton = addMapButton(this, 0, 0);
+    this.menu = new PauseMenu(this, {
+      act: (action) => {
+        this.closeMenu();
+        if (action === 'map') {
+          if (!this.mapOpen) bus.emit('map-toggle'); // show the map; one already open stays open
+        }
+        else if (action === 'restart') bus.emit('restart');
+        else if (action === 'title') bus.emit('go-title');
+      },
+      toggleMute: () => bus.emit('mute-toggle'),
+      setVolume: (v) => bus.emit('volume-set', v),
+    });
+    this.menuButton = addMenuButton(this, 0, 0, () => (this.menu.isOpen ? this.closeMenu() : this.openMenu()));
     this.mapOverlay = this.add.container(0, 0).setDepth(150).setVisible(false);
     this.mapOpen = false;
     this.buildDialogueBox();
@@ -114,11 +132,23 @@ export class HudScene extends Phaser.Scene {
       bus.off('map-changed', onMap);
       this.scale.off('resize', this.layout, this);
       inputState.stickX = inputState.stickY = 0;
+      if (this.menu.isOpen) bus.emit('menu-open', false);
+    });
+
+    // Esc or P opens and closes the pause menu (an Esc that just closed the map doesn't also open it)
+    this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      if (this.menu.isOpen) {
+        if ((MENU_KEYS as readonly string[]).includes(e.key)) this.menu.back();
+        else this.menu.key(e);
+        if (!this.menu.isOpen) this.closeMenu();
+        return;
+      }
+      if ((MENU_KEYS as readonly string[]).includes(e.key) && !this.mapOpen && this.game.loop.frame !== this.mapClosedFrame) this.openMenu();
     });
 
     // keyboard advances dialogue too
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
-      if (!this.inDialogue) return;
+      if (!this.inDialogue || this.menu.isOpen || this.menuClosedFrame === this.game.loop.frame) return;
       if (this.choiceButtons.length) {
         if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'a') this.highlight(this.selected - 1);
         if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'd') this.highlight(this.selected + 1);
@@ -127,6 +157,23 @@ export class HudScene extends Phaser.Scene {
       const n = Number(e.key);
       if (n >= 1 && n <= this.choiceButtons.length) this.pickChoice(n - 1);
     });
+  }
+
+  private menuClosedFrame = -1;
+
+  /** Pause the game and show the menu. World pauses itself when it hears 'menu-open'. */
+  private openMenu(): void {
+    if (this.menu.isOpen) return;
+    this.menu.open();
+    this.setTouchVisible(false);
+    bus.emit('menu-open', true);
+  }
+
+  private closeMenu(): void {
+    this.menu.close();
+    this.menuClosedFrame = this.game.loop.frame; // the key or tap that closed it does nothing else
+    this.setTouchVisible(!this.inDialogue && !this.mapOpen);
+    bus.emit('menu-open', false);
   }
 
   private isTouch(): boolean {
@@ -149,6 +196,7 @@ export class HudScene extends Phaser.Scene {
     }
     this.mute.setPosition(width - 24, 62);
     this.mapButton.setPosition(width - 24, 104);
+    this.menuButton.setPosition(width - 24, 146);
     const bw = Math.min(width - 16, 620);
     this.box.setPosition(width / 2, height - 8);
     this.boxWidth = bw;
@@ -172,13 +220,15 @@ export class HudScene extends Phaser.Scene {
       .setDepth(100).setVisible(false);
     // tap anywhere advances; choice buttons and the box handle their own taps
     this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (this.mapOpen && !over.includes(this.mapButton) && !over.includes(this.mute)) {
+      if (this.menu.isOpen) return;
+      if (this.mapOpen && !over.includes(this.mapButton) && !over.includes(this.mute) && !over.includes(this.menuButton)) {
         this.mapClosedFrame = this.game.loop.frame; // so this tap doesn't also open the joystick
         bus.emit('map-toggle');
       }
     });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (this.inDialogue && !this.choiceButtons.length && over.every((o) => !this.touchUi.includes(o) && o !== this.mute && o !== this.mapButton)) {
+      if (this.inDialogue && !this.menu.isOpen && this.menuClosedFrame !== this.game.loop.frame && !this.choiceButtons.length
+        && over.every((o) => !this.touchUi.includes(o) && o !== this.mute && o !== this.mapButton && o !== this.menuButton)) {
         void p;
         this.advance();
       }
@@ -328,6 +378,7 @@ export class HudScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ map popout
   private showMapOverlay(open: boolean, view?: MapView): void {
+    if (this.mapOpen && !open) this.mapClosedFrame = this.game.loop.frame;
     this.mapOpen = open;
     this.mapOverlay.removeAll(true);
     this.mapOverlay.setVisible(open);
@@ -363,7 +414,7 @@ export class HudScene extends Phaser.Scene {
     this.touchUi.push(...talk, ...swap, ...jump);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (this.inDialogue || this.mapOpen || this.game.loop.frame === this.mapClosedFrame || this.stick || p.worldX > viewSize(this).width / 2 || over.length) return;
+      if (this.inDialogue || this.mapOpen || this.menu.isOpen || this.game.loop.frame === this.mapClosedFrame || this.stick || p.worldX > viewSize(this).width / 2 || over.length) return;
       const base = this.add.circle(p.worldX, p.worldY, 40, 0xffffff, 0.18).setStrokeStyle(3, 0xffffff, 0.5).setDepth(50);
       const knob = this.add.circle(p.worldX, p.worldY, 18, 0xffffff, 0.55).setDepth(51);
       this.stick = { base, knob, id: p.id, x: p.worldX, y: p.worldY };

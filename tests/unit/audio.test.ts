@@ -74,4 +74,16 @@ describe('AudioSettings', () => {
       expect(a.muted).toBe(true);
     }
   });
+
+  it('remembers the volume, kept within 0..1, starting at full', () => {
+    const store = new MemoryStore();
+    const a = new AudioSettings(store);
+    expect(a.volume).toBe(1);
+    expect(a.setVolume(0.25)).toBe(0.25);
+    expect(new AudioSettings(store).volume).toBe(0.25);
+    expect(a.setVolume(3)).toBe(1);
+    expect(a.setVolume(-1)).toBe(0);
+    store.setItem('twin-adventure.volume', 'junk');
+    expect(new AudioSettings(store).volume).toBe(1);
+  });
 });

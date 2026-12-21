@@ -59,19 +59,45 @@ export interface KeyValueStore {
 }
 
 const MUTE_STORAGE_KEY = 'twin-adventure.muted';
+const VOLUME_STORAGE_KEY = 'twin-adventure.volume';
 
-/** The mute setting, remembered between visits. Storage errors (private mode) are ignored. */
+/** The mute setting and the overall volume, remembered between visits. Storage errors (private mode) are ignored. */
 export class AudioSettings {
   private value: boolean;
+  private level: number;
 
   constructor(private readonly store: KeyValueStore | null) {
-    let saved: string | null = null;
+    this.value = this.read(MUTE_STORAGE_KEY) === '1';
+    const v = Number(this.read(VOLUME_STORAGE_KEY) ?? 'NaN');
+    this.level = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;
+  }
+
+  /** Overall volume, 0 to 1 (the mix levels in VOLUME are scaled by it). Starts at 1. */
+  get volume(): number {
+    return this.level;
+  }
+
+  /** Sets and saves the overall volume (kept within 0..1) and returns it. */
+  setVolume(v: number): number {
+    this.level = Math.min(1, Math.max(0, v));
+    this.write(VOLUME_STORAGE_KEY, String(this.level));
+    return this.level;
+  }
+
+  private read(key: string): string | null {
     try {
-      saved = store?.getItem(MUTE_STORAGE_KEY) ?? null;
+      return this.store?.getItem(key) ?? null;
     } catch {
-      saved = null;
+      return null;
     }
-    this.value = saved === '1';
+  }
+
+  private write(key: string, value: string): void {
+    try {
+      this.store?.setItem(key, value);
+    } catch {
+      // nothing to do: the setting still works until the page reloads
+    }
   }
 
   get muted(): boolean {
@@ -81,11 +107,7 @@ export class AudioSettings {
   /** Flips the setting, saves it and returns the new value. */
   toggle(): boolean {
     this.value = !this.value;
-    try {
-      this.store?.setItem(MUTE_STORAGE_KEY, this.value ? '1' : '0');
-    } catch {
-      // nothing to do: the setting still works until the page reloads
-    }
+    this.write(MUTE_STORAGE_KEY, this.value ? '1' : '0');
     return this.value;
   }
 }

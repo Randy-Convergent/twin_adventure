@@ -1,0 +1,193 @@
+import * as Phaser from 'phaser';
+import { FONT } from '../config';
+import { CONTROLS, MENU_ITEMS, needsConfirm, stepVolume, volumeBars, type MenuAction } from '../services/menu';
+import { viewSize } from './view';
+
+/** What the menu asks its scene to do. The scene turns these into event-bus messages. */
+export interface PauseMenuHandlers {
+  /** A main-page action other than the pages the menu shows itself (controls, sound). */
+  act(action: Exclude<MenuAction, 'controls' | 'sound'>): void;
+  toggleMute(): void;
+  setVolume(v: number): void;
+}
+
+const PANEL = 0x1d1b2e;
+const EDGE = 0xf4e9c8;
+const BTN = 0x3f7ac8;
+const BTN_IDLE = 0x2a2d4a;
+const GOLD = 0xffd166;
+/** Buttons are 44 points tall, the touch size Apple recommends. */
+const BTN_H = 44;
+
+type Button = { box: Phaser.GameObjects.Container; bg: Phaser.GameObjects.Rectangle; run: () => void };
+
+/**
+ * The pause menu: a dark panel over the game with big buttons (tap them, or use the arrow keys and
+ * Enter). Pages: the main list, Controls, Sound (on/off and volume), and "Are you sure?" before
+ * starting over or leaving for the title screen.
+ *
+ * Phaser idea: everything sits in one Container at a high depth, drawn by the HUD scene (which keeps
+ * running) while the World scene is paused underneath. A full-screen interactive rectangle at the back
+ * swallows taps so they don't reach the joystick or the dialogue.
+ */
+export class PauseMenu {
+  private root?: Phaser.GameObjects.Container;
+  private buttons: Button[] = [];
+  private selected = 0;
+  private page: 'main' | 'controls' | 'sound' | 'confirm' = 'main';
+
+  constructor(
+    private readonly scene: Phaser.Scene,
+    private readonly handlers: PauseMenuHandlers,
+  ) {}
+
+  get isOpen(): boolean {
+    return !!this.root;
+  }
+
+  open(): void {
+    if (this.root) return;
+    this.showMain();
+  }
+
+  close(): void {
+    this.root?.destroy();
+    this.root = undefined;
+    this.buttons = [];
+  }
+
+  /** Esc or P: back to the main page, or close from there. */
+  back(): void {
+    if (this.page === 'main') this.close();
+    else this.showMain();
+  }
+
+  /** Keyboard control while open. Returns true when the key was used. */
+  key(e: KeyboardEvent): boolean {
+    if (!this.root) return false;
+    const k = e.key;
+    const cols = this.page === 'main' ? 2 : 1;
+    if (k === 'ArrowLeft' || k === 'a' || k === 'A') this.highlight(this.selected - 1);
+    else if (k === 'ArrowRight' || k === 'd' || k === 'D') this.highlight(this.selected + 1);
+    else if (k === 'ArrowUp' || k === 'w' || k === 'W') this.highlight(this.selected - cols);
+    else if (k === 'ArrowDown' || k === 's' || k === 'S') this.highlight(this.selected + cols);
+    else if (k === 'Enter' || k === ' ' || k === 'e' || k === 'E') this.buttons[this.selected]?.run();
+    else return false;
+    return true;
+  }
+
+  // ------------------------------------------------------------------ pages
+  private showMain(): void {
+    this.reset('main', 'Paused');
+    const { width } = viewSize(this.scene);
+    const bw = 200;
+    MENU_ITEMS.forEach((item, i) => {
+      const col = i % 2;
+      const row = Math.floor(i / 2);
+      const x = width / 2 + (col === 0 ? -1 : 1) * (bw / 2 + 8);
+      const y = 110 + row * (BTN_H + 12);
+      this.button(x, y, bw, item.label, () => this.choose(item.action));
+    });
+    this.highlight(0);
+  }
+
+  private choose(action: MenuAction): void {
+    if (action === 'controls') return this.showControls();
+    if (action === 'sound') return this.showSound();
+    if (needsConfirm(action)) return this.showConfirm(action as 'restart' | 'title');
+    this.close();
+    this.handlers.act(action);
+  }
+
+  private showControls(): void {
+    this.reset('controls', 'Controls');
+    const { width } = viewSize(this.scene);
+    CONTROLS.forEach(([what, how], i) => {
+      const y = 92 + i * 24;
+      this.add(this.scene.add.text(width / 2 - 200, y, what, { fontFamily: FONT, fontSize: '14px', color: '#ffd166', fontStyle: 'bold' }).setOrigin(0, 0.5));
+      this.add(this.scene.add.text(width / 2 - 90, y, how, { fontFamily: FONT, fontSize: '13px', color: '#ffffff' }).setOrigin(0, 0.5));
+    });
+    this.button(width / 2, 92 + CONTROLS.length * 24 + 26, 180, 'Back', () => this.showMain());
+    this.highlight(0);
+  }
+
+  private showSound(): void {
+    this.reset('sound', 'Sound');
+    const { width } = viewSize(this.scene);
+    const sound = this.scene.sound;
+    const label = () => `Sound: ${sound.mute ? 'off' : 'on'}`;
+    const onOff = this.button(width / 2, 116, 240, label(), () => {
+      this.handlers.toggleMute();
+      (onOff.box.list[1] as Phaser.GameObjects.Text).setText(label());
+    });
+    const bars = this.scene.add.text(width / 2, 176, volumeBars(sound.volume), {
+      fontFamily: FONT, fontSize: '22px', color: '#ffd166',
+    }).setOrigin(0.5);
+    this.add(bars);
+    this.add(this.scene.add.text(width / 2, 152, 'Volume', { fontFamily: FONT, fontSize: '13px', color: '#ffffff' }).setOrigin(0.5));
+    const change = (dir: 1 | -1) => {
+      const v = stepVolume(sound.volume, dir);
+      this.handlers.setVolume(v);
+      bars.setText(volumeBars(v));
+    };
+    this.button(width / 2 - 110, 176, 64, '−', () => change(-1));
+    this.button(width / 2 + 110, 176, 64, '+', () => change(1));
+    this.button(width / 2, 240, 180, 'Back', () => this.showMain());
+    this.highlight(0);
+  }
+
+  private showConfirm(action: 'restart' | 'title'): void {
+    this.reset('confirm', action === 'restart' ? 'Start the adventure over?' : 'Go back to the title screen?');
+    const { width } = viewSize(this.scene);
+    this.add(this.scene.add.text(width / 2, 120, 'Your clues so far will be lost.', {
+      fontFamily: FONT, fontSize: '14px', color: '#ffffff',
+    }).setOrigin(0.5));
+    this.button(width / 2 - 100, 180, 170, 'No, keep playing', () => this.showMain());
+    this.button(width / 2 + 100, 180, 170, action === 'restart' ? 'Yes, start over' : 'Yes, title screen', () => {
+      this.close();
+      this.handlers.act(action);
+    });
+    this.highlight(0);
+  }
+
+  // ------------------------------------------------------------------ drawing
+  private reset(page: PauseMenu['page'], title: string): void {
+    this.close();
+    this.page = page;
+    const { width, height } = viewSize(this.scene);
+    const shade = this.scene.add.rectangle(0, 0, width, height, 0x000000, 0.55).setOrigin(0, 0).setInteractive();
+    const panel = this.scene.add.rectangle(width / 2, height / 2 - 6, Math.min(width - 24, 480), height - 60, PANEL, 0.96)
+      .setStrokeStyle(3, EDGE);
+    const heading = this.scene.add.text(width / 2, 58, title, {
+      fontFamily: FONT, fontSize: '22px', color: '#ffd166', fontStyle: 'bold',
+    }).setOrigin(0.5).setStroke('#000000', 4);
+    this.root = this.scene.add.container(0, 0, [shade, panel, heading]).setDepth(300);
+  }
+
+  private add(o: Phaser.GameObjects.GameObject): void {
+    this.root?.add(o);
+  }
+
+  private button(x: number, y: number, w: number, label: string, run: () => void): Button {
+    const bg = this.scene.add.rectangle(0, 0, w, BTN_H, BTN_IDLE).setStrokeStyle(3, 0xffffff);
+    const t = this.scene.add.text(0, 0, label, { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
+    const box = this.scene.add.container(x, y, [bg, t]).setSize(w, BTN_H).setInteractive({ useHandCursor: true });
+    const b = { box, bg, run };
+    box.on('pointerdown', () => {
+      this.highlight(this.buttons.indexOf(b));
+      run();
+    });
+    this.buttons.push(b);
+    this.add(box);
+    return b;
+  }
+
+  private highlight(i: number): void {
+    const n = this.buttons.length;
+    if (!n) return;
+    this.selected = ((i % n) + n) % n;
+    this.buttons.forEach((b, j) => {
+      b.bg.setFillStyle(j === this.selected ? BTN : BTN_IDLE).setStrokeStyle(3, j === this.selected ? GOLD : 0xffffff);
+    });
+  }
+}

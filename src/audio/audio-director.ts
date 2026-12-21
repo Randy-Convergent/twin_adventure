@@ -35,6 +35,7 @@ export class AudioDirector {
 
   start(): void {
     this.game.sound.setMute(this.settings.muted);
+    this.game.sound.setVolume(this.settings.volume); // the menu's volume: scales every sound at once
 
     for (const [key, track] of Object.entries(SCENE_MUSIC)) {
       const scene = this.game.scene.getScene(key);
@@ -54,6 +55,10 @@ export class AudioDirector {
       else if (cue) this.sfx(cue);
     });
     bus.on('mute-toggle', () => this.toggleMute());
+    bus.on('volume-set', (v: number) => {
+      this.game.sound.setVolume(this.settings.setVolume(v));
+      this.sfx('sfx-tap');
+    });
     bus.on('jumped', () => this.sfx('sfx-jump'));
     bus.on('map-changed', () => this.sfx('sfx-tap'));
     window.addEventListener('keydown', (e) => {
