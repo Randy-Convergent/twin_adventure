@@ -841,3 +841,48 @@ test('the trampoline in the neighbor\'s backyard: the twins hop on it, and timed
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').jumpHeight)).toBe(0);
   expect(errors).toEqual([]);
 });
+
+test('the adventure is saved: a reload offers to continue where the twins were', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  await talkThrough(page);
+  expect(await stage(page)).toBe('find_clue1');
+  await warp(page, 'clue1');
+  await page.waitForTimeout(300);
+  await talkThrough(page);
+  expect(await stage(page)).toBe('ask_friend1');
+  await warp(page, 'clue_prints');
+  await page.keyboard.press('Escape'); // the pause menu saves on opening
+  await page.waitForTimeout(300);
+  const where = await page.evaluate(() => {
+    const s = (window as any).game.scene.getScene('world').twins[0].sprite;
+    return { x: s.x, y: s.y };
+  });
+
+  await page.reload();
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  const prompt = () => page.evaluate(() => (window as any).game.scene.getScene('title').children.list
+    .filter((o: any) => o.type === 'Text').map((o: any) => o.text as string));
+  expect(await prompt()).toContain('Tap to continue');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('ask_friend1');
+  const now = await page.evaluate(() => {
+    const s = (window as any).game.scene.getScene('world').twins[0].sprite;
+    return { x: s.x, y: s.y };
+  });
+  expect(Math.abs(now.x - where.x)).toBeLessThan(80);
+  expect(Math.abs(now.y - where.y)).toBeLessThan(80);
+  // the HUD shows the clue already found
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').slots[0].alpha)).toBe(1);
+  // and the next friend can be asked, as before the reload
+  await warp(page, 'friend1');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await talkThrough(page);
+  expect(await stage(page)).toBe('find_clue2');
+  expect(errors).toEqual([]);
+});

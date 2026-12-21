@@ -4,8 +4,9 @@ import { FONT } from '../config';
 import { family, petName } from '../services/family';
 import { fillNames } from '../services/quest';
 import {
-  PETS, SCENARIOS, defaultScenario, rememberScenario, scenarioLabel, setScenario, stepScenario, type Scenario,
+  PETS, SCENARIOS, defaultScenario, rememberScenario, scenarioById, scenarioLabel, setScenario, stepScenario, type Scenario,
 } from '../services/scenarios';
+import { canContinue, loadSave, setResume } from '../services/save';
 import { storage } from '../services/storage';
 import { PAD, PadReader, connectedPads, loadPlayerCount, savePlayerCount, setPlayerCount, type PlayerCount } from '../services/players';
 import { castLayout, castMembers } from '../services/cast';
@@ -33,8 +34,12 @@ export class TitleScene extends Phaser.Scene {
     const subtitle = this.add.text(width / 2, 118, '', { fontFamily: FONT, fontSize: '26px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 5);
 
+    // ---- a saved adventure: its pet is picked, and starting carries on from the save (services/save.ts)
+    const saved = loadSave(storage());
+    const savedScenario = canContinue(saved) ? scenarioById(saved!.scenario) : undefined;
+
     // ---- which pet is lost: three buttons, the next one in the rotation picked to start with
-    let chosen: Scenario = defaultScenario(storage());
+    let chosen: Scenario = savedScenario ?? defaultScenario(storage());
     const label = this.add.text(width / 2, 155, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 4);
     const buttons = SCENARIOS.map((sc, i) => {
@@ -59,8 +64,10 @@ export class TitleScene extends Phaser.Scene {
         x.bg.setFillStyle(on ? 0x3a7d44 : 0x1d1b2e, on ? 0.95 : 0.8).setStrokeStyle(on ? 3 : 2, on ? 0xffd166 : 0xf4e9c8);
         x.b.setScale(on ? 1.08 : 1);
       }
+      // picking another pet than the saved adventure's starts a new adventure instead
+      prompt?.setText(savedScenario === sc ? 'Tap to continue' : savedScenario ? 'Tap to start a new adventure' : 'Tap to start');
     };
-    show(chosen);
+    let prompt: Phaser.GameObjects.Text | undefined;
 
     // the whole cast in a line, each with a name tag under their feet
     const feet = height - 70;
@@ -73,9 +80,10 @@ export class TitleScene extends Phaser.Scene {
         .setOrigin(0.5, 0).setStroke('#000000', 4);
     });
 
-    const prompt = this.add.text(width / 2, height - 22, 'Tap to start', { fontFamily: FONT, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' })
+    prompt = this.add.text(width / 2, height - 22, '', { fontFamily: FONT, fontSize: '20px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 5);
     this.tweens.add({ targets: prompt, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
+    show(chosen);
     this.add.text(width - 6, height - 4, `v${__APP_VERSION__}`, { fontFamily: FONT, fontSize: '10px', color: '#ffffff' }).setOrigin(1, 1);
 
     const mute = addMuteButton(this, 28, height - 28);
@@ -102,7 +110,10 @@ export class TitleScene extends Phaser.Scene {
       started = true;
       setScenario(chosen);
       setPlayerCount(players);
-      rememberScenario(storage(), chosen); // next time the title screen offers the next pet
+      const resuming = chosen === savedScenario;
+      setResume(resuming ? saved : null);
+      // next time the title screen offers the next pet (a continued adventure keeps its place in the rotation)
+      if (!resuming) rememberScenario(storage(), chosen);
       savePlayerCount(storage(), players);
       this.scene.start('world');
     };

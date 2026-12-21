@@ -11,7 +11,9 @@ import { consume, inputState } from '../services/input-state';
 import {
   KEYS, NO_INPUT, PadReader, connectedPads, keyAxes, keyButton, leash, padsForTwo, playerCount, type PlayerCount, type PlayerInput,
 } from '../services/players';
-import { CLUE_SLOTS, Quest, type ClueSlot, type Stage } from '../services/quest';
+import { CLUE_SLOTS, ORDER, Quest, type ClueSlot, type Stage } from '../services/quest';
+import { INTRO_QUEST, clearSave, introEntry, introStage, takeResume, writeSave, type SaveData } from '../services/save';
+import { storage } from '../services/storage';
 import { HOME_SPOTS, PETS, PET_IDS, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
 import { corners, findPath, nearestSpot, reachable, type Grid } from '../services/grid';
 import { Jump, LOW_TILES } from '../services/jump';
@@ -31,6 +33,8 @@ const GUIDE_WAIT = 260;
 const GUIDE_SPEED = 200;
 /** How close (px, from a twin's feet) to the foot of the library box to open it. */
 const LIBRARY_REACH = REACH + 16;
+/** How often the game autosaves while playing (it also saves at every story step, the menu and app switches). */
+const AUTOSAVE_MS = 10_000;
 
 interface Npc {
   id: 'parent' | 'parent2' | 'friend1' | 'friend2' | 'friend3';
@@ -56,6 +60,8 @@ interface Npc {
  */
 export class WorldScene extends Phaser.Scene {
   private quest!: Quest;
+  /** The saved game this run picked up, if any (read once, in create). */
+  private resume: SaveData | null = null;
   private twins: Character[] = [];
   private leader = 0;
   private trail = new Trail(200);
@@ -125,7 +131,8 @@ export class WorldScene extends Phaser.Scene {
 
   create(): void {
     bus.emit('update-safe', false); // see services/update-gate.ts
-    this.quest = new Quest();
+    this.resume = takeResume();
+    this.quest = new Quest(introStage(this.resume, ORDER));
     this.scenario = scenario();
     this.talking = false;
     this.petFollowing = false;
@@ -328,14 +335,38 @@ export class WorldScene extends Phaser.Scene {
       this.clearHeld();
       // the controller button that closed the menu (A on Resume, B to go back) isn't a gameplay press
       for (const p of this.pads) p.reset();
-      if (open) this.scene.pause();
+      if (open) {
+        this.save();
+        this.scene.pause();
+      }
       else this.scene.resume();
     };
     const onLibraryClose = () => this.afterReading();
     const onHoopsClose = () => this.afterReading();
     const onArcheryClose = () => this.afterReading();
-    const onRestart = () => this.scene.restart();
-    const onTitle = () => this.scene.start('title');
+    // starting over erases the save; a loaded save file restarts the scene from that save (services/save.ts)
+    const onRestart = () => {
+      clearSave(storage());
+      this.scene.restart();
+    };
+    const onLoad = () => this.scene.restart();
+    const onTitle = () => {
+      this.save();
+      this.scene.start('title');
+    };
+    const onSaveNow = () => this.save();
+    const onHudReady = () => {
+      for (const c of this.quest.clues) bus.emit('clue-collected', c);
+      bus.emit('quest-updated', this.quest.stage);
+    };
+    // the iPad can close a Home Screen app without warning once it is in the background: save on the way out
+    const onHidden = () => {
+      if (document.visibilityState === 'hidden') this.save();
+    };
+    document.addEventListener('visibilitychange', onHidden);
+    bus.on('load-save', onLoad);
+    bus.on('save-now', onSaveNow);
+    bus.on('hud-ready', onHudReady);
     bus.on('menu-open', onMenu);
     bus.on('restart', onRestart);
     bus.on('go-title', onTitle);
@@ -358,15 +389,64 @@ export class WorldScene extends Phaser.Scene {
       bus.off('menu-open', onMenu);
       bus.off('restart', onRestart);
       bus.off('go-title', onTitle);
+      bus.off('load-save', onLoad);
+      bus.off('save-now', onSaveNow);
+      bus.off('hud-ready', onHudReady);
+      document.removeEventListener('visibilitychange', onHidden);
       this.scale.off('resize', onResize);
       this.game.events.off(Phaser.Core.Events.BLUR, this.clearHeld, this);
       this.scene.stop('hud');
     });
 
+    this.restoreSaved();
     this.scene.launch('hud');
     this.refreshStage();
-    // the story starts with the parent calling the twins
-    this.time.delayedCall(600, () => this.talk('intro', this.npcs[0]));
+    // autosave every few seconds too, so where the twins stand is never far behind
+    this.time.addEvent({ delay: AUTOSAVE_MS, loop: true, callback: () => this.save() });
+    // the story starts with the parent calling the twins (a saved game past that just carries on)
+    if (this.quest.stage === 'intro') this.time.delayedCall(600, () => this.talk('intro', this.npcs[0]));
+  }
+
+  // ------------------------------------------------------------------ saving
+  /** Write the autosave: the scenario, the story's stage and where the leader stands (services/save.ts). */
+  private save(): void {
+    const s = this.twins[this.leader]?.sprite;
+    writeSave(storage(), {
+      scenario: this.scenario.id,
+      quests: { [INTRO_QUEST]: introEntry(this.quest.stage) },
+      position: s && { x: Math.round(s.x), y: Math.round(s.y + this.heights[this.leader]!) },
+    });
+  }
+
+  /**
+   * Pick up a saved game: put the twins where they were (on the nearest open tile, in case the map
+   * changed since), and if the lost pet was already found, it follows them again.
+   */
+  private restoreSaved(): void {
+    const p = this.resume?.position;
+    if (p) {
+      const open = nearestOpenTile(Math.floor(p.x / TILE), Math.floor((p.y - 1) / TILE), (x, y) => this.blockedTile(x, y));
+      if (open) {
+        // keep the exact spot if its tile is open, else the middle of the nearest open tile
+        const same = open.x === Math.floor(p.x / TILE) && open.y === Math.floor((p.y - 1) / TILE);
+        const at = same ? p : { x: open.x * TILE + TILE / 2, y: open.y * TILE + TILE - 4 };
+        const lead = this.twins[this.leader].sprite;
+        (lead.body as Phaser.Physics.Arcade.Body).reset(at.x, at.y);
+        this.trail.reset({ x: at.x, y: at.y });
+        const other = this.twins[1 - this.leader]!.sprite;
+        (other.body as Phaser.Physics.Arcade.Body).reset(at.x - (this.players === 2 ? 48 : 0), at.y);
+        this.cameras.main.centerOn(at.x, at.y);
+        this.camTarget?.setPosition(at.x, at.y);
+      }
+    }
+    if (this.quest.stage === 'go_home') {
+      const lead = this.twins[this.leader].sprite;
+      const pet = this.pets[this.scenario.pet].sprite;
+      pet.setPosition(lead.x - 44, lead.y + 4).setVisible(true);
+      pet.anims.play(PETS[this.scenario.pet].restAnim);
+      this.petFollowing = true;
+      this.trail.reset({ x: lead.x, y: lead.y }, { x: pet.x, y: pet.y });
+    }
   }
 
   // ------------------------------------------------------------------ loop
@@ -766,6 +846,7 @@ export class WorldScene extends Phaser.Scene {
       if (g) this.pets[g.pet].sprite.anims.play(PETS[g.pet].restAnim);
     } else if (knot === 'home_end') {
       q.handle({ type: 'reached', marker: 'home_door' });
+      this.save();
       this.cameras.main.fadeOut(900);
       this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('end'));
       return;
@@ -783,6 +864,7 @@ export class WorldScene extends Phaser.Scene {
       this.startGuide();
     }
     bus.emit('quest-updated', stage);
+    this.save();
   }
 
   /**

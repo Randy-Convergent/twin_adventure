@@ -60,6 +60,16 @@ describe('lost-pet quest', () => {
     expect(q.handle({ type: 'reached', marker: 'home_door' })).toBe('done');
   });
 
+  it('can start partway, as a saved game does, with the earlier clues already found', () => {
+    const q = new Quest('ask_friend2');
+    expect([...q.clues].sort()).toEqual(['clue1', 'clue2']);
+    expect(q.canPick('clue2')).toBe(false);
+    expect(q.handle({ type: 'talked', who: 'friend2' })).toBe('find_clue3');
+    expect(q.canPick('clue3')).toBe(true);
+    expect([...new Quest('find_clue1').clues]).toEqual([]);
+    expect(new Quest('done').clues.size).toBe(3);
+  });
+
   it('fills names into goal lines', () => {
     expect(fillNames('Ask {friend1}', { friend1: 'Marge' })).toBe('Ask Marge');
     expect(fillNames('Ask {nobody}', {})).toBe('Ask {nobody}');

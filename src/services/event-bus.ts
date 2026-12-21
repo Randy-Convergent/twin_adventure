@@ -22,5 +22,8 @@ import * as Phaser from 'phaser';
  *   archery-close (the archery game closed: World lets the twins walk again)
  *   archery-shot (points: an arrow landed, for its sound)   archery-over (a round of arrows ended)
  *   bounced (level: a big bounce took off on the trampoline, 1 to 4, for its boing)
+ *   hud-ready (the HUD has started: World answers with quest-updated and clue-collected, for a saved game)
+ *   save-now (write the autosave now, e.g. before the pause menu downloads a save file)
+ *   load-save (a save file was loaded: World starts again from it; see services/save.ts)
  */
 export const bus = new Phaser.Events.EventEmitter();
