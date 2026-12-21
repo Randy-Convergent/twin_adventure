@@ -611,12 +611,6 @@ export class WorldScene extends Phaser.Scene {
       this.moveGate(g, !g.open);
       return;
     }
-    // a parked bike in reach: hop on. It comes after everything above, because a bike gets parked
-    // wherever its rider hopped off, often right beside someone to talk to or a gate.
-    if (this.bikes.parkedNear({ x: s.x, y: s.y + h }, this.bikePositions(), BIKE_REACH, i) !== undefined) {
-      this.pressBike(i);
-      return;
-    }
     // every pet has a few lines (a knot named after the pet); the lost one only once it is found
     const found = this.quest.stage === 'go_home' || this.quest.stage === 'done';
     for (const id of PET_IDS) {
@@ -631,7 +625,11 @@ export class WorldScene extends Phaser.Scene {
     if (animal) {
       this.herd!.greet(animal.index, s.x);
       this.talk(animal.kind);
+      return;
     }
+    // a parked bike in reach: hop on. It comes last, after everything above, because a bike gets
+    // parked wherever its rider hopped off, often right beside someone or something to talk to.
+    if (this.bikes.parkedNear({ x: s.x, y: s.y + h }, this.bikePositions(), BIKE_REACH, i) !== undefined) this.pressBike(i);
   }
 
   private talk(knot: string, npc?: Npc): void {
