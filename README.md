@@ -123,7 +123,9 @@ picture. Names come from `content/family.json`, so the game can be re-cast witho
 opens a shelf of short storybooks to read a page at a time. The stories are original and
 live in `content/books.json`, written for 2nd to 3rd grade readers (short sentences, up to about 55 words a page; the shelf shows four at a time, with arrows to the next shelf); the rules are in
 `services/library.ts` and the screen in `ui/library-shelf.ts`. Some pages have a picture, drawn in
-code by `tools/art/make_book_pictures.py` (run it after changing a drawing).
+code by `tools/art/make_book_pictures.py` (run it after changing a drawing). `tools/library_page/build.py`
+builds the same books into a page of their own (a shelf and a reader, no game), in `dist-library/`; rebuild it when the
+books change so the two stay the same.
 
 **Basketball.** Action anywhere on the court behind the house (except its bottom row, where
 friends stand) starts a shooting game: a power meter slides back and forth and Action, Space or a

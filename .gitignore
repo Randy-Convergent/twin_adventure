@@ -9,3 +9,4 @@ __pycache__/
 .venv/
 # Private source material (raw photos, raw map extracts with coordinates). Never commit.
 private/
+dist-library/
