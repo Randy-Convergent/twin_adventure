@@ -142,6 +142,13 @@ over the target and Action, Space or a tap lets the arrow go. The rings score 10
 and 2, and each turn is five arrows. With two players the twins take turns and the most points
 wins. Rules in `services/archery.ts`, the screen in `ui/archery-range.ts`.
 
+**Horse ride.** Inside the pasture (through its gate), Action next to a horse saddles it up. The
+horse trots along a side-view trail on its own; Action or a tap hops it over logs (a bump is gentle:
+it stops and steps over) and up to apples hanging from branches, while apples in the grass are
+munched by staying on the ground. Most apples wins; in 2P each twin rides their own horse, taking
+turns on the same trail. Over the fence, Action still talks to the horses. Rules in
+`services/horse-ride.ts`, the screen in `ui/riding-trail.ts`.
+
 **Trampoline.** A round trampoline stands in the next-door neighbor's backyard (the map's
 `trampoline` marker), through the gate in their side yard. Standing on the mat, a twin hops by
 itself; Jump (Space, J, controller B or the touch button) makes a big bounce, and pressing Jump
@@ -246,7 +253,7 @@ See [docs/parent-setup.md](docs/parent-setup.md).
 
 **After the demo** (ideas the parent parked, roughly by interest):
 
-- Activities: basketball at the court, archery in the field, laser tag, a bike ride.
+- Activities: basketball at the court, archery in the field, a horse ride in the pasture, laser tag, a bike ride.
 - Places to visit: inside the family's house (with a surprise visitor), friends' houses when
   invited, a grocery store with shopping (needs money and an inventory), and the school by
   school bus.

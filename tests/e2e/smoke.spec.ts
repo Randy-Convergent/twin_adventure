@@ -560,11 +560,12 @@ test('the twins can talk to the goats and horses over the pasture fence', async 
       // the herd wanders at random: put this animal on its own, the others at the far side
       const { x, y, width, height } = herd.area;
       for (const o of herd.animals) {
-        const at = o === a ? { x: x + width * 0.25, y: y + height / 2 } : { x: x + width - 80, y: y + 80 };
+        const at = o === a ? { x: x + 70, y: y + height / 2 } : { x: x + width - 80, y: y + 80 };
         o.state = { ...o.state, ...at, tx: at.x, ty: at.y, mode: 'graze', wait: 60_000 };
       }
+      // outside the fence (inside the pasture, Action at a horse saddles it up instead)
       const t = w.twins[w.leader].sprite;
-      t.body.reset(a.state.x - 40, a.state.y - w.heights[w.leader]);
+      t.body.reset(x - 24, a.state.y - w.heights[w.leader]);
       w.tryInteract(w.leader);
       return w.talking;
     }, kind);
@@ -830,14 +831,71 @@ test('the trampoline in the neighbor\'s backyard: the twins hop on it, and timed
     }
     expect((await peak()).level).toBeGreaterThanOrEqual(3);
   }).toPass({ timeout: 20_000 });
-  expect((await peak()).h).toBeGreaterThan(90);
+  // the peak is read from frames, so give the higher bounce a moment to reach its top
+  await expect.poll(async () => (await peak()).h, { timeout: 3_000 }).toBeGreaterThan(90);
   await page.screenshot({ path: 'test-results/trampoline-high.png' });
   expect(await bodyY()).toBeCloseTo(y0, 0); // the feet never left the ground: only the picture goes up
 
   // off the trampoline, the bouncing stops
   await page.evaluate(() => (window as any).game.scene.getScene('world').debugWarp('home_door'));
+  // the bounce in the air comes down (a height of 0 alone could be the instant between two bounces)
+  await expect.poll(() => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return w.bounces[w.leader].airborne as boolean;
+  }), { timeout: 3_000 }).toBe(false);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').jumpHeight), { timeout: 3_000 }).toBe(0);
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').jumpHeight)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('horse ride: Action at a horse inside the pasture saddles up, the horse hops, and Done hands the game back', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const ride = () => page.evaluate(() => {
+    const r = (window as any).game.scene.getScene('hud').ride;
+    return { open: r.isOpen as boolean, phase: r.game?.phase as string | undefined, x: r.game?.x as number | undefined, hopMs: r.game?.hopMs as number | undefined };
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  // stand the leader inside the pasture, next to a horse (the test skips the walk through the gate)
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const herd = w.herd;
+    const { x, y, width, height } = herd.area;
+    const horse = herd.animals.find((a: any) => a.key === 'horse');
+    for (const o of herd.animals) {
+      const at = o === horse ? { x: x + width / 2, y: y + height / 2 } : { x: x + width - 70, y: y + 70 };
+      o.state = { ...o.state, ...at, tx: at.x, ty: at.y, mode: 'graze', wait: 60_000 };
+    }
+    w.twins[w.leader].sprite.body.reset(x + width / 2 - 70, y + height / 2 - w.heights[w.leader]);
+  });
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').rideHint.visible)).toBe(true);
+  await page.screenshot({ path: 'test-results/ride-pasture.png' });
+  await expect(async () => {
+    await page.keyboard.press('e');
+    await expect.poll(async () => (await ride()).open, { timeout: 2_000 }).toBe(true);
+  }).toPass({ timeout: 10_000 });
+  expect((await ride()).phase).toBe('riding');
+  expect((await ride()).hopMs).toBe(-1); // the E that saddled up didn't also hop
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
+  await expect.poll(async () => (await ride()).x!).toBeGreaterThan(100); // trotting along on its own
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await ride()).hopMs!).toBeGreaterThan(0);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/ride-hop.png' });
+
+  await page.keyboard.press('Escape'); // Done: back to the game, without opening the pause menu
+  await expect.poll(async () => (await ride()).open).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+  await page.waitForTimeout(500);
   expect(errors).toEqual([]);
 });
