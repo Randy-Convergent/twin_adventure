@@ -18,6 +18,9 @@ export interface Book {
 
 export const BOOKS: readonly Book[] = data.books;
 
+/** Books on one shelf (two rows of two); more books go on further shelves, with arrows between them. */
+export const PER_SHELF = 4;
+
 /** What the reader shows: the shelf of books, or one page of one book. */
 export type LibraryView = { kind: 'shelf' } | { kind: 'book'; book: number; page: number };
 
@@ -72,6 +75,27 @@ export class Library {
     if (i === 'ok') this.pick(this.selected);
     else this.selected = (this.selected + (i === 'next' ? 1 : -1) + n) % n;
     return false;
+  }
+
+  /** Which shelf is showing: the one with the highlighted book. */
+  get shelf(): number {
+    return Math.floor(this.selected / PER_SHELF);
+  }
+
+  get shelfCount(): number {
+    return Math.max(1, Math.ceil(this.books.length / PER_SHELF));
+  }
+
+  /** The books on the shelf showing now, with their places in the whole list. */
+  get shelfBooks(): { book: Book; index: number }[] {
+    const start = this.shelf * PER_SHELF;
+    return this.books.slice(start, start + PER_SHELF).map((book, k) => ({ book, index: start + k }));
+  }
+
+  /** Go to the next (1) or previous (-1) shelf, wrapping around, with its first book highlighted. */
+  turnShelf(dir: 1 | -1): void {
+    const n = this.shelfCount;
+    this.selected = Math.min(this.books.length - 1, (((this.shelf + dir) % n) + n) % n * PER_SHELF);
   }
 
   /** The book open now, if any. */

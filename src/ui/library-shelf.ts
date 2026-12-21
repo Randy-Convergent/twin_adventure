@@ -26,6 +26,8 @@ const BTN_H = 44;
 export class LibraryShelf {
   private root?: Phaser.GameObjects.Container;
   private covers: Phaser.GameObjects.Rectangle[] = [];
+  /** Each cover's place in the whole list of books. */
+  private coverIndex: number[] = [];
   private readonly library = new Library();
 
   constructor(
@@ -49,6 +51,7 @@ export class LibraryShelf {
     this.root.destroy();
     this.root = undefined;
     this.covers = [];
+    this.coverIndex = [];
     this.onClose();
   }
 
@@ -71,6 +74,7 @@ export class LibraryShelf {
   private draw(): void {
     this.root?.destroy();
     this.covers = [];
+    this.coverIndex = [];
     const { width, height } = viewSize(this.scene);
     const shade = this.scene.add.rectangle(0, 0, width, height, 0x000000, 0.55).setOrigin(0, 0).setInteractive();
     this.root = this.scene.add.container(0, 0, [shade]).setDepth(300);
@@ -85,13 +89,18 @@ export class LibraryShelf {
     this.add(s.add.text(width / 2, 52, 'The Little Library', {
       fontFamily: FONT, fontSize: '22px', color: '#ffd166', fontStyle: 'bold',
     }).setOrigin(0.5).setStroke('#000000', 4));
-    this.add(s.add.text(width / 2, 78, 'Pick a book to read', { fontFamily: FONT, fontSize: '13px', color: '#ffffff' }).setOrigin(0.5));
+    const lib = this.library;
+    const many = lib.shelfCount > 1;
+    this.add(s.add.text(width / 2, 78, many ? `Pick a book to read  ·  shelf ${lib.shelf + 1} of ${lib.shelfCount}` : 'Pick a book to read', {
+      fontFamily: FONT, fontSize: '13px', color: '#ffffff',
+    }).setOrigin(0.5));
     // the books stand in two rows of two, each a coloured cover with its title
-    const bw = Math.min(210, pw / 2 - 20);
+    // with more than one shelf, arrows at the sides go to the next or previous shelf
+    const bw = Math.min(many ? 180 : 210, pw / 2 - (many ? 44 : 20));
     const bh = 72;
-    this.library.books.forEach((book, i) => {
-      const x = width / 2 + (i % 2 === 0 ? -1 : 1) * (bw / 2 + 8);
-      const y = 132 + Math.floor(i / 2) * (bh + 12);
+    lib.shelfBooks.forEach(({ book, index: i }, k) => {
+      const x = width / 2 + (k % 2 === 0 ? -1 : 1) * (bw / 2 + 8);
+      const y = 132 + Math.floor(k / 2) * (bh + 12);
       const color = Phaser.Display.Color.HexStringToColor(book.cover).color;
       const cover = s.add.rectangle(0, 0, bw, bh, color).setStrokeStyle(3, 0xffffff);
       const spine = s.add.rectangle(-bw / 2 + 8, 0, 6, bh - 6, 0x000000, 0.25);
@@ -104,10 +113,19 @@ export class LibraryShelf {
         this.draw();
       });
       this.covers.push(cover);
+      this.coverIndex.push(i);
       this.add(box);
     });
+    if (many) {
+      const ax = bw + 8 + 30;
+      this.button(width / 2 - ax, 132 + (bh + 12) / 2, 44, '◀', () => this.flip(-1));
+      this.button(width / 2 + ax, 132 + (bh + 12) / 2, 44, '▶', () => this.flip(1));
+    }
     this.button(width / 2, height - 68, 160, 'Close', () => this.close());
-    this.covers.forEach((c, j) => c.setStrokeStyle(j === this.library.selected ? 4 : 3, j === this.library.selected ? GOLD : 0xffffff));
+    this.covers.forEach((c, j) => {
+      const on = this.coverIndex[j] === lib.selected;
+      c.setStrokeStyle(on ? 4 : 3, on ? GOLD : 0xffffff);
+    });
   }
 
   private drawPage(width: number, height: number): void {
@@ -135,6 +153,12 @@ export class LibraryShelf {
     if (v.page > 0) this.button(width / 2 - 170, y, 130, '◀ Back', () => this.press('prev'));
     this.button(width / 2, y, 130, 'Shelf', () => this.press('back'));
     this.button(width / 2 + 170, y, 130, this.library.isLastPage ? 'The End ✓' : 'Next ▶', () => this.press('next'), true);
+  }
+
+  /** The shelf arrows: show the next or previous four books. */
+  private flip(dir: 1 | -1): void {
+    this.library.turnShelf(dir);
+    this.draw();
   }
 
   private add(o: Phaser.GameObjects.GameObject): void {

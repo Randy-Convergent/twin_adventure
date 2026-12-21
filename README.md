@@ -121,7 +121,7 @@ picture. Names come from `content/family.json`, so the game can be re-cast witho
 
 **The little library.** Action at the little free-library box (a prop on the map, by the house)
 opens a shelf of short storybooks to read a page at a time. The stories are original and
-live in `content/books.json`, written for 2nd to 3rd grade readers (short sentences, up to about 55 words a page, up to four books); the rules are in
+live in `content/books.json`, written for 2nd to 3rd grade readers (short sentences, up to about 55 words a page; the shelf shows four at a time, with arrows to the next shelf); the rules are in
 `services/library.ts` and the screen in `ui/library-shelf.ts`.
 
 **Audio.** `AudioDirector` plays music and effects in response to bus events. Volume and mute

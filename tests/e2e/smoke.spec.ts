@@ -610,6 +610,12 @@ test('the little library opens, a book can be read page by page, and it closes a
   expect(await view()).toEqual({ kind: 'shelf' }); // the E that opened it didn't also pick a book
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
 
+  // more than four books: walking the highlight off the first shelf shows the next one
+  const shelf = () => page.evaluate(() => (window as any).game.scene.getScene('hud').library.library.shelf as number);
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(shelf).toBe(1);
+  for (let i = 0; i < 4; i++) await page.keyboard.press('ArrowLeft');
+  await expect.poll(shelf).toBe(0);
   await page.keyboard.press('Enter');
   await expect.poll(view).toEqual({ kind: 'book', book: 0, page: 0 });
   await page.keyboard.press('ArrowRight');
