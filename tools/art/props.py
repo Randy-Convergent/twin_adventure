@@ -499,7 +499,7 @@ def street_sign_tile() -> Image.Image:
 TILE_DRAW = {"wire_fence": wire_fence_tile, "farm_gate": farm_gate_tile, "hydrant": hydrant_tile,
              "street_sign": street_sign_tile, "bark": lambda: bark_tile(), "play_path": lambda: play_path_tile(),
              "tall_fence": lambda: tall_fence_tile(), "parking": parking_tile,
-             "parking_stripe": lambda: parking_tile(stripe=True)}
+             "parking_stripe": lambda: parking_tile(stripe=True), "fence": lambda: cedar_fence_tile()}
 
 
 # ---------------------------------------------------------------- trees and bushes (64-px detail)
@@ -704,3 +704,60 @@ def nature_tiles() -> dict:
     return {"tree_top": leafy.crop((0, 0, T, T)), "tree_trunk": leafy.crop((0, T, T, 2 * T)),
             "fir_top": fir.crop((0, 0, T, T)), "fir_trunk": fir.crop((0, T, T, 2 * T)), "bush": bush_tile(),
             "sapling_top": young.crop((0, 0, T, T)), "sapling_trunk": young.crop((0, T, T, 2 * T))}
+
+
+# ---------------------------------------------------------------- yard fences (aged cedar planks)
+# The neighborhood's yard fences are tall cedar plank privacy fences, weathered silver-brown, with
+# a few newer, warmer boards where planks were replaced (user, Dec 20).
+CEDAR_OLD = [(139, 124, 106), (128, 114, 98), (148, 132, 112), (120, 108, 94)]
+CEDAR_NEW = [(166, 126, 92), (174, 134, 98)]
+CEDAR_DK = (86, 74, 64)
+CEDAR_RAIL = (110, 96, 82)
+
+
+def _cedar_boards(d, x0, x1, top, bottom, seed):
+    """Vertical planks between x0 and x1, each its own weathered shade, with grain lines and knots."""
+    import random
+    rnd = random.Random(seed)
+    for i, x in enumerate(range(x0, x1, 7)):
+        new = rnd.random() < 0.12
+        shade = rnd.choice(CEDAR_NEW if new else CEDAR_OLD)
+        xr = min(x + 6, x1 - 1)
+        dip = rnd.choice((0, 0, 1, 2))  # boards are not all exactly the same height
+        d.rectangle([x, top + dip, xr, bottom], fill=shade, outline=CEDAR_DK)
+        grain = tuple(max(0, c - 14) for c in shade)
+        d.line([(x + 3, top + dip + 4), (x + 3, bottom - 3)], fill=grain)
+        if rnd.random() < 0.3:
+            ky = rnd.randrange(top + 10, bottom - 8)
+            d.rectangle([x + 2, ky, x + 3, ky + 1], fill=CEDAR_DK)
+
+
+def cedar_fence_tile() -> Image.Image:
+    """One tile of tall cedar plank fence: planks, a top cap rail and posts at both edges."""
+    img = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle([0, 56, T - 1, 63], fill=(0, 0, 0, 55))  # shadow at the foot
+    _cedar_boards(d, 1, T - 1, 6, 58, seed=7)
+    d.rectangle([0, 3, T - 1, 7], fill=CEDAR_RAIL, outline=CEDAR_DK)  # cap rail
+    for x in (0, T - 5):  # posts
+        d.rectangle([x, 1, x + 4, 60], fill=(104, 90, 78), outline=CEDAR_DK)
+    return img
+
+
+def cedar_gate_overlay() -> Image.Image:
+    """A matching cedar gate (transparent around it, pasted over a grass tile): planks, a Z brace,
+    hinges and a latch."""
+    img = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.rectangle([4, 56, T - 5, 63], fill=(0, 0, 0, 45))
+    _cedar_boards(d, 6, T - 6, 8, 58, seed=11)
+    for y in (16, 46):  # rails
+        d.rectangle([6, y, T - 7, y + 3], fill=CEDAR_RAIL, outline=CEDAR_DK)
+    d.line([(8, 46), (T - 9, 19)], fill=CEDAR_RAIL, width=4)  # Z brace
+    d.line([(8, 46), (T - 9, 19)], fill=CEDAR_DK, width=1)
+    for y in (17, 47):  # black hinges
+        d.rectangle([6, y, 14, y + 2], fill=(40, 38, 40))
+    d.rectangle([T - 13, 30, T - 9, 34], fill=(200, 200, 190), outline=(60, 60, 60))  # latch
+    for x in (0, T - 5):  # posts
+        d.rectangle([x, 1, x + 4, 60], fill=(104, 90, 78), outline=CEDAR_DK)
+    return img
