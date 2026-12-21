@@ -61,6 +61,7 @@ export class AudioDirector {
     });
     bus.on('jumped', () => this.sfx('sfx-jump'));
     bus.on('map-changed', () => this.sfx('sfx-tap'));
+    bus.on('teleported', () => this.sfx('sfx-swap'));
     window.addEventListener('keydown', (e) => {
       if (e.key === MUTE_KEY || e.key === MUTE_KEY.toUpperCase()) this.toggleMute();
     });

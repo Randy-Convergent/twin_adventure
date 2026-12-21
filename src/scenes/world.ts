@@ -10,6 +10,7 @@ import { family, nameVars } from '../services/family';
 import { consume, inputState } from '../services/input-state';
 import { CLUE_STAGE, Quest, type Stage } from '../services/quest';
 import { Jump } from '../services/jump';
+import { nearestOpenTile } from '../services/teleport';
 import { fitMap } from '../services/map-view';
 import { overheadDepths } from '../services/depth';
 
@@ -61,6 +62,11 @@ export class WorldScene extends Phaser.Scene {
   private shadow!: Phaser.GameObjects.Ellipse;
   private mapCam?: Phaser.Cameras.Scene2D.Camera;
   private mapMarks!: Phaser.GameObjects.Graphics;
+  /** The layers whose tiles block walking (used to land a map teleport on open ground). */
+  private blockers: (Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer)[] = [];
+  /** The spot picked on the map with one tap (a ring); a double tap goes there. */
+  private mapPick?: Phaser.Math.Vector2;
+  private teleporting = false;
 
   constructor() {
     super('world');
@@ -94,6 +100,9 @@ export class WorldScene extends Phaser.Scene {
     above.setDepth(depth.above);
     ground.setCollisionByProperty({ collides: true });
     solid.setCollisionByProperty({ collides: true });
+    this.blockers = [ground, solid];
+    this.mapPick = undefined;
+    this.teleporting = false;
     this.herd = undefined;
     for (const o of map.getObjectLayer('markers')?.objects ?? []) {
       this.markers.set(o.name, new Phaser.Math.Vector2(o.x ?? 0, o.y ?? 0));
@@ -192,6 +201,7 @@ export class WorldScene extends Phaser.Scene {
     const onSwap = () => this.swap();
     const onMap = () => this.toggleMap();
     const onResize = () => this.fitMapCamera();
+    const onPick = (fx: number, fy: number, go: boolean) => this.pickOnMap(fx, fy, go);
     // the pause menu (drawn by the HUD): pausing stops this scene's update, physics, tweens and timers
     const onMenu = (open: boolean) => (open ? this.scene.pause() : this.scene.resume());
     const onRestart = () => this.scene.restart();
@@ -202,11 +212,13 @@ export class WorldScene extends Phaser.Scene {
     bus.on('dialogue-end', onEnd);
     bus.on('swap', onSwap);
     bus.on('map-toggle', onMap);
+    bus.on('map-pick', onPick);
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => {
       bus.off('dialogue-end', onEnd);
       bus.off('swap', onSwap);
       bus.off('map-toggle', onMap);
+      bus.off('map-pick', onPick);
       bus.off('menu-open', onMenu);
       bus.off('restart', onRestart);
       bus.off('go-title', onTitle);
@@ -464,6 +476,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.mapCam) {
       this.cameras.remove(this.mapCam);
       this.mapCam = undefined;
+      this.mapPick = undefined;
       this.mapMarks.clear();
       bus.emit('map-changed', false);
       return;
@@ -508,6 +521,57 @@ export class WorldScene extends Phaser.Scene {
     const s = this.twins[this.leader].sprite;
     g.fillStyle(0xff6b6b, 1).lineStyle(2 * u, 0xffffff, 1);
     g.fillCircle(s.x, s.y - 16, 7 * u).strokeCircle(s.x, s.y - 16, 7 * u);
+    const pick = this.mapPick;
+    if (pick) {
+      // the picked spot: a green ring that pulses, waiting for the second tap
+      g.lineStyle(3 * u, 0x1d1b2e, 1).strokeCircle(pick.x, pick.y, 10 * u * pulse);
+      g.lineStyle(2 * u, 0x7ee0a1, 1).strokeCircle(pick.x, pick.y, 10 * u * pulse);
+      g.fillStyle(0x7ee0a1, 1).fillCircle(pick.x, pick.y, 2.5 * u);
+    }
+  }
+
+  // ------------------------------------------------------------------ map teleport
+  /** Is this tile a wall, a house, water or off the map? */
+  private blockedTile(tx: number, ty: number): boolean {
+    const layer = this.blockers[0];
+    if (!layer || tx < 0 || ty < 0 || tx >= layer.layer.width || ty >= layer.layer.height) return true;
+    return this.blockers.some((l) => l.getTileAt(tx, ty)?.collides ?? false);
+  }
+
+  /**
+   * One tap on the map (fx, fy: 0..1 across it) rings the nearest open spot; a double tap sends the
+   * twins there with a quick fade. See src/services/teleport.ts for the double-tap rule.
+   */
+  private pickOnMap(fx: number, fy: number, go: boolean): void {
+    if (!this.mapCam || this.teleporting) return;
+    const b = this.physics.world.bounds;
+    const tx = Math.floor((fx * b.width) / TILE);
+    const ty = Math.floor((fy * b.height) / TILE);
+    const open = nearestOpenTile(tx, ty, (x, y) => this.blockedTile(x, y));
+    if (!open) return;
+    // stand in the middle of the tile, feet near its bottom (the body is at the feet)
+    this.mapPick = new Phaser.Math.Vector2(open.x * TILE + TILE / 2, open.y * TILE + TILE - 4);
+    this.drawMapMarks();
+    if (go) this.teleportTo(this.mapPick.clone());
+  }
+
+  private teleportTo(p: Phaser.Math.Vector2): void {
+    this.teleporting = true;
+    const cam = this.cameras.main;
+    this.time.delayedCall(250, () => {
+      if (this.mapCam) this.toggleMap();
+      cam.fadeOut(150, 0, 0, 0);
+      cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
+        this.landNow();
+        const s = this.twins[this.leader].sprite;
+        (s.body as Phaser.Physics.Arcade.Body).reset(p.x, p.y);
+        this.trail.reset({ x: p.x, y: p.y });
+        cam.centerOn(p.x, p.y);
+        cam.fadeIn(250);
+        this.teleporting = false;
+        bus.emit('teleported');
+      });
+    });
   }
 
   private swap(): void {

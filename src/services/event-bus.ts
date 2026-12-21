@@ -10,5 +10,6 @@ import * as Phaser from 'phaser';
  *   update-safe (bool: whether a new version may reload the page now)
  *   menu-open (bool: the pause menu opened or closed; World pauses)   volume-set (0..1)
  *   restart (start the adventure over)   go-title (back to the title screen)
+ *   map-pick (fx, fy, go: a tap on the map popout; go = it was a double tap)   teleported
  */
 export const bus = new Phaser.Events.EventEmitter();
