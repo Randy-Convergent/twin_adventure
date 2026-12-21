@@ -51,6 +51,8 @@ for (const sc of SCENARIOS) {
       const lines = play(story, 'intro', { leader: 'Amelia', other: 'Madison', parent_name: 'Dad', parent2_name: 'Mom' });
       expect([family.parent.name, family.parent2.name]).toContain(lines[0]!.speaker);
       expect(lines[0]!.text).toMatch(/Amelia! Madison!/);
+      // everyone in the opening scene says something (the parent asked for that)
+      for (const who of ['Mom', 'Dad', 'Amelia', 'Madison']) expect(lines.map((l) => l.speaker), who).toContain(who);
     });
 
     it('gives every line a known speaker, at every stage', () => {

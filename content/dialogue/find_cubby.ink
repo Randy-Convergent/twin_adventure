@@ -24,6 +24,8 @@ VAR guide = "Stormy"
 {cat2} always naps right by the front door... but the spot is empty!
 # speaker: {other}
 But {cat2} never goes anywhere. {cat2} is too sleepy!
+# speaker: {leader}
+Then {cat2} can't be far. We'll find {cat2}!
 # speaker: {parent_name}
 Maybe {cat2} went looking for a sunnier nap spot. Look for clues, and ask your friends.
 # speaker: {parent2_name}

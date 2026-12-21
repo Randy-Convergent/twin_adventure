@@ -31,6 +31,8 @@ VAR guide = "Stormy"
 Somebody left the back gate open... and {dog} is gone!
 # speaker: {other}
 Oh no! Where could she be?
+# speaker: {leader}
+Don't worry, {dog}. We'll find you!
 # speaker: {parent2_name}
 She can't have gone far. Look around for clues, and ask your friends.
 # speaker: {parent_name}

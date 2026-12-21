@@ -25,6 +25,8 @@ VAR guide = "Lilly"
 Her breakfast is still in the bowl... and {cat} never skips breakfast.
 # speaker: {other}
 Oh no! Where could she be?
+# speaker: {leader}
+Maybe she's chasing something again. Let's go find her!
 # speaker: {parent2_name}
 She can't have gone far. Look around for clues, and ask your friends.
 # speaker: {parent_name}
