@@ -257,23 +257,31 @@ def frame(p: dict, facing: str, f: int) -> Image.Image:
     if p.get("beard") and facing != "up":
         b = p["beard"]
         if facing == "down":
-            PG([(17, 24), (21, 24), (24, 33), (31, 35), (39, 33), (42, 24), (46, 24), (45, 35), (38, 42), (25, 42), (18, 35)], b)
+            if p.get("trim_beard"):  # a short, trimmed beard that stays on the jaw
+                PG([(18, 25), (21, 25), (24, 32), (31, 34), (39, 32), (42, 25), (45, 25), (44, 33), (38, 39), (25, 39), (19, 33)], b)
+            else:
+                PG([(17, 24), (21, 24), (24, 33), (31, 35), (39, 33), (42, 24), (46, 24), (45, 35), (38, 42), (25, 42), (18, 35)], b)
             if p.get("long_beard"):  # a fuller beard down onto the chest
                 PG([(19, 34), (45, 34), (42, 45), (35, 49), (28, 49), (21, 45)], b)
             PG([(25, 31), (31, 29), (38, 31), (36, 33), (27, 33)], b)  # moustache
             d.arc([27, 32 + bob, 36, 37 + bob], 20, 160, fill=mouth, width=2)
             for x in range(20, 44, 4):
-                d.point((x, 38 + bob), fill=sh(b, 0.8))
+                d.point((x, (36 if p.get("trim_beard") else 38) + bob), fill=sh(b, 0.8))
             if p.get("beard_gray"):  # gray streaks
-                for x, y in ((22, 37), (26, 41), (30, 44), (34, 40), (38, 44), (41, 37), (29, 39), (36, 47)):
+                spots = ((22, 34), (26, 37), (30, 36), (34, 37), (38, 36), (41, 33), (29, 33)) if p.get("trim_beard") else \
+                    ((22, 37), (26, 41), (30, 44), (34, 40), (38, 44), (41, 37), (29, 39), (36, 47))
+                for x, y in spots:
                     d.point((x, y + bob), fill=p["beard_gray"])
                     d.point((x, y + 1 + bob), fill=p["beard_gray"])
         else:
-            PG([(hx0 + 2, 29), (hx0 + 14, 27), (hx0 + 20, 24), (hx0 + 20, 36), (hx0 + 10, 42), (hx0 + 2, 38)], b)
+            if p.get("trim_beard"):
+                PG([(hx0 + 2, 29), (hx0 + 14, 27), (hx0 + 20, 25), (hx0 + 20, 34), (hx0 + 10, 39), (hx0 + 2, 36)], b)
+            else:
+                PG([(hx0 + 2, 29), (hx0 + 14, 27), (hx0 + 20, 24), (hx0 + 20, 36), (hx0 + 10, 42), (hx0 + 2, 38)], b)
             if p.get("long_beard"):
                 PG([(hx0 + 2, 36), (hx0 + 16, 38), (hx0 + 10, 48), (hx0 + 3, 46)], b)
             if p.get("beard_gray"):
-                for x, y in ((6, 33), (10, 38), (14, 31), (7, 43)):
+                for x, y in (((6, 32), (10, 36), (14, 31)) if p.get("trim_beard") else ((6, 33), (10, 38), (14, 31), (7, 43))):
                     d.point((hx0 + x, y + bob), fill=p["beard_gray"])
             d.arc([hx0, 31 + bob, hx0 + 7, 35 + bob], 30, 120, fill=mouth, width=2)
 
@@ -431,7 +439,7 @@ PEOPLE = {
                     shoes=(150, 110, 80), glasses=True),                                       # Mom: cardigan
     "parent": dict(skin=(240, 196, 168), hair=(150, 96, 66), broad=True, hair_style="short", part="side", outfit="shirt",
                    eye=(90, 120, 150), top=(172, 52, 48), plaid=(90, 30, 34), beard=(168, 124, 98),
-                   long_beard=True, beard_gray=(206, 196, 186),  # fuller reddish-gray beard (Dec 20 photos)
+                   trim_beard=True, beard_gray=(206, 196, 186),  # short, trimmed reddish-gray beard (user, Dec 21)
                    bottom=(196, 180, 150), shoes=(110, 70, 45)),                                 # Dad: red flannel
     "friend1": dict(skin=SKIN, hair=(212, 176, 116), hair_style="wavy", part="side", outfit="hoodie", eye=(90, 120, 160),
                     top=(236, 196, 60), print=(130, 90, 170), print_shape="star", bottom=(40, 40, 52), shorts=True,
