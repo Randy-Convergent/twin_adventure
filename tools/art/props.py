@@ -437,34 +437,122 @@ def goat_sheet() -> Image.Image:
 
 
 def horse_sheet(coat=(140, 86, 52), mane=(60, 40, 30), socks=True) -> Image.Image:
-    """128 x 128 frames: a friendly horse with a mane, a tail and a white blaze."""
-    dk = tuple(int(c * 0.75) for c in coat)
+    """128 x 128 frames: a friendly horse seen from the side, drawn facing left.
+
+    Built like a real horse rather than a box on sticks: a deep barrel with a rounded chest and
+    hindquarters, a long arched neck with the mane falling along its crest, a long head that
+    narrows to a soft muzzle, pointed ears, legs with knees and hocks above slim cannons and dark
+    hooves, and a full tail that swishes. The back stays level at about y = 48, where the riding
+    game puts the saddle. Grazing frames bend the neck down to the grass."""
+    dk = tuple(int(c * 0.78) for c in coat)
+    lt = tuple(min(255, int(c * 1.18)) for c in coat)
+    mane_lt = tuple(min(255, int(c * 1.35) + 12) for c in mane)
+    hoof = (48, 40, 36)
+    sock = (240, 236, 226)
+
+    def leg(d, top, knee, foot, w_top, w_knee, col, white):
+        """A leg from its top (x, y) through the knee or hock to the foot, narrowing as it goes."""
+        (tx, ty), (kx, ky), (fx, fy) = top, knee, foot
+        pts = [(tx - w_top / 2, ty), (tx + w_top / 2, ty), (kx + w_knee / 2, ky), (fx + 3, fy - 5),
+               (fx - 3, fy - 5), (kx - w_knee / 2, ky)]
+        d.polygon(pts, fill=col, outline=OUTLINE)
+        d.ellipse([kx - w_knee / 2 - 0.5, ky - 3, kx + w_knee / 2 + 0.5, ky + 3], fill=col)  # the joint
+        if white:
+            d.polygon([(fx - 3.5, fy - 13), (fx + 3.5, fy - 13), (fx + 3.5, fy - 5), (fx - 3.5, fy - 5)], fill=sock)
+        d.polygon([(fx - 4, fy - 6), (fx + 4, fy - 6), (fx + 5, fy), (fx - 5, fy)], fill=hoof, outline=OUTLINE)
+
+    def head_points(px, py, ang):
+        """The head as polygons around the poll (px, py), turned by ang radians (0 = nose forward-down)."""
+        c, s_ = math.cos(ang), math.sin(ang)
+
+        def t(x, y):
+            return (px + x * c - y * s_, py + x * s_ + y * c)
+        skull = [t(2, -2), t(-6, 0), t(-14, 6), t(-22, 15), t(-26, 21), t(-27, 26), t(-22, 29), t(-14, 27),
+                 t(-4, 22), t(6, 16), t(8, 6)]
+        jaw = [t(-2, 10), t(6, 8), t(8, 18), t(0, 22), t(-8, 22)]
+        ears = [[t(0, -1), t(3, -13), t(5, -1)], [t(-4, 0), t(-4, -12), t(1, -2)]]
+        blaze = [t(-9, 4), t(-6, 5), t(-20, 22), t(-23, 21)]
+        eye = t(-7, 7)
+        nostril = t(-22, 23)
+        mouth = (t(-25, 27), t(-18, 27))
+        forelock = [t(-1, -2), t(-9, 1), t(-6, 8), t(-2, 4)]
+        return skull, jaw, ears, blaze, eye, nostril, mouth, forelock
 
     def draw(d, f):
         graze = f >= 3
-        leg = [0, 4, -4, 0, 0][f]
-        d.ellipse([20, 112, 112, 124], fill=SHADOW)
-        for x, s in ((30, leg), (40, -leg), (86, leg), (96, -leg)):  # legs
-            col = dk if x in (40, 96) else coat
-            d.rectangle([x + s // 2, 76, x + 8 + s // 2, 116], fill=col, outline=OUTLINE)
-            if socks:
-                d.rectangle([x + s // 2 + 1, 106, x + 7 + s // 2, 115], fill=(240, 236, 226))
-            d.rectangle([x + s // 2, 114, x + 8 + s // 2, 118], fill=(50, 40, 36))
-        d.rounded_rectangle([24, 48, 110, 84], 16, fill=coat, outline=OUTLINE)  # body
-        d.line([(36, 52), (100, 52)], fill=tuple(min(255, int(c * 1.15)) for c in coat), width=3)
-        d.polygon([(106, 54), (122, 64), (118, 98), (108, 80)], fill=mane, outline=OUTLINE)  # tail
-        hy = 66 if graze else 14
+        sw = [0, 5, -5, 0, 0][f]  # walk: legs swing
+        swish = [0, 2, -2, 1, -1][f]
+        d.ellipse([20, 114, 112, 124], fill=SHADOW)
+        # tail: falls from the top of the rump in a full sweep
+        tail = [(102, 50), (110, 50), (116, 60), (118 + swish, 76), (119 + swish * 2, 96), (114 + swish * 2, 102),
+                (110 + swish, 90), (108, 70), (104, 58)]
+        d.polygon(tail, fill=mane, outline=OUTLINE)
+        d.line([(110, 56), (114 + swish, 78), (114 + swish * 2, 96)], fill=mane_lt, width=2)
+        # legs first (the far pair darker): their tops tuck up under the body drawn over them
+        leg(d, (46, 70), (42 - sw / 2, 96), (42 - sw, 119), 12, 8, dk, False)
+        leg(d, (92, 66), (98 + sw / 2, 96), (94 + sw, 119), 15, 8, dk, False)
+        leg(d, (40, 70), (36 + sw / 2, 96), (36 + sw, 119), 13, 9, coat, socks)
+        leg(d, (86, 66), (92 - sw / 2, 96), (88 - sw, 119), 16, 9, coat, socks)
+        # neck and head: where the poll (the top of the head) is, and how the head is turned
         if graze:
-            hy += 3 * (f - 3)
-        d.polygon([(28, 56), (40, 52), (22, hy + 14), (12, hy + 20)], fill=coat, outline=OUTLINE)  # neck
-        d.polygon([(38, 50), (32, 50), (18, hy + 6), (24, hy + 8)], fill=mane)  # mane
-        d.rounded_rectangle([2, hy, 30, hy + 22], 8, fill=coat, outline=OUTLINE)  # head
-        d.rounded_rectangle([0, hy + 12, 14, hy + 26], 5, fill=dk, outline=OUTLINE)  # muzzle
-        d.polygon([(22, hy - 8), (28, hy + 2), (20, hy + 2)], fill=coat, outline=OUTLINE)  # ear
-        d.line([(8, hy + 2), (6, hy + 12)], fill=(240, 236, 226), width=3)  # blaze
-        d.rectangle([12, hy + 6, 15, hy + 9], fill=OUTLINE)  # eye
+            px, py, ang = 26, 80 + (f - 3) * 2, -0.55
+        else:
+            px, py, ang = 30, 16, 0.0
+        skull, jaw, ears, blaze, eye, nostril, mouth, forelock = head_points(px, py, ang)
+        throat = jaw[2]
         if graze:
-            d.rectangle([0, hy + 28, 16, hy + 31], fill=(90, 150, 70))
+            crest = [(px + 6, py - 2), (40, 56), (58, 47)]
+            front = [throat, (32, 86), (40, 82)]
+        else:
+            crest = [(px + 6, py - 1), (40, 24), (52, 38), (60, 47)]
+            front = [throat, (28, 48), (32, 68), (40, 80)]
+        neck = crest[::-1] + [(px + 2, py - 1)] + front
+        d.polygon(neck, fill=coat, outline=OUTLINE)
+        # body: hindquarters, barrel, chest
+        d.ellipse([80, 44, 112, 82], fill=coat, outline=OUTLINE)
+        d.ellipse([30, 48, 70, 84], fill=coat, outline=OUTLINE)
+        d.rounded_rectangle([42, 47, 98, 84], 17, fill=coat)
+        d.line([(48, 84), (92, 84)], fill=OUTLINE, width=1)  # belly
+        d.line([(54, 47), (98, 46)], fill=OUTLINE, width=1)  # back
+        # the neck again over the chest (no seam where they join), with only its outer edges outlined
+        d.polygon(neck, fill=coat)
+        d.line(front, fill=OUTLINE, width=1)
+        d.line(crest, fill=OUTLINE, width=1)
+        d.line([(58, 51), (96, 50)], fill=lt, width=3)  # sunlight along the back
+        d.arc([84, 48, 108, 80], 200, 320, fill=dk, width=2)  # the curve of the hip
+        d.arc([30, 58, 58, 90], 110, 200, fill=dk, width=2)  # the shoulder
+        # the head
+        d.polygon(jaw, fill=coat, outline=OUTLINE)
+        d.polygon(ears[1], fill=dk, outline=OUTLINE)
+        d.polygon(skull, fill=coat, outline=OUTLINE)
+        d.polygon(jaw, fill=coat)  # the cheek over the skull's outline
+        d.polygon(ears[0], fill=coat, outline=OUTLINE)
+        if socks:
+            d.polygon(blaze, fill=sock)
+        ex, ey = eye
+        d.ellipse([ex - 2, ey - 2, ex + 2, ey + 2], fill=OUTLINE)
+        d.point((ex - 1, ey - 1), fill=(250, 250, 250))
+        nx, ny = nostril
+        d.ellipse([nx - 1.5, ny - 1.5, nx + 1.5, ny + 1.5], fill=(70, 50, 44))
+        d.line(mouth, fill=(70, 50, 44), width=1)
+        # the mane lies along the crest of the neck and falls over it in locks, plus the forelock
+        strands = []
+        for (ax, ay), (bx, by) in zip(crest, crest[1:]):
+            for k in range(4):
+                u = k / 4
+                strands.append((ax + (bx - ax) * u, ay + (by - ay) * u))
+        strands.append(crest[-1])
+        dx, dy = crest[-1][0] - crest[0][0], crest[-1][1] - crest[0][1]
+        n = math.hypot(dx, dy) or 1
+        ox, oy = dy / n, -dx / n  # outward from the neck
+        outer = [(x + ox * (4 + (i % 2) * 2), y + oy * (4 + (i % 2) * 2)) for i, (x, y) in enumerate(strands)]
+        inner = [(x - ox * (3 + (i % 2) * 3), y - oy * (3 + (i % 2) * 3)) for i, (x, y) in enumerate(strands)]
+        d.polygon(outer + inner[::-1], fill=mane, outline=OUTLINE)
+        d.line(strands, fill=mane_lt, width=1)
+        d.polygon(forelock, fill=mane)
+        if graze:
+            gx, gy = mouth[0]
+            d.rectangle([gx - 4, gy + 1, gx + 8, gy + 3], fill=(90, 150, 70))  # a mouthful of grass
     return _animal_sheet(draw, 128, 128)
 
 
