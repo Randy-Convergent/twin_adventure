@@ -46,6 +46,15 @@ describe('walking grid', () => {
     expect(c[c.length - 1]).toEqual(p[p.length - 1]);
   });
 
+  it('never steps off one side of the map onto the other', () => {
+    // off the right edge, x + 1 would wrap onto the next row's first tile without a bounds check
+    const open = grid(['...', '...', '...']);
+    const p = findPath(open, { x: 2, y: 1 }, { x: 0, y: 1 });
+    expect(p).toHaveLength(3);
+    expect(p.every((t) => t.x >= 0 && t.x < 3 && t.y >= 0 && t.y < 3)).toBe(true);
+    for (let i = 1; i < p.length; i++) expect(Math.abs(p[i]!.x - p[i - 1]!.x) + Math.abs(p[i]!.y - p[i - 1]!.y)).toBe(1);
+  });
+
   it('has no path into a closed box', () => {
     expect(findPath(yard, { x: 0, y: 0 }, { x: 2, y: 2 })).toEqual([]);
   });
