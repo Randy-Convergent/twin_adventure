@@ -148,5 +148,14 @@ test('a double tap on the map teleports; a single tap only picks the spot', asyn
   await page.mouse.click(at.x, at.y);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').mapOpen), { timeout: 5_000 }).toBe(false);
   await expect.poll(async () => (await leaderPos()).y, { timeout: 5_000 }).not.toBe(start.y);
+  // the other twin arrives with the leader instead of walking across the map
+  await page.waitForTimeout(400);
+  const gap = await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const a = w.twins[w.leader].sprite;
+    const b = w.twins[1 - w.leader].sprite;
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  });
+  expect(gap).toBeLessThan(200);
   expect(errors).toEqual([]);
 });

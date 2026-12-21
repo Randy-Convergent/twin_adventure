@@ -566,6 +566,15 @@ export class WorldScene extends Phaser.Scene {
         const s = this.twins[this.leader].sprite;
         (s.body as Phaser.Physics.Arcade.Body).reset(p.x, p.y);
         this.trail.reset({ x: p.x, y: p.y });
+        // followers arrive too, while the screen is black, instead of walking over from where they were
+        const other = this.twins[1 - this.leader].sprite;
+        const tp = this.trail.at(FOLLOW_GAP);
+        if (other.body) (other.body as Phaser.Physics.Arcade.Body).reset(tp.x, tp.y);
+        else other.setPosition(tp.x, tp.y);
+        if (this.lillyFollowing) {
+          const lp = this.trail.at(FOLLOW_GAP * 2);
+          this.lilly.sprite.setPosition(lp.x, lp.y);
+        }
         cam.centerOn(p.x, p.y);
         cam.fadeIn(250);
         this.teleporting = false;
