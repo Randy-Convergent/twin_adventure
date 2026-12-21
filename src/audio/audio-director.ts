@@ -79,6 +79,7 @@ export class AudioDirector {
       if (cue) this.sfx(cue);
     });
     bus.on('archery-over', () => this.sfx('sfx-goal'));
+    bus.on('book-read', () => this.sfx('sfx-goal'));
     window.addEventListener('keydown', (e) => {
       if (e.key === MUTE_KEY || e.key === MUTE_KEY.toUpperCase()) this.toggleMute();
     });

@@ -126,6 +126,9 @@ live in `content/books.json`, written for 2nd to 3rd grade readers (short senten
 code by `tools/art/make_book_pictures.py` (run it after changing a drawing). `tools/library_page/build.py`
 builds the same books into a page of their own (a shelf and a reader, no game), in `dist-library/`; rebuild it when the
 books change so the two stay the same.
+Reading a book to the last page wins a prize: a celebration with a gold star, and a star sticker
+on that cover that is saved in localStorage (`twin-adventure.books-read`). Finishing every book wins
+the Super Reader trophy, which then stands beside the shelf's title. Clear that key to start over.
 
 **Basketball.** Action anywhere on the court behind the house (except its bottom row, where
 friends stand) starts a shooting game: a power meter slides back and forth and Action, Space or a

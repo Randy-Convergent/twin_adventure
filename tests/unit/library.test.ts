@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { BOOKS, Library, PER_SHELF, bookPictures, bookcaseLayout, coverPicture, libraryKey, pageLabel, pagePicture, pageText, type Book } from '../../src/services/library';
+import { BOOKS, Library, READ_KEY, loadRead, readLabel, type KeyValueStore, PER_SHELF, bookPictures, bookcaseLayout, coverPicture, libraryKey, pageLabel, pagePicture, pageText, type Book } from '../../src/services/library';
 
 const two: Book[] = [
   { id: 'a', title: 'A', cover: '#112233', pages: ['a1', 'a2', 'a3'] },
@@ -81,7 +81,7 @@ describe('Library', () => {
     expect(l.view).toEqual({ kind: 'book', book: 1, page: 0 });
   });
 
-  it('turns pages, stops at the first page, and goes back to the shelf after the last', () => {
+  it('turns pages, stops at the first page, and shows the prize after the last', () => {
     const l = new Library(two);
     l.pick(0);
     l.turn(-1);
@@ -91,6 +91,8 @@ describe('Library', () => {
     expect(l.view).toEqual({ kind: 'book', book: 0, page: 2 });
     expect(l.isLastPage).toBe(true);
     l.turn(1);
+    expect(l.view).toEqual({ kind: 'prize', book: 0, newStar: true, trophy: false });
+    l.input('ok');
     expect(l.view).toEqual({ kind: 'shelf' });
     expect(l.selected).toBe(0); // the book just read stays highlighted
   });
@@ -113,7 +115,9 @@ describe('Library', () => {
     expect(l.selected).toBe(1);
     l.input('ok');
     expect(l.view).toEqual({ kind: 'book', book: 1, page: 0 });
-    l.input('ok'); // one-page book: the end, back to the shelf
+    l.input('ok'); // one-page book: the end, the prize
+    expect(l.view.kind).toBe('prize');
+    l.input('back'); // back from the prize goes to the shelf, not out of the library
     expect(l.view.kind).toBe('shelf');
     l.input('ok');
     l.input('back');
@@ -222,4 +226,75 @@ describe('bookcase shelf (same look as the standalone library page)', () => {
       } else expect(L.arrows).toBeUndefined();
     });
   }
+});
+
+describe('prizes for reading', () => {
+  const memory = (init: Record<string, string> = {}): KeyValueStore & { data: Record<string, string> } => ({
+    data: { ...init },
+    getItem(k) { return this.data[k] ?? null; },
+    setItem(k, v) { this.data[k] = v; },
+  });
+  const readToEnd = (l: Library, i: number) => {
+    l.pick(i);
+    while (l.view.kind === 'book') l.turn(1);
+  };
+
+  it('a finished book gets a gold star, saved for next time', () => {
+    const store = memory();
+    const l = new Library(two, store);
+    expect(l.isRead(0)).toBe(false);
+    readToEnd(l, 0);
+    expect(l.view).toEqual({ kind: 'prize', book: 0, newStar: true, trophy: false });
+    expect(l.isRead(0)).toBe(true);
+    expect(JSON.parse(store.data[READ_KEY]!)).toEqual(['a']);
+    // a new visit remembers it
+    const again = new Library(two, store);
+    expect(again.isRead(0)).toBe(true);
+    expect(again.isRead(1)).toBe(false);
+  });
+
+  it('only reading to the end counts: going back to the shelf early gives no star', () => {
+    const l = new Library(two, memory());
+    l.pick(0);
+    l.turn(1);
+    l.back();
+    expect(l.isRead(0)).toBe(false);
+  });
+
+  it('reading a book again still celebrates, without a second star', () => {
+    const l = new Library(two, memory());
+    readToEnd(l, 0);
+    l.back();
+    readToEnd(l, 0);
+    expect(l.view).toEqual({ kind: 'prize', book: 0, newStar: false, trophy: false });
+    expect(l.read.size).toBe(1);
+  });
+
+  it('the last new book wins the Super Reader trophy, once', () => {
+    const l = new Library(two, memory());
+    readToEnd(l, 1);
+    expect(l.allRead).toBe(false);
+    l.back();
+    readToEnd(l, 0);
+    expect(l.view).toEqual({ kind: 'prize', book: 0, newStar: true, trophy: true });
+    expect(l.allRead).toBe(true);
+    l.back();
+    readToEnd(l, 1);
+    expect(l.view).toMatchObject({ trophy: false });
+  });
+
+  it('ignores broken or stale saves', () => {
+    expect(loadRead(memory({ [READ_KEY]: 'not json' }), two).size).toBe(0);
+    expect(loadRead(memory({ [READ_KEY]: '{"a":1}' }), two).size).toBe(0);
+    expect([...loadRead(memory({ [READ_KEY]: '["a","gone",3]' }), two)]).toEqual(['a']);
+    expect(loadRead(null, two).size).toBe(0);
+    const throwing: KeyValueStore = { getItem: () => { throw new Error('no'); }, setItem: () => { throw new Error('no'); } };
+    const l = new Library(two, throwing);
+    readToEnd(l, 0); // saving fails quietly; the star still shows this visit
+    expect(l.isRead(0)).toBe(true);
+  });
+
+  it('labels the count', () => {
+    expect(readLabel(3, 9)).toBe('3 of 9 books read');
+  });
 });

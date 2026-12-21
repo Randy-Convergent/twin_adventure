@@ -14,6 +14,7 @@ import * as Phaser from 'phaser';
  *   jumped   gate-moved (open: a yard gate swung open, or shut)
  *   library-open (a twin pressed Action at the little library: the HUD shows the bookshelf)
  *   library-close (the bookshelf closed: World lets the twins walk again)
+ *   book-read ({ newStar, trophy }: a book was read to the end and its prize shows, for its sound)
  *   hoops-open (twin: a twin pressed Action on the basketball court: the HUD starts the game)
  *   hoops-close (the basketball game closed: World lets the twins walk again)
  *   hoops-shot (result: a shot landed, for its sound)   hoops-over (a round of shots ended)
