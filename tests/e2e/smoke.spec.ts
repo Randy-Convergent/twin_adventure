@@ -831,12 +831,18 @@ test('the trampoline in the neighbor\'s backyard: the twins hop on it, and timed
     }
     expect((await peak()).level).toBeGreaterThanOrEqual(3);
   }).toPass({ timeout: 20_000 });
-  expect((await peak()).h).toBeGreaterThan(90);
+  // the peak is read from frames, so give the higher bounce a moment to reach its top
+  await expect.poll(async () => (await peak()).h, { timeout: 3_000 }).toBeGreaterThan(90);
   await page.screenshot({ path: 'test-results/trampoline-high.png' });
   expect(await bodyY()).toBeCloseTo(y0, 0); // the feet never left the ground: only the picture goes up
 
   // off the trampoline, the bouncing stops
   await page.evaluate(() => (window as any).game.scene.getScene('world').debugWarp('home_door'));
+  // the bounce in the air comes down (a height of 0 alone could be the instant between two bounces)
+  await expect.poll(() => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return w.bounces[w.leader].airborne as boolean;
+  }), { timeout: 3_000 }).toBe(false);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').jumpHeight), { timeout: 3_000 }).toBe(0);
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').jumpHeight)).toBe(0);
