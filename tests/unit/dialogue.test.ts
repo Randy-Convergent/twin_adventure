@@ -3,7 +3,7 @@ import { readFileSync } from 'node:fs';
 import { Compiler } from 'inkjs/full';
 import { Story } from 'inkjs';
 import family from '../../content/family.json';
-import { FIELD_ANIMALS } from '../../src/services/family';
+import { FIELD_ANIMALS, NEIGHBORS } from '../../src/services/family';
 import { PETS, PET_IDS, SCENARIOS } from '../../src/services/scenarios';
 
 function play(story: Story, knot: string, vars: Record<string, string> = {}) {
@@ -27,7 +27,7 @@ const STAGES = ['intro', 'find_clue1', 'ask_friend1', 'find_clue2', 'ask_friend2
 const NAMES = [
   ...family.twins.map((t) => t.name), family.parent.name, family.parent2.name,
   family.friend1.name, family.friend2.name, family.friend3.name, family.dog, family.cat, family.cat2,
-  ...Object.keys(FIELD_ANIMALS),
+  ...Object.keys(FIELD_ANIMALS), ...Object.keys(NEIGHBORS),
 ];
 
 for (const sc of SCENARIOS) {
@@ -37,8 +37,8 @@ for (const sc of SCENARIOS) {
   describe(file, () => {
     const compiler = new Compiler(src);
     const story = compiler.Compile();
-    // every pet can be talked to (the lost one once found), and so can the goats and horses
-    const homePets = [...PET_IDS, 'goat', 'horse'];
+    // every pet can be talked to (the lost one once found), and so can the goats, horses and walking neighbors
+    const homePets = [...PET_IDS, 'goat', 'horse', ...Object.values(NEIGHBORS)];
 
     it('compiles without errors or warnings', () => {
       expect(compiler.errors).toEqual([]);
