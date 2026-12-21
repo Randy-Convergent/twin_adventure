@@ -3,39 +3,68 @@
 A gift RPG for two 9-year-old twins, set in their real neighborhood. Phaser 4 + TypeScript + Vite,
 Tiled maps, Ink dialogue. Runs in iPad Safari (installed to the Home Screen) and desktop browsers.
 The parent is an experienced developer who is new to games: explain Phaser ideas in PR descriptions.
+Start with [README.md](README.md) for the architecture, pipelines and roadmap.
 
 ## Standing rules
 
 - **Phaser is pinned** (`phaser` in package.json, exact version). Do not upgrade without asking.
-- **Scenes do not call each other.** Use the event bus (`src/services/event-bus.ts`) and shared
-  state. Game rules (quest, inventory, saves) live in plain TypeScript with Vitest tests.
+- **Scenes do not call each other.** Use the event bus (`src/services/event-bus.ts`, which lists
+  every event) and shared state. Game rules (quest, menu, teleport, saves) live in plain
+  TypeScript in `src/services/` with Vitest tests.
 - **TypeScript strict.** `npm run typecheck`, `npm test` and `npm run build` must pass.
-- **Write or update tests with every change.** Rule-heavy code gets tests first.
+- **Write or update tests with every change.** Rule-heavy code gets tests first. Map changes get a
+  test in `tests/unit/map.test.ts` (it reads the generated `.tmj`).
 - **Art:** 64 x 64 tiles, characters 64 x 96, canvas 1280 x 720, `pixelArt: true`. Menus and the HUD
   are laid out in 640 x 360 points under a 2x camera zoom (`src/ui/view.ts`).
+- **`TILE_NAMES` is append-only** (`tools/art/tile_names.py`). A tile's number is its place in the
+  list and the maps store those numbers. After adding tiles, redraw the tileset and regenerate
+  both maps (see README).
 - **Non-violent.** Challenges are friendly; nobody gets hurt; there is no game over.
 - **iPad first.** Touch targets at least 44 points; landscape only; no hover-only UI.
+
+## How work is done (the parent's standing instructions)
+
+- **Small PRs, merged quickly.** Work still in progress goes into the next PR rather than holding
+  up the current one.
+- **Codex review loop on every PR.** Comment `@codex review`. Fix valid findings, reply on the
+  thread and resolve it, then comment `@codex review` again. Once Codex says it found no major
+  issues and CI (`test`) and Cloudflare Pages are green, merge the PR yourself. The parent
+  pre-approved merging on those conditions.
+- PR descriptions: what changed, how it works (Phaser notes for a developer new to games), tests.
+- Several PRs that regenerate `public/assets/maps/` will conflict with each other. Merge main into
+  the later branch, regenerate the maps (don't hand-merge the `.tmj` or the ground pictures), rerun
+  the tests and push.
 
 ## Privacy rules (important: the repo may be public)
 
 - Never commit raw photos, raw map extracts, coordinates, street names, house numbers or the
-  family's address. Raw material lives outside the repo (the parent's private folder).
-- Generated maps contain only tiles and story markers (R21.6).
+  family's address. Raw material lives outside the repo, in the parent's private folder
+  (`area.json`, `extras.json`, `raw_street/`, photos, `portraits.json`). Keep them out of commit
+  messages, code comments and PR text too.
+- Generated maps contain only tiles and story markers.
 - Only stylized sprites made from photos go in `public/assets/`. Strip all photo metadata.
+- No license plates and no house numbers in the art. Satellite and street photos are drawing
+  references only: never embed map tiles or watermarks.
 - No analytics, trackers or network calls in the game.
 
 ## Layout
 
-- `src/scenes/` Boot, Title, World (map + story), HUD (goal, clues, touch controls, dialogue), End
-- `src/services/` quest state machine, event bus, input state, family names
-- `src/objects/` character animation helper, follower trail
+- `src/scenes/` Boot, Title, World (map, story, map popout, teleport), HUD (goal, clues, touch
+  controls, dialogue, pause menu, map frame), End
+- `src/services/` plain-TypeScript rules: quest state machine, event bus, input state, family
+  names, cast order, menu, teleport, map view, jump, update gate, painted ground, grazing
+- `src/ui/` HUD widgets (pause menu, map and menu buttons, 640 x 360 view helper)
+- `src/objects/` character animation helper, follower trail, ground streamer, grazing herd
+- `src/dialogue/` Ink runner and line tags (`# speaker:`, `# show:`)
 - `src/audio/` audio director (music and effects from bus events) and the mute button
 - `content/family.json` names shown in the game; `content/dialogue/*.ink` dialogue (compiled at build)
-- `public/assets/` maps (.tmj), tilesets, sprites. See `docs/swapping-art-and-map.md`.
-- `tools/map_pipeline/` fetch map data and build the Tiled map; `tools/art/` placeholder art;
-  `tools/audio/` original music and sound effects (rendered to `public/assets/audio/`)
+- `public/assets/` maps (.tmj and painted ground pictures), tilesets, sprites, portraits, pictures,
+  audio. See `docs/swapping-art-and-map.md`.
+- `tools/map_pipeline/` fetch map data and build the Tiled map; `tools/art/` the drawn art;
+  `tools/photo_pipeline/` photo portraits; `tools/audio/` original music and sound effects
 
 ## Commands
 
 `npm run dev` (served on the home network for the iPad), `npm test`, `npm run typecheck`,
 `npm run build`, `npm run test:e2e` (WebKit smoke test; `npx playwright install webkit` first).
+With Chromium instead: `PW_BROWSER=chromium npx playwright test` (set `CHROMIUM_PATH` if needed).
