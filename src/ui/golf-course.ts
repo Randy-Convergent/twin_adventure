@@ -360,6 +360,7 @@ export class GolfCourse {
   }
 
   private flyShot(s: Shot, done: () => void): void {
+    const game = this.course;
     const from = this.toScreen(s.from);
     const putt = s.club === 'putter';
     const land = this.toScreen(s.landed);
@@ -372,7 +373,7 @@ export class GolfCourse {
           this.ball.setVisible(false);
           this.shadow.setVisible(false);
           this.scene.time.delayedCall(500, () => {
-            if (!this.root) return;
+            if (!this.root || this.course !== game) return; // golf closed (or reopened) during the splash
             this.ball.setPosition(from.x, from.y).setScale(1).setVisible(true);
             this.shadow.setPosition(from.x, from.y + 1).setVisible(true);
             done();
