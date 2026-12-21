@@ -1203,6 +1203,7 @@ test('golf with Dad: the range and the course open, a swing is two presses, and 
   await start('course');
   await expect.poll(async () => (await golf()).open).toBe(true);
   expect(await golf()).toMatchObject({ open: true, phase: 'aim', strokes: 0 });
+  await page.waitForTimeout(300);
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
   await page.keyboard.down('ArrowRight');
   await page.waitForTimeout(200);
@@ -1233,6 +1234,7 @@ test('golf with Dad: the range and the course open, a swing is two presses, and 
   await page.waitForTimeout(100);
   await start('range');
   await expect.poll(async () => (await golf()).balls).toBe(5);
+  await page.waitForTimeout(300); // a key in the frame golf opened in is ignored (it is the press that opened it)
   await page.keyboard.press('Space');
   await page.waitForTimeout(900);
   await page.keyboard.press('Space');
