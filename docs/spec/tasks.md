@@ -1,0 +1,87 @@
+# Tasks: Twin Adventure
+
+> Kiro-style spec, revision 3 (December 21, 2026). Done work is listed by pull request; open
+> work references requirements (R<number>.<criterion> in [requirements.md](requirements.md)) and
+> the [backlog](../backlog.md). Revision 2's week-by-week sprint plan was overtaken by events:
+> agents built the demo and most of the birthday scope in two days, so the plan below is a
+> priority order, not a calendar.
+
+## Done
+
+### Foundations and hosting
+
+- [x] Playable "Find Lilly" demo: Phaser, TypeScript, Vite, Ink, Tiled map, touch controls (#1) — _R1, R19_
+- [x] Cloudflare Pages hosting with Access sign-in (#2) — _R5.6, R15_
+- [x] Updates without a manual refresh, taking over only on the title or ending (#9) — _R15.3_
+- [x] Handoff docs: README and CLAUDE.md (#26, #35); this spec and the backlog in the repo — _R16_
+
+### The map
+
+- [x] Real house and backyard, detailed houses, shared fences, painted ground (#4, #5, #7) — _R3.1, R4_
+- [x] The whole street, the woods and the side loop (#8); the dead end with barricade, pasture, barn and cars (#10, #16) — _R3.2_
+- [x] Trees and creek water (#11); the little playground (#12); the church (#18), roundabout (#24) and cemetery (#25) — _R3.2_
+- [x] Parked cars (#20, #36, #61, #66) — _R20.2_
+- [x] Cedar fences and gates (#22, #30, #31, #32, #34); fences block only at their foot (#41); side yards (#45) — _R3.3, R3.4_
+- [x] Jump (#6), jump over fences and hedges (#29); map popout (#6) and double-tap teleport (#21) — _R3.5, R3.6_
+
+### Characters and story
+
+- [x] Photo portraits and detailed sprites (#4), then image-model drawn art (#27, #28); Dad's beard (#23) — _R4.2_
+- [x] Title cast with names (#13, #15); Cubby (#14); Olivia's drawing (#17) — _R14.1_
+- [x] Clues kept out of fences; nobody calls the twins detectives (#33) — _R7.6_
+- [x] Three lost-pet scenarios with their own music (#37, #38); cats walk the right way (#62) — _R19_
+- [x] Talk to every animal (#42) — _R7.1_
+- [x] Same-screen two players (#39) — _R2_
+- [x] Walking neighbors (#56); horses redrawn (#57) — _R17.2, R20_
+
+### Quests, saves and minigames
+
+- [x] Saved games: autosave, Continue, save file (#58) — _R11_
+- [x] Quest system: the intro quest, the open world after it (#65) — _R6.1 to R6.3_
+- [x] Minigame unlock quests, HUD quest tracker, Quests page, "Unlock all games" (#68) — _R6.4 to R6.6, R8.2, R8.3_
+- [x] Mom and Dad say new things once the pet is home (#70) — _R7.5_
+- [x] Little library: books, reading level, shelves, pictures, a standalone page, bookcase, reading prize (#40, #43, #44, #46, #47, #49, #50, #52) — _R10.1_
+- [x] Basketball (#48), archery (#51), trampoline (#53) — _R8.4_
+- [x] Bikes (#54) and the family bike ride (#59, #63) — _R8.4_
+- [x] Horse ride (#55, #60) — _R8.4_
+- [x] Golf: rules (#64), screen (#67), unlock quest and Dad's invite (#69) — _R8.4_
+- [x] Original music, effects, mute (#3); volume steps in the pause menu (#19) — _R13_
+
+## Open bugs (do these first)
+
+- [ ] B1. Front-facing cars: the roof's perspective still looks off. Redraw the roof and
+  windshield in `tools/art/cars.py`, compare against the house roofs, and add a check in
+  `tests/unit/cars.test.ts`. — _R20.2_
+- [ ] B2. Recheck on the iPad that Dad no longer talks about the lost pet once games are unlocked
+  (fixed in #69 and #70). Close in the backlog if it holds. — _R7.5, R8.3_
+
+## Next (birthday scope)
+
+Rough priority order. Each new minigame follows the minigame rule (design section 4): rules file
+with tests first, a screen, an unlock quest in `SIDE_QUESTS`, knots in `quests.ink`, a gate in
+World.
+
+- [ ] 1. Cubby and the bird: tap-to-flap side-scroller, play as Cubby or the bird, the bird always
+  gets away; unlock quest. — _R8.6_
+- [ ] 2. Drone from the back deck: photo hunt from a high aerial view (public-domain NAIP, kept out
+  of the public repo); unlock quest (Dad's photo list). — _R8.6, R21.4_
+- [ ] 3. Fishing at the creek, catch-and-release; unlock quest. — _R8.6_
+- [ ] 4. Inside the family's house (first interior), with a surprise visitor. — _R3.7_
+- [ ] 5. A hint from a friendly character when the twins are stuck. — _R6.7_
+- [ ] 6. More sound effects: footsteps, doors, the dog, ambience. — _R13.4_
+- [ ] 7. Floor-is-lava at the playground; unlock quest. — _R8.6_
+- [ ] 8. Moving cars on the streets. — _R20.3_
+- [ ] 9. The birthday ending and credits (kept a surprise). — _R14.4, R6.8_
+- [ ] 10. Settings: text speed, hint arrow on or off. — _R12.6_
+- [ ] 11. iPad soak test (two hours of play, background and resume, controllers) and a privacy
+  audit of `dist/` before the birthday release. — _R5, R15_
+
+## Later (after the birthday)
+
+- [ ] Cloud saves and two-device play with Cloudflare Durable Objects (needs the parent's okay:
+  it adds a network call). — _R2.6, R11.5_
+- [ ] Friends who join the group; friends' houses. — _R17.3, R17.5_
+- [ ] The grocery store with money and an inventory; the school by bus. — _R3.8, R9.2_
+- [ ] Day and night, seasonal looks, other dogs, walking Lilly on a leash. — _R20.4_
+- [ ] Street crossing, laser tag, play-fighting, creek swimming. — _R8.6_
+- [ ] Parent mode; voice lines; the twins' drawings as art. — _R16.3, R7.7, R18_

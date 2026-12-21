@@ -1,0 +1,253 @@
+# Requirements: Twin Adventure
+
+> Kiro-style spec. Acceptance criteria use EARS wording (WHEN / WHILE / IF / WHERE ... THE system
+> SHALL ...). Companion documents: [design.md](design.md) and [tasks.md](tasks.md).
+> Revision 3 (December 21, 2026) describes the game as built. Each requirement and each criterion
+> carries a status:
+>
+> - **Built**: in the game on `main`, with tests.
+> - **Partly built**: some criteria are built; the rest are marked Planned.
+> - **Planned**: wanted, not built yet (see [../backlog.md](../backlog.md)).
+> - **Dropped**: decided against, kept here so nobody re-adds it by accident.
+
+## Introduction
+
+Twin Adventure is a small top-down adventure made as a gift for two 9-year-old twins, set in their
+own neighborhood. The twins are the heroes. They explore familiar streets, talk to family, friends,
+neighbors and pets, follow quests, and play gentle minigames. Nobody gets hurt and there is no game
+over.
+
+It is a web game (Phaser 4, TypeScript, Vite), played mainly on the family iPad (installed to the
+Home Screen) and also in desktop browsers. It is hosted on Cloudflare Pages behind a family-only
+sign-in and keeps working offline once installed.
+
+The game opens with an intro quest: one of the family's pets (Lilly the dog, or Stormy or Cubby the
+cats) is lost, and the twins follow clues to bring it home. After that the neighborhood is open,
+and side quests unlock the minigames.
+
+### Release targets
+
+| Release | Date | What it is | Status |
+|---|---|---|---|
+| Demo (v0.1) | December 27, 2026 | "Find Lilly": the lost-pet story near home, playable on the iPad | Built (ahead of date), plus much more |
+| Birthday release (v1.0) | The twins' birthday, spring 2027; feature freeze two weeks before | A complete-feeling open world: quests, minigames, saves, a personal ending | In progress |
+| Updates (v1.1 and later) | After the birthday | Ideas from the backlog | Planned |
+
+### Assumptions
+
+| # | Assumption |
+|---|---|
+| A1 | The builder is an experienced developer new to games, building mostly through coding agents. PR descriptions explain the Phaser ideas involved. |
+| A2 | The players are twins, age 9: short sentences, no baby talk, gentle challenge, nothing scary. Storybooks are written for 2nd to 3rd grade readers. |
+| A3 | The game is for the family and friends only, behind a sign-in. It is never published to a store or a public game site. |
+| A4 | The main target is an iPad in landscape (Safari, Home Screen app) with touch, plus game controllers for two players. Desktop browsers with keyboard or controllers are the second target. |
+| A5 | The code repository is public for now. So the repo holds only stylized art, first names, a generated tile map and story markers; no address, street names, coordinates, raw photos or surname (R5). |
+| A6 | The twins help after the demo: ideas, playtesting, drawings. The ending can stay a surprise. |
+| A7 | All music and sound is original, made in code. Any outside asset must be CC0 or similarly clear, and credited. |
+
+### Glossary
+
+- **Twin**: a playable hero. One twin leads and the other follows (1P), or each player steers one (2P).
+- **Intro quest**: the lost-pet story, picked on the title screen (three scenarios).
+- **Side quest**: a short quest after the intro, offered by a family member or friend. Each unlocks a minigame.
+- **Minigame**: a short game opened from the world (basketball, archery, golf, horse ride, and so on).
+- **Unlock all games**: a pause-menu switch that opens every minigame without its quest.
+- **Painted ground**: big pictures of roads, lawns and the creek drawn under the tile map.
+- **Marker**: a named story spot on the map's object layer (`spawn`, `home_door`, `archery` ...).
+
+---
+
+## Requirements
+
+### R1. The twins as heroes (Built)
+
+**User story:** As a twin, I want to play as myself and my sister, so that the adventure is about us.
+
+1. WHEN a game starts THE system SHALL show both twins with their names, sprites and portraits. (Built)
+2. WHEN the player presses Swap (Q, Tab or the touch button) in one-player mode THE system SHALL switch control to the other twin, and the first SHALL follow. (Built)
+3. WHILE one twin leads THE system SHALL have the other follow the leader's trail without blocking paths. (Built)
+4. IF the parent edits names in `content/family.json` THEN THE system SHALL use them in all dialogue and menus with no code change. (Built)
+5. WHERE a twin has a unique ability THE system SHALL need it for some puzzle. (Planned, low priority)
+
+### R2. Same-screen two players (Built)
+
+**User story:** As two sisters, we want to each steer our own twin at the same time.
+
+1. WHEN the title screen's player button (or key 2, or controller Y) is switched to 2 players THE system SHALL give player 1 one twin and player 2 the other, and remember the choice on the device. (Built)
+2. THE system SHALL support one keyboard split in half (P1: WASD, E, Space; P2: arrows, Enter or /, Right Shift or .) and game controllers through the Gamepad API (stick or d-pad walks, A Action, B Jump, Start menu). A lone controller belongs to player 2. (Built)
+3. WHILE two players play THE camera SHALL follow their midpoint and a leash SHALL keep both twins on screen. (Built)
+4. WHILE two players play on an iPad THE touch controls SHALL steer player 1, so player 2 needs a controller. (Built)
+5. WHEN a minigame is played by two players THE system SHALL let the twins take turns and name the winner, with ties allowed. (Built)
+6. THE system SHALL let two players on two devices play together, using a small server (Cloudflare Durable Objects). (Planned)
+
+### R3. The neighborhood world (Partly built)
+
+**User story:** As a twin, I want to walk around our real neighborhood and find places I know.
+
+1. WHEN the game loads THE system SHALL show a top-down map whose layout follows the real neighborhood, built from public map data plus hand-placed extras. (Built)
+2. THE map SHALL include the family home, the friends' houses, the dead end with its barricade, the pasture with goats and horses, the basketball court, the big field and creek woods, the little playground, the church and cemetery, roundabouts, parked family cars and the little free library. (Built)
+3. WHEN a twin walks into a house, fence, tree or car THE system SHALL stop the twin at its edge; fences block only a thin strip at their foot, so twins can walk right up to and along them with correct depth. (Built)
+4. WHEN a twin presses Action at a yard gate THE system SHALL open or close it. Every gate hangs between two posts with open ground on both sides. (Built)
+5. WHEN the player opens the map (M, the map button) THE system SHALL show the whole neighborhood. One tap marks a spot; a double tap takes the twins there, onto the nearest open ground. (Built)
+6. WHEN a twin presses Jump THE system SHALL make the twin hop: the picture rises while the body stays on the ground, and WHILE in the air the twin SHALL pass over low obstacles (fences, hedges, bushes) but not houses, trees, cars, water or the electric pasture fence. (Built)
+7. WHEN a twin walks into a door THE system SHALL load an interior (the family's house first). (Planned)
+8. THE map SHALL grow to more places (a grocery store, the school by school bus). (Planned)
+
+### R4. Art (Built, approach changed)
+
+**User story:** As the parent, I want the people, pets and places to look like ours without drawing everything by hand.
+
+1. THE system SHALL use 64 x 64 tiles, 64 x 96 character frames, a 1280 x 720 canvas and `pixelArt: true` scaling. (Built)
+2. THE people and pets SHALL be drawn by an image model from private reference photos, then imported by `tools/art/import_sheets.py`, which slices the sheets, keeps true relative heights, stands every frame on one baseline and writes 192 px portraits. The drawings are used as they are, not redrawn. (Built)
+3. THE tiles, houses, fences, props, cars, horses and walking neighbors SHALL be drawn in code (`tools/art/`), so they can be regenerated. (Built)
+4. THE art SHALL show no house numbers, license plates, street signs with real names or watermarks. (Built)
+5. Paper-doll characters built from parts, and a photo-to-palette pipeline for landmarks. (Dropped: replaced by the image-model drawings and code-drawn art)
+
+### R5. Privacy (Built)
+
+**User story:** As the parent, I want our photos and location kept private.
+
+1. THE repository SHALL NOT contain raw photos, raw map extracts, coordinates, street names, house numbers, the family's address or surname, in files, commit messages, code comments or PR text. (Built; checked on every PR)
+2. THE private material SHALL live outside the repo and be handed over as a private bundle. (Built)
+3. THE committed art SHALL be stylized sprites and portraits with all metadata stripped. (Built)
+4. THE generated map SHALL contain only tiles and story markers. (Built)
+5. THE game SHALL make no network calls while playing other than loading its own files, and SHALL have no analytics or trackers. (Built)
+6. THE hosted game SHALL be reachable only after a family sign-in (Cloudflare Access, email one-time code), over HTTPS, with only the manifest, icons and robots file open so it can install. (Built)
+7. Friends SHALL appear by first name only. (Built)
+
+### R6. Quests (Built)
+
+**User story:** As a twin, I want goals to chase, so I always know what to do next.
+
+1. WHEN a new game starts THE system SHALL run the intro quest: the lost-pet scenario picked on the title screen (Lilly, Stormy or Cubby), with three clues, three friends to ask, the hiding spot, and bringing the pet home. (Built)
+2. WHEN the intro quest is done THE system SHALL leave the neighborhood open to explore and offer side quests through family members and friends. (Built)
+3. THE quests SHALL be data (`src/services/quests.ts`): steps with a goal line, an arrow target and the event that finishes them (reached a place, picked up an item, talked to someone), run by the quest log. (Built)
+4. THE system SHALL show the tracked quest's goal on the HUD and a yellow arrow toward its target. (Built)
+5. WHERE more than one side quest is active THE pause menu's Quests page SHALL list them and offer "Follow next quest", which switches the goal line and arrow. (Built)
+6. WHEN a quest is finished THE system SHALL cheer and name the minigame it unlocked. (Built)
+7. IF the player has not made progress for a while THEN a friendly character SHALL offer a hint. (Planned)
+8. THE system SHALL grow more storylines after the side quests (for example chapters, a birthday ending). (Planned)
+
+### R7. Dialogue (Built)
+
+**User story:** As a twin, I want to talk to the people and animals I know.
+
+1. WHEN a twin presses Action next to a person or animal THE system SHALL open a dialogue box with the speaker's name, portrait and text. (Built)
+2. THE dialogue SHALL be written in Ink: one file per lost-pet scenario (`find_<pet>.ink`, same knots) and `quests.ink` for side quests (knots `q_<quest>_offer`, `q_<quest>_<step>`, `q_<quest>_locked`). (Built)
+3. THE lines SHALL carry tags: `# speaker:` picks the portrait and `# show:` pops up a picture. (Built)
+4. WHERE a line offers choices THE system SHALL show them as buttons for touch, keys and controllers, and MAY return the choice as an outcome (for example Dad's golf invite: range or course). (Built)
+5. WHEN story progress changes THE system SHALL pick people's lines from it, so Mom and Dad say new things once the pet is home. (Built)
+6. THE dialogue SHALL never call the twins "detectives" (a test checks the Ink). (Built)
+7. WHERE a recorded voice clip exists THE system SHALL play it with the line. (Planned)
+
+### R8. Minigames instead of combat (Built)
+
+**User story:** As the parent, I want the challenges to be friendly and fun.
+
+1. THE game SHALL have no fighting, no hurting and no game over. Every minigame ends with a friendly result and "Play again". (Built)
+2. EVERY minigame SHALL ship with a side quest that unlocks it (`unlocks: '<minigame>'`), and WHILE it is locked its spot SHALL play the quest's `locked` hint instead. (Built)
+3. WHEN "Unlock all games" is on in the pause menu THE system SHALL open every minigame at once, even during the intro quest (except where the story needs the person, such as the start and bringing the pet home). (Built)
+4. THE game SHALL include these minigames (all Built):
+
+| Minigame | Where | Unlock quest | How it plays |
+|---|---|---|---|
+| Little library | the book box by home | "A book to return" (Marge) | Read storybooks a page at a time; a gold star per book read, a trophy for all |
+| Basketball | the court behind home | "The lost basketball" (Olivia) | Power meter, 5 shots a turn |
+| Archery | the target in the big field | "Arrows for the target" (Dad) | Suction-cup arrows, a drifting sight, rings 10 to 2 |
+| Trampoline | the neighbor's backyard | "Can we bounce?" (Ellie) | Timed jumps bounce higher, four levels |
+| Bikes | past the home driveway | "Helmets first" (Mom) | Ride faster; Mom and Dad can lead a family ride to the roundabout and back |
+| Horse ride | inside the pasture | "An apple for the horses" (Dad, after archery) | Side-view trail, hop logs, collect apples |
+| Golf | from Dad's invite | "Dad's lucky golf balls" (Dad) | A driving range or a made-up three-hole course, aim then power |
+
+5. The turn-based "Grumpy meter" challenges with critters and bosses. (Dropped: replaced by minigames)
+6. More minigames from the backlog, each with its own unlock quest. (Planned)
+
+### R9. Items (Partly built)
+
+1. WHEN a twin walks over a quest item (a clue, a basketball, arrows, helmets, an apple, golf balls) THE system SHALL pick it up and move the quest on. (Built)
+2. THE system SHALL keep an inventory with icons, counts and descriptions, and hidden collectibles. (Planned; needed for a store with shopping)
+
+### R10. Rewards (Partly built)
+
+1. WHEN a twin reads a storybook to its last page THE system SHALL celebrate and put a star sticker on its cover, saved on the device; reading every book SHALL win a trophy. (Built)
+2. Badges for quests, experience points and levels. (Planned, low priority; levels may be dropped)
+
+### R11. Saving (Built)
+
+**User story:** As a twin, I want my game saved, so I can stop at bedtime and go on tomorrow.
+
+1. WHEN the story moves on, a quest changes, or the app goes to the background THE system SHALL autosave one versioned JSON document (scenario, every quest's state and step, where the twins stand, `savedAt`). (Built)
+2. WHEN a save exists THE title screen SHALL offer Continue. (Built)
+3. IF a save is missing, broken or from an unknown version THEN THE system SHALL start fresh without crashing. (Built)
+4. WHEN the parent chooses "Save file" in the pause menu THE system SHALL download everything the game keeps (every `twin-adventure.*` key) as one file, and load such a file back. (Built)
+5. THE system SHALL keep a cloud copy per family member, newest wins, through a Cloudflare Worker with Durable Objects. (Planned; needs the parent's okay because it adds a network call)
+6. Three save slots. (Dropped for now: one autosave plus the save file)
+
+### R12. Controls and reading support (Partly built)
+
+1. THE game SHALL play with keyboard, touch and standard game controllers, needing at most Action, Jump, Swap and Menu. (Built)
+2. WHEN played on a touch screen THE system SHALL let a thumb anywhere on the left half walk and show Action, Swap and Jump buttons on the right, with every touch target at least 44 points. (Built)
+3. THE game SHALL play in landscape only and have no hover-only interface. (Built)
+4. THE pause menu SHALL offer Resume, Map, Quests, Controls, Sound (volume steps and mute), Save file, Start over and Title screen; the last two ask first. (Built)
+5. THE game SHALL never need reading under time pressure. (Built)
+6. Settings for text speed, hint arrow on or off, easy mode and read aloud. (Planned)
+
+### R13. Audio (Built)
+
+1. THE system SHALL play cheerful music for the title, exploring and the ending, with its own tune and reunion jingle for each lost-pet scenario. (Built)
+2. WHEN key events happen (clue, talk, goal, swap, jump, gate, minigame moments) THE system SHALL play a sound effect. (Built)
+3. ALL music and effects SHALL be original, made by `tools/audio/make_audio.py`, and credited. (Built)
+4. Footsteps, doors, a dog bark and ambient sounds. (Planned)
+
+### R14. Gift presentation (Partly built)
+
+1. WHEN the game opens THE title screen SHALL show the cast with names and a pet picker (the next scenario each visit, or chosen). (Built)
+2. WHEN the intro quest ends THE system SHALL show an ending screen that invites more exploring. (Built)
+3. THE game SHALL install to the iPad Home Screen with its own icon and open full screen. (Built)
+4. A personal birthday ending with the parent's message, and credits that list the twins as stars. (Planned, kept a surprise)
+
+### R15. Platform, offline and updates (Built)
+
+1. THE game SHALL run in iPad Safari and current desktop browsers. (Built)
+2. WHEN installed and opened once THE game SHALL work offline (service worker). (Built)
+3. WHEN a new version is downloaded THE system SHALL switch to it only on the title screen or the ending, so nobody loses an adventure in progress. (Built)
+4. THE painted ground SHALL stream in chunks around the camera to keep memory low on the iPad. (Built)
+
+### R16. Easy content changes and parent controls (Partly built)
+
+1. THE names, storybooks, quests, scenarios and dialogue SHALL live in data files (`content/family.json`, `content/books.json`, `quests.ts`, `scenarios.ts`, Ink files), checked by unit tests. (Built)
+2. THE pause menu's "Unlock all games" switch SHALL act as the parent's shortcut to every minigame. (Built)
+3. A hidden parent mode (jump to a quest step, toggle collision outlines). (Planned)
+
+### R17. Friends (Partly built)
+
+1. THE twins' friends (Ellie, Marge, Olivia) SHALL live at their own spots, help in the intro quest and give side quests. (Built)
+2. THREE made-up neighbors (a jogger, the mail carrier, a dog walker with Biscuit) SHALL walk the sidewalks near home, wait for anyone in their way, and chat when asked. (Built)
+3. Friends who join the group and follow the twins. (Planned)
+4. Friends as playable heroes, and a Friend Maker. (Planned, may be dropped now that characters are image-model drawings)
+5. Entering a friend's house when invited. (Planned)
+
+### R18. The twins as co-creators (Planned)
+
+1. THE twins' drawings SHALL be usable as game art, and their ideas SHALL go in the backlog marked birthday, later or no.
+2. THE credits SHALL list each twin's contributions.
+
+### R19. The lost-pet intro (Built)
+
+1. THE game SHALL offer three lost-pet scenarios (Lilly, Stormy, Cubby) as data: which pet is lost, three clues with icons and places, the hiding spot and which pet leads the way. (Built)
+2. WHEN the twins find the pet THE system SHALL play a reunion, and the pet SHALL follow them home. (Built)
+3. THE places SHALL be map markers or props plus a tile offset, moved onto ground the twins can reach. (Built)
+
+### R20. A living neighborhood (Partly built)
+
+1. THE goats and horses SHALL graze and wander inside the pasture. (Built)
+2. THE family cars SHALL be parked where they really park, drawn from above like the houses. (Built; the front-facing cars' roofs still look off, see the backlog)
+3. Cars that drive the streets. (Planned)
+4. A day and night cycle, and seasonal looks (holiday lights, Halloween). (Planned)
+
+### R21. Map from public data (Built)
+
+1. THE map pipeline SHALL build the layout from OpenStreetMap data (through the Overture Maps release), credited in `docs/credits.md`. (Built)
+2. THE raw extract and the hand-placed extras (which hold real positions) SHALL stay private; only the generated `.tmj` and painted ground pictures go in the repo. (Built)
+3. THE output SHALL be deterministic: the same inputs give the same map. (Built)
+4. Satellite and street photos SHALL be drawing references only, never embedded. Public-domain aerials (USDA NAIP) MAY be used later for the drone minigame, kept out of the public repo. (Built; NAIP Planned)
