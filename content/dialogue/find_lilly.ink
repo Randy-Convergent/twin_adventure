@@ -29,7 +29,7 @@ Oh no! Where could she be?
 # speaker: {parent2_name}
 She can't have gone far. Look around for clues, and ask your friends.
 # speaker: {parent_name}
-We'll stay here in case she comes back. Good luck, detectives!
+We'll stay here in case she comes back. Good luck, you two!
 -> END
 
 === parent ===
@@ -39,7 +39,7 @@ We'll stay here in case she comes back. Good luck, detectives!
   You found her!! Bring her inside, quick!
 - "done":
   # speaker: {parent_name}
-  Best detectives in the whole neighborhood.
+  Best {dog}-finders in the whole neighborhood.
 - else:
   { shuffle:
   - Keep looking! Follow the sparkly arrow if you get stuck. # speaker: {parent_name}
@@ -61,7 +61,7 @@ We'll stay here in case she comes back. Good luck, detectives!
   { shuffle:
   - Check under bushes. {dog} loves hiding spots. # speaker: {parent2_name}
   - Your friends see everything. Ask them! # speaker: {parent2_name}
-  - Stay on the sidewalk and look both ways, detectives. # speaker: {parent2_name}
+  - Stay on the sidewalk and look both ways, girls. # speaker: {parent2_name}
   }
 }
 -> END
@@ -90,7 +90,7 @@ She went this way. Let's ask {friend1_name} across the street. She sees everythi
   { shuffle:
   - When we find {dog}, can we all have a sleepover? # speaker: {friend1_name}
   - Did you know squirrels forget where they bury half their nuts? # speaker: {friend1_name}
-  - Go go go, detectives! # speaker: {friend1_name}
+  - Go go go, you two! # speaker: {friend1_name}
   }
   -> END
 }
@@ -120,12 +120,12 @@ They go up the street toward {friend2_name}'s house. Let's ask her!
   # speaker: {other}
   Her tennis ball! She never goes anywhere without it.
   # speaker: {friend2_name}
-  Then follow the ball, detectives!
+  Then follow the ball!
 - else:
   { shuffle:
   - I'm practicing my cartwheels. Watch! ...okay, maybe later. # speaker: {friend2_name}
   - {dog} always tries to lick my face. It's so funny. # speaker: {friend2_name}
-  - You two are the best detectives ever. # speaker: {friend2_name}
+  - You two are the best searchers ever. # speaker: {friend2_name}
   }
 }
 -> END
@@ -191,7 +191,7 @@ Come on, {dog}. Let's go home!
 # speaker: {parent2_name}
 {dog}! You're home! And covered in mud...
 # speaker: {parent_name}
-Thank you, detectives. You saved the day.
+Thank you, girls. You saved the day.
 # speaker: {other}
 Can we have a snack now?
 -> END

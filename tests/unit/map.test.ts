@@ -148,6 +148,21 @@ describe('neighborhood map', () => {
       expect(seen.has(y * W + x), `${name} at ${x},${y}`).toBe(true);
     }
   });
+
+  it('puts every clue on open ground, away from fences, gates and walls', () => {
+    const gates = new Set([gid('gate'), gid('gate_v')]);
+    const ground = layer('ground');
+    for (const name of ['clue_tag', 'clue_prints', 'clue_ball']) {
+      const [x, y] = markers[name]!;
+      for (let dy = -1; dy <= 1; dy++) {
+        for (let dx = -1; dx <= 1; dx++) {
+          const nx = x + dx, ny = y + dy;
+          expect(blocked(nx, ny), `${name}: blocked tile at ${nx},${ny}`).toBe(false);
+          expect(gates.has(ground[ny * W + nx]!), `${name}: gate at ${nx},${ny}`).toBe(false);
+        }
+      }
+    }
+  });
 });
 
 /** Every tile you can walk to from the home's front door. */
