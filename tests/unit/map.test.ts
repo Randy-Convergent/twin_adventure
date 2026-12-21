@@ -28,7 +28,7 @@ const markers: Record<string, [number, number]> = Object.fromEntries(
 describe('neighborhood map', () => {
   it('has every story marker', () => {
     for (const m of ['spawn', 'home_door', 'parent', 'parent2', 'clue_tag', 'friend1', 'clue_prints', 'friend2',
-      'clue_ball', 'friend3', 'stormy', 'cubby', 'lilly_spot']) expect(markers[m], m).toBeDefined();
+      'clue_ball', 'friend3', 'stormy', 'cubby', 'lilly_spot', 'archery']) expect(markers[m], m).toBeDefined();
   });
 
   it('shows the muddy clue spot even when the tile ground is hidden under painted ground', () => {
@@ -117,6 +117,17 @@ describe('neighborhood map', () => {
     }
     expect(things).toBeGreaterThan(0);
     expect(open).toBeGreaterThan(4);
+  });
+
+  it('has the archery target in the big field, on open field the twins can walk all around', () => {
+    // the World scene stands the target on the archery marker; Action near it starts the archery game
+    const [x, y] = markers.archery!;
+    expect(layer('ground')[y * W + x], 'the target stands in the field').toBe(gid('field'));
+    const seen = reachable();
+    for (const [dx, dy] of [[0, 1], [0, 2], [-1, 1], [1, 1], [-1, 0], [1, 0]] as const) {
+      expect(blocked(x + dx, y + dy), `open beside the target ${dx},${dy}`).toBe(false);
+      expect(seen.has((y + dy) * W + x + dx), `reachable beside the target ${dx},${dy}`).toBe(true);
+    }
   });
 
   it('has the basketball court, with open court the twins can walk onto to shoot hoops', () => {

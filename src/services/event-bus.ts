@@ -17,5 +17,8 @@ import * as Phaser from 'phaser';
  *   hoops-open (twin: a twin pressed Action on the basketball court: the HUD starts the game)
  *   hoops-close (the basketball game closed: World lets the twins walk again)
  *   hoops-shot (result: a shot landed, for its sound)   hoops-over (a round of shots ended)
+ *   archery-open (twin: a twin pressed Action at the archery target: the HUD starts the game)
+ *   archery-close (the archery game closed: World lets the twins walk again)
+ *   archery-shot (points: an arrow landed, for its sound)   archery-over (a round of arrows ended)
  */
 export const bus = new Phaser.Events.EventEmitter();

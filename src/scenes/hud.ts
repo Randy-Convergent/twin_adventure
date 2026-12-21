@@ -13,6 +13,7 @@ import { addMenuButton } from '../ui/menu-button';
 import { PauseMenu } from '../ui/pause-menu';
 import { LibraryShelf } from '../ui/library-shelf';
 import { HoopsCourt } from '../ui/hoops-court';
+import { ArcheryRange } from '../ui/archery-range';
 import { shootingOrder } from '../services/hoops';
 import { MENU_KEYS } from '../services/menu';
 import type { MapView } from '../services/map-view';
@@ -54,9 +55,10 @@ export class HudScene extends Phaser.Scene {
   private library!: LibraryShelf;
   /** The frame the library opened in: the press that opened it (Action) does nothing in it. */
   private libraryOpenedFrame = -1;
-  /** The basketball game at the court, and the frame it opened in (that Action press doesn't also shoot). */
+  /** The minigames: basketball at the court and archery in the field, and the frame one opened in (that Action press doesn't also shoot). */
   private hoops!: HoopsCourt;
-  private hoopsOpenedFrame = -1;
+  private archery!: ArcheryRange;
+  private gameOpenedFrame = -1;
   /** Frame, title and dimmed edges around the map popout (the World scene draws the map). */
   private mapOverlay!: Phaser.GameObjects.Container;
   private mapOpen = false;
@@ -121,8 +123,13 @@ export class HudScene extends Phaser.Scene {
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('hoops-close');
     });
+    this.archery = new ArcheryRange(this, () => {
+      this.menuClosedFrame = this.game.loop.frame;
+      this.setTouchVisible(!this.inDialogue && !this.mapOpen);
+      bus.emit('archery-close');
+    });
     this.menuButton = addMenuButton(this, 0, 0, () => {
-      if (this.library.isOpen || this.hoops.isOpen) return; // they have their own Close and Done buttons
+      if (this.library.isOpen || this.minigame) return; // they have their own Close and Done buttons
       if (this.menu.isOpen) this.closeMenu();
       else this.openMenu();
     });
@@ -148,10 +155,12 @@ export class HudScene extends Phaser.Scene {
       this.updateGoal();
     };
     const onLibrary = () => this.openLibrary();
-    const onHoops = (twin: number) => this.openHoops(twin);
+    const onHoops = (twin: number) => this.openGame(this.hoops, 'hoops-close', twin);
+    const onArchery = (twin: number) => this.openGame(this.archery, 'archery-close', twin);
     bus.on('dialogue-start', onStart);
     bus.on('library-open', onLibrary);
     bus.on('hoops-open', onHoops);
+    bus.on('archery-open', onArchery);
     bus.on('quest-updated', onQuest);
     bus.on('clue-collected', onClue);
     bus.on('leader-changed', onLeader);
@@ -161,6 +170,7 @@ export class HudScene extends Phaser.Scene {
       bus.off('dialogue-start', onStart);
       bus.off('library-open', onLibrary);
       bus.off('hoops-open', onHoops);
+      bus.off('archery-open', onArchery);
       bus.off('quest-updated', onQuest);
       bus.off('clue-collected', onClue);
       bus.off('leader-changed', onLeader);
@@ -172,8 +182,9 @@ export class HudScene extends Phaser.Scene {
 
     // Esc or P opens and closes the pause menu (an Esc that just closed the map doesn't also open it)
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
-      if (this.hoops.isOpen) {
-        if (this.game.loop.frame !== this.hoopsOpenedFrame) this.hoops.key(e);
+      const mini = this.minigame;
+      if (mini) {
+        if (this.game.loop.frame !== this.gameOpenedFrame) mini.key(e);
         return;
       }
       if (this.library.isOpen) {
@@ -216,14 +227,23 @@ export class HudScene extends Phaser.Scene {
     this.setTouchVisible(false);
   }
 
-  /** Start the basketball game (World asked: a twin pressed Action on the court). With two players both twins shoot, taking turns. */
-  private openHoops(twin: number): void {
-    if (this.hoops.isOpen || this.library.isOpen || this.menu.isOpen) {
-      if (!this.hoops.isOpen) bus.emit('hoops-close');
+  /** The minigame that is open (basketball or archery), if any. */
+  private get minigame(): HoopsCourt | ArcheryRange | undefined {
+    return [this.hoops, this.archery].find((g) => g?.isOpen);
+  }
+
+  /**
+   * Start a minigame (World asked: a twin pressed Action on the court or at the archery target).
+   * With two players both twins shoot, taking turns. If something else is open, World is told the
+   * game closed again (`closed`), so the twins can walk.
+   */
+  private openGame(mini: HoopsCourt | ArcheryRange, closed: string, twin: number): void {
+    if (this.minigame || this.library.isOpen || this.menu.isOpen) {
+      if (!mini.isOpen) bus.emit(closed);
       return;
     }
-    this.hoopsOpenedFrame = this.game.loop.frame;
-    this.hoops.open(shootingOrder(twin, playerCount()));
+    this.gameOpenedFrame = this.game.loop.frame;
+    mini.open(shootingOrder(twin, playerCount()));
     this.setTouchVisible(false);
   }
 
@@ -247,15 +267,17 @@ export class HudScene extends Phaser.Scene {
   /** Game controllers work the dialogue and the pause menu too: A or B moves on, the d-pad picks, Start pauses. */
   update(_time: number, delta: number): void {
     this.hoops.tick(delta);
+    this.archery.tick(delta);
     const pads = connectedPads(navigator.getGamepads?.() ?? []);
     this.pads.forEach((r, i) => {
       r.read(pads[i]);
       const p = r.pressed;
       if (!p.size) return;
-      if (this.hoops.isOpen) {
-        if (this.game.loop.frame === this.hoopsOpenedFrame) return; // A opened it: not also a shot
-        if (p.has(PAD.b) || p.has(PAD.start)) this.hoops.press('quit');
-        else if (p.has(PAD.a)) this.hoops.press('shoot');
+      const mini = this.minigame;
+      if (mini) {
+        if (this.game.loop.frame === this.gameOpenedFrame) return; // A opened it: not also a shot
+        if (p.has(PAD.b) || p.has(PAD.start)) mini.press('quit');
+        else if (p.has(PAD.a)) mini.press('shoot');
         return;
       }
       if (this.library.isOpen) {
@@ -543,7 +565,7 @@ export class HudScene extends Phaser.Scene {
     this.touchUi.push(...action, ...swap, ...jump);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (this.inDialogue || this.mapOpen || this.menu.isOpen || this.library.isOpen || this.hoops.isOpen || this.game.loop.frame === this.mapClosedFrame || this.stick || p.worldX > viewSize(this).width / 2 || over.length) return;
+      if (this.inDialogue || this.mapOpen || this.menu.isOpen || this.library.isOpen || this.minigame || this.game.loop.frame === this.mapClosedFrame || this.stick || p.worldX > viewSize(this).width / 2 || over.length) return;
       const base = this.add.circle(p.worldX, p.worldY, 40, 0xffffff, 0.18).setStrokeStyle(3, 0xffffff, 0.5).setDepth(50);
       const knob = this.add.circle(p.worldX, p.worldY, 18, 0xffffff, 0.55).setDepth(51);
       this.stick = { base, knob, id: p.id, x: p.worldX, y: p.worldY };

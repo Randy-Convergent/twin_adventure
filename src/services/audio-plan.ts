@@ -80,6 +80,12 @@ export function cueForShot(r: ShotResult): SoundKey | null {
   return r === 'rim-out' ? 'sfx-tap' : null;
 }
 
+/** The sound for an arrow landing: a sparkle for a bullseye, a tap (the suction cup's thwop) on the target, nothing for a miss. */
+export function cueForArrow(points: number): SoundKey | null {
+  if (points >= 10) return 'sfx-clue';
+  return points > 0 ? 'sfx-tap' : null;
+}
+
 /** Minimal storage interface so tests can pass a fake instead of window.localStorage. */
 export interface KeyValueStore {
   getItem(key: string): string | null;
