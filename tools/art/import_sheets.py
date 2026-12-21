@@ -55,7 +55,7 @@ SHEETS: dict[str, tuple[str, Kind]] = {
 }
 # Sheets drawn at a different scale from the rest: a factor on top of the kind's scale so every
 # character keeps their true height (the newer, more detailed sheets fill their cells more than the first ones).
-EXTRA_SCALE = {"marge": 0.88, "ellie": 0.88, "madison": 0.91}
+EXTRA_SCALE = {"marge": 0.88, "ellie": 0.88, "madison": 0.91, "dad": 0.97}
 # Lilly's sheet has two sitting frames; the game wags between frames 13 and 14, so frame 14
 # repeats frame 12 (sitting, mouth closed) to give the wag two different pictures.
 COPY_FRAMES = {"lilly": {14: 12}}
