@@ -1,11 +1,14 @@
 import * as Phaser from 'phaser';
+import { type Dir, facingFor } from '../services/facing';
 
-export type Dir = 'down' | 'left' | 'right' | 'up';
+export type { Dir };
 
 /** Frame layout of a spritesheet: where each direction's walk cycle starts. */
 export interface SheetLayout {
   walk: Record<Dir, number[]>;
   idle: Record<Dir, number>;
+  /** The sheet only has side-on walks: keep walking left or right even when moving up or down. */
+  sideOnly?: boolean;
 }
 
 export const PERSON: SheetLayout = {
@@ -19,6 +22,7 @@ export const DOG: SheetLayout = {
 export const CAT: SheetLayout = {
   walk: { left: [4, 3, 5, 3], right: [7, 6, 8, 6], down: [0, 1], up: [0, 1] },
   idle: { left: 3, right: 6, down: 0, up: 0 },
+  sideOnly: true,
 };
 
 export function makeAnims(scene: Phaser.Scene, key: string, layout: SheetLayout, rate = 8): void {
@@ -50,7 +54,7 @@ export class Character {
   animate(dx: number, dy: number): void {
     const moving = Math.abs(dx) > 0.01 || Math.abs(dy) > 0.01;
     if (moving) {
-      this.dir = Math.abs(dx) > Math.abs(dy) ? (dx < 0 ? 'left' : 'right') : dy < 0 ? 'up' : 'down';
+      this.dir = facingFor(dx, dy, this.dir, this.layout.sideOnly);
       this.sprite.anims.play(`${this.key}-walk-${this.dir}`, true);
     } else {
       this.sprite.anims.stop();
