@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   APPLE_REACH, BUMP_MS, END_CLEAR, HOP_HEIGHT, HOP_MS, LOG_CLEAR, LOG_HALF, RideGame, SPEED, START_CLEAR, TRAIL_LENGTH, apples, applesOn,
-  horseFor, hopHeight, inPasture, makeTrail, rideKey, rideWords, ridingOrder, roundMessage, seeded, type Item,
+  hopHeight, isHorse, ridingHorses, inPasture, makeTrail, rideKey, rideWords, ridingOrder, roundMessage, seeded, type Item,
 } from '../../src/services/horse-ride';
 
 /** A game on a hand-made trail. */
@@ -224,9 +224,13 @@ describe('horse ride controls and the pasture', () => {
     expect(ridingOrder(0, 1)).toEqual([0]);
   });
 
-  it('gives each twin a horse of their own', () => {
-    expect(horseFor(0)).toBe('horse');
-    expect(horseFor(1)).toBe('horse2');
+  it('rides the horse that was saddled, and gives the other twin the other horse', () => {
+    expect(ridingHorses('horse', 1)).toEqual(['horse']);
+    expect(ridingHorses('horse2', 1)).toEqual(['horse2']); // the grey, not always the bay
+    expect(ridingHorses('horse2', 2)).toEqual(['horse2', 'horse']);
+    expect(ridingHorses('horse', 2)).toEqual(['horse', 'horse2']);
+    expect(isHorse('horse2')).toBe(true);
+    expect(isHorse('goat')).toBe(false);
   });
 
   it('saddles up only inside the pasture (over the fence is for talking)', () => {

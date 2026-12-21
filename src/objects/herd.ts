@@ -69,16 +69,16 @@ export class Herd {
     return best;
   }
 
-  /** The closest horse whose feet are within r pixels of (x, y), with where its feet are, or undefined. */
-  nearestHorse(x: number, y: number, r: number): { index: number; x: number; y: number } | undefined {
-    let best: { index: number; x: number; y: number } | undefined;
+  /** The closest horse whose feet are within r pixels of (x, y), with its sheet key and where its feet are, or undefined. */
+  nearestHorse(x: number, y: number, r: number): { index: number; key: string; x: number; y: number } | undefined {
+    let best: { index: number; key: string; x: number; y: number } | undefined;
     let bestD = r;
     this.animals.forEach((a, index) => {
       if (a.kind !== HORSE) return;
       const d = Math.hypot(a.state.x - x, a.state.y - y);
       if (d <= bestD) {
         bestD = d;
-        best = { index, x: a.state.x, y: a.state.y };
+        best = { index, key: a.key, x: a.state.x, y: a.state.y };
       }
     });
     return best;
