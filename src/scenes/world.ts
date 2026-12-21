@@ -688,8 +688,10 @@ export class WorldScene extends Phaser.Scene {
     const x = m.x + TILE / 2;
     const y = m.y + TILE - 8;
     const s = this.physics.add.staticSprite(x, y, key).setOrigin(0.5, 1).setDepth(y);
-    (s.body as Phaser.Physics.Arcade.StaticBody).setSize(44, 18).setOffset(10, 80);
+    // refreshBody() fits the body to the whole picture (after the origin moved), so it comes first;
+    // then the body shrinks to the stand's foot, and the twins can walk behind the target
     s.refreshBody();
+    (s.body as Phaser.Physics.Arcade.StaticBody).setSize(44, 18).setOffset(10, 80);
     for (const t of this.twins) this.physics.add.collider(t.sprite, s);
     this.archeryTarget = new Phaser.Math.Vector2(x, y);
     this.archeryHint = this.add.text(x, y - 120, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })

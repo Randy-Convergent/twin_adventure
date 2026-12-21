@@ -719,6 +719,14 @@ test('archery in the field: Action at the target starts the game, an arrow stick
     return true;
   });
   expect(placed).toBe(true);
+  // only the stand's foot blocks walking (the twins can walk behind the target)
+  const foot = await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const b = w.children.list.find((o: any) => o.texture?.key === 'archery-target').body;
+    return { h: b.height, bottom: b.bottom, y: w.archeryTarget.y };
+  });
+  expect(foot.h).toBe(18);
+  expect(foot.bottom).toBeCloseTo(foot.y, 0);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'test-results/archery-field.png' });
