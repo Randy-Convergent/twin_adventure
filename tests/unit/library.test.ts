@@ -15,11 +15,23 @@ describe('little library books', () => {
       expect(b.title.length, b.id).toBeGreaterThan(0);
       expect(b.title.length, `${b.id}: title fits on a cover`).toBeLessThanOrEqual(40);
       expect(b.cover, b.id).toMatch(/^#[0-9a-f]{6}$/i);
-      expect(b.pages.length, b.id).toBeGreaterThanOrEqual(3);
+      expect(b.pages.length, b.id).toBeGreaterThanOrEqual(6);
       for (const p of b.pages) {
         expect(p.trim().length, b.id).toBeGreaterThan(0);
-        expect(p.split(/\s+/).length, `${b.id}: "${p.slice(0, 30)}..." fits on one page`).toBeLessThanOrEqual(45);
+        expect(p.split(/\s+/).length, `${b.id}: "${p.slice(0, 30)}..." fits on one page`).toBeLessThanOrEqual(55);
       }
+    }
+  });
+
+  it('reads at about a 2nd to 3rd grade level: real stories, in short sentences', () => {
+    for (const b of BOOKS) {
+      const text = b.pages.join(' ').replace('The End.', '');
+      const words = text.split(/\s+/).filter(Boolean);
+      const sentences = text.split(/[.!?]+["]?(?:\s|$)/).filter((s) => s.trim());
+      expect(words.length, `${b.id}: long enough to be a story`).toBeGreaterThanOrEqual(200);
+      expect(words.length / sentences.length, `${b.id}: average sentence length`).toBeLessThanOrEqual(12);
+      const longest = Math.max(...sentences.map((s) => s.trim().split(/\s+/).length));
+      expect(longest, `${b.id}: longest sentence`).toBeLessThanOrEqual(25);
     }
   });
 
