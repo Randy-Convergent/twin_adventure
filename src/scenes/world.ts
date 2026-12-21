@@ -270,7 +270,11 @@ export class WorldScene extends Phaser.Scene {
     const onResize = () => this.fitMapCamera();
     const onPick = (fx: number, fy: number, go: boolean) => this.pickOnMap(fx, fy, go);
     // the pause menu (drawn by the HUD): pausing stops this scene's update, physics, tweens and timers
-    const onMenu = (open: boolean) => (open ? this.scene.pause() : this.scene.resume());
+    const onMenu = (open: boolean) => {
+      this.clearHeld();
+      if (open) this.scene.pause();
+      else this.scene.resume();
+    };
     const onRestart = () => this.scene.restart();
     const onTitle = () => this.scene.start('title');
     bus.on('menu-open', onMenu);
@@ -332,8 +336,10 @@ export class WorldScene extends Phaser.Scene {
     this.drawGuide();
   }
 
+  /** Forgets every key held down: a key let go while the game was paused or hidden sends no keyup here. */
   private clearHeld(): void {
     this.held.clear();
+    for (const p of this.pending) p.action = p.jump = p.swap = false;
   }
 
   /**
@@ -344,6 +350,8 @@ export class WorldScene extends Phaser.Scene {
   private readInputs(): PlayerInput[] {
     const pads = connectedPads(navigator.getGamepads?.() ?? []);
     const busy = !!this.mapCam || this.talking;
+    // the button press that closed a conversation (A on a controller) must not also open the next one
+    const quiet = busy || this.game.loop.frame === this.dialogueEndFrame;
     if (this.players === 1) {
       const k = keyAxes(KEYS.one, this.held);
       const p = this.pads[0]!.read(pads[0]);
@@ -353,14 +361,24 @@ export class WorldScene extends Phaser.Scene {
       const action = consume('action') || p.action;
       const jump = consume('jump') || p.jump;
       if (busy) x = y = 0;
-      return [{ x, y, swap: !busy && swap, action: !busy && action, jump: !busy && jump, map: p.map }];
+      return [{ x, y, swap: !quiet && swap, action: !quiet && action, jump: !quiet && jump, map: p.map }];
     }
+    // With two players the iPad's touch controls still steer player 1, so a touch-only device is
+    // never left with nobody to move (player 2 then needs a controller). Swap does nothing here.
+    const touch = { x: inputState.stickX, y: inputState.stickY, action: consume('action'), jump: consume('jump') };
+    consume('swap');
     return ([KEYS.p1, KEYS.p2] as const).map((layout, i) => {
       const k = keyAxes(layout, this.held);
       const p = this.pads[i]!.read(pads[i]);
       const press = this.pending[i]!;
+      const t = i === 0 ? touch : { x: 0, y: 0, action: false, jump: false };
       const out: PlayerInput = busy ? { ...NO_INPUT, map: p.map } : {
-        x: k.x || p.x, y: k.y || p.y, action: press.action || p.action, jump: press.jump || p.jump, swap: false, map: p.map,
+        x: k.x || p.x || t.x,
+        y: k.y || p.y || t.y,
+        action: !quiet && (press.action || p.action || t.action),
+        jump: !quiet && (press.jump || p.jump || t.jump),
+        swap: false,
+        map: p.map,
       };
       press.action = press.jump = press.swap = false;
       return out;

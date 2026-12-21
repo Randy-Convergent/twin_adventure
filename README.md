@@ -40,7 +40,7 @@ Controller, Xbox or PlayStation pads, through the browser's Gamepad API) take on
 the stick or d-pad walks, A is Action, B jumps, Start opens the menu. On the title screen the
 d-pad picks the pet, Y switches 1 or 2 players and A starts. The camera follows the midpoint and a
 leash keeps both twins on screen. Either twin can talk or pick up a clue. Swapping is off in
-2-player mode. iPad touch controls stay 1-player.
+2-player mode. On an iPad the touch controls steer player 1, so player 2 needs a controller.
 
 **Map and teleport.** One tap on the map puts a green ring on that spot. A quick second tap
 (a double tap) takes the twins there, landing on the nearest open ground.

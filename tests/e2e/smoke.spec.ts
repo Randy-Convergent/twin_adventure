@@ -352,5 +352,58 @@ test('two players steer one twin each, with half the keyboard or a controller', 
   await page.keyboard.press('ShiftRight');
   await expect.poll(() => page.evaluate(() => (window as any).peaks[1]), { timeout: 3_000 }).toBeGreaterThan(0);
   expect(await page.evaluate(() => (window as any).peaks[0])).toBe(0);
+  await page.waitForTimeout(800); // land
+
+  // the iPad's touch stick still steers player 1, so touch alone never leaves nobody to move
+  [a0, b0] = await xs();
+  const box = (await page.locator('canvas').boundingBox())!;
+  const sy = box.y + box.height * 0.7;
+  await page.mouse.move(box.x + box.width * 0.2, sy);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width * 0.2 + 60, sy, { steps: 5 });
+  await page.waitForTimeout(500);
+  await page.mouse.up();
+  [a1, b1] = await xs();
+  expect(a1!).toBeGreaterThan(a0! + 40);
+  expect(Math.abs(b1! - b0!)).toBeLessThan(4);
+
+  // the A press that closes a conversation doesn't open it again straight away
+  const talking = () => page.evaluate(() => (window as any).game.scene.getScene('world').talking as boolean);
+  const tapA = async () => {
+    await page.evaluate(() => {
+      const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === 0, value: i === 0 ? 1 : 0 }));
+      (window as any).fakePads = [{ connected: true, axes: [0, 0, 0, 0], buttons }];
+    });
+    await page.waitForTimeout(120);
+    await page.evaluate(() => ((window as any).fakePads = [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }]));
+    await page.waitForTimeout(120);
+  };
+  await warp(page, 'parent');
+  // plug the controller in first: a button already down when a controller appears isn't a press
+  await page.evaluate(() => ((window as any).fakePads = [{ connected: true, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }]));
+  await page.waitForTimeout(300);
+  await tapA();
+  expect(await talking()).toBe(true);
+  for (let i = 0; i < 30 && (await talking()); i++) await tapA();
+  expect(await talking()).toBe(false);
+  await page.waitForTimeout(300);
+  expect(await talking()).toBe(false);
+  await page.evaluate(() => ((window as any).fakePads = []));
+  await warp(page, 'clue2');
+  await page.waitForTimeout(300);
+
+  // a key let go while the pause menu is open doesn't keep walking after the game resumes
+  await page.keyboard.down('KeyD');
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => activeScenes(page)).not.toContain('world');
+  await page.keyboard.up('KeyD');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  await page.waitForTimeout(100);
+  [a0] = await xs();
+  await page.waitForTimeout(400);
+  [a1] = await xs();
+  expect(Math.abs(a1! - a0!)).toBeLessThan(4);
   expect(errors).toEqual([]);
 });
