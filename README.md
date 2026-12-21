@@ -139,6 +139,14 @@ over the target and Action, Space or a tap lets the arrow go. The rings score 10
 and 2, and each turn is five arrows. With two players the twins take turns and the most points
 wins. Rules in `services/archery.ts`, the screen in `ui/archery-range.ts`.
 
+**Trampoline.** A round trampoline stands in the next-door neighbor's backyard (the map's
+`trampoline` marker), through the gate in their side yard. Standing on the mat, a twin hops by
+itself; Jump (Space, J, controller B or the touch button) makes a big bounce, and pressing Jump
+again just before landing goes higher each time (four levels, with a boing that rises). A bounce
+with no press in time comes down a step. Each twin bounces on their own, so it works with two
+players. Only the picture goes up, like a jump. Rules in `services/trampoline.ts`; World draws it
+and does the bouncing.
+
 **Audio.** `AudioDirector` plays music and effects in response to bus events. Volume and mute
 are saved in `localStorage`. All music and effects are original, rendered by
 `tools/audio/make_audio.py`.

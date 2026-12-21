@@ -20,5 +20,6 @@ import * as Phaser from 'phaser';
  *   archery-open (twin: a twin pressed Action at the archery target: the HUD starts the game)
  *   archery-close (the archery game closed: World lets the twins walk again)
  *   archery-shot (points: an arrow landed, for its sound)   archery-over (a round of arrows ended)
+ *   bounced (level: a big bounce took off on the trampoline, 1 to 4, for its boing)
  */
 export const bus = new Phaser.Events.EventEmitter();
