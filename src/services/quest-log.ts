@@ -92,6 +92,8 @@ export function matches(m: EventMatch, e: QuestEvent): boolean {
 export class QuestLog {
   private readonly defs: readonly QuestDef[];
   private readonly progress = new Map<string, QuestProgress>();
+  /** The side quest the player chose to follow (pause menu, Quests page), if any. */
+  private pinned?: string;
 
   constructor(defs: readonly QuestDef[], saved: Record<string, SavedQuest> = {}) {
     const ids = new Set<string>();
@@ -144,10 +146,32 @@ export class QuestLog {
     return this.defs.find((d) => d.giver === npc && this.state(d.id) === 'available');
   }
 
-  /** The quest the HUD shows: the active main quest, else the first active side quest. */
+  /** The quest the HUD shows: the active main quest, else the side quest the player follows, else the first active one. */
   tracked(): QuestDef | undefined {
     const active = this.defs.filter((d) => this.state(d.id) === 'active');
-    return active.find((d) => d.kind === 'main') ?? active[0];
+    return active.find((d) => d.kind === 'main') ?? active.find((d) => d.id === this.pinned) ?? active[0];
+  }
+
+  /** The side quest the player chose to follow (kept in saves). */
+  get followed(): string | undefined {
+    return this.pinned;
+  }
+
+  /** Follow this quest (it must be active). Returns false if it isn't. */
+  follow(id: string | undefined): boolean {
+    if (!id || this.state(id) !== 'active') return false;
+    this.pinned = id;
+    return true;
+  }
+
+  /** Follow the next active side quest after the tracked one, wrapping around. Returns the quest now followed. */
+  followNext(): QuestDef | undefined {
+    const side = this.defs.filter((d) => d.kind === 'side' && this.state(d.id) === 'active');
+    if (!side.length) return undefined;
+    const i = side.findIndex((d) => d.id === this.tracked()?.id);
+    const next = side[(i + 1) % side.length]!;
+    this.pinned = next.id;
+    return next;
   }
 
   /** Move every active quest whose current step this event finishes. Returns what changed. */

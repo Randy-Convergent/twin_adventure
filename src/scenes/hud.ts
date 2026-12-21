@@ -127,6 +127,7 @@ export class HudScene extends Phaser.Scene {
       setVolume: (v) => bus.emit('volume-set', v),
       quests: () => this.questLines.map((q) => ({ ...q, title: fillNames(q.title, nameVars(this.leader)), note: fillNames(q.note, nameVars(this.leader)) })),
       unlockAll: () => unlockAllOn(),
+      followNext: () => bus.emit('quest-follow-next'), // World switches and sends the new goal and list at once
       setUnlockAll: (on) => {
         setUnlockAll(on);
         saveUnlockAll(storage(), on);

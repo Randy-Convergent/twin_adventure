@@ -41,6 +41,8 @@ export interface SaveData {
   position?: { x: number; y: number };
   /** When it was written (ms since 1970), so two copies of a save can be compared. */
   savedAt?: number;
+  /** The side quest the player chose to follow on the Quests page. */
+  tracked?: string;
 }
 
 /** Minimal storage interface so tests can pass a fake instead of window.localStorage. */
@@ -110,6 +112,7 @@ export function parseSave(text: string): SaveData | null {
     out.position = { x: p.x, y: p.y };
   }
   if (typeof v.savedAt === 'number' && Number.isFinite(v.savedAt)) out.savedAt = v.savedAt;
+  if (typeof v.tracked === 'string') out.tracked = v.tracked;
   return out;
 }
 

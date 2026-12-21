@@ -44,6 +44,9 @@ export const CONTROLS: readonly [string, string][] = [
 
 /** One line on the Quests page. */
 export interface QuestLine {
+  id: string;
+  /** The quest the HUD's goal line follows. */
+  tracked?: boolean;
   title: string;
   state: 'active' | 'available' | 'done';
   /** The current goal (active), or who offers it (available). Names still in {braces}. */
@@ -53,7 +56,7 @@ export interface QuestLine {
 /** A quest's line on the Quests page, e.g. "✓ The lost basketball" or "★ The lost basketball: Find the ball". */
 export function questLineText(q: QuestLine): string {
   if (q.state === 'done') return `✓ ${q.title}`;
-  if (q.state === 'active') return `★ ${q.title}: ${q.note}`;
+  if (q.state === 'active') return `${q.tracked ? '★' : '•'} ${q.title}: ${q.note}`;
   return `! ${q.title}: ${q.note}`;
 }
 

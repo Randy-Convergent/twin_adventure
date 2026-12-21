@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import { CONTROLS, MENU_ITEMS, needsConfirm, questLineText, stepVolume, volumeBars, type MenuAction, type QuestLine } from '../services/menu';
 import { viewSize } from './view';
+import { INTRO_QUEST } from '../services/save';
 
 /** What the menu asks its scene to do. The scene turns these into event-bus messages. */
 export interface PauseMenuHandlers {
@@ -11,6 +12,8 @@ export interface PauseMenuHandlers {
   quests(): QuestLine[];
   unlockAll(): boolean;
   setUnlockAll(on: boolean): void;
+  /** Follow the next active side quest (the goal line and arrow switch to it). */
+  followNext(): void;
   toggleMute(): void;
   setVolume(v: number): void;
   /** Download everything the game keeps as a save file. */
@@ -151,7 +154,7 @@ export class PauseMenu {
     this.reset('quests', 'Quests');
     const { width } = viewSize(this.scene);
     const lines = this.handlers.quests().slice(0, 7);
-    if (!lines.length) lines.push({ title: 'No quests yet', state: 'available', note: 'look for a ! over someone' });
+    if (!lines.length) lines.push({ id: '', title: 'No quests yet', state: 'available', note: 'look for a ! over someone' });
     lines.forEach((q, i) => {
       const color = q.state === 'done' ? '#9be89b' : q.state === 'active' ? '#ffd166' : '#ffffff';
       this.add(this.scene.add.text(width / 2 - 200, 86 + i * 20, questLineText(q), {
@@ -159,7 +162,15 @@ export class PauseMenu {
       }).setOrigin(0, 0.5));
     });
     const label = () => `Unlock all games: ${this.handlers.unlockAll() ? 'on' : 'off'}`;
-    const toggle = this.button(width / 2, 248, 260, label(), () => {
+    // with two or more side quests under way, a button switches which one the goal line follows
+    const following = lines.filter((q) => q.state === 'active' && q.id !== INTRO_QUEST).length > 1;
+    if (following) {
+      this.button(width / 2 - 112, 248, 210, 'Follow next quest', () => {
+        this.handlers.followNext();
+        this.showQuests();
+      });
+    }
+    const toggle = this.button(following ? width / 2 + 112 : width / 2, 248, following ? 210 : 260, label(), () => {
       this.handlers.setUnlockAll(!this.handlers.unlockAll());
       (toggle.box.list[1] as Phaser.GameObjects.Text).setText(label());
     });

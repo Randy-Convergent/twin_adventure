@@ -162,6 +162,7 @@ export class WorldScene extends Phaser.Scene {
     this.resume = takeResume();
     this.scenario = scenario();
     this.quest = new Quest(this.resume?.quests ?? {}, allQuests(this.scenario));
+    this.quest.log.follow(this.resume?.tracked);
     setUnlockAll(loadUnlockAll(storage()));
     this.questItemSprites.clear();
     this.talkingTo = undefined;
@@ -409,6 +410,12 @@ export class WorldScene extends Phaser.Scene {
       this.scene.start('title');
     };
     const onSaveNow = () => this.save();
+    const onFollowNext = () => {
+      this.quest.log.followNext();
+      this.sendGoal();
+      this.save();
+    };
+    bus.on('quest-follow-next', onFollowNext);
     const onHudReady = () => {
       for (const c of this.quest.clues) bus.emit('clue-collected', c);
       bus.emit('quest-updated', this.quest.stage);
@@ -448,6 +455,7 @@ export class WorldScene extends Phaser.Scene {
       bus.off('go-title', onTitle);
       bus.off('load-save', onLoad);
       bus.off('save-now', onSaveNow);
+      bus.off('quest-follow-next', onFollowNext);
       bus.off('hud-ready', onHudReady);
       document.removeEventListener('visibilitychange', onHidden);
       this.scale.off('resize', onResize);
@@ -472,6 +480,7 @@ export class WorldScene extends Phaser.Scene {
       scenario: this.scenario.id,
       quests: this.quest.log.toSave(),
       position: s && { x: Math.round(s.x), y: Math.round(s.y + this.heights[this.leader]!) },
+      ...(this.quest.log.followed ? { tracked: this.quest.log.followed } : {}),
     });
   }
 
@@ -1339,11 +1348,13 @@ export class WorldScene extends Phaser.Scene {
         ? 'Explore! Look for a ! over someone' : 'Explore the neighborhood!';
     }
     const lines: QuestLine[] = [];
+    const tracked = log.tracked()?.id;
     for (const d of log.quests) {
       const state = log.state(d.id);
-      if (state === 'active') lines.push({ title: d.title, state, note: log.step(d.id)?.goal ?? '' });
-      else if (state === 'done') lines.push({ title: d.title, state, note: '' });
-      else if (state === 'available' && this.quest.stage === 'done' && d.giver) lines.push({ title: d.title, state, note: `talk to {${d.giver === 'parent' ? 'parent_name' : d.giver === 'parent2' ? 'parent2_name' : d.giver}}` });
+      const id = d.id;
+      if (state === 'active') lines.push({ id, title: d.title, state, note: log.step(d.id)?.goal ?? '', tracked: id === tracked });
+      else if (state === 'done') lines.push({ id, title: d.title, state, note: '' });
+      else if (state === 'available' && this.quest.stage === 'done' && d.giver) lines.push({ id, title: d.title, state, note: `talk to {${d.giver === 'parent' ? 'parent_name' : d.giver === 'parent2' ? 'parent2_name' : d.giver}}` });
     }
     bus.emit('quest-goal', goal, lines);
   }

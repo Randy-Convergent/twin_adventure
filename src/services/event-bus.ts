@@ -34,6 +34,7 @@ import * as Phaser from 'phaser';
  *   settings-loaded (a save file replaced the stored settings: the audio director reads them again)
  *   quest-goal (goal, lines: the HUD's goal line and the Quests page's list, names still in {braces})
  *   quest-done (title, unlocked: a side quest finished and the minigame it opened, for the banner)
+ *   quest-follow-next (the Quests page asks to follow the next active side quest)
  *   unlock-all (on: the pause menu's "Unlock all games" switch changed)
  */
 export const bus = new Phaser.Events.EventEmitter();
