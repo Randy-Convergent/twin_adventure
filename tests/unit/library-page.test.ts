@@ -30,4 +30,9 @@ describe('standalone little library page', () => {
     expect(new Set(hosts)).toEqual(new Set(['fonts.googleapis.com']));
     expect(html).not.toMatch(/fetch\(|XMLHttpRequest/);
   });
+
+  it('only counts a page as showing once most of it is in view', () => {
+    // a page just touching the edge reports isIntersecting with a ratio of 0; that must not move the counter
+    expect(html).toContain('e.isIntersecting&&e.intersectionRatio>=.6');
+  });
 });

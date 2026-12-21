@@ -71,7 +71,7 @@ let pages=[],cur=0,book=null;
 const reduce=matchMedia('(prefers-reduced-motion: reduce)').matches;
 const mark=()=>{$('prev').disabled=cur===0;$('next').textContent=cur===pages.length-1?'The End ✓':'Next ▶';$('count').textContent='Page '+(cur+1)+' of '+pages.length};
 const go=i=>{cur=Math.max(0,Math.min(pages.length-1,i));pages[cur].scrollIntoView({behavior:reduce?'auto':'smooth',block:'nearest',inline:'center'});mark()};
-const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting){cur=pages.indexOf(e.target);mark()}},{root:$('book'),threshold:.6});
+const io=new IntersectionObserver(es=>{for(const e of es)if(e.isIntersecting&&e.intersectionRatio>=.6){cur=pages.indexOf(e.target);mark()}},{root:$('book'),threshold:.6});
 function open(id){
   book=books.find(b=>b.id===id);
   if(!book){document.body.classList.remove('reading');return}
