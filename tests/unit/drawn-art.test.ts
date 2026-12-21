@@ -75,3 +75,17 @@ describe('drawn character art', () => {
     }
   });
 });
+
+describe('horses', () => {
+  it('are side-view sheets of 128-point frames (walk x3, graze x2; left and right)', () => {
+    for (const key of ['horse', 'horse2']) expect(pngSize(`public/assets/sprites/${key}.png`)).toEqual([640, 256]);
+  });
+
+  it('stand tall, head up, from the tips of the ears to the hooves', () => {
+    for (const key of ['horse', 'horse2']) {
+      const h = standingHeight(`public/assets/sprites/${key}.png`, 128, 128);
+      expect(h).toBeGreaterThan(110);
+      expect(h).toBeLessThanOrEqual(128);
+    }
+  });
+});

@@ -143,6 +143,21 @@ over the target and Action, Space or a tap lets the arrow go. The rings score 10
 and 2, and each turn is five arrows. With two players the twins take turns and the most points
 wins. Rules in `services/archery.ts`, the screen in `ui/archery-range.ts`.
 
+**Bikes.** Two bikes (pink for the first twin, mint for the second) stand on the grass just past
+the end of the home driveway (or at a `bikes` marker, if a map has one). Action beside one hops
+on, riding is faster than walking, and Action again hops off and parks the bike right there.
+With one player both twins ride together; with two each twin hops on and off by themselves.
+The people aren't redrawn: the bike, drawn in code (`objects/bike.ts`), sits in front of the
+rider, who is lifted a few pixels onto the seat, so the walking frames read as pedaling. Rules
+in `services/bikes.ts`.
+
+**Horse ride.** Inside the pasture (through its gate), Action next to a horse saddles it up. The
+horse trots along a side-view trail on its own; Action or a tap hops it over logs (a bump is gentle:
+it stops and steps over) and up to apples hanging from branches, while apples in the grass are
+munched by staying on the ground. Most apples wins; in 2P each twin rides their own horse, taking
+turns on the same trail. Over the fence, Action still talks to the horses. Rules in
+`services/horse-ride.ts`, the screen in `ui/riding-trail.ts`.
+
 **Trampoline.** A round trampoline stands in the next-door neighbor's backyard (the map's
 `trampoline` marker), through the gate in their side yard. Standing on the mat, a twin hops by
 itself; Jump (Space, J, controller B or the touch button) makes a big bounce, and pressing Jump
@@ -150,6 +165,14 @@ again just before landing goes higher each time (four levels, with a boing that 
 with no press in time comes down a step. Each twin bounces on their own, so it works with two
 players. Only the picture goes up, like a jump. Rules in `services/trampoline.ts`; World draws it
 and does the bouncing.
+
+**Walking neighbors.** Three made-up neighbors walk the sidewalks near home: a jogger, the mail
+carrier, and a dog walker with Biscuit the dog on a leash. Each walks one stretch of sidewalk
+(the ground layer's `sidewalk` tiles), mostly straight on, sometimes turning where it branches and
+turning back at the end. They wait for anyone in their way and turn back if the wait drags on, and
+Action next to one stops them for a friendly chat (knots `jogger`, `mail_carrier` and `dog_walker`,
+the same in every scenario). They have no physics body, so they can never trap the twins. Rules in
+`services/strollers.ts`, drawing in `objects/neighbors.ts`.
 
 **Audio.** `AudioDirector` plays music and effects in response to bus events. Volume and mute
 are saved in `localStorage`. All music and effects are original, rendered by
@@ -169,9 +192,11 @@ rembg.
 - **Art:** `cd tools/art && python3 make_placeholder_art.py`.
   - It writes the tileset (`public/assets/tilesets/neighborhood.png`), the sprites, the props and
     `tools/art/tile_names.json`.
-  - Everything is drawn in code: houses (`houses.py`), people (`people.py`), and props, trees,
+  - Everything is drawn in code: houses (`houses.py`), people (`people.py`, including the walking
+    neighbors `jogger`, `mail_carrier` and `dog_walker`), and props, trees,
     cars, fences and headstones (`props.py`). Sprites listed in `tools/art/drawn_art.json` are
     skipped, because drawn art replaced them (next item).
+  - The dog walker's dog is Lilly's drawn sheet recolored: `python3 tools/art/neighbor_dog.py`.
   - It also rewrites the app icons. Run `git checkout public/icons` afterwards unless you meant to
     change them.
   - The tile list is in `tile_names.py` and is **append-only**.
@@ -247,11 +272,13 @@ See [docs/parent-setup.md](docs/parent-setup.md).
 
 **After the demo** (ideas the parent parked, roughly by interest):
 
-- Activities: basketball at the court, archery in the field, laser tag, a bike ride.
+- Activities: laser tag, a family bike ride with Mom and Dad.
+
+- Activities: basketball at the court, archery in the field, a horse ride in the pasture, laser tag, a bike ride.
 - Places to visit: inside the family's house (with a surprise visitor), friends' houses when
   invited, a grocery store with shopping (needs money and an inventory), and the school by
   school bus.
-- A livelier neighborhood: moving cars, NPCs who walk around, friends who join the group, and
+- A livelier neighborhood: moving cars, more neighbors out walking, friends who join the group, and
   more sound effects (footsteps, doors, gates, the dog, ambience).
 - Settings: a day/night cycle, and seasonal looks (holiday lights, Halloween).
 - Multi-device multiplayer, which needs a server.

@@ -17,6 +17,8 @@ reloads the game on save.
 | File | Frame size | Layout |
 |---|---|---|
 | `twin1.png`, `twin2.png`, `parent.png`, `parent2.png`, `friend1.png`, `friend2.png`, `friend3.png` | 64 x 96 | 3 columns (stand, step, step) x 4 rows (down, left, right, up) |
+| `jogger.png`, `mail_carrier.png`, `dog_walker.png` (made-up neighbors, drawn in code by `tools/art/people.py`) | 64 x 96 | same as the people |
+| `neighbor_dog.png` (the dog walker's dog, Lilly recolored by `tools/art/neighbor_dog.py`) | 64 x 64 | same as `lilly.png` |
 | `lilly.png` | 64 x 64 | rows: walk left, walk right, walk down, walk up (3 frames each); row 5: sit, wag, wag |
 | `stormy.png`, `cubby.png` | 64 x 64 | row 1: sit, sit, blink; row 2: walk left x3; row 3: walk right x3 |
 | `items.png` | 64 x 64 | collar tag, paw prints, tennis ball, sparkle |

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { existsSync } from 'node:fs';
-import { FIELD_ANIMALS, faceFor, family, portraitKeys } from '../../src/services/family';
+import { existsSync, readFileSync } from 'node:fs';
+import { FIELD_ANIMALS, NEIGHBORS, faceFor, family, portraitKeys } from '../../src/services/family';
 
 describe('faces for dialogue portraits', () => {
   it('finds a portrait or sprite for every speaker', () => {
@@ -18,6 +18,15 @@ describe('faces for dialogue portraits', () => {
     for (const [name, sprite] of Object.entries(FIELD_ANIMALS)) {
       expect(faceFor(name), name).toEqual({ sprite });
       expect(existsSync(`public/assets/sprites/${sprite}.png`), sprite).toBe(true);
+    }
+  });
+
+  it('shows the sprite of each walking neighbor, a 64 x 96 sheet like everyone else uses', () => {
+    for (const [name, sprite] of Object.entries(NEIGHBORS)) {
+      expect(faceFor(name), name).toEqual({ sprite });
+      const png = readFileSync(`public/assets/sprites/${sprite}.png`);
+      // PNG width and height live at bytes 16-23 of the IHDR chunk
+      expect([png.readUInt32BE(16), png.readUInt32BE(20)], sprite).toEqual([192, 384]);
     }
   });
 

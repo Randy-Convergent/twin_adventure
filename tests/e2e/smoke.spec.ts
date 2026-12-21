@@ -560,11 +560,12 @@ test('the twins can talk to the goats and horses over the pasture fence', async 
       // the herd wanders at random: put this animal on its own, the others at the far side
       const { x, y, width, height } = herd.area;
       for (const o of herd.animals) {
-        const at = o === a ? { x: x + width * 0.25, y: y + height / 2 } : { x: x + width - 80, y: y + 80 };
+        const at = o === a ? { x: x + 70, y: y + height / 2 } : { x: x + width - 80, y: y + 80 };
         o.state = { ...o.state, ...at, tx: at.x, ty: at.y, mode: 'graze', wait: 60_000 };
       }
+      // outside the fence (inside the pasture, Action at a horse saddles it up instead)
       const t = w.twins[w.leader].sprite;
-      t.body.reset(a.state.x - 40, a.state.y - w.heights[w.leader]);
+      t.body.reset(x - 24, a.state.y - w.heights[w.leader]);
       w.tryInteract(w.leader);
       return w.talking;
     }, kind);
@@ -830,15 +831,176 @@ test('the trampoline in the neighbor\'s backyard: the twins hop on it, and timed
     }
     expect((await peak()).level).toBeGreaterThanOrEqual(3);
   }).toPass({ timeout: 20_000 });
-  expect((await peak()).h).toBeGreaterThan(90);
+  // the peak is read from frames, so give the higher bounce a moment to reach its top
+  await expect.poll(async () => (await peak()).h, { timeout: 3_000 }).toBeGreaterThan(90);
   await page.screenshot({ path: 'test-results/trampoline-high.png' });
   expect(await bodyY()).toBeCloseTo(y0, 0); // the feet never left the ground: only the picture goes up
 
   // off the trampoline, the bouncing stops
   await page.evaluate(() => (window as any).game.scene.getScene('world').debugWarp('home_door'));
+  // the bounce in the air comes down (a height of 0 alone could be the instant between two bounces)
+  await expect.poll(() => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return w.bounces[w.leader].airborne as boolean;
+  }), { timeout: 3_000 }).toBe(false);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').jumpHeight), { timeout: 3_000 }).toBe(0);
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').jumpHeight)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
+test('horse ride: Action at a horse inside the pasture saddles up, the horse hops, and Done hands the game back', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const ride = () => page.evaluate(() => {
+    const r = (window as any).game.scene.getScene('hud').ride;
+    return { open: r.isOpen as boolean, phase: r.game?.phase as string | undefined, x: r.game?.x as number | undefined, hopMs: r.game?.hopMs as number | undefined };
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  // stand the leader inside the pasture, next to a horse (the test skips the walk through the gate)
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const herd = w.herd;
+    const { x, y, width, height } = herd.area;
+    // the grey horse (not the first one in the herd), so the test sees the ride uses the horse saddled
+    const horse = herd.animals.find((a: any) => a.key === 'horse2');
+    for (const o of herd.animals) {
+      const at = o === horse ? { x: x + width / 2, y: y + height / 2 } : { x: x + width - 70, y: y + 70 };
+      o.state = { ...o.state, ...at, tx: at.x, ty: at.y, mode: 'graze', wait: 60_000 };
+    }
+    w.twins[w.leader].sprite.body.reset(x + width / 2 - 70, y + height / 2 - w.heights[w.leader]);
+  });
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').rideHint.visible)).toBe(true);
+  await page.screenshot({ path: 'test-results/ride-pasture.png' });
+  await expect(async () => {
+    await page.keyboard.press('e');
+    await expect.poll(async () => (await ride()).open, { timeout: 2_000 }).toBe(true);
+  }).toPass({ timeout: 10_000 });
+  expect((await ride()).phase).toBe('riding');
+  expect((await ride()).hopMs).toBe(-1); // the E that saddled up didn't also hop
+  // riding the horse that was saddled
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').ride.horse.texture.key)).toBe('horse2');
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
+  await expect.poll(async () => (await ride()).x!).toBeGreaterThan(100); // trotting along on its own
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await ride()).hopMs!).toBeGreaterThan(0);
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/ride-hop.png' });
+
+  await page.keyboard.press('Escape'); // Done: back to the game, without opening the pause menu
+  await expect.poll(async () => (await ride()).open).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+  await page.waitForTimeout(500);
+  expect(errors).toEqual([]);
+});
+
+test('the twins hop on their bikes at home, ride faster than walking, and hop off', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await page.waitForTimeout(1000);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  const riders = () => page.evaluate(() => (window as any).game.scene.getScene('world').bikes.riders.map((r: number | undefined) => r ?? -1) as number[]);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').bikeSprites.length)).toBe(2);
+  // stand the leader beside the leader's own bike, then press Action (E)
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const b = w.bikeSprites[w.leader];
+    w.twins[w.leader].sprite.body.reset(b.x - 30, b.y);
+  });
+  await page.waitForTimeout(200);
+  await expect(async () => {
+    await page.keyboard.press('e');
+    await expect.poll(riders, { timeout: 2_000 }).toEqual([0, 1]); // with one player both twins ride, each their own
+  }).toPass({ timeout: 10_000 });
+
+  // riding is faster than walking (WALK_SPEED is 240 px a second)
+  await page.keyboard.down('ArrowDown');
+  await page.waitForTimeout(200);
+  const speed = await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return w.twins[w.leader].sprite.body.velocity.length();
+  });
+  await page.keyboard.up('ArrowDown');
+  expect(speed).toBeGreaterThan(300);
+
+  await page.waitForTimeout(300);
+  // ride up to Dad and hop off: the next Action talks to him, it doesn't hop back on the bike
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const dad = w.npcs.find((n: any) => n.id === 'parent').ch.sprite;
+    w.twins[w.leader].sprite.body.reset(dad.x + 70, dad.y);
+  });
+  await page.waitForTimeout(200);
+  await page.keyboard.press('e');
+  await expect.poll(riders).toEqual([-1, -1]);
+  await page.waitForTimeout(200);
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
+  expect(await riders()).toEqual([-1, -1]);
+  expect(errors).toEqual([]);
+});
+
+test('neighbors walk the sidewalks, and one stops to chat when a twin talks to them', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  const walkers = () => page.evaluate(() =>
+    (window as any).game.scene.getScene('world').neighbors.walkers.map((w: any) => ({ key: w.key, x: w.sprite.x, y: w.sprite.y })) as { key: string; x: number; y: number }[]);
+  const start = await walkers();
+  expect(start.map((w) => w.key)).toEqual(['dog_walker', 'mail_carrier', 'jogger']);
+  // the jogger never stands still for long
+  await expect.poll(async () => {
+    const now = (await walkers())[2]!;
+    return Math.hypot(now.x - start[2]!.x, now.y - start[2]!.y);
+  }, { timeout: 8_000 }).toBeGreaterThan(64);
+
+  // put the leader next to the mail carrier and press Action: they stop and chat
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const n = w.neighbors.walkers[1].sprite;
+    const s = w.twins[w.leader].sprite;
+    s.body.reset(n.x + 60, n.y - (s.body.center.y - s.y));
+  });
+  await page.waitForTimeout(100);
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').speaker.text), { timeout: 5_000 }).toBe('Mail carrier');
+  // however long the conversation stays open, the mail carrier stays put
+  const stopped = (await walkers())[1]!;
+  await page.waitForTimeout(7000);
+  const still = (await walkers())[1]!;
+  expect([still.x, still.y]).toEqual([stopped.x, stopped.y]);
+  await page.screenshot({ path: 'test-results/neighbor-chat.png' });
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+  // and walks on once it is over (move the twin away so nobody is in the way)
+  await page.evaluate(() => (window as any).game.scene.getScene('world').debugWarp('home_door'));
+  await expect.poll(async () => {
+    const now = (await walkers())[1]!;
+    return Math.hypot(now.x - stopped.x, now.y - stopped.y);
+  }, { timeout: 15_000 }).toBeGreaterThan(32);
   expect(errors).toEqual([]);
 });
 

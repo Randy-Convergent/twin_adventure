@@ -37,7 +37,7 @@ interface Animal {
 export class Herd {
   private animals: Animal[] = [];
 
-  constructor(scene: Phaser.Scene, private area: Area, goats: number, horses: number, private rand: () => number = Math.random) {
+  constructor(scene: Phaser.Scene, readonly area: Area, goats: number, horses: number, private rand: () => number = Math.random) {
     const keys: string[] = [...Array<string>(goats).fill('goat'), ...Array.from({ length: horses }, (_, i) => (i % 2 ? 'horse2' : 'horse'))];
     for (const key of keys) {
       const kind = key === 'goat' ? GOAT : HORSE;
@@ -64,6 +64,21 @@ export class Herd {
       if (d <= bestD) {
         bestD = d;
         best = { kind: a.key === 'goat' ? 'goat' : 'horse', index };
+      }
+    });
+    return best;
+  }
+
+  /** The closest horse whose feet are within r pixels of (x, y), with its sheet key and where its feet are, or undefined. */
+  nearestHorse(x: number, y: number, r: number): { index: number; key: string; x: number; y: number } | undefined {
+    let best: { index: number; key: string; x: number; y: number } | undefined;
+    let bestD = r;
+    this.animals.forEach((a, index) => {
+      if (a.kind !== HORSE) return;
+      const d = Math.hypot(a.state.x - x, a.state.y - y);
+      if (d <= bestD) {
+        bestD = d;
+        best = { index, key: a.key, x: a.state.x, y: a.state.y };
       }
     });
     return best;
