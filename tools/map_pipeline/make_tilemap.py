@@ -350,7 +350,8 @@ def rasterize(feats, dims, home_hint, seed=1):
         if blds:
             faces[id(min(blds, key=lambda b: b.distance(pt)))] = face
     houses = draw_houses(ground, solid, blds, home, rnd, cells, W, H, designs, faces)
-    fence_backyards(ground, solid, houses, W, H)
+    # the dead end's wire fence runs along the home's side (extras wire_fences): keep that fence there
+    fence_backyards(ground, solid, houses, W, H, home_along=bool(ex.get("wire_fences")))
 
     # trees: forests/shrub land cover get dense trees; elsewhere a light scatter on grass
     tree_zone = unary_union([g for g, p in feats["land_cover"] if (p.get("subtype") or "") in ("forest", "shrub", "wetland")] or [Polygon()])
@@ -902,7 +903,7 @@ def draw_houses(ground, solid, blds, home, rnd, cells, W, H, designs=None, faces
     return houses
 
 
-def fence_backyards(ground, solid, houses, W, H, depth=5):
+def fence_backyards(ground, solid, houses, W, H, depth=5, home_along=False):
     """Fenced backyards like the real street: one shared fence line between neighbors' yards.
 
     Each yard runs `depth` tiles back from the back of the house. Between two houses in a row the
@@ -955,28 +956,73 @@ def fence_backyards(ground, solid, houses, W, H, depth=5):
     for A, B in pairs:
         mid = (A["u1"] + B["u0"]) // 2
         A["l1"] = B["l0"] = mid
-    for I in info:  # back fence across the lot, and a lone side fence + gate where there's no neighbor
+    claimed = set()  # tiles of side yards already fenced by a house nearby
+    keep = set()  # gates laid on purpose where the cleanup at the end would drop them
+    for I in info:  # a lone side fence (no neighbor on that side): where does it stand?
         to = I["to"]
-        l0 = I["l0"] if I["l0"] is not None else I["u0"] - 1
-        l1 = I["l1"] if I["l1"] is not None else I["u1"] + 1
+        I["sides"] = []
+        for side, inner, own in ((-1, I["u0"], I["l0"] is None), (1, I["u1"], I["l1"] is None)):
+            if not own:
+                continue
+            beside, out = inner + side, inner + 2 * side
+            strip = {to(u, d) for u in (beside, out) for d in range(I["gate"], I["fence"] + 1)}
+            if strip & claimed:
+                # the house next door already fenced its side yard right here: share that fence,
+                # filling in only what it leaves open beside this house
+                I["sides"].append(("share", side, beside, None))
+                if side < 0:
+                    I["l0"] = beside
+                else:
+                    I["l1"] = beside
+                continue
+            if home_along and I["h"]["home"] and is_open(to(beside, I["back"] + 1)):
+                # the home's own side fence runs right along the house, as it really does (the dead
+                # end's wire fence and its gate, see the extras' wire_fences)
+                I["sides"].append(("along", side, beside, None))
+                claimed |= strip
+                continue
+            if all(is_open(to(u, d)) for u in (beside, out) for d in range(I["gate"], I["fence"])):
+                claimed |= strip
+                # room beside the house: the side fence stands a tile out from the wall, and a short
+                # cross fence from the wall to it, with a gate, closes the side yard (so the gate opens
+                # into the yard, not onto the wall)
+                I["sides"].append(("gap", side, beside, out))
+                if side < 0:
+                    I["l0"] = out
+                else:
+                    I["l1"] = out
+            else:
+                # a path (or a street) runs right beside the house, like the one between the home
+                # and its neighbor: the yard's own fence stands just inside the lot, behind the house
+                I["sides"].append(("inner", side, inner, None))
+    for I in info:  # back fence across the lot, then the lone side fences and their gates
+        to = I["to"]
+        l0 = I["l0"] if I["l0"] is not None else I["u0"]
+        l1 = I["l1"] if I["l1"] is not None else I["u1"]
         gates = set()
         if I["h"]["home"]:
             m = (I["u0"] + I["u1"]) // 2
             gates = {m, m + 1}
         for u in range(l0, l1 + 1):
             put(to(u, I["fence"]), "gate" if u in gates else "fence")
-        for u, inner, own in ((I["u0"] - 1, I["u0"], I["l0"] is None), (I["u1"] + 1, I["u1"], I["l1"] is None)):
-            if not own:
-                continue
-            if not is_open(to(u, I["back"] + 1)):
-                # a path (or a street) runs right beside the house, like the one between the home
-                # and its neighbor: the yard's own fence stands just inside the lot, behind the house
+        for kind, side, a, b in I["sides"]:
+            if kind == "inner":
                 for d in range(I["back"] + 1, I["fence"]):
-                    put(to(inner, d), "fence")
+                    put(to(a, d), "fence")
                 continue
-            for d in range(I["gate"] + 1, I["fence"]):
-                put(to(u, d), "fence")
-            put(to(u, I["gate"]), "gate")
+            if kind == "along":
+                for d in range(I["gate"] + 1, I["fence"]):
+                    put(to(a, d), "fence")
+                put(to(a, I["gate"]), "gate")
+                keep.add(to(a, I["gate"]))  # it becomes the field's open farm gate (see the extras)
+                continue
+            if kind == "share":
+                for d in range(I["gate"] + 1, I["fence"]):
+                    put(to(a, d), "fence")
+                continue
+            for d in range(I["gate"], I["fence"]):
+                put(to(b, d), "fence")
+            put(to(a, I["gate"]), "gate")
     for A, B in pairs:  # the shared side fence and the gate across the gap
         to, mid = A["to"], A["l1"]
         cross = min(A["gate"], B["gate"])  # a quarter back from the front of the house nearer the street
@@ -984,8 +1030,29 @@ def fence_backyards(ground, solid, houses, W, H, depth=5):
         stop = cross if len(gap) > 1 else max(A["back"], B["back"]) + 1  # a 1-wide gap opens into the yards
         for d in range(stop, max(A["fence"], B["fence"])):
             put(to(mid, d), "fence")
+        if len(gap) == 1:
+            # a one-tile gap: a gate only where both houses' walls stand beside it as its posts
+            u = gap[0]
+            walls = [to(u + k, cross) for k in (-1, 1)]
+            if all(0 <= x < W and 0 <= y < H and solid[y][x] and solid[y][x] != "fence" for x, y in walls):
+                put(to(u, cross), "gate")
+            continue
         for u in gap:
             put(to(u, cross), "gate" if u == (mid + 1 if mid + 1 in gap else mid) else "fence")
+    # a gate must open onto open ground on both sides, between its posts; where another lot's fence
+    # or a wall ended up right against it, it is just fence (the reachability pass reopens a way in)
+    def post(x, y):  # a fence, a wall, or the other leaf of a double gate
+        return 0 <= x < W and 0 <= y < H and (bool(solid[y][x]) or ground[y][x] == "gate")
+
+    def free(x, y):
+        return 0 <= x < W and 0 <= y < H and not solid[y][x] and ground[y][x] != "gate"
+    for y in range(H):
+        for x in range(W):
+            if ground[y][x] == "gate" and (x, y) not in keep and not any(
+                    post(x + px, y + py) and post(x - px, y - py) and free(x + py, y + px) and free(x - py, y - px)
+                    for px, py in ((1, 0), (0, 1))):
+                ground[y][x] = "grass"
+                solid[y][x] = "fence"
 
 
 def _clear(ground, solid, tx, ty, W, H):
@@ -1062,7 +1129,11 @@ def open_paths(ground, solid, above, start, W, H):
             x, y = c
             if solid[y][x] == "fence":
                 solid[y][x] = None
-                ground[y][x] = "gate"
+                # a gate needs a post on each side; at the loose end of a fence, just shorten it
+                def post(px, py):
+                    return 0 <= px < W and 0 <= py < H and solid[py][px] is not None
+                if (post(x - 1, y) and post(x + 1, y)) or (post(x, y - 1) and post(x, y + 1)):
+                    ground[y][x] = "gate"
             elif solid[y][x] in (*TREE_TOPS, "bush"):
                 if y > 0 and above[y - 1][x] == TREE_TOPS.get(solid[y][x]):
                     above[y - 1][x] = None
@@ -1125,6 +1196,13 @@ def orient_fences(ground, solid, W, H):
             left, right, up, down = linked(x, y, -1, 0), linked(x, y, 1, 0), linked(x, y, 0, -1), linked(x, y, 0, 1)
             if (up or down) and not (left or right):
                 flips.append((x, y))
+            elif not (up or down or left or right) and ground[y][x] == "gate":
+                # a gate between two walls (no fence beside it): its posts are the walls; if they
+                # are above and below it, people walk through it left to right
+                def wall(cx, cy):
+                    return 0 <= cx < W and 0 <= cy < H and solid[cy][cx] is not None
+                if wall(x, y - 1) and wall(x, y + 1) and not wall(x - 1, y) and not wall(x + 1, y):
+                    flips.append((x, y))
             elif (up or down) and solid[y][x] in FENCE_SIDE:
                 # a corner or a T: a joint tile whose boards stop at a shared corner post where the
                 # edge-on run meets it (see props.fence_joint_tile)
