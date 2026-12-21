@@ -314,7 +314,9 @@ export class WorldScene extends Phaser.Scene {
     if (inputs.some((p) => p.map) && !this.talking) this.toggleMap();
 
     if (this.players === 1) {
-      // one player: steer the leader; the other twin follows the leader's trail
+      // one player: steer the leader; the other twin follows the leader's trail. A swap happens
+      // first, so a jump pressed in the same frame goes to the twin who is now in front.
+      if (inputs[0]!.swap) this.swap();
       const groundY = this.drive(this.leader, inputs[0]!, dtMs);
       this.trail.push({ x: this.twins[this.leader].sprite.x, y: groundY }, 4);
       this.follow(this.twins[1 - this.leader], FOLLOW_GAP, dtMs);
@@ -399,7 +401,6 @@ export class WorldScene extends Phaser.Scene {
       vx /= len;
       vy /= len;
     }
-    if (input.swap && this.players === 1) this.swap();
     if (input.action) this.tryInteract(i);
     if (input.jump && this.jumps[i]!.start()) bus.emit('jumped');
     if (this.jumps[i]!.carrying && !this.mapCam && !this.talking) {

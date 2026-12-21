@@ -213,6 +213,29 @@ test('a jump clears a fence or bush, but walking into one is still blocked', asy
   await page.waitForTimeout(400);
   expect(await leaderY()).toBeLessThan(top);
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').jumps[0].airborne)).toBe(false);
+
+  // Swap and Jump in the same frame: the twin now in front jumps, and both end up back on the ground
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const leader = w.leader;
+    w.input.keyboard.emit('keydown', { code: 'KeyQ' });
+    w.input.keyboard.emit('keydown', { code: 'Space' });
+    w.input.keyboard.emit('keyup', { code: 'KeyQ' });
+    w.input.keyboard.emit('keyup', { code: 'Space' });
+    (window as any).swapCheck = { before: leader, peak: [0, 0] };
+    (window as any).game.events.on('poststep', () => {
+      const c = (window as any).swapCheck;
+      c.peak = [Math.max(c.peak[0], Math.abs(w.heights[0])), Math.max(c.peak[1], Math.abs(w.heights[1]))];
+    });
+  });
+  await page.waitForTimeout(1500);
+  const c = await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return { ...(window as any).swapCheck, leader: w.leader, air: [w.jumps[0].airborne, w.jumps[1].airborne] };
+  });
+  expect(c.leader).toBe(1 - c.before);
+  expect(c.peak[c.leader]).toBeGreaterThan(0); // the new leader jumped
+  expect(c.air).toEqual([false, false]);
   expect(errors).toEqual([]);
 });
 
