@@ -125,6 +125,12 @@ live in `content/books.json`, written for 2nd to 3rd grade readers (short senten
 `services/library.ts` and the screen in `ui/library-shelf.ts`. Some pages have a picture, drawn in
 code by `tools/art/make_book_pictures.py` (run it after changing a drawing).
 
+**Basketball.** Action anywhere on the court behind the house (except its bottom row, where
+friends stand) starts a shooting game: a power meter slides back and forth and Action, Space or a
+tap shoots. Green goes in, gold hits the rim, and each turn is five shots. With two players the
+twins take turns and the most baskets wins the round. Rules in `services/hoops.ts`, the screen in
+`ui/hoops-court.ts`.
+
 **Audio.** `AudioDirector` plays music and effects in response to bus events. Volume and mute
 are saved in `localStorage`. All music and effects are original, rendered by
 `tools/audio/make_audio.py`.

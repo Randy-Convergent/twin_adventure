@@ -119,6 +119,20 @@ describe('neighborhood map', () => {
     expect(open).toBeGreaterThan(4);
   });
 
+  it('has the basketball court, with open court the twins can walk onto to shoot hoops', () => {
+    // the World scene finds the court by its picture tiles (court_<row>_<col>) and starts the game on it
+    const pic = new Set(TILE_NAMES.filter((n) => /^court_\d+_\d+$/.test(n)).map(gid));
+    const cells = layer('ground').flatMap((g, i) => (pic.has(g) ? [cell(i)] : []));
+    expect(cells.length).toBe(pic.size); // the whole picture, once
+    const xs = cells.map(([x]) => x), ys = cells.map(([, y]) => y);
+    const seen = reachable();
+    let open = 0;
+    for (let y = Math.min(...ys); y < Math.max(...ys); y++) { // the bottom row doesn't start the game
+      for (let x = Math.min(...xs); x <= Math.max(...xs); x++) if (!blocked(x, y) && seen.has(y * W + x)) open++;
+    }
+    expect(open).toBeGreaterThan(8);
+  });
+
   it('draws the church (not a house) with its rectory and parking lot', () => {
     expect(TILE_NAMES.length).toBe(map.tilesets[0].tilecount); // the names file matches the tileset
     const solid = new Set(layer('solid'));

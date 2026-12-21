@@ -6,6 +6,7 @@
  * Files live in public/assets/audio/<key>.mp3 and are made by tools/audio/make_audio.py.
  */
 import type { Stage } from './quest';
+import { isBasket, type ShotResult } from './hoops';
 
 export const MUSIC = ['music-waltz', 'music-stroll', 'music-tiptoe', 'music-nap'] as const;
 export const SOUNDS = ['jingle-reunion', 'jingle-stormy', 'jingle-cubby', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate'] as const;
@@ -71,6 +72,12 @@ export function cueForDialogue(knot: string): SoundKey | null {
 export function cueForStage(previous: Stage | undefined, next: Stage): SoundKey | null {
   if (previous === undefined || previous === next) return null;
   return next.startsWith('find_') ? 'sfx-goal' : null;
+}
+
+/** The sound for a basketball shot landing: a sparkle for a basket, a tap off the rim, nothing for a miss. */
+export function cueForShot(r: ShotResult): SoundKey | null {
+  if (isBasket(r)) return 'sfx-clue';
+  return r === 'rim-out' ? 'sfx-tap' : null;
 }
 
 /** Minimal storage interface so tests can pass a fake instead of window.localStorage. */

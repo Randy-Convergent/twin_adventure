@@ -20,6 +20,7 @@ import tileNames from '../../tools/art/tile_names.json';
 import { nearestOpenTile } from '../services/teleport';
 import { fitMap } from '../services/map-view';
 import { overheadDepths } from '../services/depth';
+import { courtArea, onCourt, type CourtArea } from '../services/hoops';
 import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
 
 /** How far ahead of the twins the guiding pet may get before it stops and waits (pixels). */
@@ -98,6 +99,9 @@ export class WorldScene extends Phaser.Scene {
   /** The foot of the little free-library box (world pixels), if the map has one, and its "!" hint. */
   private library?: Phaser.Math.Vector2;
   private libraryHint?: Phaser.GameObjects.Text;
+  /** The basketball court (in tiles), if the map has one, and the "!" over its hoop. */
+  private court?: CourtArea;
+  private courtHint?: Phaser.GameObjects.Text;
   /** Yard gates: each has a sprite and a blocking body per tile while closed. */
   private gates: { gate: Gate; parts: { sprite: Phaser.GameObjects.Sprite; body: Phaser.Physics.Arcade.StaticBody }[] }[] = [];
   /** Closed gate tiles by "x,y", so a map teleport never lands in one. */
@@ -133,6 +137,8 @@ export class WorldScene extends Phaser.Scene {
     this.mapCam = undefined;
     this.library = undefined;
     this.libraryHint = undefined;
+    this.court = undefined;
+    this.courtHint = undefined;
 
     // ---- map
     const map = this.make.tilemap({ key: 'map' });
@@ -221,6 +227,15 @@ export class WorldScene extends Phaser.Scene {
         .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble);
       this.tweens.add({ targets: this.libraryHint, y: y - 162, duration: 400, yoyo: true, repeat: -1 });
     }
+    // and a "!" over the basketball hoop when a twin is on the court
+    const court = this.court as CourtArea | undefined; // set by placeSpots (TypeScript can't see that)
+    if (court) {
+      const x = court.hoop.x * TILE;
+      const y = court.hoop.y * TILE;
+      this.courtHint = this.add.text(x, y - 20, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+        .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble);
+      this.tweens.add({ targets: this.courtHint, y: y - 32, duration: 400, yoyo: true, repeat: -1 });
+    }
 
     // ---- clues: shown (sparkling) only when it is their turn
     sc.clues.forEach((c, i) => {
@@ -301,6 +316,7 @@ export class WorldScene extends Phaser.Scene {
       else this.scene.resume();
     };
     const onLibraryClose = () => this.afterReading();
+    const onHoopsClose = () => this.afterReading();
     const onRestart = () => this.scene.restart();
     const onTitle = () => this.scene.start('title');
     bus.on('menu-open', onMenu);
@@ -308,6 +324,7 @@ export class WorldScene extends Phaser.Scene {
     bus.on('go-title', onTitle);
     bus.on('dialogue-end', onEnd);
     bus.on('library-close', onLibraryClose);
+    bus.on('hoops-close', onHoopsClose);
     bus.on('swap', onSwap);
     bus.on('map-toggle', onMap);
     bus.on('map-pick', onPick);
@@ -315,6 +332,7 @@ export class WorldScene extends Phaser.Scene {
     this.events.once('shutdown', () => {
       bus.off('dialogue-end', onEnd);
       bus.off('library-close', onLibraryClose);
+      bus.off('hoops-close', onHoopsClose);
       bus.off('swap', onSwap);
       bus.off('map-toggle', onMap);
       bus.off('map-pick', onPick);
@@ -515,6 +533,7 @@ export class WorldScene extends Phaser.Scene {
     }
     for (const n of this.npcs) n.bubble.setVisible(this.near(n.ch.sprite.x, n.ch.sprite.y - 40, REACH + 24) || this.isTarget(n.id));
     if (this.library && this.libraryHint) this.libraryHint.setVisible(this.near(this.library.x, this.library.y, LIBRARY_REACH));
+    if (this.courtHint) this.courtHint.setVisible(this.twins.some((_, i) => this.onCourt(i)));
   }
 
   private isTarget(id: string): boolean {
@@ -545,6 +564,11 @@ export class WorldScene extends Phaser.Scene {
     }
     if (best && bestD <= REACH + 24) {
       this.talk(best.id, best);
+      return;
+    }
+    // on the basketball court: shoot some hoops
+    if (this.onCourt(i)) {
+      this.startHoops(i);
       return;
     }
     const g = gateInReach(this.gates.map((e) => e.gate), s.x, s.y + h);
@@ -595,6 +619,26 @@ export class WorldScene extends Phaser.Scene {
       t.animate(0, 0);
     }
     bus.emit('library-open');
+  }
+
+  /** Whether twin i is standing on the court (where Action starts the basketball game). */
+  private onCourt(i: number): boolean {
+    const s = this.twins[i]?.sprite;
+    if (!this.court || !s) return false;
+    if (this.players === 1 && i !== this.leader) return false; // the follower isn't steering
+    return onCourt(this.court, s.x, s.y + this.heights[i]!, TILE);
+  }
+
+  /** Stop the twins and ask the HUD to start the basketball game, with twin i shooting first. */
+  private startHoops(i: number): void {
+    if (this.talking) return;
+    this.talking = true;
+    if (this.mapCam) this.toggleMap();
+    for (const t of this.twins) {
+      (t.sprite.body as Phaser.Physics.Arcade.Body | null)?.setVelocity(0, 0);
+      t.animate(0, 0);
+    }
+    bus.emit('hoops-open', i);
   }
 
   private afterReading(): void {
@@ -727,6 +771,8 @@ export class WorldScene extends Phaser.Scene {
     // the little free library: remember the foot of the box (the middle of its bottom edge)
     const lib = spotTile({ prop: 'library' }, markers, props);
     this.library = lib && new Phaser.Math.Vector2(lib.x * TILE + TILE / 2, lib.y * TILE);
+    // the basketball court: its picture tiles are court_<row>_<col>
+    this.court = courtArea(props.get('court'));
     // clues stay off gate tiles too (they are walkable, but a gate swings there)
     const clearGrid: Grid = { ...walk, open: (x, y) => walk.open(x, y) && !this.closedGateTiles.has(`${x},${y}`) };
     const ok = reachable(walk, toTile(spawn));
@@ -834,7 +880,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking || this.quest.stage === 'done') return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : [])]);
+    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : [])]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();

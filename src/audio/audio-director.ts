@@ -2,9 +2,10 @@ import * as Phaser from 'phaser';
 import { bus } from '../services/event-bus';
 import type { Stage } from '../services/quest';
 import {
-  AudioSettings, MUTE_KEY, SCENE_MUSIC, VOLUME, cueForDialogue, cueForStage, jingleFor, musicFor, type MusicKey, type SoundKey,
+  AudioSettings, MUTE_KEY, SCENE_MUSIC, VOLUME, cueForDialogue, cueForShot, cueForStage, jingleFor, musicFor, type MusicKey, type SoundKey,
 } from '../services/audio-plan';
 import { scenario } from '../services/scenarios';
+import type { ShotResult } from '../services/hoops';
 
 type Track = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
 
@@ -68,6 +69,11 @@ export class AudioDirector {
     bus.on('gate-moved', () => this.sfx('sfx-gate'));
     bus.on('map-changed', () => this.sfx('sfx-tap'));
     bus.on('teleported', () => this.sfx('sfx-swap'));
+    bus.on('hoops-shot', (r: ShotResult) => {
+      const cue = cueForShot(r);
+      if (cue) this.sfx(cue);
+    });
+    bus.on('hoops-over', () => this.sfx('sfx-goal'));
     window.addEventListener('keydown', (e) => {
       if (e.key === MUTE_KEY || e.key === MUTE_KEY.toUpperCase()) this.toggleMute();
     });
