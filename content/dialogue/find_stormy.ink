@@ -39,8 +39,11 @@ She can't have gone far. Look around for clues, and ask your friends.
   # speaker: {parent_name}
   You found her!! Inside, quick, before she spots another butterfly.
 - "done":
-  # speaker: {parent_name}
-  Best cat-finders in the whole neighborhood.
+  { shuffle:
+  - Best cat-finders in the whole neighborhood. # speaker: {parent_name}
+  - The whole neighborhood is yours to explore. Just be home for dinner! # speaker: {parent_name}
+  - Have you tried the trampoline yet? Or the bikes? # speaker: {parent_name}
+  }
 - else:
   { shuffle:
   - Keep looking! Follow the sparkly arrow if you get stuck. # speaker: {parent_name}
@@ -56,8 +59,11 @@ She can't have gone far. Look around for clues, and ask your friends.
   # speaker: {parent2_name}
   There she is! Oh, {cat}, you've got hay in your fur!
 - "done":
-  # speaker: {parent2_name}
-  I'm so proud of you two.
+  { shuffle:
+  - I'm so proud of you two. # speaker: {parent2_name}
+  - Go have an adventure, girls. Wave to the neighbors! # speaker: {parent2_name}
+  - {pet} is curled up for a nap. What a day! # speaker: {parent2_name}
+  }
 - else:
   { shuffle:
   - Cats love warm, cozy hiding spots. # speaker: {parent2_name}

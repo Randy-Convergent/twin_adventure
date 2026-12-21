@@ -46,8 +46,11 @@ We'll stay here in case she comes back. Good luck, you two!
   # speaker: {parent_name}
   You found her!! Bring her inside, quick!
 - "done":
-  # speaker: {parent_name}
-  Best {dog}-finders in the whole neighborhood.
+  { shuffle:
+  - Best {dog}-finders in the whole neighborhood. # speaker: {parent_name}
+  - The whole neighborhood is yours to explore. Just be home for dinner! # speaker: {parent_name}
+  - Have you tried the trampoline yet? Or the bikes? # speaker: {parent_name}
+  }
 - else:
   { shuffle:
   - Keep looking! Follow the sparkly arrow if you get stuck. # speaker: {parent_name}
@@ -63,8 +66,11 @@ We'll stay here in case she comes back. Good luck, you two!
   # speaker: {parent2_name}
   There she is! Oh, {dog}, you muddy girl!
 - "done":
-  # speaker: {parent2_name}
-  I'm so proud of you two.
+  { shuffle:
+  - I'm so proud of you two. # speaker: {parent2_name}
+  - Go have an adventure, girls. Wave to the neighbors! # speaker: {parent2_name}
+  - {pet} is curled up for a nap. What a day! # speaker: {parent2_name}
+  }
 - else:
   { shuffle:
   - Check under bushes. {dog} loves hiding spots. # speaker: {parent2_name}
