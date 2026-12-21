@@ -275,6 +275,18 @@ def paint(ground, paint_geoms, dims, seed=1) -> Image.Image:
         _fill(d, zone, (62, 62, 64), s)
         _speckle(img, zone, [(48, 48, 50), (84, 84, 86)], s, 30, seed + 10)
 
+    # the church's parking lots: dark asphalt with white stall lines
+    for zone in paint_geoms.get("parking", []):
+        if zone is None or zone.is_empty:
+            continue
+        _fill(d, zone, (74, 76, 80), s)
+        _speckle(img, zone, [(60, 62, 66), (92, 94, 98)], s, 30, seed + 11)
+        _outline(d, zone, (120, 122, 124), s)
+    for line in paint_geoms.get("stalls", []):
+        if line is not None and not line.is_empty:
+            for seg in _lines(line):
+                d.line([(x * s, y * s) for x, y in seg.coords], fill=(236, 236, 230), width=3)
+
     # house driveways from the tile grid (they are rectangles anyway)
     smooth = prep(unary_union([g for g in (paint_geoms.get("service"), gravel, paths) if g is not None]))
     for ty in range(H):

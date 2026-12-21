@@ -6,6 +6,10 @@ import { describe, expect, it } from 'vitest';
 const map = JSON.parse(readFileSync('public/assets/maps/neighborhood.tmj', 'utf8'));
 const W: number = map.width;
 const H: number = map.height;
+// tile names in tileset order (written by tools/art/make_placeholder_art.py): a tile's number is its index + 1
+const TILE_NAMES: string[] = JSON.parse(readFileSync('tools/art/tile_names.json', 'utf8'));
+const gid = (name: string): number => TILE_NAMES.indexOf(name) + map.tilesets[0].firstgid;
+const cell = (i: number): [number, number] => [i % W, Math.floor(i / W)];
 const layer = (name: string): number[] => map.layers.find((l: { name: string }) => l.name === name).data;
 const collides = new Set<number>(
   map.tilesets[0].tiles
@@ -114,6 +118,29 @@ describe('neighborhood map', () => {
     }
     expect(things).toBeGreaterThan(0);
     expect(open).toBeGreaterThan(4);
+  });
+
+  it('draws the church (not a house) with its rectory and parking lot', () => {
+    expect(TILE_NAMES.length).toBe(map.tilesets[0].tilecount); // the names file matches the tileset
+    const solid = new Set(layer('solid'));
+    const above = new Set(layer('above'));
+    const pic = (key: string) => TILE_NAMES.filter((n) => n.startsWith(`${key}_`)).map(gid);
+    for (const g of [...pic('church'), ...pic('rectory')]) expect(solid.has(g) || above.has(g), `${TILE_NAMES[g - 1]}`).toBe(true);
+    const lot = new Set([gid('parking'), gid('parking_stripe')]);
+    expect(layer('ground').filter((g) => lot.has(g)).length).toBeGreaterThan(100);
+  });
+
+  it('has parked cars in driveways, along curbs and in the church lot', () => {
+    const names = layer('solid').map((g) => (g ? TILE_NAMES[g - 1]! : ''));
+    const front = names.filter((n) => /^carf_\w+_1_0$/.test(n)).length; // one per car: its bottom-left tile
+    const side = names.filter((n) => /^cars_\w+_1_0$/.test(n)).length;
+    expect(front).toBeGreaterThanOrEqual(30);
+    expect(side).toBeGreaterThanOrEqual(20);
+    // a car's bottom row blocks, its top row (roof) is drawn over the twins so they can walk behind it
+    expect(blocked(...cell(names.indexOf(names.find((n) => /^carf_\w+_1_0$/.test(n))!)))).toBe(true);
+    const ground = layer('ground');
+    const onLot = names.filter((n, i) => /^carf_\w+_1_0$/.test(n) && [gid('parking'), gid('parking_stripe')].includes(ground[i]!)).length;
+    expect(onLot).toBeGreaterThan(0);
   });
 
   it('can reach every story spot on foot from the front door', () => {

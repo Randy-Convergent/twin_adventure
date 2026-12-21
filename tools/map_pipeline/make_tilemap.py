@@ -31,7 +31,7 @@ from shapely.prepared import prep
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art"))
 from paint_ground import paint, property_value, smooth_creek, smooth_line, write_chunks  # noqa: E402
-from tile_names import (COLS, COURT_H, COURT_W, HOME, HOME_H, HOME_W, HOUSE_PICS, HOUSE_STYLES, PROP_TOP,  # noqa: E402
+from tile_names import (CAR_COLORS, COLS, COURT_H, COURT_W, HOME, HOME_H, HOME_W, HOUSE_PICS, HOUSE_STYLES, PROP_TOP,  # noqa: E402
                         PROPS, SOLID, TILE_NAMES, TREE_TOPS, WALKABLE, pic_layout)
 
 GID = {n: i + 1 for i, n in enumerate(TILE_NAMES)}
@@ -102,6 +102,8 @@ def load_extras(path, turn):
     pasture is a field fenced with wire (animals graze inside), wire_fences turn yard fences they cross
     into wire, props put a picture (tile_names.PROPS) with its top-left tile at that point (a building
     under the barn is left out), house_designs give the house nearest the point that picture.
+    church {"lots": [[[x, y], ...]], "lawns": [...]}: the church's parking lots (asphalt with white
+    stall lines) and its lawn (no wild trees). The church and rectory are props; their walkway is a path.
     electric_fences are new wire fences across open ground (the pasture's electric fence running out
     to the tree line); house_faces {"left": [[x, y], ...]} turn the house nearest each point to face
     that way (its door and driveway on that side), where the nearest street guesses wrong.
@@ -134,6 +136,9 @@ def load_extras(path, turn):
     out["house_faces"] = [(face, Point(turn(*p))) for face, ps in raw.get("house_faces", {}).items() for p in ps]
     out["fire_lanes"] = [LineString(pts(line)) for line in raw.get("fire_lanes", [])]
     out["props"] = {k: Point(turn(*v)) for k, v in raw.get("props", {}).items()}
+    ch = raw.get("church")
+    out["church"] = None if not ch else {
+        "lots": [Polygon(pts(p)) for p in ch.get("lots", [])], "lawns": [Polygon(pts(p)) for p in ch.get("lawns", [])]}
     pg = raw.get("playground")
     out["playground"] = None if not pg else {
         "lot": Polygon(pts(pg["lot"])), "bark": Polygon(pts(pg["bark"])), "path": LineString(pts(pg["path"])),
@@ -305,11 +310,11 @@ def rasterize(feats, dims, home_hint, seed=1):
 
     # buildings in 3/4 view, with the home picked as the footprint nearest the home hint
     blds = [g for g, _ in feats["buildings"] if g.geom_type in ("Polygon", "MultiPolygon")]
-    if ex.get("props", {}).get("barn") is not None:  # the barn picture stands in for its building
-        b = ex["props"]["barn"]
-        bw, bh = PROPS["barn"]["w"] * mpt, PROPS["barn"]["h"] * mpt
-        barn_box = box(b.x, b.y, b.x + bw, b.y + bh).buffer(2)
-        blds = [g for g in blds if not g.intersects(barn_box)]
+    for key, b in (ex.get("props") or {}).items():  # a building picture (barn, church) stands in for its footprints
+        if key == "barn" or PROPS[key].get("building"):
+            bw, bh = PROPS[key]["w"] * mpt, PROPS[key]["h"] * mpt
+            pic_box = box(b.x, b.y, b.x + bw, b.y + bh).buffer(2)
+            blds = [g for g in blds if not g.intersects(pic_box)]
     home = min(blds, key=lambda b: b.distance(home_hint)) if blds else None
     designs = {}
     for key, pt in (ex.get("house_designs") or {}).items():
@@ -360,7 +365,9 @@ def rasterize(feats, dims, home_hint, seed=1):
     if home_h:
         open_paths(ground, solid, above, home_h["door"], W, H)
     play_area = playground(ground, solid, above, ex.get("playground"), paint, W, H, mpt)
+    church_grounds(ground, solid, above, ex.get("church"), paint, W, H, mpt)
     ex["areas"] = farm_and_props(ground, solid, above, ex, W, H, mpt)
+    parked_cars(ground, solid, above, houses, W, H, seed)
     if play_area:
         ex["areas"]["playground"] = play_area
     paint["fire_lanes"] = [line.buffer(2 * mpt) for line in ex.get("fire_lanes", [])]  # red curb near these
@@ -445,6 +452,146 @@ def farm_and_props(ground, solid, above, ex, W, H, mpt):
                     if above[y][x] in TREE_TOPS.values():
                         above[y][x] = None
     return areas
+
+
+def parked_cars(ground, solid, above, houses, W, H, seed=1):
+    """Generic parked cars (tile_names.CAR_PROPS): nose-out in most driveways, side-on along
+    some curbs, and a few in the church lot. Its own random stream, so the rest of the map doesn't
+    change when this does. A car never covers a door step, a gate, a sidewalk or a road's center line,
+    and a street keeps at least two open lanes beside a curb car."""
+    rnd = random.Random(seed * 1009 + 77)
+    colors = list(CAR_COLORS)
+
+    def free(cells, grounds):
+        return all(0 <= x < W and 0 <= y < H and ground[y][x] in grounds and not solid[y][x] and not above[y][x]
+                   for x, y in cells)
+
+    def put(key, bx, by):
+        v = PROPS[key]
+        for r in range(v["h"]):
+            for c in range(v["w"]):
+                name = f"{key}_{r}_{c}"
+                if name in PROP_TOP:
+                    above[by + r][bx + c] = name
+                else:
+                    solid[by + r][bx + c] = name
+
+    def front(bx, by, grounds):
+        cells = [(bx + c, by + r) for r in range(2) for c in range(2)]
+        if free(cells, grounds):
+            put(f"carf_{rnd.choice(colors)}", bx, by)
+            return True
+        return False
+
+    def side(bx, by, grounds):
+        cells = [(bx + c, by + r) for r in range(2) for c in range(3)]
+        if free(cells, grounds):
+            put(f"cars_{rnd.choice(colors)}", bx, by)
+            return True
+        return False
+
+    # driveways
+    for h in houses:
+        if h["home"] or rnd.random() > 0.75:
+            continue
+        bx0, bx1, by0, by1 = h["box"]
+        drive = [(x, y) for y in range(max(0, by0 - 4), min(H, by1 + 5)) for x in range(max(0, bx0 - 5), min(W, bx1 + 6))
+                 if ground[y][x] == "driveway" and (x, y) not in h["cells"]]
+        if not drive:
+            continue
+        if h["face"] == "down":
+            xs = sorted({x for x, y in drive if y == by1 + 1})
+            if len(xs) >= 2:
+                front(xs[0], by1 + 1, ("driveway",)) or front(xs[0], by1 + 2, ("driveway",))
+        elif h["face"] == "up":
+            xs = sorted({x for x, y in drive if y == by0 - 1})
+            if len(xs) >= 2:
+                front(xs[0], by0 - 2, ("driveway",)) or front(xs[0], by0 - 3, ("driveway",))
+        else:
+            ys = sorted({y for x, y in drive if x in (bx0 - 1, bx1 + 1)})
+            if len(ys) >= 2:
+                side(bx1 + 1 if h["face"] == "right" else bx0 - 3, ys[0], ("driveway",))
+
+    # curbs: side-on along streets that run across the screen, nose-out along those that run up and down
+    last = {}
+    for y in range(1, H - 4):
+        for x in range(1, W - 4):
+            if rnd.random() > 0.15:
+                continue
+            if all(ground[y - 1][x + c] == "sidewalk" for c in range(3)) and all(
+                    ground[y + r][x + c] == "road" for r in range(4) for c in range(3)):
+                if abs(x - last.get(("h", y), -99)) >= 7 and side(x, y, ("road",)):
+                    last[("h", y)] = x
+            elif all(ground[y + r][x - 1] == "sidewalk" for r in range(2)) and all(
+                    ground[y + r][x + c] == "road" for r in range(2) for c in range(4)):
+                if abs(y - last.get(("v", x), -99)) >= 6 and front(x, y, ("road",)):
+                    last[("v", x)] = y
+
+    # a few in the church lot
+    lot = [(x, y) for y in range(H - 1) for x in range(W - 1) if ground[y][x] in ("parking", "parking_stripe")]
+    rnd.shuffle(lot)
+    placed = 0
+    for x, y in lot:
+        if placed >= 8:
+            break
+        placed += front(x, y, ("parking", "parking_stripe"))
+
+
+def church_grounds(ground, solid, above, ch, paint, W, H, mpt):
+    """The church's lawn (cleared of wild trees) and its parking lots (see load_extras). The church
+    and rectory pictures are ordinary props. Lots are asphalt with rows of white stall lines."""
+    if not ch:
+        return
+
+    def clear(x, y):
+        if solid[y][x] in TREE_TOPS or solid[y][x] == "bush":
+            if y > 0 and above[y - 1][x] in TREE_TOPS.values():
+                above[y - 1][x] = None
+            solid[y][x] = None
+
+    for lawn in ch["lawns"]:
+        for x, y in _line_cells(lawn, mpt, W, H):
+            if ground[y][x] not in ROADS + ("sidewalk",):
+                clear(x, y)
+                if ground[y][x] == "grass_flowers":
+                    ground[y][x] = "grass"
+    stalls = []
+    for lot in ch["lots"]:
+        for x, y in _line_cells(lot, mpt, W, H):
+            if ground[y][x] in ROADS + ("sidewalk",) or (solid[y][x] and solid[y][x] not in (*TREE_TOPS, "bush", "fence")):
+                continue
+            clear(x, y)
+            if solid[y][x] == "fence":
+                solid[y][x] = None
+            ground[y][x] = "parking"
+        stalls.append(parking_stalls(lot, mpt))
+        for line in stalls[-1]:
+            for x, y in _line_cells(line, mpt, W, H):
+                if ground[y][x] == "parking":
+                    ground[y][x] = "parking_stripe"
+    paint["parking"] = list(ch["lots"])
+    paint["stalls"] = [line for group in stalls for line in group]
+
+
+def parking_stalls(lot, mpt, depth=5.0, width=2.8, aisle=6.5):
+    """White stall lines in a parking lot: rows of short lines `width` meters apart, `depth` long,
+    pointing down the screen, with a driving aisle between each pair of rows. Kept inside the lot."""
+    inner = lot.buffer(-0.8)
+    if inner.is_empty:
+        return []
+    x0, y0, x1, y1 = inner.bounds
+    lines = []
+    y, rows = y0 + 0.4, 0
+    while y + depth <= y1:  # rows back to back in pairs, an aisle after each pair
+        x = x0 + width / 2
+        while x <= x1:
+            seg = LineString([(x, y), (x, y + depth)])
+            if inner.contains(seg):
+                lines.append(seg)
+            x += width
+        rows += 1
+        y += depth + (aisle if rows % 2 == 0 else 0.0)
+    return lines
 
 
 def playground(ground, solid, above, pg, paint, W, H, mpt):

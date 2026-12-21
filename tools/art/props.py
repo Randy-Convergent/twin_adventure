@@ -189,8 +189,208 @@ def farm_gate_tile() -> Image.Image:
     return img
 
 
+# ---------------------------------------------------------------- the church on the main road
+BRICK, BRICK_DK, BRICK_LT = (128, 52, 44), (92, 36, 32), (150, 70, 58)
+SPIRE, SPIRE_DK = (58, 96, 82), (36, 66, 56)
+CH_ROOF, CH_ROOF_DK = (120, 126, 134), (92, 98, 106)
+DOOR_WOOD = (176, 96, 40)
+
+
+def _bricks(d, x0, y0, x1, y1):
+    """Brick wall: red-brown with darker mortar rows and staggered joints."""
+    d.rectangle([x0, y0, x1, y1], fill=BRICK)
+    row = 0
+    for y in range(y0 + 5, y1, 6):
+        d.line([(x0, y), (x1, y)], fill=BRICK_DK)
+        off = 0 if row % 2 else 7
+        for x in range(x0 + off, x1, 14):
+            d.line([(x, y - 5), (x, y - 1)], fill=BRICK_DK)
+        row += 1
+    import random
+    rnd = random.Random(x0 * 7 + y0)
+    for _ in range((x1 - x0) * (y1 - y0) // 90):
+        x, y = rnd.randint(x0, x1 - 3), rnd.randint(y0, y1 - 2)
+        d.rectangle([x, y, x + 2, y + 1], fill=BRICK_LT)
+
+
+def _tall_window(d, x, y, w, h):
+    d.rectangle([x - 2, y - 2, x + w + 2, y + h + 2], fill=WHITE, outline=OUTLINE)
+    d.rectangle([x + 2, y + 2, x + w - 2, y + h - 2], fill=(84, 104, 128))
+    d.line([(x + w // 2, y + 2), (x + w // 2, y + h - 2)], fill=WHITE, width=2)
+    d.line([(x + 2, y + h // 3), (x + w - 2, y + h // 3)], fill=WHITE, width=2)
+
+
+def church() -> Image.Image:
+    """6 x 8 tiles: the red brick church seen from the front lawn. A steep front gable with white
+    trim and a statue niche, a white entry porch with brown double doors and wide steps, tall
+    white-framed windows, and on the right the square brick bell tower with louvers, a green spire
+    and a cross on top."""
+    img, d = _canvas("church")
+    W, H = img.size
+    base = H - 26  # where the walls meet the steps
+    d.ellipse([10, H - 30, W - 6, H - 2], fill=SHADOW)
+    # the long gray roof running back from the gable
+    d.polygon([(28, 262), (130, 150), (150, 124), (60, 236)], fill=CH_ROOF_DK)
+    d.polygon([(130, 150), (150, 124), (262, 236), (244, 262)], fill=CH_ROOF, outline=CH_ROOF_DK)
+    # the front gable wall
+    peak = (136, 168)
+    _bricks(d, 30, 260, 244, base)
+    gable = Image.new("RGBA", (W, H), (0, 0, 0, 0))
+    gd = ImageDraw.Draw(gable)
+    _bricks(gd, 30, peak[1], 244, 262)
+    mask = Image.new("L", (W, H), 0)
+    ImageDraw.Draw(mask).polygon([(30, 262), peak, (244, 262)], fill=255)
+    img.paste(gable, (0, 0), mask)
+    d.line([(20, 268), (peak[0], peak[1] - 12), (254, 268)], fill=WHITE, width=9)  # white trim
+    d.line([(20, 268), (peak[0], peak[1] - 12), (254, 268)], fill=WHITE_DK, width=2)
+    # statue niche
+    d.rectangle([118, 226, 154, 290], fill=(70, 40, 36), outline=WHITE)
+    d.ellipse([130, 238, 142, 250], fill=(206, 170, 120))
+    d.polygon([(128, 252), (144, 252), (148, 288), (124, 288)], fill=(190, 150, 100))
+    # entry porch: white posts, a flat white roof, the brown double doors, steps
+    d.rectangle([62, 350, 212, 362], fill=WHITE, outline=OUTLINE)
+    for x in (70, 92, 182, 202):
+        d.rectangle([x - 5, 362, x + 5, base], fill=BRICK_LT if x in (92, 182) else WHITE, outline=OUTLINE)
+    d.rectangle([98, 362, 176, base], fill=WHITE)
+    d.rectangle([110, 380, 164, base], fill=DOOR_WOOD, outline=OUTLINE)
+    d.line([(137, 380), (137, base)], fill=(120, 60, 24), width=2)
+    for y in (396, 430):
+        d.line([(114, y), (160, y)], fill=(150, 80, 32))
+    d.rectangle([130, 420, 134, 426], fill=(230, 200, 90))
+    d.rectangle([140, 420, 144, 426], fill=(230, 200, 90))
+    for k in range(3):  # wide steps
+        y = base + k * 8
+        d.rectangle([56 - k * 8, y, 218 + k * 8, y + 8], fill=(196, 192, 184) if k % 2 else (176, 172, 166), outline=(140, 136, 130))
+    d.rectangle([38, 300, 54, 346], fill=(40, 40, 44), outline=WHITE)  # notice board
+    _tall_window(d, 40, 380, 16, 48)
+    for x in (196, 220):
+        _tall_window(d, x, 380, 14, 52)
+    # the bell tower on the right
+    tx0, tx1 = 256, 356
+    _bricks(d, tx0, 196, tx1, base)
+    d.rectangle([tx0 - 4, 184, tx1 + 4, 198], fill=WHITE_DK, outline=OUTLINE)
+    for x in range(tx0 + 14, tx1 - 10, 26):  # louvers
+        d.rectangle([x, 212, x + 14, 300], fill=WHITE, outline=OUTLINE)
+        for y in range(218, 298, 8):
+            d.line([(x + 2, y), (x + 12, y)], fill=(170, 172, 170))
+    d.rectangle([tx0 + 40, 360, tx0 + 60, 420], fill=(84, 104, 128), outline=WHITE)
+    # the green spire and the cross
+    d.rectangle([tx0 - 2, 170, tx1 + 2, 186], fill=SPIRE_DK, outline=OUTLINE)
+    d.polygon([(tx0 + 8, 172), ((tx0 + tx1) // 2, 26), (tx1 - 8, 172)], fill=SPIRE, outline=OUTLINE)
+    d.polygon([((tx0 + tx1) // 2, 26), (tx1 - 8, 172), ((tx0 + tx1) // 2 + 10, 172)], fill=SPIRE_DK)
+    cx = (tx0 + tx1) // 2
+    d.rectangle([cx - 3, 2, cx + 3, 30], fill=(60, 56, 50))
+    d.rectangle([cx - 11, 9, cx + 11, 14], fill=(60, 56, 50))
+    # bushes along the front
+    for bx in (22, 232, 300, 344):
+        d.ellipse([bx - 16, base - 22, bx + 16, base + 6], fill=(58, 112, 62), outline=(38, 84, 46))
+    return img
+
+
+def rectory() -> Image.Image:
+    """5 x 5 tiles: the white two-story house beside the church, with a low gray roof, a brick
+    bottom on one side and a small porch."""
+    img, d = _canvas("rectory")
+    W, H = img.size
+    base = H - 10
+    d.ellipse([8, H - 18, W - 8, H - 2], fill=SHADOW)
+    d.polygon([(6, 110), (40, 40), (W - 40, 40), (W - 6, 110)], fill=CH_ROOF, outline=CH_ROOF_DK)
+    for x in range(20, W - 16, 12):
+        d.line([(x, 108), (40 + (x - 20) * (W - 80) / (W - 36), 42)], fill=CH_ROOF_DK)
+    d.rectangle([16, 110, W - 16, base], fill=(240, 240, 234), outline=OUTLINE)
+    for y in range(118, base, 7):
+        d.line([(17, y), (W - 17, y)], fill=(214, 214, 208))
+    d.rectangle([16, 230, 150, base], fill=BRICK, outline=OUTLINE)  # brick lower floor on the left
+    for y in range(236, base, 6):
+        d.line([(17, y), (149, y)], fill=BRICK_DK)
+    for x in (40, 110, 180, 250):  # upstairs windows
+        d.rectangle([x, 136, x + 34, 170], fill=(84, 104, 128), outline=OUTLINE)
+        d.line([(x + 17, 136), (x + 17, 170)], fill=WHITE, width=2)
+    for x in (40, 96):
+        d.rectangle([x, 248, x + 34, 282], fill=(84, 104, 128), outline=WHITE)
+    d.rectangle([186, 236, 270, 244], fill=WHITE, outline=OUTLINE)  # porch roof
+    for x in (190, 264):
+        d.rectangle([x - 3, 244, x + 3, base], fill=WHITE, outline=OUTLINE)
+    d.rectangle([214, 252, 242, base], fill=(90, 80, 70), outline=OUTLINE)
+    return img
+
+
+def parking_tile(stripe=False) -> Image.Image:
+    """Dark asphalt; with stripe, a white stall line down the middle."""
+    import random
+    rnd = random.Random(12 if stripe else 11)
+    img = Image.new("RGBA", (T, T), (74, 76, 80, 255))
+    d = ImageDraw.Draw(img)
+    for _ in range(50):
+        x, y = rnd.randrange(T), rnd.randrange(T)
+        d.point((x, y), fill=rnd.choice([(60, 62, 66), (92, 94, 98)]))
+    if stripe:
+        d.rectangle([30, 0, 33, T - 1], fill=(236, 236, 230))
+    return img
+
+
+# ---------------------------------------------------------------- parked cars (generic, no plates)
+CAR_PAINT = {
+    "red": (190, 52, 48), "blue": (58, 98, 170), "white": (232, 232, 228), "black": (44, 46, 52),
+    "silver": (176, 182, 190), "green": (64, 120, 84),
+}
+
+
+def _shade(c, k):
+    return tuple(max(0, min(255, int(v * k))) for v in c)
+
+
+def car_front(color: str) -> Image.Image:
+    """2 x 2 tiles: a plain sedan seen from the front (3/4 view), parked nose toward the viewer."""
+    img, d = _canvas(f"carf_{color}")
+    body = CAR_PAINT[color]
+    dk, lt = _shade(body, 0.72), _shade(body, 1.18)
+    glass = (60, 76, 96)
+    d.ellipse([10, 104, 118, 126], fill=SHADOW)
+    d.rounded_rectangle([16, 100, 32, 122], 4, fill=(30, 30, 34))  # tires
+    d.rounded_rectangle([96, 100, 112, 122], 4, fill=(30, 30, 34))
+    d.rounded_rectangle([26, 26, 102, 58], 10, fill=lt, outline=OUTLINE)  # roof
+    d.polygon([(24, 56), (104, 56), (114, 78), (14, 78)], fill=glass, outline=OUTLINE)  # windshield
+    d.line([(34, 60), (26, 74)], fill=(110, 130, 150), width=3)
+    d.rounded_rectangle([10, 76, 118, 112], 8, fill=body, outline=OUTLINE)  # hood and front
+    d.rectangle([14, 78, 114, 84], fill=lt)
+    d.rounded_rectangle([46, 92, 82, 104], 3, fill=(34, 34, 40))  # grille
+    d.polygon([(14, 88), (38, 90), (38, 97), (16, 97)], fill=(250, 250, 240), outline=dk)  # headlights
+    d.polygon([(114, 88), (90, 90), (90, 97), (112, 97)], fill=(250, 250, 240), outline=dk)
+    d.rectangle([14, 106, 114, 112], fill=dk)  # bumper
+    d.rectangle([6, 72, 14, 79], fill=dk, outline=OUTLINE)  # mirrors
+    d.rectangle([114, 72, 122, 79], fill=dk, outline=OUTLINE)
+    return img
+
+
+def car_side(color: str) -> Image.Image:
+    """3 x 2 tiles: a plain sedan seen from the side, nose to the left, parked along a curb."""
+    img, d = _canvas(f"cars_{color}")
+    body = CAR_PAINT[color]
+    dk, lt = _shade(body, 0.72), _shade(body, 1.18)
+    glass = (70, 90, 112)
+    d.ellipse([10, 104, 182, 126], fill=SHADOW)
+    d.polygon([(8, 80), (22, 70), (56, 66), (76, 40), (132, 38), (156, 62), (182, 68), (184, 104), (8, 104)],
+              fill=body, outline=OUTLINE)
+    d.polygon([(62, 66), (80, 44), (104, 43), (104, 66)], fill=glass, outline=OUTLINE)
+    d.polygon([(110, 43), (130, 42), (150, 64), (110, 66)], fill=glass, outline=OUTLINE)
+    d.line([(22, 72), (58, 68), (178, 70)], fill=lt, width=2)
+    d.line([(106, 70), (106, 100)], fill=dk, width=2)
+    d.rectangle([114, 74, 124, 77], fill=lt)
+    d.rectangle([62, 74, 72, 77], fill=lt)
+    d.polygon([(8, 80), (18, 78), (18, 86), (8, 86)], fill=(250, 250, 240))
+    d.rectangle([176, 72, 184, 84], fill=(200, 40, 40))
+    d.rectangle([8, 96, 184, 104], fill=dk)
+    for cx in (42, 152):
+        d.ellipse([cx - 19, 84, cx + 19, 122], fill=(24, 24, 28))
+        d.ellipse([cx - 10, 93, cx + 10, 113], fill=(150, 156, 164))
+    return img
+
+
 DRAW = {"barricade": barricade, "library": library, "durango": durango, "gti": gti, "barn": barn,
-        "playset": lambda: playset(), "picnic": lambda: picnic()}
+        "playset": lambda: playset(), "picnic": lambda: picnic(), "church": church, "rectory": rectory,
+        **{f"carf_{c}": (lambda c=c: car_front(c)) for c in CAR_PAINT},
+        **{f"cars_{c}": (lambda c=c: car_side(c)) for c in CAR_PAINT}}
 
 
 def prop_pictures() -> dict:
@@ -298,7 +498,8 @@ def street_sign_tile() -> Image.Image:
 
 TILE_DRAW = {"wire_fence": wire_fence_tile, "farm_gate": farm_gate_tile, "hydrant": hydrant_tile,
              "street_sign": street_sign_tile, "bark": lambda: bark_tile(), "play_path": lambda: play_path_tile(),
-             "tall_fence": lambda: tall_fence_tile()}
+             "tall_fence": lambda: tall_fence_tile(), "parking": parking_tile,
+             "parking_stripe": lambda: parking_tile(stripe=True)}
 
 
 # ---------------------------------------------------------------- trees and bushes (64-px detail)
