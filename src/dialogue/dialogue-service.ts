@@ -1,5 +1,6 @@
 import { Story } from 'inkjs';
-import storyJson from '../../content/dialogue/find_lilly.ink';
+import { STORIES } from './stories';
+import { scenario } from '../services/scenarios';
 import { parseTags } from './tags';
 
 export interface Line {
@@ -15,9 +16,16 @@ export interface Step {
   done: boolean;
 }
 
-/** Thin wrapper over inkjs: start a knot, then pull lines and answer choices one at a time. */
+/**
+ * Thin wrapper over inkjs: start a knot, then pull lines and answer choices one at a time.
+ * Each lost-pet scenario has its own .ink file; this plays the one for the scenario being played.
+ */
 export class DialogueService {
-  private story = new Story(storyJson);
+  private story: Story;
+
+  constructor(json: string = STORIES[scenario().id]) {
+    this.story = new Story(json);
+  }
 
   setVars(vars: Record<string, string>): void {
     for (const [k, v] of Object.entries(vars)) {

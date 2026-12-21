@@ -4,7 +4,8 @@ import { DialogueService, type Step } from '../dialogue/dialogue-service';
 import { bus } from '../services/event-bus';
 import { faceFor, family, nameVars } from '../services/family';
 import { inputState } from '../services/input-state';
-import { STAGES, fillNames, type Stage } from '../services/quest';
+import { CLUE_SLOTS, STAGES, fillNames, type ClueSlot, type Stage } from '../services/quest';
+import { PETS, goalFor, scenario, type PetId } from '../services/scenarios';
 import { addMuteButton } from '../audio/mute-button';
 import { addMapButton } from '../ui/map-button';
 import { addMenuButton } from '../ui/menu-button';
@@ -14,8 +15,6 @@ import type { MapView } from '../services/map-view';
 import { DoubleTap, popoutFraction } from '../services/teleport';
 import { useUiCamera, viewSize } from '../ui/view';
 
-const CLUES = ['clue_tag', 'clue_prints', 'clue_ball'] as const;
-const CLUE_FRAME = { clue_tag: 0, clue_prints: 1, clue_ball: 2 } as const;
 
 /**
  * Runs on top of the World scene: goal line, clue slots, touch controls and the dialogue box.
@@ -81,7 +80,7 @@ export class HudScene extends Phaser.Scene {
     // clue slots
     for (let i = 0; i < 3; i++) {
       this.add.rectangle(0, 0, 30, 30, 0x1d1b2e, 0.8).setStrokeStyle(2, 0xf4e9c8).setName(`slotbg${i}`);
-      this.slots.push(this.add.image(0, 0, 'items', CLUE_FRAME[CLUES[i]]).setScale(0.4).setAlpha(0.15).setTint(0x000000));
+      this.slots.push(this.add.image(0, 0, 'items', scenario().clues[i]!.icon).setScale(0.4).setAlpha(0.15).setTint(0x000000));
     }
 
     this.stage = 'intro';
@@ -114,8 +113,8 @@ export class HudScene extends Phaser.Scene {
       this.stage = stage;
       this.updateGoal();
     };
-    const onClue = (key: (typeof CLUES)[number]) => {
-      const s = this.slots[CLUES.indexOf(key)];
+    const onClue = (key: ClueSlot) => {
+      const s = this.slots[CLUE_SLOTS.indexOf(key)]!;
       s.clearTint().setAlpha(1);
       this.tweens.add({ targets: s, scale: { from: 0.8, to: 0.4 }, duration: 400, ease: 'Back.Out' });
     };
@@ -187,7 +186,7 @@ export class HudScene extends Phaser.Scene {
 
   private updateGoal(): void {
     const names = nameVars(this.leader);
-    this.goal.setText(`★ ${fillNames(STAGES[this.stage].goal, names)}`);
+    this.goal.setText(`★ ${fillNames(goalFor(scenario(), this.stage, STAGES[this.stage].goal), names)}`);
     this.leaderName.setText(`Playing as ${family.twins[this.leader].name}`);
   }
 
@@ -323,8 +322,8 @@ export class HudScene extends Phaser.Scene {
       if (f?.portrait) {
         this.face.setTexture(key).setScale(0.5); // 192-px portrait shown at 96 points: full detail under the 2x UI zoom
       } else {
-        const frame = key === 'lilly' ? 12 : key === 'stormy' ? 0 : 0;
-        this.face.setTexture(key, frame).setScale(key === 'lilly' || key === 'stormy' || key === 'cubby' ? 1.5 : 1);
+        const pet = PETS[key as PetId] as (typeof PETS)[PetId] | undefined;
+        this.face.setTexture(key, pet ? pet.restFrame : 0).setScale(pet ? 1.5 : 1);
       }
     }
     this.layoutText();

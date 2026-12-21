@@ -3,17 +3,17 @@ import { Quest, fillNames } from '../../src/services/quest';
 
 const walkthrough = [
   { type: 'talked', who: 'parent' },
-  { type: 'picked', item: 'clue_tag' },
+  { type: 'picked', item: 'clue1' },
   { type: 'talked', who: 'friend1' },
-  { type: 'picked', item: 'clue_prints' },
+  { type: 'picked', item: 'clue2' },
   { type: 'talked', who: 'friend2' },
-  { type: 'picked', item: 'clue_ball' },
+  { type: 'picked', item: 'clue3' },
   { type: 'talked', who: 'friend3' },
-  { type: 'found_lilly' },
+  { type: 'found_pet' },
   { type: 'reached', marker: 'home_door' },
 ] as const;
 
-describe('Find Lilly quest', () => {
+describe('lost-pet quest', () => {
   it('starts by sending the twins to the parent', () => {
     const q = new Quest();
     expect(q.stage).toBe('intro');
@@ -24,9 +24,9 @@ describe('Find Lilly quest', () => {
     const q = new Quest();
     const stages = walkthrough.map((e) => q.handle(e));
     expect(stages).toEqual([
-      'find_tag', 'ask_friend1', 'find_prints', 'ask_friend2', 'find_ball', 'ask_friend3', 'find_lilly', 'go_home', 'done',
+      'find_clue1', 'ask_friend1', 'find_clue2', 'ask_friend2', 'find_clue3', 'ask_friend3', 'find_pet', 'go_home', 'done',
     ]);
-    expect([...q.clues]).toEqual(['clue_tag', 'clue_prints', 'clue_ball']);
+    expect([...q.clues]).toEqual(['clue1', 'clue2', 'clue3']);
   });
 
   it('points somewhere new after each of the 3 clues (R19.5)', () => {
@@ -45,18 +45,18 @@ describe('Find Lilly quest', () => {
 
   it('ignores clues and talks that come out of order', () => {
     const q = new Quest();
-    expect(q.handle({ type: 'picked', item: 'clue_ball' })).toBeNull();
+    expect(q.handle({ type: 'picked', item: 'clue3' })).toBeNull();
     expect(q.handle({ type: 'talked', who: 'friend2' })).toBeNull();
     expect(q.stage).toBe('intro');
     q.handle({ type: 'talked', who: 'parent' });
-    expect(q.canPick('clue_tag')).toBe(true);
-    expect(q.canPick('clue_prints')).toBe(false);
+    expect(q.canPick('clue1')).toBe(true);
+    expect(q.canPick('clue2')).toBe(false);
   });
 
-  it('only finishes when Lilly has been found and the twins are home', () => {
-    const q = new Quest('find_lilly');
+  it('only finishes when the pet has been found and the twins are home', () => {
+    const q = new Quest('find_pet');
     expect(q.handle({ type: 'reached', marker: 'home_door' })).toBeNull();
-    q.handle({ type: 'found_lilly' });
+    q.handle({ type: 'found_pet' });
     expect(q.handle({ type: 'reached', marker: 'home_door' })).toBe('done');
   });
 

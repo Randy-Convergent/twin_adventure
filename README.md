@@ -1,7 +1,8 @@
 # Twin Adventure: "Find Lilly"
 
-A small top-down adventure for two 9-year-old twins, set in their own neighborhood. Lilly the dog
-slipped out of the gate. Follow the clues, ask their friends for help and bring her home.
+A small top-down adventure for two 9-year-old twins, set in their own neighborhood. One of the
+family's pets is lost: Lilly the dog, or Stormy or Cubby the cats (pick on the title screen). Follow
+the clues, ask their friends for help and bring the pet home.
 
 Built with Phaser 4, TypeScript and Vite, with Tiled maps and Ink dialogue. It plays in a desktop
 browser and on the iPad (Safari, installable to the Home Screen). It's a gift, built with coding
@@ -70,7 +71,12 @@ whose header lists every event): `dialogue-start`, `quest-updated`, `map-toggle`
 `menu-open`, `restart` and so on. The rules live in plain TypeScript in `src/services/`, with
 Vitest tests:
 
-- `quest.ts`: the story's state machine.
+- `quest.ts`: the story's state machine (parents, three clues and friends, find the pet, go home).
+- `scenarios.ts`: the lost-pet scenarios as data: which pet is lost, its three clues (icon and
+  place), where it hides and which pet leads the way. Places are a map marker or a prop (`barn`,
+  `playset`, `library`) plus a tile offset; `grid.ts` moves each onto open ground the twins can
+  reach, and finds the guiding pet's walk around houses. The title screen offers the next scenario
+  each visit (saved in localStorage) and shows "Scenario 2 of 3: Stormy is lost".
 - `menu.ts`: menu items and volume steps.
 - `teleport.ts`: the double-tap rule and snapping to open ground.
 - `map-view.ts`, `jump.ts`, `update-gate.ts`, `cast.ts`, `grazing.ts` and others.
@@ -95,8 +101,11 @@ layers still decide where you can walk.
 has an Arcade physics body that collides. The other twin, and later Lilly, follow a breadcrumb
 trail (`objects/trail.ts`).
 
-**Dialogue** is Ink (`content/dialogue/find_lilly.ink`), compiled at build time by a small Vite
-plugin. Lines carry tags: `# speaker: Name` picks the portrait, and `# show: drawing` pops up a
+**Dialogue** is Ink, one file per scenario (`content/dialogue/find_<pet>.ink`, all with the same
+knots), compiled at build time by a small Vite plugin. To add a scenario: add it to
+`SCENARIOS`, write its `.ink` file, draw its clue icons in `items()` of
+`tools/art/make_placeholder_art.py`, and list the file in `src/dialogue/stories.ts`. The tests
+check that the knots, the places and the icons line up. Lines carry tags: `# speaker: Name` picks the portrait, and `# show: drawing` pops up a
 picture. Names come from `content/family.json`, so the game can be re-cast without code changes.
 
 **Audio.** `AudioDirector` plays music and effects in response to bus events. Volume and mute

@@ -1,0 +1,209 @@
+// "Find Stormy" dialogue (the scenario where Stormy is lost; see src/services/scenarios.ts).
+// Same knots and variables as find_lilly.ink; read the notes at the top of that file.
+// The story: Stormy chased a butterfly to the goats and curled up in the warm hay by the barn.
+// Clues: her collar bell by the library box, tiny paw prints in the mud, gray fur on the goat
+// fence. Lilly sniffs the way at the end.
+
+VAR stage = "intro"
+VAR leader = "Amelia"
+VAR other = "Madison"
+VAR parent_name = "Dad"
+VAR parent2_name = "Mom"
+VAR friend1_name = "Ellie"
+VAR friend2_name = "Marge"
+VAR friend3_name = "Olivia"
+VAR dog = "Lilly"
+VAR cat = "Stormy"
+VAR cat2 = "Cubby"
+VAR pet = "Stormy"
+VAR guide = "Lilly"
+
+=== intro ===
+# speaker: {parent2_name}
+{leader}! {other}! Have you seen {cat}?
+# speaker: {parent_name}
+Her breakfast is still in the bowl... and {cat} never skips breakfast.
+# speaker: {other}
+Oh no! Where could she be?
+# speaker: {parent2_name}
+She can't have gone far. Look around for clues, and ask your friends.
+# speaker: {parent_name}
+{dog} and I will stay here in case she comes back. Good luck, you two!
+-> END
+
+=== parent ===
+{ stage:
+- "go_home":
+  # speaker: {parent_name}
+  You found her!! Inside, quick, before she spots another butterfly.
+- "done":
+  # speaker: {parent_name}
+  Best cat-finders in the whole neighborhood.
+- else:
+  { shuffle:
+  - Keep looking! Follow the sparkly arrow if you get stuck. # speaker: {parent_name}
+  - {cat} always comes running for the treat bag. Shake shake shake! # speaker: {parent_name}
+  - {dog} keeps sniffing {cat}'s bed. She misses her too. # speaker: {parent_name}
+  }
+}
+-> END
+
+=== parent2 ===
+{ stage:
+- "go_home":
+  # speaker: {parent2_name}
+  There she is! Oh, {cat}, you've got hay in your fur!
+- "done":
+  # speaker: {parent2_name}
+  I'm so proud of you two.
+- else:
+  { shuffle:
+  - Cats love warm, cozy hiding spots. # speaker: {parent2_name}
+  - Your friends see everything. Ask them! # speaker: {parent2_name}
+  - Stay on the sidewalk and look both ways, girls. # speaker: {parent2_name}
+  }
+}
+-> END
+
+=== clue1 ===
+# speaker: {leader}
+Listen... jingle jingle! It's {cat}'s bell, by the little library box!
+# speaker: {other}
+She loves sitting on top of it. Let's ask {friend1_name}. She sees everything from her front yard.
+-> END
+
+=== friend1 ===
+{ stage:
+- "ask_friend1":
+  # speaker: {friend1_name}
+  Hi {leader}! Hi {other}! What's wrong?
+  # speaker: {leader}
+  {cat} is missing! Have you seen her?
+  # speaker: {friend1_name}
+  YES! A fluffy gray cat was chasing a butterfly this morning!
+  # speaker: {friend1_name}
+  She went up the street, past the muddy spot.
+  -> choice
+- else:
+  # speaker: {friend1_name}
+  { shuffle:
+  - Did you know cats sleep for most of the day? {cat} is probably napping somewhere! # speaker: {friend1_name}
+  - When we find {cat}, can I pet her? # speaker: {friend1_name}
+  - Go go go, you two! # speaker: {friend1_name}
+  }
+  -> END
+}
+= choice
+* [Thanks, {friend1_name}!]
+  # speaker: {friend1_name}
+  Good luck! Tell me when you find her!
+* [Want to help us look?]
+  # speaker: {friend1_name}
+  I have to stay home, but I'll keep watch from here!
+- -> END
+
+=== clue2 ===
+# speaker: {other}
+Paw prints in the mud! Tiny ones.
+# speaker: {leader}
+Too small for {dog}. These are {cat}'s! They go toward {friend2_name}'s house.
+-> END
+
+=== friend2 ===
+{ stage:
+- "ask_friend2":
+  # speaker: {friend2_name}
+  Are you looking for {cat}? A gray cat zoomed right past my bike!
+  # speaker: {friend2_name}
+  She was chasing a butterfly over by the goats.
+  # speaker: {other}
+  The goats? {cat} is scared of goats!
+  # speaker: {friend2_name}
+  Not when there's a butterfly! Go check the goat fence!
+- else:
+  { shuffle:
+  - Watch my cartwheel! ...okay, after we find {cat}. # speaker: {friend2_name}
+  - {cat} is so fluffy she looks like a cloud with legs. # speaker: {friend2_name}
+  - You two are the best searchers ever. # speaker: {friend2_name}
+  }
+}
+-> END
+
+=== clue3 ===
+# speaker: {leader}
+Gray fluff, stuck on the goat fence!
+# speaker: {other}
+That's {cat}'s fur! She squeezed through here. Let's ask {friend3_name}. She knows everything about {cat}.
+-> END
+
+=== friend3 ===
+{ stage:
+- "ask_friend3":
+  # speaker: {friend3_name}
+  {cat} is lost?! Oh no, she's the fluffiest cat in the whole world!
+  # speaker: {leader}
+  We found her fur on the goat fence.
+  # speaker: {friend3_name}
+  When cats get cold, they look for somewhere warm and cozy. Like a big pile of hay!
+  # speaker: {other}
+  The barn! It's full of hay.
+  # speaker: {friend3_name}
+  {dog}'s nose can find anything. Go get {dog} and follow her!
+- else:
+  { shuffle:
+  - Want to see my new drawing? It's a dog with wings. # speaker: {friend3_name}
+    Ta-da! I call it Super {dog}! # speaker: {friend3_name} # show: drawing
+  - I hope {cat} is okay! # speaker: {friend3_name}
+  - I'm drawing {cat} next. With a crown. # speaker: {friend3_name}
+  }
+}
+-> END
+
+=== lilly ===
+// Lilly waits at home, then sniffs the way to Stormy (stage find_pet)
+{ stage:
+- "find_pet":
+  { shuffle:
+  - Sniff sniff sniff! ({dog} has her nose to the ground.) # speaker: {dog}
+  - WOOF! ({dog} wags her tail and trots ahead.) # speaker: {dog}
+  }
+- else:
+  { shuffle:
+  - Woof? ({dog} sniffs {cat}'s empty bed.) # speaker: {dog}
+  - (happy wiggles) # speaker: {dog}
+  }
+}
+-> END
+
+=== cubby ===
+// Cubby naps by the house the whole time
+{ shuffle:
+- Prrrrr... ({cat2} purrs and rolls over for a belly rub.) # speaker: {cat2}
+- Mrow? ({cat2} blinks slowly. That means "I love you" in cat.) # speaker: {cat2}
+- ({cat2} is far too comfy to help look for {cat} right now.) # speaker: {cat2}
+}
+-> END
+
+=== reunion ===
+# speaker: {cat}
+Mrrrow!
+# speaker: {leader}
+{cat}!!! You were hiding in the hay!
+# speaker: {other}
+You silly kitty. You're all covered in straw!
+# speaker: {cat}
+Prrrrrr... ({cat} rubs against your legs.)
+# speaker: {dog}
+WOOF!
+# speaker: {leader}
+Good nose, {dog}! Come on, {cat}. Let's go home!
+-> END
+
+=== home_end ===
+# speaker: {parent2_name}
+{cat}! You're home! Let's get that hay out of your fur.
+# speaker: {parent_name}
+Thank you, girls. And {dog}, you get a treat too.
+# speaker: {other}
+Can we have a snack now?
+-> END

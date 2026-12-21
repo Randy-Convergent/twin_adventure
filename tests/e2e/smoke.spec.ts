@@ -2,6 +2,17 @@ import { expect, test, type Page } from '@playwright/test';
 
 /** Plays "Find Lilly" from the title screen to the end screen, warping between markers. */
 
+/** The clue and friend steps of every scenario: warp there, talk if needed, and the stage moves on. */
+const STEPS: [string, boolean, string][] = [
+  ['clue1', false, 'ask_friend1'],
+  ['friend1', true, 'find_clue2'],
+  ['clue2', false, 'ask_friend2'],
+  ['friend2', true, 'find_clue3'],
+  ['clue3', false, 'ask_friend3'],
+  ['friend3', true, 'find_pet'],
+  ['hide', false, 'go_home'],
+];
+
 const stage = (p: Page) => p.evaluate(() => (window as any).game.scene.getScene('world')?.stage as string | undefined);
 const warp = (p: Page, m: string) => p.evaluate((m) => (window as any).game.scene.getScene('world').debugWarp(m), m);
 const activeScenes = (p: Page) => p.evaluate(() => (window as any).game.scene.getScenes(true).map((s: any) => s.sys.settings.key));
@@ -19,7 +30,7 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
 
   await page.goto('/');
   await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
-  await page.locator('canvas').click();
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
   await expect.poll(() => activeScenes(page)).toContain('world');
   // the exploring music starts with the world (it is heard once the first tap unlocks audio)
   await expect.poll(() => page.evaluate(() => (window as any).game.sound.getAllPlaying().map((s: any) => s.key))).toContain('music-stroll');
@@ -28,7 +39,7 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   await page.keyboard.press('m');
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').cameras.cameras.length), { timeout: 10_000 }).toBe(1);
   await talkThrough(page); // intro with the parent
-  expect(await stage(page)).toBe('find_tag');
+  expect(await stage(page)).toBe('find_clue1');
 
   // jump: the picture rises while the feet (the physics body) stay put
   await warp(page, 'clue_prints'); // away from people, so nothing is in reach to talk to
@@ -62,16 +73,7 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   await page.keyboard.press('m');
   await expect.poll(cameras).toBe(1);
 
-  const steps: [string, boolean, string][] = [
-    ['clue_tag', false, 'ask_friend1'],
-    ['friend1', true, 'find_prints'],
-    ['clue_prints', false, 'ask_friend2'],
-    ['friend2', true, 'find_ball'],
-    ['clue_ball', false, 'ask_friend3'],
-    ['friend3', true, 'find_lilly'],
-    ['lilly_spot', false, 'go_home'],
-  ];
-  for (const [marker, talk, next] of steps) {
+  for (const [marker, talk, next] of STEPS) {
     await warp(page, marker);
     await page.waitForTimeout(300);
     if (talk) await page.keyboard.press('e');
@@ -100,11 +102,11 @@ test('the game still starts when the sound files fail to load', async ({ page })
   );
   await page.goto('/');
   await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
-  await page.locator('canvas').click();
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
   await expect.poll(() => activeScenes(page)).toContain('world');
   await page.waitForTimeout(1000);
   await talkThrough(page);
-  expect(await stage(page)).toBe('find_tag');
+  expect(await stage(page)).toBe('find_clue1');
   expect(errors).toEqual([]);
 });
 
@@ -119,7 +121,7 @@ test('a double tap on the map teleports; a single tap only picks the spot', asyn
 
   await page.goto('/');
   await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
-  await page.locator('canvas').click();
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
   await expect.poll(() => activeScenes(page)).toContain('hud');
   await page.waitForTimeout(1500);
   await talkThrough(page);
@@ -165,7 +167,7 @@ test('a jump clears a fence or bush, but walking into one is still blocked', asy
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
   await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
-  await page.locator('canvas').click();
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
   await expect.poll(() => activeScenes(page)).toContain('hud');
   await page.waitForTimeout(1500);
   await talkThrough(page);
@@ -219,7 +221,7 @@ test('a closed gate blocks; Action opens it, and it shuts again behind the twins
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto('/');
   await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
-  await page.locator('canvas').click();
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
   await expect.poll(() => activeScenes(page)).toContain('hud');
   await page.waitForTimeout(1500);
   await talkThrough(page);
@@ -259,3 +261,37 @@ test('a closed gate blocks; Action opens it, and it shuts again behind the twins
   await expect.poll(gateOpen, { timeout: 5_000 }).toBe(false); // swung shut once both twins were away
   expect(errors).toEqual([]);
 });
+
+for (const [presses, id, label] of [[1, 'stormy', 'Scenario 2 of 3: Stormy is lost'], [2, 'cubby', 'Scenario 3 of 3: Cubby is lost']] as const) {
+  test(`the title screen picks the lost pet: ${id}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.goto('/');
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    const texts = () => page.evaluate(() => (window as any).game.scene.getScene('title').children.list
+      .filter((o: any) => o.type === 'Text').map((o: any) => o.text as string));
+    await expect.poll(texts).toContain('Scenario 1 of 3: Lilly is lost'); // a new device starts with Lilly
+    for (let i = 0; i < presses; i++) await page.keyboard.press('ArrowRight');
+    await expect.poll(texts).toContain(label);
+    await page.keyboard.press('Enter');
+    await expect.poll(() => activeScenes(page)).toContain('world');
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('world').scenario.id)).toBe(id);
+    await talkThrough(page);
+    for (const [marker, talk, next] of STEPS) {
+      await warp(page, marker);
+      await page.waitForTimeout(300);
+      if (talk) await page.keyboard.press('e');
+      await talkThrough(page);
+      await expect.poll(() => stage(page), { message: `after ${marker}` }).toBe(next);
+    }
+    await warp(page, 'home_door');
+    await page.waitForTimeout(300);
+    await talkThrough(page);
+    await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toContain('end');
+    // the next visit offers the pet after this one
+    await page.goto('/');
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await expect.poll(texts).toContain(id === 'stormy' ? 'Scenario 3 of 3: Cubby is lost' : 'Scenario 1 of 3: Lilly is lost');
+    expect(errors).toEqual([]);
+  });
+}

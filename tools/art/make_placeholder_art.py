@@ -428,8 +428,9 @@ def cat_sheet(key="stormy", body=None, dark=None, light=None, eye=None, tabby=Fa
 
 def items():
     S = 32
-    img = Image.new("RGBA", (S * 4, S), (0, 0, 0, 0))
+    img = Image.new("RGBA", (S * 10, S), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
+    # Frames 0-2 are Lilly's clues, 4-6 Stormy's and 7-9 Cubby's (src/services/scenarios.ts).
     # 0 collar tag (bone shaped, gold)
     ox = 0
     d.ellipse([ox + 6, oy := 11, ox + 13, oy + 7], fill=C["line"])
@@ -453,6 +454,48 @@ def items():
     ox = 3 * S
     d.polygon([(ox + 16, 2), (ox + 19, 13), (ox + 30, 16), (ox + 19, 19), (ox + 16, 30), (ox + 13, 19), (ox + 2, 16), (ox + 13, 13)], fill=C["flower_y"])
     d.polygon([(ox + 16, 8), (ox + 18, 14), (ox + 24, 16), (ox + 18, 18), (ox + 16, 24), (ox + 14, 18), (ox + 8, 16), (ox + 14, 14)], fill=C["white"])
+    ol = C["outline"]
+    # 4 Stormy's collar bell: a gold bell on a red collar strip
+    ox = 4 * S
+    d.rectangle([ox + 4, 6, ox + 28, 10], fill=(200, 40, 50), outline=ol)
+    d.pieslice([ox + 8, 8, ox + 24, 26], 180, 360, fill=(240, 200, 60), outline=ol)
+    d.rectangle([ox + 8, 17, ox + 24, 23], fill=(240, 200, 60), outline=ol)
+    d.line([ox + 9, 20, ox + 23, 20], fill=(180, 140, 30))
+    d.ellipse([ox + 14, 22, ox + 18, 26], fill=(120, 90, 20))
+    d.ellipse([ox + 11, 12, ox + 14, 15], fill=(255, 245, 190))
+    # 5 tiny cat paw prints (smaller than Lilly's, in a line)
+    ox = 5 * S
+    for px, py in [(5, 24), (13, 17), (19, 11), (25, 4)]:
+        d.ellipse([ox + px, py + 2, ox + px + 4, py + 5], fill=C["mud_dk"])
+        for tx in (-1, 1, 3):
+            d.point([(ox + px + tx + 1, py)], fill=C["mud_dk"])
+    # 6 a tuft of fluffy gray fur
+    ox = 6 * S
+    for cx, cy, r in [(12, 16, 7), (19, 13, 7), (20, 20, 6), (13, 21, 5), (24, 16, 5)]:
+        d.ellipse([ox + cx - r, cy - r, ox + cx + r, cy + r], fill=(150, 152, 160))
+    for cx, cy, r in [(13, 14, 3), (19, 12, 3), (21, 19, 2)]:
+        d.ellipse([ox + cx - r, cy - r, ox + cx + r, cy + r], fill=(205, 207, 214))
+    d.line([ox + 6, 16, ox + 2, 14], fill=(150, 152, 160), width=2)
+    d.line([ox + 28, 18, ox + 30, 21], fill=(150, 152, 160), width=2)
+    # 7 a gray toy mouse with a pink ear and a curly tail
+    ox = 7 * S
+    d.ellipse([ox + 6, 12, ox + 24, 24], fill=(170, 170, 178), outline=ol)
+    d.ellipse([ox + 16, 8, ox + 23, 15], fill=(240, 150, 170), outline=ol)
+    d.ellipse([ox + 21, 16, ox + 23, 18], fill=ol)
+    d.ellipse([ox + 24, 18, ox + 27, 21], fill=(240, 150, 170))
+    d.arc([ox + 0, 14, ox + 10, 26], 90, 270, fill=ol, width=2)
+    # 8 a feather toy: a teal feather on a little stick with a bell
+    ox = 8 * S
+    d.line([ox + 6, 28, ox + 16, 16], fill=(140, 100, 60), width=2)
+    d.polygon([(ox + 14, 18), (ox + 18, 8), (ox + 26, 3), (ox + 24, 12), (ox + 17, 20)], fill=(60, 170, 170), outline=ol)
+    d.line([ox + 15, 19, ox + 25, 4], fill=(220, 245, 240))
+    d.ellipse([ox + 3, 26, ox + 8, 31], fill=(240, 200, 60), outline=ol)
+    # 9 a ball of red yarn with a loose strand
+    ox = 9 * S
+    d.ellipse([ox + 7, 7, ox + 25, 25], fill=(210, 60, 70), outline=ol)
+    for a in (0, 1, 2):
+        d.arc([ox + 9 + a * 2, 9, ox + 23 - a * 2, 23], 200 + a * 20, 340 + a * 10, fill=(240, 120, 120))
+    d.line([ox + 10, 21, ox + 4, 26, ox + 8, 29, ox + 2, 31], fill=(210, 60, 70), width=2)
     save(x2(img), "sprites", "items.png")
 
 

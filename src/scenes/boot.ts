@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { storage } from '../services/storage';
 import { family, portraitKeys } from '../services/family';
 import { CAT, DOG, PERSON, makeAnims } from '../objects/character';
 import { ANIMALS, makeAnimalAnims } from '../objects/herd';
@@ -59,11 +60,3 @@ export class BootScene extends Phaser.Scene {
   }
 }
 
-/** localStorage, or null where the browser refuses it (some private-browsing modes). */
-function storage(): Storage | null {
-  try {
-    return window.localStorage;
-  } catch {
-    return null;
-  }
-}

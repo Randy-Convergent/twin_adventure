@@ -1,60 +1,71 @@
 /**
- * The "Find Lilly" quest as a small state machine. It is plain TypeScript with no Phaser in it,
- * so it is easy to test (tests/unit/quest.test.ts) and later to move onto the full quest system
- * (task 1.1 / 5.2 in the spec).
+ * The lost-pet quest as a small state machine. It is plain TypeScript with no Phaser in it, so it
+ * is easy to test (tests/unit/quest.test.ts).
  *
- * Each stage names the map marker the player should head to next and the line shown in the
- * HUD. The World scene sends events in; the quest answers with what changed.
+ * Every scenario (Lilly, Stormy or Cubby is lost: see scenarios.ts) has the same shape: talk to
+ * the parents, then three times find a clue and ask a friend, then find the pet and take it home.
+ * The scenario decides what the clues are, where they lie and where the pet hides; this file only
+ * knows the order. The World scene sends events in; the quest answers with what changed.
  */
 
 export type Stage =
   | 'intro'
-  | 'find_tag'
+  | 'find_clue1'
   | 'ask_friend1'
-  | 'find_prints'
+  | 'find_clue2'
   | 'ask_friend2'
-  | 'find_ball'
+  | 'find_clue3'
   | 'ask_friend3'
-  | 'find_lilly'
+  | 'find_pet'
   | 'go_home'
   | 'done';
 
+export type ClueSlot = 'clue1' | 'clue2' | 'clue3';
+export const CLUE_SLOTS: readonly ClueSlot[] = ['clue1', 'clue2', 'clue3'];
+
 export type QuestEvent =
   | { type: 'talked'; who: string }
-  | { type: 'picked'; item: 'clue_tag' | 'clue_prints' | 'clue_ball' }
-  | { type: 'found_lilly' }
+  | { type: 'picked'; item: ClueSlot }
+  | { type: 'found_pet' }
   | { type: 'reached'; marker: string };
 
 export interface StageInfo {
-  /** Marker in the map's "markers" layer that the guide arrow points at. */
+  /**
+   * Where the guide arrow points: a marker in the map's "markers" layer, a clue slot (the World
+   * scene knows where this scenario put it), or "pet" (the lost pet, or the pet leading the way).
+   */
   target: string;
-  /** Short goal line for the HUD. */
+  /** Short goal line for the HUD; a scenario can replace it (see Scenario.goals). */
   goal: string;
 }
 
 export const STAGES: Record<Stage, StageInfo> = {
   intro: { target: 'parent', goal: 'Talk to {parents}' },
-  find_tag: { target: 'clue_tag', goal: 'Look for clues near home' },
-  ask_friend1: { target: 'friend1', goal: 'Ask {friend1} if she saw {dog}' },
-  find_prints: { target: 'clue_prints', goal: 'Find the muddy spot' },
+  find_clue1: { target: 'clue1', goal: 'Look for clues near home' },
+  ask_friend1: { target: 'friend1', goal: 'Ask {friend1} if she saw {pet}' },
+  find_clue2: { target: 'clue2', goal: 'Look for another clue' },
   ask_friend2: { target: 'friend2', goal: 'Ask {friend2} for help' },
-  find_ball: { target: 'clue_ball', goal: "Look for {dog}'s ball" },
+  find_clue3: { target: 'clue3', goal: 'Look for one more clue' },
   ask_friend3: { target: 'friend3', goal: 'Ask {friend3} for help' },
-  find_lilly: { target: 'lilly_spot', goal: 'Follow {cat}!' },
-  go_home: { target: 'home_door', goal: 'Take {dog} home' },
-  done: { target: 'home_door', goal: '{dog} is home!' },
+  find_pet: { target: 'pet', goal: 'Find {pet}!' },
+  go_home: { target: 'home_door', goal: 'Take {pet} home' },
+  done: { target: 'home_door', goal: '{pet} is home!' },
 };
 
-/** Clues in the order they unlock, with the stage that makes each one collectable. */
-export const CLUE_STAGE: Record<'clue_tag' | 'clue_prints' | 'clue_ball', Stage> = {
-  clue_tag: 'find_tag',
-  clue_prints: 'find_prints',
-  clue_ball: 'find_ball',
+/** The stage that makes each clue collectable. */
+export const CLUE_STAGE: Record<ClueSlot, Stage> = {
+  clue1: 'find_clue1',
+  clue2: 'find_clue2',
+  clue3: 'find_clue3',
 };
+
+const ORDER: readonly Stage[] = [
+  'intro', 'find_clue1', 'ask_friend1', 'find_clue2', 'ask_friend2', 'find_clue3', 'ask_friend3', 'find_pet', 'go_home', 'done',
+];
 
 export class Quest {
   stage: Stage;
-  readonly clues = new Set<string>();
+  readonly clues = new Set<ClueSlot>();
 
   constructor(stage: Stage = 'intro') {
     this.stage = stage;
@@ -65,42 +76,26 @@ export class Quest {
   }
 
   /** True if this clue can be picked up now (it sparkles only then). */
-  canPick(item: keyof typeof CLUE_STAGE): boolean {
+  canPick(item: ClueSlot): boolean {
     return this.stage === CLUE_STAGE[item] && !this.clues.has(item);
   }
 
   /** Apply an event. Returns the new stage if it changed, otherwise null. */
   handle(e: QuestEvent): Stage | null {
-    const next = this.next(e);
-    if (!next || next === this.stage) return null;
+    if (!this.advances(e)) return null;
     if (e.type === 'picked') this.clues.add(e.item);
-    this.stage = next;
-    return next;
+    this.stage = ORDER[ORDER.indexOf(this.stage) + 1]!;
+    return this.stage;
   }
 
-  private next(e: QuestEvent): Stage | null {
-    switch (this.stage) {
-      case 'intro':
-        return e.type === 'talked' && e.who === 'parent' ? 'find_tag' : null;
-      case 'find_tag':
-        return e.type === 'picked' && e.item === 'clue_tag' ? 'ask_friend1' : null;
-      case 'ask_friend1':
-        return e.type === 'talked' && e.who === 'friend1' ? 'find_prints' : null;
-      case 'find_prints':
-        return e.type === 'picked' && e.item === 'clue_prints' ? 'ask_friend2' : null;
-      case 'ask_friend2':
-        return e.type === 'talked' && e.who === 'friend2' ? 'find_ball' : null;
-      case 'find_ball':
-        return e.type === 'picked' && e.item === 'clue_ball' ? 'ask_friend3' : null;
-      case 'ask_friend3':
-        return e.type === 'talked' && e.who === 'friend3' ? 'find_lilly' : null;
-      case 'find_lilly':
-        return e.type === 'found_lilly' ? 'go_home' : null;
-      case 'go_home':
-        return e.type === 'reached' && e.marker === 'home_door' ? 'done' : null;
-      case 'done':
-        return null;
-    }
+  private advances(e: QuestEvent): boolean {
+    const s = this.stage;
+    if (s === 'intro') return e.type === 'talked' && e.who === 'parent';
+    if (s.startsWith('find_clue')) return e.type === 'picked' && CLUE_STAGE[e.item] === s;
+    if (s.startsWith('ask_friend')) return e.type === 'talked' && e.who === s.slice(4);
+    if (s === 'find_pet') return e.type === 'found_pet';
+    if (s === 'go_home') return e.type === 'reached' && e.marker === 'home_door';
+    return false;
   }
 }
 

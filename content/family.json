@@ -55,6 +55,6 @@
   },
   "map": "neighborhood",
   "title": "Twin Adventure",
-  "subtitle": "Find Lilly!",
+  "subtitle": "Find {pet}!",
   "endLine": "To be continued... with your help!"
 }

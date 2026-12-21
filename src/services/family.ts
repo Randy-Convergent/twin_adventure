@@ -1,10 +1,20 @@
 import family from '../../content/family.json';
+import { PETS, scenario, type PetId } from './scenarios';
 
 export type Family = typeof family;
 export { family };
 
-/** Names that dialogue and goal lines can use, given which twin is leading. */
+/** A pet's name from content/family.json. */
+export function petName(id: PetId): string {
+  return family[PETS[id].name];
+}
+
+/**
+ * Names that dialogue and goal lines can use, given which twin is leading. `pet` is the pet that
+ * is lost in the scenario being played and `guide` the pet that shows the way to it.
+ */
 export function nameVars(leaderIndex: number): Record<string, string> {
+  const s = scenario();
   const lead = family.twins[leaderIndex];
   const other = family.twins[1 - leaderIndex];
   return {
@@ -23,6 +33,8 @@ export function nameVars(leaderIndex: number): Record<string, string> {
     dog: family.dog,
     cat: family.cat,
     cat2: family.cat2,
+    pet: petName(s.pet),
+    guide: s.guide ? petName(s.guide.pet) : '',
   };
 }
 

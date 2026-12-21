@@ -1,7 +1,8 @@
 import * as Phaser from 'phaser';
 import { bus } from '../services/event-bus';
 import { FONT } from '../config';
-import { family } from '../services/family';
+import { family, petName } from '../services/family';
+import { PETS, scenario } from '../services/scenarios';
 import { addMuteButton } from '../audio/mute-button';
 import { MUTE_KEY } from '../services/audio-plan';
 import { useUiCamera, viewSize } from '../ui/view';
@@ -20,9 +21,15 @@ export class EndScene extends Phaser.Scene {
     this.cameras.main.fadeIn(800);
     this.add.sprite(width / 2 - 50, height / 2 - 40, 'twin1', 0).setScale(1);
     this.add.sprite(width / 2 + 50, height / 2 - 40, 'twin2', 0).setScale(1);
-    this.add.sprite(width / 2, height / 2 - 20, 'lilly', 13).setScale(1).play('lilly-wag');
-    this.add.sprite(width / 2 + 100, height / 2 - 16, 'stormy', 0).setScale(0.75).play('stormy-sit');
-    this.add.text(width / 2, 50, `${family.dog} is home!`, { fontFamily: FONT, fontSize: '30px', color: '#ffd166', fontStyle: 'bold' })
+    // the pet that was lost sits between the twins, and the one that showed the way beside them
+    const sc = scenario();
+    const lost = PETS[sc.pet];
+    this.add.sprite(width / 2, height / 2 - 20, lost.sprite, lost.restFrame).setScale(lost.kind === 'dog' ? 1 : 0.85).play(lost.restAnim);
+    if (sc.guide) {
+      const g = PETS[sc.guide.pet];
+      this.add.sprite(width / 2 + 100, height / 2 - 16, g.sprite, g.restFrame).setScale(0.75).play(g.restAnim);
+    }
+    this.add.text(width / 2, 50, `${petName(sc.pet)} is home!`, { fontFamily: FONT, fontSize: '30px', color: '#ffd166', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 6);
     const line = this.add.text(width / 2, height - 90, family.endLine, {
       fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold', align: 'center', wordWrap: { width: width - 60 },

@@ -12,7 +12,7 @@ describe('dialogue line tags', () => {
   });
 
   it('every picture a line shows exists', () => {
-    const src = readFileSync('content/dialogue/find_lilly.ink', 'utf8');
+    const src = ['lilly', 'stormy', 'cubby'].map((id) => readFileSync(`content/dialogue/find_${id}.ink`, 'utf8')).join('\n');
     const shown = [...src.matchAll(/#\s*show:\s*([\w-]+)/g)].map((m) => m[1]!);
     expect(shown.length).toBeGreaterThan(0);
     for (const k of shown) {

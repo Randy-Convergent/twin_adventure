@@ -2,8 +2,8 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Compiler } from 'inkjs/full';
 import { Story } from 'inkjs';
-
-const src = readFileSync('content/dialogue/find_lilly.ink', 'utf8');
+import family from '../../content/family.json';
+import { PETS, PET_IDS, SCENARIOS } from '../../src/services/scenarios';
 
 function play(story: Story, knot: string, vars: Record<string, string> = {}) {
   for (const [k, v] of Object.entries(vars)) story.variablesState.$(k, v);
@@ -21,44 +21,63 @@ function play(story: Story, knot: string, vars: Record<string, string> = {}) {
   return lines;
 }
 
-describe('find_lilly.ink', () => {
-  const compiler = new Compiler(src);
-  const story = compiler.Compile();
+const KNOTS = ['intro', 'parent', 'parent2', 'friend1', 'friend2', 'friend3', 'clue1', 'clue2', 'clue3', 'reunion', 'home_end'];
+const STAGES = ['intro', 'find_clue1', 'ask_friend1', 'find_clue2', 'ask_friend2', 'find_clue3', 'ask_friend3', 'find_pet', 'go_home', 'done'];
+const NAMES = [
+  ...family.twins.map((t) => t.name), family.parent.name, family.parent2.name,
+  family.friend1.name, family.friend2.name, family.friend3.name, family.dog, family.cat, family.cat2,
+];
 
-  it('compiles without errors or warnings', () => {
-    expect(compiler.errors).toEqual([]);
-    expect(compiler.warnings).toEqual([]);
-  });
+for (const sc of SCENARIOS) {
+  const file = `content/dialogue/find_${sc.id}.ink`;
+  const src = readFileSync(file, 'utf8');
 
-  it('has a knot for every character and clue the game uses', () => {
-    for (const k of ['intro', 'parent', 'parent2', 'friend1', 'friend2', 'friend3', 'stormy', 'cubby', 'clue_tag', 'clue_prints', 'clue_ball', 'reunion', 'home_end']) {
-      expect(story.KnotContainerWithName(k), k).not.toBeNull();
-    }
-  });
+  describe(file, () => {
+    const compiler = new Compiler(src);
+    const story = compiler.Compile();
+    // the pets that are not lost can be talked to: each needs a knot named after it
+    const homePets = PET_IDS.filter((p) => p !== sc.pet);
 
-  it('uses the names from the game, with a speaker on every line', () => {
-    const lines = play(story, 'intro', { leader: 'Amelia', other: 'Madison', parent_name: 'Dad', parent2_name: 'Mom' });
-    expect(lines[0]).toEqual({ speaker: 'Mom', text: 'Amelia! Madison! Come quick!' });
-    expect(lines[1].speaker).toBe('Dad');
-    expect(lines.every((l) => l.speaker)).toBe(true);
-  });
+    it('compiles without errors or warnings', () => {
+      expect(compiler.errors).toEqual([]);
+      expect(compiler.warnings).toEqual([]);
+    });
 
-  it('every knot gives each line a speaker', () => {
-    for (const k of ['parent', 'parent2', 'friend1', 'friend2', 'friend3', 'stormy', 'cubby', 'clue_tag', 'clue_ball', 'reunion', 'home_end']) {
-      for (const stage of ['find_tag', 'go_home']) {
-        for (const l of play(story, k, { stage })) expect(l.speaker, `${k}: ${l.text}`).not.toBe('');
+    it('has a knot for every character, clue and pet at home the game uses', () => {
+      for (const k of [...KNOTS, ...homePets]) expect(story.KnotContainerWithName(k), k).not.toBeNull();
+    });
+
+    it('starts with the parents, using the names from the game', () => {
+      const lines = play(story, 'intro', { leader: 'Amelia', other: 'Madison', parent_name: 'Dad', parent2_name: 'Mom' });
+      expect([family.parent.name, family.parent2.name]).toContain(lines[0]!.speaker);
+      expect(lines[0]!.text).toMatch(/Amelia! Madison!/);
+    });
+
+    it('gives every line a known speaker, at every stage', () => {
+      for (const k of [...KNOTS, ...homePets]) {
+        for (const stage of STAGES) {
+          for (const l of play(story, k, { stage })) expect(NAMES, `${k} (${stage}): ${l.text}`).toContain(l.speaker);
+        }
       }
-    }
-  });
+    });
 
-  it('friends give the clue only at the right stage', () => {
-    const helpful = play(story, 'friend1', { stage: 'ask_friend1' }).map((l) => l.text).join(' ');
-    expect(helpful).toMatch(/squirrel/);
-    const chat = play(story, 'friend1', { stage: 'find_ball' });
-    expect(chat).toHaveLength(1);
-  });
+    it('friends give their clue only when it is their turn', () => {
+      for (const f of ['friend1', 'friend2', 'friend3']) {
+        const helpful = play(story, f, { stage: `ask_${f}` });
+        const chat = play(story, f, { stage: 'find_clue3' });
+        expect(helpful.length, f).toBeGreaterThan(chat.length);
+      }
+    });
 
-  it('never calls the twins "detectives" (the parent asked for that)', () => {
-    expect(src.toLowerCase()).not.toContain('detective');
+    it('talks about the pet that is lost', () => {
+      const lost = family[PETS[sc.pet].name];
+      const said = (k: string) => play(story, k, { stage: 'intro', dog: family.dog, cat: family.cat, cat2: family.cat2 }).map((l) => l.text).join(' ');
+      expect(said('intro')).toContain(lost);
+      expect(said('home_end')).toContain(lost);
+    });
+
+    it('never calls the twins "detectives" (the parent asked for that)', () => {
+      expect(src.toLowerCase()).not.toContain('detective');
+    });
   });
-});
+}

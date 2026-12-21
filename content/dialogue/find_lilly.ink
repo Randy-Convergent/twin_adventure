@@ -1,8 +1,11 @@
-// "Find Lilly" dialogue. Write in Inky (https://www.inklestudios.com/ink/) or any text editor.
+// "Find Lilly" dialogue (the scenario where Lilly is lost; see src/services/scenarios.ts). Write in Inky (https://www.inklestudios.com/ink/) or any text editor.
 //
 // How the game uses this file:
-//  - Each character or clue has a knot (=== name ===). The game jumps to it when the twins
-//    talk to that character or pick up that clue.
+//  - Each character or clue has a knot (=== name ===). Every scenario's file has the same knots:
+//    intro, parent, parent2, friend1-3, clue1-3, the pets at home, reunion, home_end.
+//    The game jumps to a knot when the twins talk to that character or pick up that clue.
+//  - {stage} is the quest stage (src/services/quest.ts): intro, find_clue1, ask_friend1, ...,
+//    find_pet, go_home, done.
 //  - The game sets the variables below before every conversation.
 //  - "# speaker: X" on a line shows X as the speaker. Use the variable names in braces for
 //    names that live in content/family.json, so renaming someone is a one-line change.
@@ -18,6 +21,8 @@ VAR friend3_name = "Olivia"
 VAR dog = "Lilly"
 VAR cat = "Stormy"
 VAR cat2 = "Cubby"
+VAR pet = "Lilly"
+VAR guide = "Stormy"
 
 === intro ===
 # speaker: {parent2_name}
@@ -66,7 +71,7 @@ We'll stay here in case she comes back. Good luck, you two!
 }
 -> END
 
-=== clue_tag ===
+=== clue1 ===
 # speaker: {leader}
 Look! It's {dog}'s collar tag! It must have fallen off.
 # speaker: {other}
@@ -103,7 +108,7 @@ She went this way. Let's ask {friend1_name} across the street. She sees everythi
   I have to stay home, but I'll keep watch from here!
 - -> END
 
-=== clue_prints ===
+=== clue2 ===
 # speaker: {other}
 Paw prints in the mud! Big ones!
 # speaker: {leader}
@@ -130,7 +135,7 @@ They go up the street toward {friend2_name}'s house. Let's ask her!
 }
 -> END
 
-=== clue_ball ===
+=== clue3 ===
 # speaker: {leader}
 Her tennis ball! It's all slobbery.
 # speaker: {other}
@@ -159,9 +164,18 @@ She must be close. {friend3_name} is shooting hoops at the court. Maybe she saw 
 -> END
 
 === stormy ===
-{ shuffle:
-- Mrrp! ({cat} looks toward the bushes.) # speaker: {cat}
-- Mew. ({cat} flicks her tail at the bushes.) # speaker: {cat}
+// Stormy waits at home, then leads the way to Lilly (stage find_pet)
+{ stage:
+- "find_pet":
+  { shuffle:
+  - Mrrp! ({cat} looks toward the bushes.) # speaker: {cat}
+  - Mew. ({cat} flicks her tail at the bushes.) # speaker: {cat}
+  }
+- else:
+  { shuffle:
+  - Mrrp? ({cat} is watching the street for {dog}.) # speaker: {cat}
+  - Mew. ({cat} misses her best friend.) # speaker: {cat}
+  }
 }
 -> END
 
