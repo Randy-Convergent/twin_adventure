@@ -27,5 +27,6 @@ import * as Phaser from 'phaser';
  *   horse-ride-over (a round of rides ended)
  *   bounced (level: a big bounce took off on the trampoline, 1 to 4, for its boing)
  *   bike (riding: a twin hopped on a bike, or off it)
+ *   family-ride (on: Mom and Dad set off on the family bike ride, or it ended)
  */
 export const bus = new Phaser.Events.EventEmitter();
