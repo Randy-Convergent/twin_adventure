@@ -126,6 +126,9 @@ live in `content/books.json`, written for 2nd to 3rd grade readers (short senten
 code by `tools/art/make_book_pictures.py` (run it after changing a drawing). `tools/library_page/build.py`
 builds the same books into a page of their own (a shelf and a reader, no game), in `dist-library/`; rebuild it when the
 books change so the two stay the same.
+Reading a book to the last page wins a prize: a celebration with a gold star, and a star sticker
+on that cover that is saved in localStorage (`twin-adventure.books-read`). Finishing every book wins
+the Super Reader trophy, which then stands beside the shelf's title. Clear that key to start over.
 
 **Basketball.** Action anywhere on the court behind the house (except its bottom row, where
 friends stand) starts a shooting game: a power meter slides back and forth and Action, Space or a
@@ -146,6 +149,14 @@ With one player both twins ride together; with two each twin hops on and off by 
 The people aren't redrawn: the bike, drawn in code (`objects/bike.ts`), sits in front of the
 rider, who is lifted a few pixels onto the seat, so the walking frames read as pedaling. Rules
 in `services/bikes.ts`.
+
+**Trampoline.** A round trampoline stands in the next-door neighbor's backyard (the map's
+`trampoline` marker), through the gate in their side yard. Standing on the mat, a twin hops by
+itself; Jump (Space, J, controller B or the touch button) makes a big bounce, and pressing Jump
+again just before landing goes higher each time (four levels, with a boing that rises). A bounce
+with no press in time comes down a step. Each twin bounces on their own, so it works with two
+players. Only the picture goes up, like a jump. Rules in `services/trampoline.ts`; World draws it
+and does the bouncing.
 
 **Audio.** `AudioDirector` plays music and effects in response to bus events. Volume and mute
 are saved in `localStorage`. All music and effects are original, rendered by

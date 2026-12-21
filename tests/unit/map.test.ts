@@ -28,7 +28,7 @@ const markers: Record<string, [number, number]> = Object.fromEntries(
 describe('neighborhood map', () => {
   it('has every story marker', () => {
     for (const m of ['spawn', 'home_door', 'parent', 'parent2', 'clue_tag', 'friend1', 'clue_prints', 'friend2',
-      'clue_ball', 'friend3', 'stormy', 'cubby', 'lilly_spot', 'archery']) expect(markers[m], m).toBeDefined();
+      'clue_ball', 'friend3', 'stormy', 'cubby', 'lilly_spot', 'archery', 'trampoline']) expect(markers[m], m).toBeDefined();
   });
 
   it('shows the muddy clue spot even when the tile ground is hidden under painted ground', () => {
@@ -130,6 +130,20 @@ describe('neighborhood map', () => {
     }
   });
 
+  it('has the trampoline on open lawn in a fenced backyard, reached through a yard gate', () => {
+    // the World scene lays the trampoline's mat (about 2.5 x 1.5 tiles) around the marker tile
+    const [x, y] = markers.trampoline!;
+    const seen = reachable();
+    for (const [dx, dy] of [[0, 0], [-1, 0], [1, 0], [0, -1], [0, 1], [-1, 1], [1, 1], [-1, -1], [1, -1]] as const) {
+      expect(blocked(x + dx, y + dy), `open under the trampoline ${dx},${dy}`).toBe(false);
+      expect(seen.has((y + dy) * W + x + dx), `reachable at the trampoline ${dx},${dy}`).toBe(true);
+    }
+    // with the yard gates shut, the trampoline can't be reached from the front door: it's in a backyard
+    const gates = new Set([gid('gate'), gid('gate_v')]);
+    const shut = reachable((i) => gates.has(layer('decor')[i]!));
+    expect(shut.has(y * W + x), 'behind a fence').toBe(false);
+  });
+
   it('has the basketball court, with open court the twins can walk onto to shoot hoops', () => {
     // the World scene finds the court by its picture tiles (court_<row>_<col>) and starts the game on it
     const pic = new Set(TILE_NAMES.filter((n) => /^court_\d+_\d+$/.test(n)).map(gid));
@@ -222,7 +236,7 @@ describe('neighborhood map', () => {
 });
 
 /** Every tile you can walk to from the home's front door. */
-function reachable(): Set<number> {
+function reachable(alsoBlocked: (i: number) => boolean = () => false): Set<number> {
   const [sx, sy] = markers.home_door!;
   const seen = new Set([sy * W + sx]);
   const queue = [[sx, sy]];
@@ -230,7 +244,7 @@ function reachable(): Set<number> {
     const [x, y] = queue.shift()!;
     for (const [dx, dy] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) {
       const nx = x! + dx!, ny = y! + dy!;
-      if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen.has(ny * W + nx) || blocked(nx, ny)) continue;
+      if (nx < 0 || ny < 0 || nx >= W || ny >= H || seen.has(ny * W + nx) || blocked(nx, ny) || alsoBlocked(ny * W + nx)) continue;
       seen.add(ny * W + nx);
       queue.push([nx, ny]);
     }

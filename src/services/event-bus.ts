@@ -14,12 +14,14 @@ import * as Phaser from 'phaser';
  *   jumped   gate-moved (open: a yard gate swung open, or shut)
  *   library-open (a twin pressed Action at the little library: the HUD shows the bookshelf)
  *   library-close (the bookshelf closed: World lets the twins walk again)
+ *   book-read ({ newStar, trophy }: a book was read to the end and its prize shows, for its sound)
  *   hoops-open (twin: a twin pressed Action on the basketball court: the HUD starts the game)
  *   hoops-close (the basketball game closed: World lets the twins walk again)
  *   hoops-shot (result: a shot landed, for its sound)   hoops-over (a round of shots ended)
  *   archery-open (twin: a twin pressed Action at the archery target: the HUD starts the game)
  *   archery-close (the archery game closed: World lets the twins walk again)
  *   archery-shot (points: an arrow landed, for its sound)   archery-over (a round of arrows ended)
+ *   bounced (level: a big bounce took off on the trampoline, 1 to 4, for its boing)
  *   bike (riding: a twin hopped on a bike, or off it)
  */
 export const bus = new Phaser.Events.EventEmitter();

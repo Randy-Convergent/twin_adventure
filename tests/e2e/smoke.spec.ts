@@ -626,6 +626,21 @@ test('the little library opens, a book can be read page by page, and it closes a
   await expect.poll(view).toEqual({ kind: 'book', book: 0, page: 0 });
   await page.keyboard.press('Escape'); // back to the shelf
   await expect.poll(view).toEqual({ kind: 'shelf' });
+
+  // reading to the very end wins the prize, and the book's gold star is saved for next visit
+  const hudTweens = () => page.evaluate(() => (window as any).game.scene.getScene('hud').tweens.getTweens().length as number);
+  const tweensBefore = await hudTweens();
+  await page.keyboard.press('Enter');
+  const pages = await page.evaluate(() => (window as any).game.scene.getScene('hud').library.library.books[0].pages.length as number);
+  for (let i = 0; i < pages; i++) await page.keyboard.press('ArrowRight');
+  await expect.poll(view).toEqual({ kind: 'prize', book: 0, newStar: true, trophy: false });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('twin-adventure.books-read') ?? '[]'))).toContain(
+    await page.evaluate(() => (window as any).game.scene.getScene('hud').library.library.books[0].id),
+  );
+  expect(await hudTweens()).toBeGreaterThan(tweensBefore); // the confetti is falling
+  await page.keyboard.press('Enter'); // back to the shelf, where the star is
+  await expect.poll(view).toEqual({ kind: 'shelf' });
+  expect(await hudTweens()).toBeLessThanOrEqual(tweensBefore); // and its endless tweens were stopped
   await page.keyboard.press('Escape'); // and back to the game, without opening the pause menu
   await expect.poll(libraryOpen).toBe(false);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
@@ -764,6 +779,66 @@ test('archery in the field: Action at the target starts the game, an arrow stick
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await archery()).open).toBe(false);
   await page.waitForTimeout(1500);
+  expect(errors).toEqual([]);
+});
+
+test('the trampoline in the neighbor\'s backyard: the twins hop on it, and timed jumps bounce higher and higher', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  // stand the leader's feet (its physics body) in the middle of the mat
+  const placed = await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const m = w.trampoline;
+    if (!m) return false;
+    const s = w.twins[w.leader].sprite;
+    s.body.reset(m.x, m.y - (s.body.center.y - s.y));
+    // record the highest point and the highest bounce on every frame (a slow browser can miss them between polls)
+    w.peak = { h: 0, level: 0 };
+    w.game.events.on('poststep', () => {
+      w.peak.h = Math.max(w.peak.h, w.jumpHeight);
+      w.peak.level = Math.max(w.peak.level, w.bounceLevel);
+    });
+    return true;
+  });
+  expect(placed).toBe(true);
+  const peak = () => page.evaluate(() => (window as any).game.scene.getScene('world').peak as { h: number; level: number });
+  const bodyY = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return w.twins[w.leader].sprite.body.y as number;
+  });
+  // standing on the mat, the twins hop by themselves
+  await expect.poll(async () => (await peak()).h, { timeout: 3_000 }).toBeGreaterThan(4);
+  expect((await peak()).level).toBe(0);
+  await page.waitForTimeout(300);
+  // where the feet are once the twin is hopping (a slow browser may still be settling the placement before)
+  const y0 = await bodyY();
+  await page.screenshot({ path: 'test-results/trampoline-hop.png' });
+
+  // pressing Space over and over lands a press in every bounce's timing window: up and up
+  await expect(async () => {
+    for (let k = 0; k < 10; k++) {
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(90);
+    }
+    expect((await peak()).level).toBeGreaterThanOrEqual(3);
+  }).toPass({ timeout: 20_000 });
+  expect((await peak()).h).toBeGreaterThan(90);
+  await page.screenshot({ path: 'test-results/trampoline-high.png' });
+  expect(await bodyY()).toBeCloseTo(y0, 0); // the feet never left the ground: only the picture goes up
+
+  // off the trampoline, the bouncing stops
+  await page.evaluate(() => (window as any).game.scene.getScene('world').debugWarp('home_door'));
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').jumpHeight), { timeout: 3_000 }).toBe(0);
+  await page.waitForTimeout(600);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').jumpHeight)).toBe(0);
   expect(errors).toEqual([]);
 });
 

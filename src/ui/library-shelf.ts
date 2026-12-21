@@ -1,6 +1,8 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
-import { Library, bookcaseLayout, coverPicture, libraryKey, pageLabel, pagePicture, pageText, type LibraryInput } from '../services/library';
+import { Library, bookcaseLayout, coverPicture, libraryKey, pageLabel, pagePicture, pageText, readLabel, type LibraryInput } from '../services/library';
+import { bus } from '../services/event-bus';
+import { storage } from '../services/storage';
 import { viewSize } from './view';
 
 const EDGE = 0xf4e9c8;
@@ -31,7 +33,10 @@ export class LibraryShelf {
   private root?: Phaser.GameObjects.Container;
   /** Each cover's place in the whole list of books. */
   private coverIndex: number[] = [];
-  private readonly library = new Library();
+  /** Finished books (their gold stars) are saved in localStorage, so they're still there next visit. */
+  private readonly library = new Library(undefined, storage());
+  /** Objects with tweens on them (the prize's star, trophy and confetti), stopped before a rebuild. */
+  private tweened: Phaser.GameObjects.GameObject[] = [];
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -51,6 +56,7 @@ export class LibraryShelf {
 
   close(): void {
     if (!this.root) return;
+    this.stopTweens();
     this.root.destroy();
     this.root = undefined;
     this.coverIndex = [];
@@ -68,19 +74,27 @@ export class LibraryShelf {
   /** A press from a key, a controller button or a button on screen. */
   press(i: LibraryInput): void {
     if (!this.root) return;
-    if (this.library.input(i)) this.close();
-    else this.draw();
+    const before = this.library.view.kind;
+    if (this.library.input(i)) {
+      this.close();
+      return;
+    }
+    const v = this.library.view;
+    if (v.kind === 'prize' && before !== 'prize') bus.emit('book-read', { newStar: v.newStar, trophy: v.trophy });
+    this.draw();
   }
 
   // ------------------------------------------------------------------ drawing
   private draw(): void {
+    this.stopTweens();
     this.root?.destroy();
     this.coverIndex = [];
     const { width, height } = viewSize(this.scene);
     const shade = this.scene.add.rectangle(0, 0, width, height, 0x000000, 0.55).setOrigin(0, 0).setInteractive();
     this.root = this.scene.add.container(0, 0, [shade]).setDepth(300);
     if (this.library.view.kind === 'shelf') this.drawShelf(width, height);
-    else this.drawPage(width, height);
+    else if (this.library.view.kind === 'book') this.drawPage(width, height);
+    else this.drawPrize(width, height);
   }
 
   private drawShelf(width: number, height: number): void {
@@ -93,9 +107,16 @@ export class LibraryShelf {
     this.add(s.add.text(width / 2, 40, 'The Little Library', {
       fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold',
     }).setOrigin(0.5).setStroke('#173a2b', 4));
-    this.add(s.add.text(width / 2, 66, many ? `Pick a book to read  ·  shelf ${lib.shelf + 1} of ${lib.shelfCount}` : 'Pick a book to read', {
+    const done = lib.read.size;
+    const lead = done > 0 ? `★ ${readLabel(done, lib.books.length)}` : 'Pick a book to read';
+    this.add(s.add.text(width / 2, 66, many ? `${lead}  ·  shelf ${lib.shelf + 1} of ${lib.shelfCount}` : lead, {
       fontFamily: FONT, fontSize: '13px', color: '#d6f0e2',
     }).setOrigin(0.5));
+    if (lib.allRead) {
+      // the Super Reader trophy stands on the wall beside the title
+      this.trophy(width / 2 - 150, 46, 0.5);
+      this.trophy(width / 2 + 150, 46, 0.5);
+    }
     this.add(s.add.rectangle(L.case.x + 4, L.case.y + 6, L.case.w, L.case.h, 0x000000, 0.3));
     this.add(s.add.rectangle(L.case.x, L.case.y, L.case.w, L.case.h, WOOD).setStrokeStyle(6, WOOD_DARK));
     this.add(s.add.rectangle(L.board.x, L.board.y, L.board.w, L.board.h, WOOD_DARK));
@@ -126,6 +147,10 @@ export class LibraryShelf {
       parts.push(s.add.text(-c.w / 2 + 10, c.h / 2 - 6, `${book.pages.length} pages`, {
         fontFamily: FONT, fontSize: '10px', color: '#ffffff',
       }).setOrigin(0, 1).setAlpha(0.85));
+      if (lib.isRead(i)) {
+        // a gold star sticker in the corner: this book was read to the end
+        parts.push(s.add.star(c.w / 2 - 14, -c.h / 2 + 14, 5, 6, 13, GOLD).setStrokeStyle(2, 0x8a5a00));
+      }
       if (on) parts.push(s.add.rectangle(0, 0, c.w, c.h).setStrokeStyle(4, GOLD));
       // the highlighted book is lifted a little off the board, like the page's hover
       const box = s.add.container(c.x, c.y - (on ? 5 : 0), parts).setSize(c.w, c.h).setInteractive({ useHandCursor: true });
@@ -184,6 +209,89 @@ export class LibraryShelf {
     if (v.page > 0) this.button(width / 2 - 170, y, 130, '◀ Back', () => this.press('prev'));
     this.button(width / 2, y, 130, 'Shelf', () => this.press('back'));
     this.button(width / 2 + 170, y, 130, this.library.isLastPage ? 'The End ✓' : 'Next ▶', () => this.press('next'), true);
+  }
+
+  /**
+   * The prize for reading a book to the end: a big gold star that pops in, a shower of confetti,
+   * and the count of books read. The last new book wins the Super Reader trophy instead.
+   *
+   * Phaser idea: a tween changes a property (here scale, angle and y) smoothly over time; the
+   * scene's TweenManager runs it every frame, so there's no animation loop to write. Phaser ends a
+   * tween once its target is destroyed, but `stopTweens` also kills them by hand before each rebuild,
+   * like the basketball and archery screens do, rather than leaning on that.
+   */
+  private drawPrize(width: number, height: number): void {
+    const s = this.scene;
+    const v = this.library.view;
+    if (v.kind !== 'prize') return;
+    const book = this.library.books[v.book]!;
+    const lib = this.library;
+    const pw = Math.min(width - 24, 520);
+    const ph = height - 84;
+    const top = 14;
+    const cy = top + ph / 2;
+    this.add(s.add.rectangle(width / 2, cy, pw + 12, ph + 12, WALL).setStrokeStyle(3, EDGE));
+    this.add(s.add.rectangle(width / 2, cy, pw, ph, PAPER));
+    // confetti in the cover colours of the whole shelf, drifting down and spinning
+    const colours = lib.books.map((b) => Phaser.Display.Color.HexStringToColor(b.cover).color).concat(GOLD);
+    for (let k = 0; k < 28; k++) {
+      const x = width / 2 - pw / 2 + 12 + ((k * 97) % (pw - 24));
+      const bit = s.add.rectangle(x, top + 8 + ((k * 37) % 40), 6, 10, colours[k % colours.length]!);
+      this.add(bit);
+      this.tweened.push(bit);
+      s.tweens.add({ targets: bit, y: top + ph - 10, angle: 360 * (k % 2 ? 1 : -1), duration: 1800 + (k % 7) * 260, delay: (k % 5) * 120, repeat: -1 });
+    }
+    const title = v.trophy ? 'Super Reader!' : 'You read it!';
+    this.add(s.add.text(width / 2, top + 30, title, {
+      fontFamily: FONT, fontSize: '26px', color: '#ffd166', fontStyle: 'bold',
+    }).setOrigin(0.5).setStroke('#3a2f25', 5));
+    const prizeY = top + 108;
+    if (v.trophy) this.trophy(width / 2, prizeY, 1.2, true);
+    else {
+      const star = s.add.star(width / 2, prizeY, 5, 26, 56, GOLD).setStrokeStyle(4, 0x8a5a00).setScale(0.2);
+      this.add(star);
+      this.tweened.push(star);
+      s.tweens.add({ targets: star, scale: 1, angle: 360, duration: 700, ease: 'Back.Out' });
+    }
+    const line = v.trophy
+      ? `You read every book in the little library! Here is the Super Reader trophy.`
+      : v.newStar
+        ? `You finished "${book.title}" and earned a gold star!`
+        : `You read "${book.title}" again! It already has its gold star.`;
+    this.add(s.add.text(width / 2, prizeY + 84, line, {
+      fontFamily: FONT, fontSize: '15px', color: INK, align: 'center', wordWrap: { width: pw - 60 },
+    }).setOrigin(0.5));
+    this.add(s.add.text(width / 2, prizeY + 120, `★ ${readLabel(lib.read.size, lib.books.length)}`, {
+      fontFamily: FONT, fontSize: '13px', color: '#8a7a66',
+    }).setOrigin(0.5));
+    this.button(width / 2, height - 34, 200, 'Back to the shelf', () => this.press('ok'), true);
+  }
+
+  /** A gold trophy cup with a star on it, drawn from shapes; `pop` makes it bounce in. */
+  private trophy(x: number, y: number, scale: number, pop = false): void {
+    const s = this.scene;
+    const parts = [
+      s.add.rectangle(0, 38, 50, 10, WOOD_DARK),
+      s.add.rectangle(0, 28, 34, 10, 0xd9a520),
+      s.add.rectangle(0, 16, 10, 16, 0xd9a520),
+      s.add.ellipse(-26, -16, 22, 26).setStrokeStyle(5, 0xd9a520),
+      s.add.ellipse(26, -16, 22, 26).setStrokeStyle(5, 0xd9a520),
+      s.add.rectangle(0, -14, 48, 40, GOLD).setStrokeStyle(2, 0x8a5a00),
+      s.add.ellipse(0, 6, 48, 16, GOLD),
+      s.add.star(0, -14, 5, 5, 11, 0xffffff),
+    ];
+    const cup = s.add.container(x, y, parts).setScale(pop ? 0.2 : scale);
+    this.add(cup);
+    if (pop) {
+      this.tweened.push(cup);
+      s.tweens.add({ targets: cup, scale, duration: 700, ease: 'Back.Out' });
+    }
+  }
+
+  /** Stop the prize's tweens (the confetti repeats forever) before its objects go. */
+  private stopTweens(): void {
+    if (this.tweened.length) this.scene.tweens.killTweensOf(this.tweened);
+    this.tweened = [];
   }
 
   /** The shelf arrows: show the next or previous four books. */

@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { bus } from '../services/event-bus';
 import type { Stage } from '../services/quest';
 import {
-  AudioSettings, MUTE_KEY, SCENE_MUSIC, VOLUME, cueForArrow, cueForDialogue, cueForShot, cueForStage, jingleFor, musicFor, type MusicKey, type SoundKey,
+  AudioSettings, MUTE_KEY, SCENE_MUSIC, VOLUME, boingRate, cueForArrow, cueForDialogue, cueForShot, cueForStage, jingleFor, musicFor, type MusicKey, type SoundKey,
 } from '../services/audio-plan';
 import { scenario } from '../services/scenarios';
 import type { ShotResult } from '../services/hoops';
@@ -68,6 +68,7 @@ export class AudioDirector {
     bus.on('jumped', () => this.sfx('sfx-jump'));
     bus.on('bike', () => this.sfx('sfx-tap'));
     bus.on('gate-moved', () => this.sfx('sfx-gate'));
+    bus.on('bounced', (level: number) => this.sfx('sfx-boing', VOLUME.sfx, boingRate(level)));
     bus.on('map-changed', () => this.sfx('sfx-tap'));
     bus.on('teleported', () => this.sfx('sfx-swap'));
     bus.on('hoops-shot', (r: ShotResult) => {
@@ -80,6 +81,7 @@ export class AudioDirector {
       if (cue) this.sfx(cue);
     });
     bus.on('archery-over', () => this.sfx('sfx-goal'));
+    bus.on('book-read', () => this.sfx('sfx-goal'));
     window.addEventListener('keydown', (e) => {
       if (e.key === MUTE_KEY || e.key === MUTE_KEY.toUpperCase()) this.toggleMute();
     });
@@ -109,9 +111,10 @@ export class AudioDirector {
     this.musicKey = key;
   }
 
-  private sfx(key: SoundKey, volume: number = VOLUME.sfx): void {
+  /** rate above 1 plays faster and higher (the trampoline's boing rises with the bounce). */
+  private sfx(key: SoundKey, volume: number = VOLUME.sfx, rate = 1): void {
     if (this.game.sound.locked || !this.has(key)) return;
-    this.game.sound.play(key, { volume });
+    this.game.sound.play(key, { volume, rate });
   }
 
   /** The reunion fanfare (each pet has its own): the music dips while it plays, then comes back up. */
