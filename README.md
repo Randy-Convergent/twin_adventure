@@ -151,10 +151,21 @@ rembg.
 
 ### Private material
 
-The photos, the map extract and the hand-drawn extras are private. The parent hands them over
-separately (a private bundle, not in this repo). Keep them in a folder outside the repo and pass
-paths to the tools. Never commit them, or anything derived from them other than stylized
-sprites, portraits and the tile map.
+The photos, the map extract, the hand-drawn map extras and the drawn character art are private.
+The parent hands them over separately as a private bundle (`TwinAdventurePrivate.zip`), never in
+this repo. Unzip it outside the repo, for example to `~/TwinAdventurePrivate/`. Its
+`README-PRIVATE.md` lists every file and the exact commands that rebuild the map, the drawn
+characters and the photo portraits from it:
+
+| In the bundle | Passed to |
+|---|---|
+| `area.json`, `raw_street/`, `extras.json` | `make_tilemap.py --area`, `--raw`, `--extras` |
+| `character-art/` | `import_sheets.py --src` (copy the PNGs to a scratch folder first) |
+| `photos/`, `portraits.json` | `make_portraits.py --photos`, `--config` |
+| `sprite-prompts.md`, `character-photos.zip` | the image model, to redo a character |
+
+Never commit any of it, or anything derived from it other than stylized sprites, portraits and
+the tile map.
 
 ## Deploying
 
