@@ -1,8 +1,9 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AUDIO_KEYS, AudioSettings, SCENE_MUSIC, cueForDialogue, cueForStage, type KeyValueStore,
+  AUDIO_KEYS, AudioSettings, PET_MUSIC, SCENE_MUSIC, cueForDialogue, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
+import { SCENARIOS } from '../../src/services/scenarios';
 
 class MemoryStore implements KeyValueStore {
   data = new Map<string, string>();
@@ -17,6 +18,20 @@ class MemoryStore implements KeyValueStore {
 describe('audio plan', () => {
   it('has a music track for every scene that shows', () => {
     expect(Object.keys(SCENE_MUSIC).sort()).toEqual(['end', 'title', 'world']);
+  });
+
+  it('gives each lost pet its own exploring theme and reunion cue', () => {
+    const music = SCENARIOS.map((sc) => PET_MUSIC[sc.id]?.music);
+    const jingles = SCENARIOS.map((sc) => PET_MUSIC[sc.id]?.jingle);
+    expect(new Set(music).size).toBe(SCENARIOS.length);
+    expect(new Set(jingles).size).toBe(SCENARIOS.length);
+    for (const k of [...music, ...jingles]) expect(AUDIO_KEYS, k).toContain(k);
+    expect(musicFor('world', 'stormy')).toBe('music-tiptoe');
+    expect(musicFor('world', 'cubby')).toBe('music-nap');
+    expect(musicFor('world', 'lilly')).toBe('music-stroll');
+    expect(musicFor('title', 'cubby')).toBe('music-waltz'); // the title and end screens keep the waltz
+    expect(jingleFor('stormy')).toBe('jingle-stormy');
+    expect(jingleFor('nobody')).toBe('jingle-reunion');
   });
 
   it('has a file in public/assets/audio for every sound', () => {
