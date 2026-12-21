@@ -1,6 +1,11 @@
 import { describe, expect, it } from 'vitest';
+import { readFileSync } from 'node:fs';
+import { Compiler } from 'inkjs/full';
 import { INTRO_QUEST, ORDER, Quest, introQuest } from '../../src/services/quest';
-import { allQuests } from '../../src/services/quests';
+import { QuestLog } from '../../src/services/quest-log';
+import {
+  MINIGAMES, SIDE_QUESTS, allQuests, isUnlocked, loadUnlockAll, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, unlockAllOn,
+} from '../../src/services/quests';
 import { SCENARIOS } from '../../src/services/scenarios';
 
 describe('the quests', () => {
@@ -31,5 +36,122 @@ describe('the quests', () => {
     const q = new Quest('go_home');
     expect(q.handle({ type: 'reached', marker: 'home_door' })).toBe('done');
     expect(new Quest(q.log.toSave()).stage).toBe('done');
+  });
+});
+
+// ------------------------------------------------------------------ the minigame quests
+describe('minigame quests', () => {
+  const log = (saved = {}) => new QuestLog(allQuests(SCENARIOS[0]!), saved);
+
+  it('every minigame has exactly one quest that unlocks it (the parent asked for that)', () => {
+    for (const g of MINIGAMES) expect(SIDE_QUESTS.filter((q) => q.unlocks === g).map((q) => q.id), g).toHaveLength(1);
+    expect(questFor('hoops')?.id).toBe('hoops');
+  });
+
+  it('keeps every minigame locked until its quest is done, unless "Unlock all games" is on', () => {
+    const l = log();
+    for (const g of MINIGAMES) {
+      expect(isUnlocked(g, (q) => l.state(q)), g).toBe(false);
+      expect(isUnlocked(g, (q) => l.state(q), true), g).toBe(true);
+    }
+    l.complete('hoops');
+    expect(isUnlocked('hoops', (q) => l.state(q))).toBe(true);
+    expect(isUnlocked('archery', (q) => l.state(q))).toBe(false);
+  });
+
+  it('offers the side quests only once the lost pet is home, each by its person', () => {
+    const l = log();
+    for (const q of SIDE_QUESTS) expect(l.state(q.id), q.id).toBe('locked');
+    l.complete(INTRO_QUEST);
+    expect(l.offeredBy('friend3')?.id).toBe('hoops');
+    expect(l.offeredBy('friend2')?.id).toBe('library');
+    expect(l.offeredBy('friend1')?.id).toBe('trampoline');
+    expect(l.offeredBy('parent2')?.id).toBe('bikes');
+    // Dad offers archery first, and the horses after it
+    expect(l.offeredBy('parent')?.id).toBe('archery');
+    l.complete('archery');
+    expect(l.offeredBy('parent')?.id).toBe('horses');
+  });
+
+  it('plays the basketball quest from the offer to the open court', () => {
+    const l = log({ [INTRO_QUEST]: { state: 'done' } });
+    expect(l.start('hoops')).toBe(true);
+    expect(l.step('hoops')?.target).toBe('basketball');
+    expect(l.handle({ type: 'talked', who: 'friend3' })).toEqual([]); // the ball first
+    l.handle({ type: 'picked', item: 'basketball' });
+    expect(l.step('hoops')?.id).toBe('give_ball');
+    expect(l.handle({ type: 'talked', who: 'friend3' })).toEqual([{ quest: 'hoops', kind: 'done' }]);
+    expect(isUnlocked('hoops', (q) => l.state(q))).toBe(true);
+  });
+
+  it('gives each quest a person who offers it, and steps that lead somewhere the game knows', () => {
+    const people = ['parent', 'parent2', 'friend1', 'friend2', 'friend3'];
+    const places = ['library', 'court', 'archery', 'trampoline', 'bikes', 'pasture'];
+    const items = questItems().map((q) => q.item.id);
+    expect(new Set(items).size, 'item ids are unique').toBe(items.length);
+    for (const q of SIDE_QUESTS) {
+      expect(people, q.id).toContain(q.giver);
+      expect(q.after, q.id).toContain(INTRO_QUEST);
+      for (const st of q.steps) {
+        expect([...people, ...places, ...items], `${q.id}.${st.id}`).toContain(st.target);
+        if (st.when.type === 'picked') expect(q.items?.map((i) => i.id), `${q.id}.${st.id}`).toContain(st.when.item);
+        if (st.when.type === 'reached') expect(places, `${q.id}.${st.id}`).toContain(st.when.place);
+        if (st.when.type === 'talked') expect(people, `${q.id}.${st.id}`).toContain(st.when.who);
+      }
+    }
+  });
+
+  it('remembers the "Unlock all games" switch on the device', () => {
+    const data = new Map<string, string>();
+    const store = { getItem: (k: string) => data.get(k) ?? null, setItem: (k: string, v: string) => void data.set(k, v) };
+    expect(loadUnlockAll(store)).toBe(false);
+    saveUnlockAll(store, true);
+    expect(loadUnlockAll(store)).toBe(true);
+    expect(loadUnlockAll(null)).toBe(false);
+    setUnlockAll(true);
+    expect(unlockAllOn()).toBe(true);
+    setUnlockAll(false);
+  });
+});
+
+describe('content/dialogue/quests.ink', () => {
+  const src = readFileSync('content/dialogue/quests.ink', 'utf8');
+  const compiler = new Compiler(src);
+  const story = compiler.Compile();
+
+  it('compiles without errors or warnings', () => {
+    expect(compiler.errors).toEqual([]);
+    expect(compiler.warnings).toEqual([]);
+  });
+
+  it('has the offer, every step and the locked hint of every quest', () => {
+    for (const q of SIDE_QUESTS) {
+      for (const moment of ['offer', 'locked', ...q.steps.map((st) => st.id)]) {
+        expect(story.KnotContainerWithName(questKnot(q.id, moment)), questKnot(q.id, moment)).not.toBeNull();
+      }
+    }
+  });
+
+  it('gives every line a speaker, before and after the lost pet is home', () => {
+    for (const q of SIDE_QUESTS) {
+      for (const moment of ['offer', 'locked', ...q.steps.map((st) => st.id)]) {
+        for (const stage of ['find_clue1', 'done']) {
+          story.variablesState.$('stage', stage);
+          story.ChoosePathString(questKnot(q.id, moment));
+          let lines = 0;
+          while (story.canContinue) {
+            const text = story.Continue()!.trim();
+            if (!text) continue;
+            lines++;
+            expect((story.currentTags ?? []).some((t) => t.startsWith('speaker:')), `${questKnot(q.id, moment)}: ${text}`).toBe(true);
+          }
+          expect(lines, questKnot(q.id, moment)).toBeGreaterThan(0);
+        }
+      }
+    }
+  });
+
+  it('never calls the twins "detectives" (the parent asked for that)', () => {
+    expect(src.toLowerCase()).not.toContain('detective');
   });
 });

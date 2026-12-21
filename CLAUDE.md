@@ -21,6 +21,14 @@ Start with [README.md](README.md) for the architecture, pipelines and roadmap.
   both maps (see README).
 - **Non-violent.** Challenges are friendly; nobody gets hurt; there is no game over.
 - **iPad first.** Touch targets at least 44 points; landscape only; no hover-only UI.
+- **Open world with quests.** The lost-pet story is the intro quest; after it the neighborhood is
+  free to explore. Quests are data in `src/services/quests.ts` (run by `quest-log.ts`), with
+  dialogue in `content/dialogue/quests.ink` (knots `q_<quest>_offer`, `q_<quest>_<step>`,
+  `q_<quest>_locked`).
+- **Every new minigame ships with a quest that unlocks it** (the parent's rule). Add an entry to
+  `SIDE_QUESTS` with `unlocks: '<minigame>'`, its knots in `quests.ink`, and gate the minigame's
+  trigger in World with `this.open('<minigame>')` (a locked minigame plays its `q_<quest>_locked`
+  hint instead). The pause menu's "Unlock all games" switch (Quests page) opens everything.
 
 ## How work is done (the parent's standing instructions)
 
@@ -57,7 +65,7 @@ Start with [README.md](README.md) for the architecture, pipelines and roadmap.
 - `src/objects/` character animation helper, follower trail, ground streamer, grazing herd, walking neighbors, bike pictures
 - `src/dialogue/` Ink runner and line tags (`# speaker:`, `# show:`)
 - `src/audio/` audio director (music and effects from bus events) and the mute button
-- `content/family.json` names shown in the game; `content/books.json` the little library's storybooks; `content/dialogue/find_<pet>.ink` dialogue, one per scenario (compiled at build)
+- `content/family.json` names shown in the game; `content/books.json` the little library's storybooks; `content/dialogue/find_<pet>.ink` dialogue, one per scenario, and `quests.ink` for the side quests (compiled at build)
 - `public/assets/` maps (.tmj and painted ground pictures), tilesets, sprites, portraits, pictures,
   audio. See `docs/swapping-art-and-map.md`.
 - `tools/map_pipeline/` fetch map data and build the Tiled map; `tools/art/` the drawn art (`import_sheets.py` brings in the image-model character sheets);

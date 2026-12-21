@@ -83,7 +83,7 @@ whose header lists every event): `dialogue-start`, `quest-updated`, `map-toggle`
 Vitest tests:
 
 - `quest.ts`: the story's state machine (parents, three clues and friends, find the pet, go home).
-- `quest-log.ts`: the quest system. Quests are data (steps with a goal, an arrow target and the event that finishes them); the log tracks each quest's state (locked, available, active, done) and saves it. `quests.ts` lists the game's quests, with the lost-pet story as the intro quest.
+- `quest-log.ts`: the quest system. Quests are data (steps with a goal, an arrow target and the event that finishes them); the log tracks each quest's state (locked, available, active, done) and saves it. `quests.ts` lists the game's quests, with the lost-pet story as the intro quest. Each minigame (library, basketball, archery, trampoline, bikes, horse riding) has a side quest that unlocks it, offered by a family member or friend once the pet is home; the HUD's goal line tracks the current quest and the pause menu's Quests page lists them, with an "Unlock all games" switch.
 - `save.ts`: the autosave (story step, pet, where the twins stand) in localStorage, and the save file the pause menu downloads or loads (every `twin-adventure.*` key). Versioned JSON with a `savedAt` time, ready for a cloud copy later.
 - `scenarios.ts`: the lost-pet scenarios as data: which pet is lost, its three clues (icon and
   place), where it hides and which pet leads the way. Places are a map marker or a prop (`barn`,

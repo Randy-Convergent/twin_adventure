@@ -4,12 +4,13 @@
  */
 
 /** What each button on the pause menu does. */
-export type MenuAction = 'resume' | 'map' | 'controls' | 'sound' | 'save' | 'restart' | 'title';
+export type MenuAction = 'resume' | 'map' | 'quests' | 'controls' | 'sound' | 'save' | 'restart' | 'title';
 
 /** The main page, in reading order (two columns on screen). */
 export const MENU_ITEMS: readonly { action: MenuAction; label: string }[] = [
   { action: 'resume', label: 'Resume' },
   { action: 'map', label: 'Map' },
+  { action: 'quests', label: 'Quests' },
   { action: 'controls', label: 'Controls' },
   { action: 'sound', label: 'Sound' },
   { action: 'save', label: 'Save file' },
@@ -40,6 +41,21 @@ export const CONTROLS: readonly [string, string][] = [
   ['Controller', 'Stick walks · A Action · B Jump · Y Swap · Start Menu'],
   ['2 players', 'P1: WASD, E, Space  ·  P2: arrows, Enter, Right Shift'],
 ];
+
+/** One line on the Quests page. */
+export interface QuestLine {
+  title: string;
+  state: 'active' | 'available' | 'done';
+  /** The current goal (active), or who offers it (available). Names still in {braces}. */
+  note: string;
+}
+
+/** A quest's line on the Quests page, e.g. "✓ The lost basketball" or "★ The lost basketball: Find the ball". */
+export function questLineText(q: QuestLine): string {
+  if (q.state === 'done') return `✓ ${q.title}`;
+  if (q.state === 'active') return `★ ${q.title}: ${q.note}`;
+  return `! ${q.title}: ${q.note}`;
+}
 
 /** Volume levels the Sound page steps through (0 is silent, 1 is full). */
 export const VOLUME_STEPS: readonly number[] = [0, 0.25, 0.5, 0.75, 1];

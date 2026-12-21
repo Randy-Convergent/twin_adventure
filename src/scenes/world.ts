@@ -13,11 +13,16 @@ import { consume, inputState } from '../services/input-state';
 import {
   KEYS, NO_INPUT, PadReader, connectedPads, keyAxes, keyButton, leash, padsForTwo, playerCount, type PlayerCount, type PlayerInput,
 } from '../services/players';
-import { CLUE_SLOTS, Quest, type ClueSlot, type Stage } from '../services/quest';
-import { allQuests } from '../services/quests';
+import { CLUE_SLOTS, Quest, STAGES, type ClueSlot, type Stage } from '../services/quest';
+import {
+  UNLOCK_NAMES, allQuests, isUnlocked, loadUnlockAll, questItems, questKnot, setUnlockAll, sideQuest, unlockAllOn, type Minigame,
+} from '../services/quests';
+import type { QuestChange } from '../services/quest-log';
+import type { QuestLine } from '../services/menu';
+import { itemKey, makeQuestItemTextures } from '../objects/quest-items';
 import { clearSave, takeResume, writeSave, type SaveData } from '../services/save';
 import { storage } from '../services/storage';
-import { HOME_SPOTS, PETS, PET_IDS, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
+import { HOME_SPOTS, PETS, PET_IDS, goalFor, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
 import { corners, findPath, nearestSpot, reachable, type Grid } from '../services/grid';
 import { Jump, LOW_TILES } from '../services/jump';
 import { canClose, gateInReach, groupGates, shouldClose, type Gate, type GateCell } from '../services/gates';
@@ -67,6 +72,10 @@ interface Npc {
  */
 export class WorldScene extends Phaser.Scene {
   private quest!: Quest;
+  /** Quest items lying in the world (a lost basketball, the arrows...), by item id, with their quest. */
+  private questItemSprites = new Map<string, { quest: string; sprite: Phaser.GameObjects.Image }>();
+  /** The person being talked to, so a side quest's "talk to" step knows who it was. */
+  private talkingTo?: string;
   /** The saved game this run picked up, if any (read once, in create). */
   private resume: SaveData | null = null;
   private twins: Character[] = [];
@@ -153,6 +162,9 @@ export class WorldScene extends Phaser.Scene {
     this.resume = takeResume();
     this.scenario = scenario();
     this.quest = new Quest(this.resume?.quests ?? {}, allQuests(this.scenario));
+    setUnlockAll(loadUnlockAll(storage()));
+    this.questItemSprites.clear();
+    this.talkingTo = undefined;
     this.talking = false;
     this.petFollowing = false;
     this.guidePath = [];
@@ -300,6 +312,15 @@ export class WorldScene extends Phaser.Scene {
       this.clues.set(key, s);
     });
 
+    // ---- side quest items: each shows (bobbing) only while its quest wants it found
+    makeQuestItemTextures(this, questItems().map((q) => q.item.id));
+    for (const { quest, item } of questItems()) {
+      const p = place(item.spot, true);
+      const sprite = this.add.image(p.x, p.y + 8, itemKey(item.id)).setOrigin(0.5, 1).setDepth(p.y).setVisible(false);
+      this.tweens.add({ targets: sprite, y: p.y, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
+      this.questItemSprites.set(item.id, { quest, sprite });
+    }
+
     // ---- pets: the lost one is hidden until the last stage; the others wait at home
     for (const id of PET_IDS) {
       const look = PETS[id];
@@ -391,6 +412,7 @@ export class WorldScene extends Phaser.Scene {
     const onHudReady = () => {
       for (const c of this.quest.clues) bus.emit('clue-collected', c);
       bus.emit('quest-updated', this.quest.stage);
+      this.sendGoal();
     };
     // the iPad can close a Home Screen app without warning once it is in the background: save on the way out
     const onHidden = () => {
@@ -671,23 +693,122 @@ export class WorldScene extends Phaser.Scene {
       this.talk('home_end', this.npcs[0]);
       return;
     }
+    // side quests: pick up a wanted item, or arrive where a step leads
+    for (const [id, { quest, sprite }] of this.questItemSprites) {
+      if (sprite.visible && this.near(sprite.x, sprite.y - 16, REACH - 8)) {
+        sprite.setVisible(false);
+        this.questEvent({ type: 'picked', item: id }, quest);
+        return;
+      }
+    }
+    for (const d of this.quest.log.quests) {
+      const st = this.quest.log.step(d.id);
+      const place = st?.when.type === 'reached' && typeof st.when.place === 'string' ? st.when.place : undefined;
+      if (place && this.arrived(place)) {
+        this.questEvent({ type: 'reached', place: place! }, d.id);
+        return;
+      }
+    }
     // (Mom and Dad's "!" stays home while they are out on the bike ride)
     for (const n of this.npcs) n.bubble.setVisible(!(this.ride && (n.id === 'parent' || n.id === 'parent2')) && (this.near(n.ch.sprite.x, n.ch.sprite.y - 40, REACH + 24) || this.isTarget(n.id)));
-    if (this.library && this.libraryHint) this.libraryHint.setVisible(this.near(this.library.x, this.library.y, LIBRARY_REACH));
-    if (this.courtHint) this.courtHint.setVisible(this.twins.some((_, i) => this.onCourt(i)));
-    if (this.archeryHint) this.archeryHint.setVisible(this.twins.some((_, i) => this.atArchery(i)));
+    // a minigame's "!" shows only once its quest has opened it
+    if (this.library && this.libraryHint) this.libraryHint.setVisible(this.open('library') && this.near(this.library.x, this.library.y, LIBRARY_REACH));
+    if (this.courtHint) this.courtHint.setVisible(this.open('hoops') && this.twins.some((_, i) => this.onCourt(i)));
+    if (this.archeryHint) this.archeryHint.setVisible(this.open('archery') && this.twins.some((_, i) => this.atArchery(i)));
     this.showBikeHints();
     if (this.rideHint) {
       // the "!" bobs over the horse a twin could saddle up
-      const horse = this.twins.map((_, i) => this.horseNear(i)).find((h) => h);
+      const horse = this.open('horses') ? this.twins.map((_, i) => this.horseNear(i)).find((h) => h) : undefined;
       this.rideHint.setVisible(!!horse);
       if (horse) this.rideHint.setPosition(horse.x, horse.y - 116 - 6 * Math.abs(Math.sin(this.time.now / 250)));
     }
   }
 
+  /** Does this person get a "!": the story's next stop, the next stop of a side quest, or someone with a quest to offer. */
   private isTarget(id: string): boolean {
-    const target = this.quest.info.target;
-    return (target === id || (target === 'parent' && id === 'parent2')) && this.quest.stage !== 'done';
+    if (this.quest.stage !== 'done') {
+      const target = this.quest.info.target;
+      return target === id || (target === 'parent' && id === 'parent2');
+    }
+    return this.questTarget() === id || !!this.quest.log.offeredBy(id);
+  }
+
+  /** Is this minigame open (its quest done, or "Unlock all games" on in the pause menu)? */
+  private open(game: Minigame): boolean {
+    return isUnlocked(game, (q) => this.quest.log.state(q), unlockAllOn());
+  }
+
+  /** What a person says when talked to: a side quest step that needs them, a quest they offer, or their own lines. */
+  private knotFor(id: string): string {
+    for (const d of this.quest.log.quests) {
+      const st = this.quest.log.step(d.id);
+      if (sideQuest(d.id) && st?.when.type === 'talked' && st.when.who === id) return questKnot(d.id, st.id);
+    }
+    const offer = this.quest.stage === 'done' ? this.quest.log.offeredBy(id) : undefined;
+    return offer ? questKnot(offer.id, 'offer') : id;
+  }
+
+  /** Hand a side quest event to the quest log; if it finished a step of `quest`, say that step's lines. */
+  private questEvent(e: { type: string; [k: string]: string }, quest: string): void {
+    const before = this.quest.log.step(quest)?.id;
+    const changes = this.quest.log.handle(e);
+    this.questChanged(changes);
+    if (before && changes.some((c) => c.quest === quest && (c.kind === 'step' || c.kind === 'done'))) this.talk(questKnot(quest, before));
+  }
+
+  /** After the quest log changed: show what is wanted now, cheer for finished quests, save. */
+  private questChanged(changes: QuestChange[]): void {
+    for (const c of changes) {
+      const q = sideQuest(c.quest);
+      if (c.kind === 'done' && q) bus.emit('quest-done', q.title, UNLOCK_NAMES[q.unlocks]);
+    }
+    this.refreshStage();
+  }
+
+  /** Where a side quest's arrow points: the tracked quest's step target, once the story is done. */
+  private questTarget(): string | undefined {
+    if (this.quest.stage !== 'done') return undefined;
+    const t = this.quest.log.tracked();
+    return t ? this.quest.log.step(t.id)?.target : undefined;
+  }
+
+  /** Is a twin at a place a quest step leads to? The pasture counts anywhere along its fence. */
+  private arrived(place: string): boolean {
+    const h = this.herd?.area;
+    if (place === 'pasture' && h) {
+      const m = TILE * 1.5;
+      const order = this.players === 1 ? [this.leader] : [0, 1];
+      return order.some((i) => {
+        const s = this.twins[i]!.sprite;
+        return s.x > h.x - m && s.x < h.x + h.width + m && s.y > h.y - m && s.y < h.y + h.height + m;
+      });
+    }
+    const at = this.placePoint(place);
+    return !!at && this.near(at.x, at.y, REACH + 24);
+  }
+
+  /** A place a quest names, in world pixels: a minigame spot, a quest item, a person, or a marker. */
+  private placePoint(name: string): Phaser.Math.Vector2 | undefined {
+    const v = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
+    switch (name) {
+      case 'library': return this.library?.clone();
+      case 'court': return this.court ? v(this.court.hoop.x * TILE, (this.court.hoop.y + 2) * TILE) : undefined;
+      case 'archery': return this.archeryTarget?.clone();
+      case 'trampoline': return this.trampoline ? v(this.trampoline.x, this.trampoline.y) : undefined;
+      case 'bikes': {
+        const b = this.bikeSprites[0];
+        return b ? v(b.x, b.y) : undefined;
+      }
+      case 'pasture': {
+        const h = this.herd?.area;
+        return h ? v(h.x + h.width / 2, h.y + h.height / 2) : this.markers.get('pasture');
+      }
+    }
+    const item = this.questItemSprites.get(name)?.sprite;
+    if (item) return v(item.x, item.y - 16);
+    const npc = this.npcs.find((n) => n.id === name);
+    if (npc) return v(npc.ch.sprite.x, npc.ch.sprite.y - 40);
+    return this.spots.get(name) ?? this.markers.get(name);
   }
 
   /** The Action button for twin i: talk to whoever is near, else open or close a gate, else talk to a pet or a pasture animal. */
@@ -719,11 +840,12 @@ export class WorldScene extends Phaser.Scene {
     const lib = this.library;
     const libD = lib ? Phaser.Math.Distance.Between(s.x, s.y + h - 16, lib.x, lib.y) : Infinity;
     if (libD <= LIBRARY_REACH && libD < bestD) {
-      this.startReading();
+      if (this.open('library')) this.startReading();
+      else this.talk(questKnot('library', 'locked'));
       return;
     }
     if (best && bestD <= REACH + 24) {
-      this.talk(best.id, best);
+      this.talk(this.knotFor(best.id), best);
       return;
     }
     // a neighbor out for a walk stops for a chat (knots jogger, mail_carrier, dog_walker)
@@ -736,12 +858,14 @@ export class WorldScene extends Phaser.Scene {
     }
     // on the basketball court: shoot some hoops
     if (this.onCourt(i)) {
-      this.startMinigame('hoops-open', i);
+      if (this.open('hoops')) this.startMinigame('hoops-open', i);
+      else this.talk(questKnot('hoops', 'locked'));
       return;
     }
     // at the archery target in the field: shoot some arrows
     if (this.atArchery(i)) {
-      this.startMinigame('archery-open', i);
+      if (this.open('archery')) this.startMinigame('archery-open', i);
+      else this.talk(questKnot('archery', 'locked'));
       return;
     }
     const g = gateInReach(this.gates.map((e) => e.gate), s.x, s.y + h);
@@ -753,7 +877,8 @@ export class WorldScene extends Phaser.Scene {
     const horse = this.horseNear(i);
     if (horse) {
       this.herd!.greet(horse.index, s.x);
-      this.startMinigame('horse-ride-open', i, horse.key);
+      if (this.open('horses')) this.startMinigame('horse-ride-open', i, horse.key);
+      else this.talk(questKnot('horses', 'locked'));
       return;
     }
     // every pet has a few lines (a knot named after the pet); the lost one only once it is found
@@ -774,7 +899,13 @@ export class WorldScene extends Phaser.Scene {
     }
     // a parked bike in reach: hop on. It comes last, after everything above, because a bike gets
     // parked wherever its rider hopped off, often right beside someone or something to talk to.
-    if (this.bikes.parkedNear({ x: s.x, y: s.y + h }, this.bikePositions(), BIKE_REACH, i) !== undefined) this.pressBike(i);
+    if (this.bikes.parkedNear({ x: s.x, y: s.y + h }, this.bikePositions(), BIKE_REACH, i) !== undefined) {
+      if (this.open('bikes')) this.pressBike(i);
+      else this.talk(questKnot('bikes', 'locked'));
+      return;
+    }
+    // on the trampoline before it is open: a hint (Jump there is only a small hop until then)
+    if (!this.open('trampoline') && this.trampoline && onMat(this.trampoline, s.x, s.y + h - 10)) this.talk(questKnot('trampoline', 'locked'));
   }
 
   /**
@@ -806,6 +937,7 @@ export class WorldScene extends Phaser.Scene {
   private talk(knot: string, npc?: Npc): void {
     if (this.talking) return;
     this.talking = true;
+    this.talkingTo = npc?.id;
     if (this.mapCam) this.toggleMap(); // a conversation always closes the map
     // a story scene where Mom or Dad speak (like bringing the pet home) needs them at home
     if (this.ride && PARENT_SCENES.has(knot)) this.endFamilyRide();
@@ -1054,7 +1186,7 @@ export class WorldScene extends Phaser.Scene {
     const who = this.players === 1 ? [this.leader] : [0, 1];
     this.bikeSprites.forEach((b, k) => {
       const free = this.bikes.riders[k] === undefined;
-      const close = free && who.some((i) => {
+      const close = free && this.open('bikes') && who.some((i) => {
         const s = this.twins[i]!.sprite;
         return !this.bikes.riding(i) && Phaser.Math.Distance.Between(s.x, s.y + this.heights[i]!, b.x, b.y) <= BIKE_REACH;
       });
@@ -1143,6 +1275,17 @@ export class WorldScene extends Phaser.Scene {
     this.neighbors?.release(); // a neighbor who stopped to chat walks on
     this.dialogueEndFrame = this.game.loop.frame;
     const q = this.quest;
+    const who = this.talkingTo;
+    this.talkingTo = undefined;
+    if (knot.startsWith('q_')) {
+      // a side quest: an offer starts it; a "talk to" step is done once the talk is over
+      const offered = /^q_(.+)_offer$/.exec(knot);
+      if (offered) {
+        q.log.start(offered[1]!);
+        this.questChanged([]);
+      } else if (who) this.questChanged(q.log.handle({ type: 'talked', who }));
+      return;
+    }
     if (knot === 'intro') q.handle({ type: 'talked', who: 'parent' });
     else if (knot === 'parent2') q.handle({ type: 'talked', who: 'parent' });
     else if (knot === 'friend1' || knot === 'friend2' || knot === 'friend3' || knot === 'parent') q.handle({ type: 'talked', who: knot });
@@ -1174,8 +1317,35 @@ export class WorldScene extends Phaser.Scene {
       lost.setVisible(true).setFrame(PETS[this.scenario.pet].restFrame);
       this.startGuide();
     }
+    for (const [id, { quest, sprite }] of this.questItemSprites) {
+      const st = this.quest.log.step(quest);
+      sprite.setVisible(st?.when.type === 'picked' && st.when.item === id);
+    }
     bus.emit('quest-updated', stage);
+    this.sendGoal();
     this.save();
+  }
+
+  /** Tell the HUD the goal line and the quest list (names still in braces; the HUD fills them in). */
+  private sendGoal(): void {
+    const log = this.quest.log;
+    let goal: string;
+    if (this.quest.stage !== 'done') goal = goalFor(this.scenario, this.quest.stage, STAGES[this.quest.stage].goal);
+    else {
+      const t = log.tracked();
+      const st = t && log.step(t.id);
+      const n = t && log.count(t.id);
+      goal = st ? `${st.goal}${n && n.need > 1 ? ` (${n.have} of ${n.need})` : ''}` : log.quests.some((d) => log.state(d.id) === 'available')
+        ? 'Explore! Look for a ! over someone' : 'Explore the neighborhood!';
+    }
+    const lines: QuestLine[] = [];
+    for (const d of log.quests) {
+      const state = log.state(d.id);
+      if (state === 'active') lines.push({ title: d.title, state, note: log.step(d.id)?.goal ?? '' });
+      else if (state === 'done') lines.push({ title: d.title, state, note: '' });
+      else if (state === 'available' && this.quest.stage === 'done' && d.giver) lines.push({ title: d.title, state, note: `talk to {${d.giver === 'parent' ? 'parent_name' : d.giver === 'parent2' ? 'parent2_name' : d.giver}}` });
+    }
+    bus.emit('quest-goal', goal, lines);
   }
 
   /**
@@ -1344,7 +1514,7 @@ export class WorldScene extends Phaser.Scene {
   /** Whether twin i's feet (its physics body, which a jump or a bounce never moves) are on the trampoline's mat. */
   private onTrampoline(i: number): boolean {
     const b = this.twins[i]?.sprite.body as Phaser.Physics.Arcade.Body | undefined;
-    return !!this.trampoline && !!b && onMat(this.trampoline, b.center.x, b.center.y);
+    return !!this.trampoline && !!b && this.open('trampoline') && onMat(this.trampoline, b.center.x, b.center.y);
   }
 
   /** The leader's bounce level on the trampoline, 0 to MAX_LEVEL (the e2e test reads it). */
@@ -1451,7 +1621,7 @@ export class WorldScene extends Phaser.Scene {
       g.fillRect(home.x - 6 * u, home.y - 6 * u, 12 * u, 12 * u).strokeRect(home.x - 6 * u, home.y - 6 * u, 12 * u, 12 * u);
     }
     const target = this.targetPoint();
-    if (target && this.quest.stage !== 'done') {
+    if (target) {
       g.fillStyle(0xffd166, 1).lineStyle(2 * u, 0x1d1b2e, 1);
       g.fillCircle(target.x, target.y, 8 * u * pulse).strokeCircle(target.x, target.y, 8 * u * pulse);
     }
@@ -1675,7 +1845,7 @@ export class WorldScene extends Phaser.Scene {
   private drawGuide(): void {
     const g = this.guide;
     g.clear();
-    if (this.talking || this.quest.stage === 'done') return;
+    if (this.talking) return;
     const target = this.targetPoint();
     if (!target) return;
     const s = this.twins[this.leader].sprite;
@@ -1695,6 +1865,10 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private targetPoint(): Phaser.Math.Vector2 | undefined {
+    if (this.quest.stage === 'done') {
+      const t = this.questTarget();
+      return t ? this.placePoint(t) : undefined;
+    }
     const target = this.quest.info.target;
     if (target === 'pet') {
       // follow the guiding pet until it gets there, then the arrow points at the lost pet
@@ -1707,12 +1881,17 @@ export class WorldScene extends Phaser.Scene {
 
   /** Used by the Playwright smoke test: jump the leader to a marker or a scenario place (clue1, hide). */
   debugWarp(marker: string): void {
-    const p = this.spots.get(marker) ?? this.markers.get(marker);
+    const p = this.spots.get(marker) ?? this.markers.get(marker) ?? this.placePoint(marker);
     if (!p) return;
     const s = this.twins[this.leader].sprite;
     (s.body as Phaser.Physics.Arcade.Body).reset(p.x, p.y + 40);
     this.trail.reset({ x: p.x, y: p.y + 40 });
     if (this.players === 2) (this.twins[1 - this.leader]!.sprite.body as Phaser.Physics.Arcade.Body).reset(p.x - 48, p.y + 40);
+  }
+
+  /** Used by the e2e test: the quest log (states and steps). */
+  get quests(): Quest['log'] {
+    return this.quest.log;
   }
 
   /** Used by the e2e test: one or two players in this run. */

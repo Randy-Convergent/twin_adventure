@@ -2,17 +2,165 @@
  * Every quest in the game, as data for the quest log (quest-log.ts).
  *
  * The main quest is the lost-pet intro (quest.ts): the scenario picked on the title screen decides
- * its goal lines. Once the pet is home the neighborhood is free to explore, and side quests unlock
- * after it (`after: [INTRO_QUEST]`). Each minigame comes with a quest that introduces it, and the
- * minigame stays locked until that quest is done (see CLAUDE.md).
+ * its goal lines. Once the pet is home the neighborhood is free to explore, and the side quests
+ * unlock (`after: [INTRO_QUEST]`).
+ *
+ * The first side quests each introduce a minigame, and the minigame stays locked until its quest
+ * is done (the parent's rule, see CLAUDE.md: every new minigame ships with a quest that unlocks
+ * it). Each one is offered by a person (a "!" over them), asks for something small (find a lost
+ * ball, ask a grown-up), and ends at the minigame, which then opens.
+ *
+ * Dialogue for these lives in content/dialogue/quests.ink, by knot name:
+ *   q_<quest>_offer           the giver offers the quest
+ *   q_<quest>_<step>          the line when that step is done (talking to someone, picking
+ *                             something up, or getting somewhere)
+ *   q_<quest>_locked          a hint, when someone tries the minigame before its quest is done
  *
  * Plain TypeScript: tested in tests/unit/quests.test.ts.
  */
 import type { QuestDef } from './quest-log';
-import { introQuest } from './quest';
-import type { Scenario } from './scenarios';
+import { INTRO_QUEST, introQuest } from './quest';
+import type { Scenario, Spot } from './scenarios';
+
+/** The minigames a quest can unlock. */
+export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses';
+export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses'];
+
+/** How the "Quest complete" banner names each minigame it opens. */
+export const UNLOCK_NAMES: Record<Minigame, string> = {
+  library: 'The little library', hoops: 'Basketball', archery: 'Archery', trampoline: 'The trampoline', bikes: 'Bike riding', horses: 'Horse riding',
+};
+
+/** Something a quest asks the twins to find: drawn in code (objects/quest-items.ts), shown only while it is wanted. */
+export interface QuestItem {
+  id: string;
+  spot: Spot;
+}
+
+export interface SideQuest extends QuestDef {
+  /** The minigame this quest unlocks. */
+  unlocks: Minigame;
+  /** Things to find, picked up with { type: 'picked', item: id }. */
+  items?: QuestItem[];
+}
+
+/**
+ * The minigame quests. Places a step can lead to (`reached` with `place`, and arrow targets):
+ * library, court, archery, trampoline, bikes, pasture, a person's id, or a quest item's id.
+ */
+export const SIDE_QUESTS: readonly SideQuest[] = [
+  {
+    id: 'library', title: 'A book to return', kind: 'side', giver: 'friend2', after: [INTRO_QUEST], unlocks: 'library',
+    steps: [{ id: 'return_book', goal: "Put {friend2}'s book in the little library", target: 'library', when: { type: 'reached', place: 'library' } }],
+  },
+  {
+    id: 'hoops', title: 'The lost basketball', kind: 'side', giver: 'friend3', after: [INTRO_QUEST], unlocks: 'hoops',
+    items: [{ id: 'basketball', spot: { marker: 'playground', dx: 1, dy: 1 } }],
+    steps: [
+      { id: 'find_ball', goal: "Find {friend3}'s basketball", target: 'basketball', when: { type: 'picked', item: 'basketball' } },
+      { id: 'give_ball', goal: 'Bring the ball to {friend3}', target: 'friend3', when: { type: 'talked', who: 'friend3' } },
+    ],
+  },
+  {
+    id: 'archery', title: 'Arrows for the target', kind: 'side', giver: 'parent', after: [INTRO_QUEST], unlocks: 'archery',
+    items: [{ id: 'arrows', spot: { prop: 'barn', dx: -3 } }],
+    steps: [
+      { id: 'find_arrows', goal: 'Find the arrows by the barn', target: 'arrows', when: { type: 'picked', item: 'arrows' } },
+      { id: 'to_target', goal: 'Take the arrows to the target', target: 'archery', when: { type: 'reached', place: 'archery' } },
+    ],
+  },
+  {
+    id: 'trampoline', title: 'Can we bounce?', kind: 'side', giver: 'friend1', after: [INTRO_QUEST], unlocks: 'trampoline',
+    steps: [
+      { id: 'ask_mom', goal: 'Ask {parent2_name} about the trampoline', target: 'parent2', when: { type: 'talked', who: 'parent2' } },
+      { id: 'go_bounce', goal: 'Go to the trampoline', target: 'trampoline', when: { type: 'reached', place: 'trampoline' } },
+    ],
+  },
+  {
+    id: 'bikes', title: 'Helmets first', kind: 'side', giver: 'parent2', after: [INTRO_QUEST], unlocks: 'bikes',
+    items: [{ id: 'helmets', spot: { marker: 'clue_tag', dx: 1 } }],
+    steps: [
+      { id: 'find_helmets', goal: 'Find your bike helmets', target: 'helmets', when: { type: 'picked', item: 'helmets' } },
+      { id: 'to_bikes', goal: 'Go to your bikes', target: 'bikes', when: { type: 'reached', place: 'bikes' } },
+    ],
+  },
+  {
+    id: 'horses', title: 'An apple for the horses', kind: 'side', giver: 'parent', after: [INTRO_QUEST, 'archery'], unlocks: 'horses',
+    items: [{ id: 'apple', spot: { marker: 'pasture', dx: -2, dy: 2 } }],
+    steps: [
+      { id: 'find_apple', goal: 'Find an apple for the horses', target: 'apple', when: { type: 'picked', item: 'apple' } },
+      { id: 'to_pasture', goal: 'Take the apple to the horses', target: 'pasture', when: { type: 'reached', place: 'pasture' } },
+    ],
+  },
+];
 
 /** Every quest, for this scenario: the intro first. */
 export function allQuests(s: Scenario): QuestDef[] {
-  return [introQuest(s.goals)];
+  return [introQuest(s.goals), ...SIDE_QUESTS];
+}
+
+/** The quest that unlocks a minigame. */
+export function questFor(game: Minigame): SideQuest | undefined {
+  return SIDE_QUESTS.find((q) => q.unlocks === game);
+}
+
+/** A side quest by id (the quests that have items and unlock games). */
+export function sideQuest(id: string): SideQuest | undefined {
+  return SIDE_QUESTS.find((q) => q.id === id);
+}
+
+/**
+ * Is this minigame open? Only once its quest is done (a minigame without a quest is always open),
+ * or when "Unlock all games" is on in the pause menu.
+ */
+export function isUnlocked(game: Minigame, state: (quest: string) => string | undefined, all = false): boolean {
+  const q = questFor(game);
+  return all || !q || state(q.id) === 'done';
+}
+
+// ---------------------------------------------------------------- "Unlock all games" (pause menu)
+/** Minimal storage interface so tests can pass a fake instead of window.localStorage. */
+export interface SettingStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+export const UNLOCK_ALL_KEY = 'twin-adventure.unlock-all';
+
+/** The saved "Unlock all games" choice (off unless it was turned on). */
+export function loadUnlockAll(store: SettingStore | null): boolean {
+  try {
+    return store?.getItem(UNLOCK_ALL_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function saveUnlockAll(store: SettingStore | null, on: boolean): void {
+  try {
+    store?.setItem(UNLOCK_ALL_KEY, on ? '1' : '0');
+  } catch {
+    // private browsing: the choice lasts until the page reloads
+  }
+}
+
+// Shared state, like scenarios.ts: the pause menu flips it, World reads it.
+let unlockAll = false;
+
+export function setUnlockAll(on: boolean): void {
+  unlockAll = on;
+}
+
+export function unlockAllOn(): boolean {
+  return unlockAll;
+}
+
+/** Every quest item, with the quest it belongs to. */
+export function questItems(): { quest: string; item: QuestItem }[] {
+  return SIDE_QUESTS.flatMap((q) => (q.items ?? []).map((item) => ({ quest: q.id, item })));
+}
+
+/** The dialogue knot for a quest moment (see the header). */
+export function questKnot(quest: string, moment: string): string {
+  return `q_${quest}_${moment}`;
 }

@@ -176,6 +176,14 @@ export class QuestLog {
     return changes;
   }
 
+  /** Finish a quest at once, whatever state it is in (used by the e2e tests to open every minigame). */
+  complete(id: string): QuestChange[] {
+    const p = this.progress.get(id);
+    if (!p || p.state === 'done') return [];
+    p.state = 'done';
+    return [{ quest: id, kind: 'done' as const }, ...this.unlock()];
+  }
+
   /** Every quest's state, for a save. */
   toSave(): Record<string, SavedQuest> {
     const out: Record<string, SavedQuest> = {};
