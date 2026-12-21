@@ -499,7 +499,8 @@ def street_sign_tile() -> Image.Image:
 TILE_DRAW = {"wire_fence": wire_fence_tile, "farm_gate": farm_gate_tile, "hydrant": hydrant_tile,
              "street_sign": street_sign_tile, "bark": lambda: bark_tile(), "play_path": lambda: play_path_tile(),
              "tall_fence": lambda: tall_fence_tile(), "parking": parking_tile,
-             "parking_stripe": lambda: parking_tile(stripe=True), "fence": lambda: cedar_fence_tile()}
+             "parking_stripe": lambda: parking_tile(stripe=True), "fence": lambda: cedar_fence_tile(),
+             "headstone": lambda: headstone_tile(), "headstone_flowers": lambda: headstone_tile(flowers=True)}
 
 
 # ---------------------------------------------------------------- trees and bushes (64-px detail)
@@ -760,4 +761,30 @@ def cedar_gate_overlay() -> Image.Image:
     d.rectangle([T - 13, 30, T - 9, 34], fill=(200, 200, 190), outline=(60, 60, 60))  # latch
     for x in (0, T - 5):  # posts
         d.rectangle([x, 1, x + 4, 60], fill=(104, 90, 78), outline=CEDAR_DK)
+    return img
+
+
+# ---------------------------------------------------------------- the cemetery behind the church
+STONE, STONE_LT, STONE_DK = (168, 170, 172), (198, 200, 202), (110, 112, 118)
+
+
+def headstone_tile(flowers: bool = False) -> Image.Image:
+    """A small, plain rounded headstone on the lawn (transparent around it), seen from the front.
+    With flowers: a little bunch of bright flowers at its foot."""
+    img = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+    d = ImageDraw.Draw(img)
+    d.ellipse([16, 50, 48, 60], fill=(0, 0, 0, 50))  # shadow
+    d.rectangle([20, 26, 44, 54], fill=STONE, outline=OUTLINE)
+    d.ellipse([20, 14, 44, 38], fill=STONE, outline=OUTLINE)
+    d.rectangle([21, 26, 43, 53], fill=STONE)  # hide the circle's lower outline
+    d.line([(24, 22), (24, 50)], fill=STONE_LT, width=2)  # light on the left edge
+    d.line([(41, 26), (41, 52)], fill=STONE_DK)  # shade on the right
+    for y in (30, 35, 40):  # a few lines of worn lettering (no real names)
+        d.line([(27, y), (37, y)], fill=STONE_DK)
+    d.rectangle([18, 52, 46, 56], fill=STONE_DK, outline=OUTLINE)  # base
+    if flowers:
+        for x, c in ((22, (236, 92, 120)), (28, (250, 210, 70)), (34, (236, 92, 120)), (40, (150, 110, 220))):
+            d.line([(x, 58), (x, 54)], fill=(60, 130, 60))
+            d.ellipse([x - 3, 50, x + 3, 56], fill=c, outline=(120, 60, 70))
+            d.point((x, 53), fill=(255, 250, 220))
     return img

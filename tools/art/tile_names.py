@@ -112,16 +112,19 @@ PROP_TILES = _prop_tiles(FIRST_PROPS) + _prop_tiles(PLAY_PROPS) + _prop_tiles(CH
 LOT = ["parking", "parking_stripe"]
 PROP_TOP = {f"{k}_{r}_{c}" for k, v in PROPS.items() for r in range(v["top"]) for c in range(v["w"])}
 
+# the cemetery behind the church: small rounded headstones, some with flowers at the foot
+CEMETERY = ["headstone", "headstone_flowers"]
+
 # append only: a tile's number is its place in this list, and the maps store those numbers
 TILE_NAMES = (BASE + OUTDOOR + HOUSE + HOME + COURT + SLOPE + GATE + PIC_TILES + FARM + _prop_tiles(FIRST_PROPS)
               + FIRS + PLAY + _prop_tiles(PLAY_PROPS) + LOT + _prop_tiles(CHURCH_PROPS)
-              + _prop_tiles(CAR_PROPS))
+              + _prop_tiles(CAR_PROPS) + CEMETERY)
 # the court's back half is fenced: its top row and the upper half of both sides block walking
 COURT_FENCED = {f"court_0_{c}" for c in range(COURT_W)} | {
     f"court_{r}_{c}" for r in range(1, COURT_H // 2) for c in (0, COURT_W - 1)}
 SOLID = {"roof", "roof_gray", "home_roof", "bush", "water", "hedge", "fence", "tree_trunk", "hoop",
          *HOUSE, *HOME, *PIC_TILES, *COURT_FENCED, "wire_fence", "hydrant", "street_sign", "fir_trunk",
-         "tall_fence", "sapling_trunk",
+         "tall_fence", "sapling_trunk", *CEMETERY,
          *(set(PROP_TILES) - PROP_TOP)}
 
 WALKABLE = {"grass", "grass_flowers", "road", "road_line", "sidewalk", "driveway", "park", "mud", "sand",
