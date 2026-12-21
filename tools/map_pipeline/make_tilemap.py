@@ -97,7 +97,8 @@ def load_extras(path, turn):
     markers put a story spot at that point; house_markers put it at the door of the house nearest
     that point (for friends who live on the street).
     streets are drawn as residential roads (for streets the map data calls "service" roads);
-    cul_de_sacs are [x, y, radius] turning circles. paths are paved (sidewalk tiles), trails are dirt. A fence gap is a gate.
+    cul_de_sacs are [x, y, radius] turning circles; roundabouts are [x, y, radius, island_radius]:
+    a ring of road around a curbed island with bark and trees (the street's end through it is cut). paths are paved (sidewalk tiles), trails are dirt. A fence gap is a gate.
     trail_to_water extends a trail from that point to the nearest water (the creek).
     pasture is a field fenced with wire (animals graze inside), wire_fences turn yard fences they cross
     into wire, props put a picture (tile_names.PROPS) with its top-left tile at that point (a building
@@ -115,6 +116,7 @@ def load_extras(path, turn):
     pts = lambda seq: [turn(x, y) for x, y in seq]
     out = {k: [LineString(pts(line)) for line in raw.get(k, [])] for k in ("fences", "paths", "trails", "streets", "gravel")}
     out["circles"] = [Point(turn(x, y)).buffer(r) for x, y, r in raw.get("cul_de_sacs", [])]
+    out["roundabouts"] = [(Point(turn(x, y)), r, ri) for x, y, r, ri in raw.get("roundabouts", [])]
     out["court"] = None
     if raw.get("court"):  # courts are drawn square to the screen: the turned outline's box, shrunk to keep its area
         turned = Polygon(pts(raw["court"]))
@@ -223,6 +225,10 @@ def rasterize(feats, dims, home_hint, seed=1):
     for c in ex0.get("circles", []):
         road_geoms.append(c)
         side_geoms.append(c.buffer(2.2))
+    rings = ex0.get("roundabouts", [])
+    for c, r, ri in rings:  # the ring road; its island is cut out below
+        road_geoms.append(c.buffer(r))
+        side_geoms.append(c.buffer(r + 2.2))
     for line in street_lines:
         road_geoms.append(line.buffer(ROAD_WIDTH_M["residential"] / 2, cap_style="round"))
         paint["centerlines"].append(line)
@@ -245,17 +251,36 @@ def rasterize(feats, dims, home_hint, seed=1):
             paint["centerlines"].append(g)
             if cls not in NO_SIDEWALK:
                 side_geoms.append(g.buffer(w / 2 + 2.2, cap_style="flat"))
-    for tx, ty in cells(unary_union(side_geoms) if side_geoms else Polygon()):
+    islands = unary_union([c.buffer(ri) for c, r, ri in rings]) if rings else Polygon()
+    cores = unary_union([c.buffer(ri - 1.0) for c, r, ri in rings]) if rings else Polygon()  # inside the curb
+    if rings:  # no centre line painted across a roundabout
+        hubs = unary_union([c.buffer(r) for c, r, ri in rings])
+        paint["centerlines"] = [g.difference(hubs) for g in paint["centerlines"]]
+    side_union = (unary_union(side_geoms) if side_geoms else Polygon()).difference(cores)
+    for tx, ty in cells(side_union):
         ground[ty][tx] = "sidewalk"
     for tx, ty in cells(unary_union(path_geoms) if path_geoms else Polygon()):
         if ground[ty][tx] != "sidewalk":
             ground[ty][tx] = "driveway"
-    roads_union = unary_union(road_geoms) if road_geoms else Polygon()
+    roads_union = (unary_union(road_geoms) if road_geoms else Polygon()).difference(islands)
     paint["road"] = roads_union
-    paint["side"] = unary_union(side_geoms) if side_geoms else Polygon()
-    paint["service"] = unary_union(path_geoms) if path_geoms else Polygon()
+    paint["side"] = side_union
+    paint["service"] = (unary_union(path_geoms) if path_geoms else Polygon()).difference(islands)
     for tx, ty in cells(roads_union):
         ground[ty][tx] = "road"
+    paint["bark"] = []
+    for c, r, ri in rings:  # the island: bark mulch inside a curb, with a few trees
+        mulch = c.buffer(ri - 1.0)
+        paint["bark"].append(mulch)
+        for tx, ty in cells(mulch):
+            ground[ty][tx] = "bark"
+            solid[ty][tx] = None
+        k = max(1.0, ri * 0.45)
+        for dx, dy in ((0, 0), (-k, k * 0.6), (k, k * 0.6), (0, -k)):
+            tx, ty = int((c.x + dx) / mpt), int((c.y + dy) / mpt)
+            if 0 < ty < H and 0 <= tx < W:
+                solid[ty][tx] = "tree_trunk"
+                above[ty - 1][tx] = "tree_top"
 
     ex = feats.get("extras") or {}
     # hand-drawn places behind the house: field, paved paths, the court, dirt trails, fences
@@ -664,7 +689,7 @@ def playground(ground, solid, above, pg, paint, W, H, mpt):
         if ground[y][x] == "grass_flowers":
             ground[y][x] = "grass"
     bark = pg["bark"].buffer(mpt * 0.4, join_style=1).buffer(-mpt * 0.3, join_style=1)  # soft corners
-    paint["bark"] = [bark]
+    paint.setdefault("bark", []).append(bark)
     for x, y in _line_cells(pg["bark"], mpt, W, H):
         if ground[y][x] not in ROADS + ("sidewalk",) and not solid[y][x]:
             ground[y][x] = "bark"

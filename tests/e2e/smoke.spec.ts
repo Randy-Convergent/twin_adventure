@@ -107,3 +107,55 @@ test('the game still starts when the sound files fail to load', async ({ page })
   expect(await stage(page)).toBe('find_tag');
   expect(errors).toEqual([]);
 });
+
+test('a double tap on the map teleports; a single tap only picks the spot', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const leaderPos = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const s = w.twins[w.leader].sprite;
+    return { x: Math.round(s.x), y: Math.round(s.y) };
+  });
+
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click();
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await page.waitForTimeout(1000); // the last Space may have started a jump: let it land
+  const start = await leaderPos();
+
+  await page.keyboard.press('m');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').mapOpen)).toBe(true);
+  // the popout's place in HUD points, turned into page pixels
+  const at = await page.evaluate(([fx, fy]) => {
+    const g = (window as any).game;
+    const v = g.scene.getScene('hud').mapView;
+    const r = g.canvas.getBoundingClientRect();
+    const k = r.width / g.scale.width; // page pixels per canvas pixel
+    const z = g.scene.getScene('hud').cameras.main.zoom;
+    return { x: r.left + (v.x + fx * v.width) * z * k, y: r.top + (v.y + fy * v.height) * z * k };
+  }, [0.6, 0.7]);
+
+  await page.mouse.click(at.x, at.y);
+  await page.waitForTimeout(600);
+  expect(await leaderPos()).toEqual(start); // one tap: nothing moves
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').mapOpen)).toBe(true);
+
+  await page.mouse.click(at.x, at.y);
+  await page.waitForTimeout(80);
+  await page.mouse.click(at.x, at.y);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').mapOpen), { timeout: 5_000 }).toBe(false);
+  await expect.poll(async () => (await leaderPos()).y, { timeout: 5_000 }).not.toBe(start.y);
+  // the other twin arrives with the leader instead of walking across the map
+  await page.waitForTimeout(400);
+  const gap = await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const a = w.twins[w.leader].sprite;
+    const b = w.twins[1 - w.leader].sprite;
+    return Math.hypot(a.x - b.x, a.y - b.y);
+  });
+  expect(gap).toBeLessThan(200);
+  expect(errors).toEqual([]);
+});

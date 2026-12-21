@@ -11,6 +11,7 @@ import { addMenuButton } from '../ui/menu-button';
 import { PauseMenu } from '../ui/pause-menu';
 import { MENU_KEYS } from '../services/menu';
 import type { MapView } from '../services/map-view';
+import { DoubleTap, popoutFraction } from '../services/teleport';
 import { useUiCamera, viewSize } from '../ui/view';
 
 const CLUES = ['clue_tag', 'clue_prints', 'clue_ball'] as const;
@@ -50,6 +51,10 @@ export class HudScene extends Phaser.Scene {
   private mapOverlay!: Phaser.GameObjects.Container;
   private mapOpen = false;
   private mapClosedFrame = -1;
+  /** Where the map popout is on screen, and the tap counter that tells a pick from a double-tap. */
+  private mapView?: MapView;
+  private mapTaps = new DoubleTap();
+  private mapHint?: Phaser.GameObjects.Text;
   private stick?: { base: Phaser.GameObjects.Arc; knob: Phaser.GameObjects.Arc; id: number; x: number; y: number };
   private stage: Stage = 'intro';
   private leader = 0;
@@ -219,9 +224,17 @@ export class HudScene extends Phaser.Scene {
     this.box = this.add.container(0, 0, [this.boxBg, this.faceFrame, this.face, this.speaker, this.body, this.more])
       .setDepth(100).setVisible(false);
     // tap anywhere advances; choice buttons and the box handle their own taps
-    this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (this.menu.isOpen) return;
       if (this.mapOpen && !over.includes(this.mapButton) && !over.includes(this.mute) && !over.includes(this.menuButton)) {
+        // a tap on the map picks a spot, a quick second tap goes there; a tap outside closes it
+        const f = this.mapView && popoutFraction(p.worldX, p.worldY, this.mapView);
+        if (f) {
+          const go = this.mapTaps.tap(p.worldX, p.worldY, this.time.now) === 'go';
+          this.mapHint?.setText(go ? 'Off you go!' : 'Tap the green ring again quickly to go there');
+          bus.emit('map-pick', f.fx, f.fy, go);
+          return;
+        }
         this.mapClosedFrame = this.game.loop.frame; // so this tap doesn't also open the joystick
         bus.emit('map-toggle');
       }
@@ -380,6 +393,9 @@ export class HudScene extends Phaser.Scene {
   private showMapOverlay(open: boolean, view?: MapView): void {
     if (this.mapOpen && !open) this.mapClosedFrame = this.game.loop.frame;
     this.mapOpen = open;
+    this.mapView = open ? view : undefined;
+    this.mapTaps.reset();
+    this.mapHint = undefined;
     this.mapOverlay.removeAll(true);
     this.mapOverlay.setVisible(open);
     this.setTouchVisible(!open && !this.inDialogue);
@@ -390,9 +406,9 @@ export class HudScene extends Phaser.Scene {
     this.mapOverlay.add([
       dim(0, 0, width, y), dim(0, y + h, width, height - y - h), dim(0, y, x, h), dim(x + w, y, width - x - w, h),
       this.add.rectangle(x, y, w, h).setOrigin(0, 0).setStrokeStyle(3, COLORS.panelEdge),
-      this.add.text(width / 2, y - 14, 'Map  (tap to close)', {
+      (this.mapHint = this.add.text(width / 2, y - 14, 'Map: double-tap a spot to go there. Tap outside to close.', {
         fontFamily: FONT, fontSize: '15px', color: '#ffffff', fontStyle: 'bold',
-      }).setOrigin(0.5).setStroke('#000000', 4),
+      }).setOrigin(0.5).setStroke('#000000', 4)),
       this.add.circle(x + 10, y + h + 9, 5, 0xff6b6b).setStrokeStyle(1.5, 0xffffff),
       this.add.text(x + 18, y + h + 9, 'you', { fontFamily: FONT, fontSize: '11px', color: '#ffffff' }).setOrigin(0, 0.5),
       this.add.circle(x + 58, y + h + 9, 5, 0xffd166).setStrokeStyle(1.5, 0x1d1b2e),
