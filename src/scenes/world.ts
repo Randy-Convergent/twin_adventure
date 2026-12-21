@@ -8,6 +8,9 @@ import { Herd } from '../objects/herd';
 import { bus } from '../services/event-bus';
 import { family, nameVars } from '../services/family';
 import { consume, inputState } from '../services/input-state';
+import {
+  KEYS, NO_INPUT, PadReader, connectedPads, keyAxes, keyButton, leash, padsForTwo, playerCount, type PlayerCount, type PlayerInput,
+} from '../services/players';
 import { CLUE_SLOTS, Quest, type ClueSlot, type Stage } from '../services/quest';
 import { HOME_SPOTS, PETS, PET_IDS, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
 import { corners, findPath, nearestSpot, reachable, type Grid } from '../services/grid';
@@ -67,11 +70,19 @@ export class WorldScene extends Phaser.Scene {
   private herd?: Herd;
   private talking = false;
   private dialogueEndFrame = -1;
-  private keys!: Record<string, Phaser.Input.Keyboard.Key>;
-  private cursors?: Phaser.Types.Input.Keyboard.CursorKeys;
-  private jump = new Jump();
-  private jumpHeight = 0;
-  private shadow!: Phaser.GameObjects.Ellipse;
+  /** One or two players (chosen on the title screen). With two, each steers one twin. */
+  private players: PlayerCount = 1;
+  /** Keys held down right now (KeyboardEvent.code). */
+  private held = new Set<string>();
+  /** Button presses waiting for the next frame, per player (two players only; one player uses inputState). */
+  private pending = [{ action: false, jump: false, swap: false }, { action: false, jump: false, swap: false }];
+  private pads = [new PadReader(), new PadReader()];
+  /** With two players the camera follows a point halfway between the twins. */
+  private camTarget?: Phaser.GameObjects.Zone;
+  /** Each twin's hop: the jump, how high it is now, and its shadow on the ground. */
+  private jumps = [new Jump(), new Jump()];
+  private heights = [0, 0];
+  private shadows: Phaser.GameObjects.Ellipse[] = [];
   /** Tile numbers (as the map stores them) a jump can clear: fences, hedges, bushes. */
   private lowTiles = new Set<number>();
   private mapCam?: Phaser.Cameras.Scene2D.Camera;
@@ -103,8 +114,13 @@ export class WorldScene extends Phaser.Scene {
     this.clues.clear();
     this.markers.clear();
     this.leader = 0;
-    this.jump = new Jump();
-    this.jumpHeight = 0;
+    this.players = playerCount();
+    this.held.clear();
+    for (const p of this.pending) p.action = p.jump = p.swap = false;
+    this.pads = [new PadReader(), new PadReader()];
+    this.jumps = [new Jump(), new Jump()];
+    this.heights = [0, 0];
+    this.camTarget = undefined;
     this.mapCam = undefined;
 
     // ---- map
@@ -150,7 +166,7 @@ export class WorldScene extends Phaser.Scene {
     });
     // the process callback lets a collision happen or not: in the air, low tiles don't block
     const blocks: Phaser.Types.Physics.Arcade.ArcadePhysicsCallback = (_s, tile) =>
-      !(this.jump.airborne && this.lowTiles.has((tile as Phaser.Tilemaps.Tile).index));
+      !(this.jumps[this.twins.findIndex((t) => t.sprite === _s)]?.airborne && this.lowTiles.has((tile as Phaser.Tilemaps.Tile).index));
     for (const t of this.twins) {
       this.physics.add.collider(t.sprite, ground, undefined, blocks);
       this.physics.add.collider(t.sprite, solid, undefined, blocks);
@@ -204,13 +220,19 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.guide = this.add.graphics().setDepth(depth.guide);
-    this.shadow = this.add.ellipse(0, 0, 40, 12, 0x000000, 0.3).setVisible(false);
+    this.shadows = this.twins.map(() => this.add.ellipse(0, 0, 40, 12, 0x000000, 0.3).setVisible(false));
     this.mapMarks = this.add.graphics().setDepth(depth.mapMarks);
 
     // ---- camera
     const cam = this.cameras.main;
     cam.setBounds(0, 0, map.widthInPixels, map.heightInPixels);
-    cam.startFollow(this.twins[0].sprite, true, 0.15, 0.15);
+    if (this.players === 2) {
+      // two players: follow the middle of the pair (moved every frame in update)
+      this.camTarget = this.add.zone(spawn.x, spawn.y, 1, 1);
+      cam.startFollow(this.camTarget, true, 0.15, 0.15);
+    } else {
+      cam.startFollow(this.twins[0].sprite, true, 0.15, 0.15);
+    }
     cam.setRoundPixels(true);
     cam.fadeIn(400);
     cam.ignore(this.mapMarks);
@@ -218,22 +240,25 @@ export class WorldScene extends Phaser.Scene {
     // ---- input
     const kb = this.input.keyboard;
     if (kb) {
-      this.cursors = kb.createCursorKeys();
-      this.keys = kb.addKeys('W,A,S,D') as Record<string, Phaser.Input.Keyboard.Key>;
-      kb.addCapture('TAB,SPACE');
-      // button-style keys use events, so a quick tap is never missed between frames
-      const talk = () => {
-        // the key press that closed a conversation must not open a new one
-        if (!this.talking && this.game.loop.frame !== this.dialogueEndFrame) inputState.action = true;
-      };
-      for (const k of ['E', 'ENTER']) kb.on(`keydown-${k}`, talk);
-      for (const k of ['Q', 'TAB']) kb.on(`keydown-${k}`, () => (inputState.swap = true));
-      // Space (or J) jumps. In a conversation Space moves the dialogue on instead (HUD scene),
-      // and the press that closes a conversation doesn't also jump.
-      const jump = () => {
-        if (!this.talking && this.game.loop.frame !== this.dialogueEndFrame) inputState.jump = true;
-      };
-      for (const k of ['SPACE', 'J']) kb.on(`keydown-${k}`, jump);
+      kb.addCapture('TAB,SPACE,SHIFT');
+      // Movement reads the keys held down each frame. Buttons (Action, Jump, Swap) use key events,
+      // so a quick tap is never missed between frames. In a conversation Space and Enter move the
+      // dialogue on instead (HUD scene), and the press that closes a conversation does nothing else.
+      kb.on('keydown', (e: KeyboardEvent) => {
+        this.held.add(e.code);
+        if (this.talking || this.game.loop.frame === this.dialogueEndFrame) return;
+        if (this.players === 1) {
+          const b = keyButton(KEYS.one, e.code);
+          if (b) inputState[b] = true;
+          return;
+        }
+        ([KEYS.p1, KEYS.p2] as const).forEach((layout, i) => {
+          const b = keyButton(layout, e.code);
+          if (b && b !== 'swap') this.pending[i]![b] = true;
+        });
+      });
+      kb.on('keyup', (e: KeyboardEvent) => this.held.delete(e.code));
+      this.game.events.on(Phaser.Core.Events.BLUR, this.clearHeld, this);
       kb.on('keydown-M', () => this.toggleMap());
       kb.on('keydown-ESC', () => this.mapCam && this.toggleMap());
     }
@@ -245,7 +270,13 @@ export class WorldScene extends Phaser.Scene {
     const onResize = () => this.fitMapCamera();
     const onPick = (fx: number, fy: number, go: boolean) => this.pickOnMap(fx, fy, go);
     // the pause menu (drawn by the HUD): pausing stops this scene's update, physics, tweens and timers
-    const onMenu = (open: boolean) => (open ? this.scene.pause() : this.scene.resume());
+    const onMenu = (open: boolean) => {
+      this.clearHeld();
+      // the controller button that closed the menu (A on Resume, B to go back) isn't a gameplay press
+      for (const p of this.pads) p.reset();
+      if (open) this.scene.pause();
+      else this.scene.resume();
+    };
     const onRestart = () => this.scene.restart();
     const onTitle = () => this.scene.start('title');
     bus.on('menu-open', onMenu);
@@ -265,6 +296,7 @@ export class WorldScene extends Phaser.Scene {
       bus.off('restart', onRestart);
       bus.off('go-title', onTitle);
       this.scale.off('resize', onResize);
+      this.game.events.off(Phaser.Core.Events.BLUR, this.clearHeld, this);
       this.scene.stop('hud');
     });
 
@@ -277,54 +309,25 @@ export class WorldScene extends Phaser.Scene {
   // ------------------------------------------------------------------ loop
   update(t: number, dtMs: number): void {
     this.groundStreamer?.update(t);
-    const lead = this.twins[this.leader];
-    const body = lead.sprite.body as Phaser.Physics.Arcade.Body;
+    const inputs = this.readInputs();
+    if (this.mapCam) this.drawMapMarks();
+    if (inputs.some((p) => p.map) && !this.talking) this.toggleMap();
 
-    let vx = 0;
-    let vy = 0;
-    if (this.mapCam) {
-      // the map is open: everyone stands still until it closes
-      consume('swap');
-      consume('action');
-      consume('jump');
-      this.drawMapMarks();
-    } else if (!this.talking) {
-      const k = this.keys;
-      const c = this.cursors;
-      if (c?.left.isDown || k?.A.isDown) vx -= 1;
-      if (c?.right.isDown || k?.D.isDown) vx += 1;
-      if (c?.up.isDown || k?.W.isDown) vy -= 1;
-      if (c?.down.isDown || k?.S.isDown) vy += 1;
-      if (!vx && !vy) {
-        vx = inputState.stickX;
-        vy = inputState.stickY;
-      }
-      const len = Math.hypot(vx, vy);
-      if (len > 1) {
-        vx /= len;
-        vy /= len;
-      }
-      if (consume('swap')) this.swap();
-      if (consume('action')) this.tryInteract();
-      if (consume('jump') && this.jump.start()) bus.emit('jumped');
+    if (this.players === 1) {
+      // one player: steer the leader; the other twin follows the leader's trail. A swap happens
+      // first, so a jump pressed in the same frame goes to the twin who is now in front.
+      if (inputs[0]!.swap) this.swap();
+      const groundY = this.drive(this.leader, inputs[0]!, dtMs);
+      this.trail.push({ x: this.twins[this.leader].sprite.x, y: groundY }, 4);
+      this.follow(this.twins[1 - this.leader], FOLLOW_GAP, dtMs);
     } else {
-      consume('swap');
-      consume('action');
-      consume('jump');
+      // two players: each steers one twin; a found pet follows Amelia's trail
+      const g0 = this.drive(0, inputs[0]!, dtMs);
+      this.drive(1, inputs[1]!, dtMs);
+      this.trail.push({ x: this.twins[0].sprite.x, y: g0 }, 4);
+      const [a, b] = this.twins;
+      this.camTarget?.setPosition((a!.sprite.x + b!.sprite.x) / 2, (a!.sprite.y + this.heights[0]! + b!.sprite.y + this.heights[1]!) / 2 - 48);
     }
-    if (this.jump.carrying && !this.mapCam && !this.talking) {
-      // coming down on a fence: glide on the way the twin faces until clear of it
-      const d = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[lead.dir];
-      [vx, vy] = d;
-    }
-    body.setVelocity(vx * WALK_SPEED, vy * WALK_SPEED);
-    lead.animate(vx, vy);
-    const groundY = this.updateJump(dtMs);
-    lead.sprite.setDepth(groundY);
-
-    // followers walk the leader's trail (on the ground, so they don't copy the hop)
-    this.trail.push({ x: lead.sprite.x, y: groundY }, 4);
-    this.follow(this.twins[1 - this.leader], FOLLOW_GAP, dtMs);
     if (this.petFollowing) this.follow(this.pets[this.scenario.pet], FOLLOW_GAP * 2, dtMs);
 
     for (const n of this.npcs) n.ch.sprite.setDepth(n.ch.sprite.y);
@@ -335,6 +338,86 @@ export class WorldScene extends Phaser.Scene {
     if (!this.talking) this.checkProximity();
     if (this.quest.stage === 'find_pet') this.leadTheWay(dtMs);
     this.drawGuide();
+  }
+
+  /** Forgets every key held down: a key let go while the game was paused or hidden sends no keyup here. */
+  private clearHeld(): void {
+    this.held.clear();
+    for (const p of this.pending) p.action = p.jump = p.swap = false;
+  }
+
+  /**
+   * What each player does this frame: keys, controllers and (one player only) the iPad's touch
+   * controls. With one player any controller steers; with two, see padsForTwo (a lone controller is
+   * player 2's).
+   */
+  private readInputs(): PlayerInput[] {
+    const pads = connectedPads(navigator.getGamepads?.() ?? []);
+    const busy = !!this.mapCam || this.talking;
+    // the button press that closed a conversation (A on a controller) must not also open the next one
+    const quiet = busy || this.game.loop.frame === this.dialogueEndFrame;
+    if (this.players === 1) {
+      const k = keyAxes(KEYS.one, this.held);
+      const p = this.pads[0]!.read(pads[0]);
+      let x = k.x || p.x || inputState.stickX;
+      let y = k.y || p.y || inputState.stickY;
+      const swap = consume('swap') || p.swap;
+      const action = consume('action') || p.action;
+      const jump = consume('jump') || p.jump;
+      if (busy) x = y = 0;
+      return [{ x, y, swap: !quiet && swap, action: !quiet && action, jump: !quiet && jump, map: p.map }];
+    }
+    // With two players the iPad's touch controls still steer player 1, so a touch-only device is
+    // never left with nobody to move (player 2 then needs a controller). Swap does nothing here.
+    const touch = { x: inputState.stickX, y: inputState.stickY, action: consume('action'), jump: consume('jump') };
+    consume('swap');
+    const two = padsForTwo(pads);
+    return ([KEYS.p1, KEYS.p2] as const).map((layout, i) => {
+      const k = keyAxes(layout, this.held);
+      const p = this.pads[i]!.read(two[i]);
+      const press = this.pending[i]!;
+      const t = i === 0 ? touch : { x: 0, y: 0, action: false, jump: false };
+      const out: PlayerInput = busy ? { ...NO_INPUT, map: p.map } : {
+        x: k.x || p.x || t.x,
+        y: k.y || p.y || t.y,
+        action: !quiet && (press.action || p.action || t.action),
+        jump: !quiet && (press.jump || p.jump || t.jump),
+        swap: false,
+        map: p.map,
+      };
+      press.action = press.jump = press.swap = false;
+      return out;
+    });
+  }
+
+  /** Moves twin i for one frame from a player's input. Returns where its feet touch the ground. */
+  private drive(i: number, input: PlayerInput, dtMs: number): number {
+    const twin = this.twins[i]!;
+    const body = twin.sprite.body as Phaser.Physics.Arcade.Body;
+    let vx = input.x;
+    let vy = input.y;
+    const len = Math.hypot(vx, vy);
+    if (len > 1) {
+      vx /= len;
+      vy /= len;
+    }
+    if (input.action) this.tryInteract(i);
+    if (input.jump && this.jumps[i]!.start()) bus.emit('jumped');
+    if (this.jumps[i]!.carrying && !this.mapCam && !this.talking) {
+      // coming down on a fence: glide on the way the twin faces until clear of it
+      [vx, vy] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[twin.dir];
+    }
+    if (this.players === 2) {
+      // both twins stay on screen: neither can walk further from the other than the view allows
+      const other = this.twins[1 - i]!.sprite;
+      const v = this.cameras.main.worldView;
+      ({ x: vx, y: vy } = leash(twin.sprite, other, { x: vx, y: vy }, { x: v.width - 160, y: v.height - 200 }));
+    }
+    body.setVelocity(vx * WALK_SPEED, vy * WALK_SPEED);
+    twin.animate(vx, vy);
+    const groundY = this.updateJump(i, dtMs);
+    twin.sprite.setDepth(groundY);
+    return groundY;
   }
 
   private follow(ch: Character, gap: number, dtMs: number): void {
@@ -352,10 +435,28 @@ export class WorldScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ interactions
+  /**
+   * Is a twin in reach of (x, y)? With one player only the leader counts; with two either twin
+   * does, and the one in reach becomes the leader (the one who speaks first in the conversation).
+   */
   private near(x: number, y: number, r = REACH): boolean {
-    // measured from the feet on the ground, so a jump never changes what is in reach
-    const s = this.twins[this.leader].sprite;
-    return Phaser.Math.Distance.Between(s.x, s.y + this.jumpHeight - 16, x, y) <= r;
+    const order = this.players === 1 ? [this.leader] : [this.leader, 1 - this.leader];
+    for (const i of order) {
+      // measured from the feet on the ground, so a jump never changes what is in reach
+      const s = this.twins[i]!.sprite;
+      if (Phaser.Math.Distance.Between(s.x, s.y + this.heights[i]! - 16, x, y) <= r) {
+        this.setLeader(i);
+        return true;
+      }
+    }
+    return false;
+  }
+
+  /** With two players, whoever acts leads the conversation (the HUD keeps showing both names). */
+  private setLeader(i: number): void {
+    if (this.players === 1 || i === this.leader) return;
+    this.leader = i;
+    bus.emit('leader-changed', i);
   }
 
   /** Walk-over events: clues, finding the lost pet, getting home. Also shows "!" over people in reach. */
@@ -394,12 +495,15 @@ export class WorldScene extends Phaser.Scene {
     return (target === id || (target === 'parent' && id === 'parent2')) && this.quest.stage !== 'done';
   }
 
-  private tryInteract(): void {
+  /** The Action button for twin i: talk to whoever is near, else open or close a gate, else pet a pet. */
+  private tryInteract(i: number = this.leader): void {
+    this.setLeader(i);
     let best: Npc | undefined;
     let bestD = Infinity;
-    const s = this.twins[this.leader].sprite;
+    const s = this.twins[i]!.sprite;
+    const h = this.heights[i]!;
     for (const n of this.npcs) {
-      const d = Phaser.Math.Distance.Between(s.x, s.y + this.jumpHeight, n.ch.sprite.x, n.ch.sprite.y);
+      const d = Phaser.Math.Distance.Between(s.x, s.y + h, n.ch.sprite.x, n.ch.sprite.y);
       if (d < bestD) {
         bestD = d;
         best = n;
@@ -409,7 +513,7 @@ export class WorldScene extends Phaser.Scene {
       this.talk(best.id, best);
       return;
     }
-    const g = gateInReach(this.gates.map((e) => e.gate), s.x, s.y + this.jumpHeight);
+    const g = gateInReach(this.gates.map((e) => e.gate), s.x, s.y + h);
     if (g) {
       this.moveGate(g, !g.open);
       return;
@@ -433,8 +537,10 @@ export class WorldScene extends Phaser.Scene {
       npc.ch.faceToward(lead.sprite.x, lead.sprite.y);
       lead.faceToward(npc.ch.sprite.x, npc.ch.sprite.y);
     }
-    (lead.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
-    lead.animate(0, 0);
+    for (const t of this.players === 2 ? this.twins : [lead]) {
+      (t.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+      t.animate(0, 0);
+    }
     bus.emit('dialogue-start', knot, { ...nameVars(this.leader), stage: this.quest.stage });
   }
 
@@ -572,33 +678,42 @@ export class WorldScene extends Phaser.Scene {
   }
 
   // ------------------------------------------------------------------ jump
-  /** Raises the leader's picture by the jump height and returns where the feet touch the ground. */
-  private updateJump(dtMs: number): number {
-    const s = this.twins[this.leader].sprite;
-    const groundY = s.y + this.jumpHeight;
-    if (this.talking && this.jump.airborne) this.landNow();
-    const wasUp = this.jump.airborne;
-    const h = this.jump.update(dtMs, this.underFeet((i) => this.lowTiles.has(i)));
-    if (wasUp && !this.jump.airborne) this.landNow(); // touched down: back on the ground, and out of any fence
-    if (h !== this.jumpHeight) {
+  /** Raises twin i's picture by its jump height and returns where its feet touch the ground. */
+  private updateJump(i: number, dtMs: number): number {
+    const s = this.twins[i]!.sprite;
+    const jump = this.jumps[i]!;
+    const before = this.heights[i]!;
+    const groundY = s.y + before;
+    if (this.talking && jump.airborne) this.landNow(i);
+    const wasUp = jump.airborne;
+    const h = jump.update(dtMs, this.underFeet(i, (t) => this.lowTiles.has(t)));
+    if (wasUp && !jump.airborne) this.landNow(i); // touched down: back on the ground, and out of any fence
+    const now = this.heights[i]!;
+    if (h !== now) {
       // lift the picture and push the body's offset down by the same amount: the body (the
       // feet, which is what collides) stays exactly where it was
-      s.y -= h - this.jumpHeight;
+      s.y -= h - now;
       (s.body as Phaser.Physics.Arcade.Body).setOffset(16, 74 + h);
-      this.cameras.main.setFollowOffset(0, -h);
-      this.jumpHeight = h;
+      if (this.players === 1) this.cameras.main.setFollowOffset(0, -h);
+      this.heights[i] = h;
     }
-    this.shadow.setVisible(h > 0);
+    const shadow = this.shadows[i]!;
+    shadow.setVisible(h > 0);
     if (h > 0) {
-      const k = 1 - (0.4 * h) / this.jump.peak;
-      this.shadow.setPosition(s.x, groundY - 4).setScale(k).setDepth(groundY - 1);
+      const k = 1 - (0.4 * h) / jump.peak;
+      shadow.setPosition(s.x, groundY - 4).setScale(k).setDepth(groundY - 1);
     }
     return groundY;
   }
 
-  /** Is any tile under the leader's feet (the physics body, shrunk by a pixel) one that collides and passes the test? */
-  private underFeet(test: (index: number) => boolean): boolean {
-    const b = this.twins[this.leader].sprite.body as Phaser.Physics.Arcade.Body;
+  /** The leader's jump height (the e2e test reads it). */
+  get jumpHeight(): number {
+    return this.heights[this.leader]!;
+  }
+
+  /** Is any tile under twin i's feet (the physics body, shrunk by a pixel) one that collides and passes the test? */
+  private underFeet(i: number, test: (index: number) => boolean): boolean {
+    const b = this.twins[i]!.sprite.body as Phaser.Physics.Arcade.Body;
     const x0 = Math.floor((b.x + 1) / TILE), x1 = Math.floor((b.right - 1) / TILE);
     const y0 = Math.floor((b.y + 1) / TILE), y1 = Math.floor((b.bottom - 1) / TILE);
     for (let ty = y0; ty <= y1; ty++) {
@@ -616,29 +731,29 @@ export class WorldScene extends Phaser.Scene {
    * A jump that comes down inside a fence (it ran out of glide against a wall, or a conversation
    * or a swap cut it short) puts the twin on the nearest open spot instead.
    */
-  private unstick(): void {
-    if (!this.underFeet(() => true)) return;
-    const s = this.twins[this.leader].sprite;
-    const b = s.body as Phaser.Physics.Arcade.Body;
+  private unstick(i: number): void {
+    if (!this.underFeet(i, () => true)) return;
+    const b = this.twins[i]!.sprite.body as Phaser.Physics.Arcade.Body;
     const open = nearestOpenTile(Math.floor(b.center.x / TILE), Math.floor(b.center.y / TILE), (x, y) => this.blockedTile(x, y));
     if (!open) return;
     b.reset(open.x * TILE + TILE / 2, open.y * TILE + TILE - 4);
   }
 
-  /** Puts the current leader back on the ground at once (before a swap). */
-  private landNow(): void {
-    const wasUp = this.jump.airborne || this.jumpHeight > 0;
-    this.jump.land();
-    const s = this.twins[this.leader].sprite;
-    const body = s.body as Phaser.Physics.Arcade.Body;
-    if (this.jumpHeight) {
-      s.y += this.jumpHeight;
-      body.setOffset(16, 74);
+  /** Puts twin i (the leader if not given) back on the ground at once (before a swap or a teleport). */
+  private landNow(i: number = this.leader): void {
+    const jump = this.jumps[i]!;
+    const h = this.heights[i]!;
+    const wasUp = jump.airborne || h > 0;
+    jump.land();
+    const s = this.twins[i]!.sprite;
+    if (h) {
+      s.y += h;
+      (s.body as Phaser.Physics.Arcade.Body).setOffset(16, 74);
     }
-    this.jumpHeight = 0;
-    this.cameras.main.setFollowOffset(0, 0);
-    this.shadow.setVisible(false);
-    if (wasUp) this.unstick();
+    this.heights[i] = 0;
+    if (this.players === 1) this.cameras.main.setFollowOffset(0, 0);
+    this.shadows[i]!.setVisible(false);
+    if (wasUp) this.unstick(i);
   }
 
   // ------------------------------------------------------------------ map popout
@@ -744,7 +859,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Swings a gate open or shut (with its creak) and turns its blocking bodies off or on. */
   private moveGate(gate: Gate, open: boolean): void {
-    const twins = this.twins.map((t) => ({ x: t.sprite.x, y: t.sprite.y + (t === this.twins[this.leader] ? this.jumpHeight : 0) }));
+    const twins = this.twins.map((t) => ({ x: t.sprite.x, y: t.sprite.y + this.heights[this.twins.indexOf(t)]! }));
     if (gate.open === open || (!open && !canClose(gate, twins, TILE))) return;
     gate.open = open;
     const entry = this.gates.find((e) => e.gate === gate)!;
@@ -760,7 +875,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** An open gate swings shut once both twins have walked well away from it. */
   private closeGatesBehind(): void {
-    const twins = this.twins.map((t) => ({ x: t.sprite.x, y: t.sprite.y + (t === this.twins[this.leader] ? this.jumpHeight : 0) }));
+    const twins = this.twins.map((t) => ({ x: t.sprite.x, y: t.sprite.y + this.heights[this.twins.indexOf(t)]! }));
     for (const { gate } of this.gates) if (shouldClose(gate, twins, TILE)) this.moveGate(gate, false);
   }
 
@@ -797,6 +912,7 @@ export class WorldScene extends Phaser.Scene {
       cam.fadeOut(150, 0, 0, 0);
       cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
         this.landNow();
+        if (this.players === 2) this.landNow(1 - this.leader);
         const s = this.twins[this.leader].sprite;
         (s.body as Phaser.Physics.Arcade.Body).reset(p.x, p.y);
         this.trail.reset({ x: p.x, y: p.y });
@@ -818,7 +934,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   private swap(): void {
-    if (this.talking) return;
+    if (this.talking || this.players === 2) return; // with two players each twin has their own player
     this.landNow();
     const old = this.twins[this.leader];
     this.leader = 1 - this.leader;
@@ -876,6 +992,12 @@ export class WorldScene extends Phaser.Scene {
     const s = this.twins[this.leader].sprite;
     (s.body as Phaser.Physics.Arcade.Body).reset(p.x, p.y + 40);
     this.trail.reset({ x: p.x, y: p.y + 40 });
+    if (this.players === 2) (this.twins[1 - this.leader]!.sprite.body as Phaser.Physics.Arcade.Body).reset(p.x - 48, p.y + 40);
+  }
+
+  /** Used by the e2e test: one or two players in this run. */
+  get playerCount(): PlayerCount {
+    return this.players;
   }
 
   get stage(): Stage {
