@@ -139,7 +139,7 @@ def draw_tile(d, i, name):
         g.ellipse([0, 4, 31, 44], fill=C["leaf_dk"])
         g.ellipse([3, 5, 28, 38], fill=C["leaf"])
         d._image.alpha_composite(tile.crop((0, T, T, 2 * T)), (x0, y0))
-    elif name == "gate":  # grass here; the cedar gate itself is drawn at 64 px (props.cedar_gate_overlay)
+    elif name in ("gate", "gate_v"):  # grass here; the cedar gate itself is drawn at 64 px (props.cedar_gate_overlay)
         speckle(d, x0, y0, C["grass"], [C["grass_dk"]], 8)
     elif name == "fence":
         r(0, 12, T - 1, 14, C["fence_dk"]); r(0, 22, T - 1, 24, C["fence_dk"])
@@ -205,8 +205,9 @@ def make_tileset():
     for n, draw in props.TILE_DRAW.items():
         i = TILE_NAMES.index(n)
         big.paste(draw(), ((i % COLS) * 64, (i // COLS) * 64))
-    i = TILE_NAMES.index("gate")
-    big.alpha_composite(props.cedar_gate_overlay(), ((i % COLS) * 64, (i // COLS) * 64))
+    for n, overlay in (("gate", props.cedar_gate_overlay), ("gate_v", props.cedar_gate_side_overlay)):
+        i = TILE_NAMES.index(n)
+        big.alpha_composite(overlay(), ((i % COLS) * 64, (i // COLS) * 64))
     for n, tile in props.nature_tiles().items():  # trees and bushes replace the 32-px drawings
         i = TILE_NAMES.index(n)
         big.paste(tile, ((i % COLS) * 64, (i // COLS) * 64))
