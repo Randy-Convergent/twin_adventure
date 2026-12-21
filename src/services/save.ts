@@ -127,9 +127,13 @@ export function introStage(save: SaveData | null, stages: readonly Stage[]): Sta
   return q?.state === 'active' && stages.includes(q.step as Stage) ? (q.step as Stage) : 'intro';
 }
 
-/** True if a save holds an adventure to go back to (the title screen then offers to continue). */
+/**
+ * True if a save holds an adventure to go back to (the title screen then offers to continue): the
+ * intro story under way, or finished, with the neighborhood open to explore.
+ */
 export function canContinue(save: SaveData | null): boolean {
-  return !!save && save.quests[INTRO_QUEST]?.state === 'active';
+  const s = save?.quests[INTRO_QUEST]?.state;
+  return s === 'active' || s === 'done';
 }
 
 // ---------------------------------------------------------------- the save file

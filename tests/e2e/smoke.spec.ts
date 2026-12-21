@@ -89,6 +89,21 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   await page.waitForTimeout(300);
   await talkThrough(page);
   await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toContain('end');
+
+  // the intro quest is done: a tap goes back into the neighborhood, free to explore
+  await page.waitForTimeout(3300);
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toContain('world');
+  expect(await stage(page)).toBe('done');
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').pets.lilly.sprite.visible)).toBe(true);
+  await page.keyboard.press('m'); // the map opens after the story too
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').cameras.cameras.length)).toBe(2);
+  await page.keyboard.press('m');
+  await warp(page, 'friend3');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
+  await talkThrough(page);
   expect(errors).toEqual([]);
 });
 
@@ -401,10 +416,14 @@ for (const [presses, id, label] of [[1, 'stormy', 'Scenario 2 of 3: Stormy is lo
     await page.waitForTimeout(300);
     await talkThrough(page);
     await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toContain('end');
-    // the next visit offers the pet after this one
+    // the next visit offers to keep exploring after this pet's story; the next pet starts a new adventure
     await page.goto('/');
     await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await expect.poll(texts).toContain(label);
+    await expect.poll(texts).toContain('Tap to continue');
+    await page.keyboard.press('ArrowRight');
     await expect.poll(texts).toContain(id === 'stormy' ? 'Scenario 3 of 3: Cubby is lost' : 'Scenario 1 of 3: Lilly is lost');
+    await expect.poll(texts).toContain('Tap to start a new adventure');
     expect(errors).toEqual([]);
   });
 }

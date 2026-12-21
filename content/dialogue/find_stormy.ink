@@ -86,6 +86,12 @@ She loves sitting on top of it. Let's ask {friend1_name}. She sees everything fr
   # speaker: {friend1_name}
   She went up the street, past the muddy spot.
   -> choice
+- "done":
+  { shuffle:
+  - You found {pet}! I knew you would! # speaker: {friend1_name}
+  - Now that {pet} is home, go explore! There is so much to do around here. # speaker: {friend1_name}
+  }
+  -> END
 - else:
   # speaker: {friend1_name}
   { shuffle:
@@ -122,6 +128,12 @@ Too small for {dog}. These are {cat}'s! They go toward {friend2_name}'s house.
   The goats? {cat} is scared of goats!
   # speaker: {friend2_name}
   Not when there's a butterfly! Go check the goat fence!
+- "done":
+  { shuffle:
+  - {pet} is safe! Best day ever! # speaker: {friend2_name}
+  - Have you been to the little library box? It has great books. # speaker: {friend2_name}
+  }
+  -> END
 - else:
   { shuffle:
   - Watch my cartwheel! ...okay, after we find {cat}. # speaker: {friend2_name}
@@ -151,6 +163,12 @@ That's {cat}'s fur! She squeezed through here. Let's ask {friend3_name}. She kno
   The barn! It's full of hay.
   # speaker: {friend3_name}
   {dog}'s nose can find anything. Go get {dog} and follow her!
+- "done":
+  { shuffle:
+  - Yay, {pet} is home! You two were amazing. # speaker: {friend3_name}
+  - The court is free if you want to shoot some hoops! # speaker: {friend3_name}
+  }
+  -> END
 - else:
   { shuffle:
   - Want to see my new drawing? It's a dog with wings. # speaker: {friend3_name}

@@ -1,12 +1,16 @@
 /**
- * The lost-pet quest as a small state machine. It is plain TypeScript with no Phaser in it, so it
- * is easy to test (tests/unit/quest.test.ts).
+ * The lost-pet story, the game's intro quest. It is plain TypeScript with no Phaser in it, so it
+ * is easy to test (tests/unit/quest.test.ts). The quest log (quest-log.ts) runs it along with any
+ * side quests; this file knows the story's stages.
  *
  * Every scenario (Lilly, Stormy or Cubby is lost: see scenarios.ts) has the same shape: talk to
  * the parents, then three times find a clue and ask a friend, then find the pet and take it home.
  * The scenario decides what the clues are, where they lie and where the pet hides; this file only
  * knows the order. The World scene sends events in; the quest answers with what changed.
  */
+
+import { QuestLog, type EventMatch, type QuestDef, type QuestEvent as QuestLogEvent } from './quest-log';
+import { INTRO_QUEST, type SavedQuest } from './save';
 
 export type Stage =
   | 'intro'
@@ -23,11 +27,8 @@ export type Stage =
 export type ClueSlot = 'clue1' | 'clue2' | 'clue3';
 export const CLUE_SLOTS: readonly ClueSlot[] = ['clue1', 'clue2', 'clue3'];
 
-export type QuestEvent =
-  | { type: 'talked'; who: string }
-  | { type: 'picked'; item: ClueSlot }
-  | { type: 'found_pet' }
-  | { type: 'reached'; marker: string };
+/** Events the World scene sends (see quest-log.ts for the general shape). */
+export type QuestEvent = QuestLogEvent;
 
 export interface StageInfo {
   /**
@@ -64,41 +65,76 @@ export const ORDER: readonly Stage[] = [
   'intro', 'find_clue1', 'ask_friend1', 'find_clue2', 'ask_friend2', 'find_clue3', 'ask_friend3', 'find_pet', 'go_home', 'done',
 ];
 
-export class Quest {
-  stage: Stage;
-  readonly clues = new Set<ClueSlot>();
+/** The intro quest's id (the lost-pet story) in the quest log and in saves. */
+export { INTRO_QUEST };
 
-  /** Start at a stage (a saved game picks up where it was): the clues of earlier stages count as found. */
-  constructor(stage: Stage = 'intro') {
-    this.stage = stage;
-    for (const c of CLUE_SLOTS) if (ORDER.indexOf(CLUE_STAGE[c]) < ORDER.indexOf(stage)) this.clues.add(c);
+/** What finishes each stage of the lost-pet story. */
+const INTRO_WHEN: Record<Exclude<Stage, 'done'>, EventMatch> = {
+  intro: { type: 'talked', who: 'parent' },
+  find_clue1: { type: 'picked', item: 'clue1' },
+  ask_friend1: { type: 'talked', who: 'friend1' },
+  find_clue2: { type: 'picked', item: 'clue2' },
+  ask_friend2: { type: 'talked', who: 'friend2' },
+  find_clue3: { type: 'picked', item: 'clue3' },
+  ask_friend3: { type: 'talked', who: 'friend3' },
+  find_pet: { type: 'found_pet' },
+  go_home: { type: 'reached', marker: 'home_door' },
+};
+
+/**
+ * The lost-pet story as a quest for the quest log: one step per stage, named after the stage.
+ * A scenario can give its own goal lines (Scenario.goals).
+ */
+export function introQuest(goals: Partial<Record<Stage, string>> = {}): QuestDef {
+  return {
+    id: INTRO_QUEST,
+    title: '{pet} is lost!',
+    kind: 'main',
+    steps: ORDER.filter((st): st is Exclude<Stage, 'done'> => st !== 'done').map((st) => ({
+      id: st, goal: goals[st] ?? STAGES[st].goal, target: STAGES[st].target, when: INTRO_WHEN[st],
+    })),
+  };
+}
+
+/**
+ * The game's quests: the lost-pet story first, then whatever side quests are given. It wraps the
+ * QuestLog (quest-log.ts) and keeps the story's view of it: the current stage, and the clues found.
+ */
+export class Quest {
+  readonly log: QuestLog;
+
+  /** Start at a stage, or from a save's quests (a saved game picks up where it was). */
+  constructor(start: Stage | Record<string, SavedQuest> = {}, quests: readonly QuestDef[] = [introQuest()]) {
+    const saved = typeof start === 'string' ? { [INTRO_QUEST]: start === 'done' ? { state: 'done' as const } : { state: 'active' as const, step: start } } : start;
+    this.log = new QuestLog(quests, saved);
+  }
+
+  /** The story's stage: the intro quest's step, or 'done' once it is finished. */
+  get stage(): Stage {
+    if (this.log.state(INTRO_QUEST) === 'done') return 'done';
+    return (this.log.step(INTRO_QUEST)?.id as Stage | undefined) ?? 'intro';
   }
 
   get info(): StageInfo {
     return STAGES[this.stage];
   }
 
+  /** The clues found so far: those of the stages already passed. */
+  get clues(): Set<ClueSlot> {
+    const at = ORDER.indexOf(this.stage);
+    return new Set(CLUE_SLOTS.filter((c) => ORDER.indexOf(CLUE_STAGE[c]) < at));
+  }
+
   /** True if this clue can be picked up now (it sparkles only then). */
   canPick(item: ClueSlot): boolean {
-    return this.stage === CLUE_STAGE[item] && !this.clues.has(item);
+    return this.stage === CLUE_STAGE[item];
   }
 
-  /** Apply an event. Returns the new stage if it changed, otherwise null. */
+  /** Apply an event to every quest. Returns the story's new stage if it changed, otherwise null. */
   handle(e: QuestEvent): Stage | null {
-    if (!this.advances(e)) return null;
-    if (e.type === 'picked') this.clues.add(e.item);
-    this.stage = ORDER[ORDER.indexOf(this.stage) + 1]!;
-    return this.stage;
-  }
-
-  private advances(e: QuestEvent): boolean {
-    const s = this.stage;
-    if (s === 'intro') return e.type === 'talked' && e.who === 'parent';
-    if (s.startsWith('find_clue')) return e.type === 'picked' && CLUE_STAGE[e.item] === s;
-    if (s.startsWith('ask_friend')) return e.type === 'talked' && e.who === s.slice(4);
-    if (s === 'find_pet') return e.type === 'found_pet';
-    if (s === 'go_home') return e.type === 'reached' && e.marker === 'home_door';
-    return false;
+    const before = this.stage;
+    this.log.handle(e);
+    return this.stage === before ? null : this.stage;
   }
 }
 

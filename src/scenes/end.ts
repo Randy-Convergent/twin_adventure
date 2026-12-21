@@ -6,8 +6,13 @@ import { PETS, scenario } from '../services/scenarios';
 import { addMuteButton } from '../audio/mute-button';
 import { MUTE_KEY } from '../services/audio-plan';
 import { useUiCamera, viewSize } from '../ui/view';
+import { loadSave, setResume } from '../services/save';
+import { storage } from '../services/storage';
 
-/** "To be continued... with your help!" (R19.9) */
+/**
+ * The lost pet is home: the intro quest is done. A tap goes back into the neighborhood, now free
+ * to explore, picking up the save World just wrote (services/save.ts).
+ */
 export class EndScene extends Phaser.Scene {
   constructor() {
     super('end');
@@ -35,7 +40,7 @@ export class EndScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold', align: 'center', wordWrap: { width: width - 60 },
     }).setOrigin(0.5).setStroke('#000000', 5).setAlpha(0);
     this.tweens.add({ targets: line, alpha: 1, delay: 1200, duration: 1000 });
-    const again = this.add.text(width / 2, height - 36, 'Tap to play again', { fontFamily: FONT, fontSize: '16px', color: '#cccccc' })
+    const again = this.add.text(width / 2, height - 36, 'Tap to keep exploring', { fontFamily: FONT, fontSize: '16px', color: '#cccccc' })
       .setOrigin(0.5).setAlpha(0);
     this.tweens.add({ targets: again, alpha: 1, delay: 3000, duration: 600 });
     const mute = addMuteButton(this, 28, height - 28);
@@ -44,7 +49,8 @@ export class EndScene extends Phaser.Scene {
       const again = () => {
         if (left) return;
         left = true;
-        this.scene.start('title');
+        setResume(loadSave(storage()));
+        this.scene.start('world');
       };
       this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
         if (!over.includes(mute)) again();

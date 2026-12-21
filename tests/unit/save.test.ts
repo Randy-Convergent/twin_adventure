@@ -68,7 +68,7 @@ describe('saved game', () => {
     for (const stage of ORDER) {
       const save = { version: 1 as const, scenario: 'lilly', quests: { [INTRO_QUEST]: introEntry(stage) } };
       expect(introStage(save, ORDER)).toBe(stage);
-      expect(canContinue(save)).toBe(stage !== 'done');
+      expect(canContinue(save)).toBe(true);
     }
     // no save, or a step this version doesn't know, starts the story from the beginning
     expect(introStage(null, ORDER)).toBe('intro');
