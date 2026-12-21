@@ -12,6 +12,7 @@ import math
 
 from PIL import Image, ImageDraw, ImageFont
 
+import cars
 from tile_names import PROPS
 
 T = 64
@@ -85,56 +86,8 @@ def library() -> Image.Image:
     return img
 
 
-def durango() -> Image.Image:
-    """2 x 2 tiles: a silver SUV seen from the front (3/4 view), with a black roof rack."""
-    img, d = _canvas("durango")
-    body, dk, lt = (186, 192, 202), (138, 144, 156), (214, 220, 228)
-    glass = (60, 76, 96)
-    d.ellipse([6, 104, 122, 126], fill=SHADOW)
-    d.rounded_rectangle([12, 98, 30, 122], 4, fill=(30, 30, 34))  # tires
-    d.rounded_rectangle([98, 98, 116, 122], 4, fill=(30, 30, 34))
-    d.rounded_rectangle([18, 10, 110, 48], 8, fill=lt, outline=OUTLINE)  # roof
-    for x in (34, 94):  # roof rack rails and bars
-        d.line([(x, 12), (x, 46)], fill=(36, 36, 40), width=3)
-    for y in (20, 38):
-        d.line([(30, y), (98, y)], fill=(36, 36, 40), width=3)
-    d.polygon([(16, 48), (112, 48), (120, 72), (8, 72)], fill=glass, outline=OUTLINE)  # windshield
-    d.line([(30, 52), (22, 68)], fill=(110, 130, 150), width=3)
-    d.rounded_rectangle([6, 70, 122, 112], 6, fill=body, outline=OUTLINE)  # hood and front
-    d.rectangle([10, 72, 118, 80], fill=lt)
-    d.rounded_rectangle([40, 86, 88, 104], 3, fill=(34, 34, 40))  # grille
-    for x in range(44, 86, 6):
-        d.line([(x, 88), (x, 102)], fill=(60, 60, 68))
-    d.polygon([(10, 84), (36, 86), (36, 94), (12, 94)], fill=(250, 250, 240), outline=dk)  # headlights
-    d.polygon([(118, 84), (92, 86), (92, 94), (116, 94)], fill=(250, 250, 240), outline=dk)
-    d.rectangle([10, 106, 118, 112], fill=dk)  # bumper
-    d.rectangle([2, 66, 10, 74], fill=dk, outline=OUTLINE)  # mirrors
-    d.rectangle([118, 66, 126, 74], fill=dk, outline=OUTLINE)
-    return img
-
-
-def gti() -> Image.Image:
-    """3 x 2 tiles: a dark gray hatchback seen from the side, nose to the left."""
-    img, d = _canvas("gti")
-    body, dk, lt = (64, 68, 76), (40, 42, 48), (100, 106, 116)
-    glass = (70, 90, 112)
-    d.ellipse([10, 104, 182, 126], fill=SHADOW)
-    # body: low nose on the left, roof, and a steep hatch at the back (right)
-    d.polygon([(8, 82), (20, 70), (58, 64), (78, 36), (140, 34), (164, 58), (182, 66), (184, 104), (8, 104)],
-              fill=body, outline=OUTLINE)
-    d.polygon([(64, 64), (82, 42), (108, 41), (108, 64)], fill=glass, outline=OUTLINE)  # front window
-    d.polygon([(114, 41), (138, 40), (156, 62), (114, 64)], fill=glass, outline=OUTLINE)  # back window
-    d.line([(20, 72), (60, 66), (170, 66)], fill=lt, width=2)  # shoulder line
-    d.line([(110, 68), (110, 100)], fill=dk, width=2)  # door gap
-    d.rectangle([118, 72, 128, 75], fill=lt)  # door handle
-    d.polygon([(8, 82), (18, 80), (18, 88), (8, 88)], fill=(250, 250, 240))  # headlight
-    d.rectangle([176, 70, 184, 82], fill=(200, 40, 40))  # tail light
-    d.rectangle([8, 96, 184, 104], fill=dk)
-    for cx in (44, 150):  # wheels with silver rims
-        d.ellipse([cx - 19, 84, cx + 19, 122], fill=(24, 24, 28))
-        d.ellipse([cx - 11, 92, cx + 11, 114], fill=(170, 176, 184))
-        d.ellipse([cx - 4, 99, cx + 4, 107], fill=(90, 94, 100))
-    return img
+durango = cars.durango
+gti = cars.gti
 
 
 def barn() -> Image.Image:
@@ -336,55 +289,14 @@ CAR_PAINT = {
 }
 
 
-def _shade(c, k):
-    return tuple(max(0, min(255, int(v * k))) for v in c)
-
-
 def car_front(color: str) -> Image.Image:
-    """2 x 2 tiles: a plain sedan seen from the front (3/4 view), parked nose toward the viewer."""
-    img, d = _canvas(f"carf_{color}")
-    body = CAR_PAINT[color]
-    dk, lt = _shade(body, 0.72), _shade(body, 1.18)
-    glass = (60, 76, 96)
-    d.ellipse([10, 104, 118, 126], fill=SHADOW)
-    d.rounded_rectangle([16, 100, 32, 122], 4, fill=(30, 30, 34))  # tires
-    d.rounded_rectangle([96, 100, 112, 122], 4, fill=(30, 30, 34))
-    d.rounded_rectangle([26, 26, 102, 58], 10, fill=lt, outline=OUTLINE)  # roof
-    d.polygon([(24, 56), (104, 56), (114, 78), (14, 78)], fill=glass, outline=OUTLINE)  # windshield
-    d.line([(34, 60), (26, 74)], fill=(110, 130, 150), width=3)
-    d.rounded_rectangle([10, 76, 118, 112], 8, fill=body, outline=OUTLINE)  # hood and front
-    d.rectangle([14, 78, 114, 84], fill=lt)
-    d.rounded_rectangle([46, 92, 82, 104], 3, fill=(34, 34, 40))  # grille
-    d.polygon([(14, 88), (38, 90), (38, 97), (16, 97)], fill=(250, 250, 240), outline=dk)  # headlights
-    d.polygon([(114, 88), (90, 90), (90, 97), (112, 97)], fill=(250, 250, 240), outline=dk)
-    d.rectangle([14, 106, 114, 112], fill=dk)  # bumper
-    d.rectangle([6, 72, 14, 79], fill=dk, outline=OUTLINE)  # mirrors
-    d.rectangle([114, 72, 122, 79], fill=dk, outline=OUTLINE)
-    return img
+    """2 x 2 tiles: a sedan parked nose toward the viewer."""
+    return cars.front_view(CAR_PAINT[color])
 
 
 def car_side(color: str) -> Image.Image:
-    """3 x 2 tiles: a plain sedan seen from the side, nose to the left, parked along a curb."""
-    img, d = _canvas(f"cars_{color}")
-    body = CAR_PAINT[color]
-    dk, lt = _shade(body, 0.72), _shade(body, 1.18)
-    glass = (70, 90, 112)
-    d.ellipse([10, 104, 182, 126], fill=SHADOW)
-    d.polygon([(8, 80), (22, 70), (56, 66), (76, 40), (132, 38), (156, 62), (182, 68), (184, 104), (8, 104)],
-              fill=body, outline=OUTLINE)
-    d.polygon([(62, 66), (80, 44), (104, 43), (104, 66)], fill=glass, outline=OUTLINE)
-    d.polygon([(110, 43), (130, 42), (150, 64), (110, 66)], fill=glass, outline=OUTLINE)
-    d.line([(22, 72), (58, 68), (178, 70)], fill=lt, width=2)
-    d.line([(106, 70), (106, 100)], fill=dk, width=2)
-    d.rectangle([114, 74, 124, 77], fill=lt)
-    d.rectangle([62, 74, 72, 77], fill=lt)
-    d.polygon([(8, 80), (18, 78), (18, 86), (8, 86)], fill=(250, 250, 240))
-    d.rectangle([176, 72, 184, 84], fill=(200, 40, 40))
-    d.rectangle([8, 96, 184, 104], fill=dk)
-    for cx in (42, 152):
-        d.ellipse([cx - 19, 84, cx + 19, 122], fill=(24, 24, 28))
-        d.ellipse([cx - 10, 93, cx + 10, 113], fill=(150, 156, 164))
-    return img
+    """3 x 2 tiles: a sedan parked along a curb, nose to the left."""
+    return cars.side_view(CAR_PAINT[color])
 
 
 DRAW = {"barricade": barricade, "library": library, "durango": durango, "gti": gti, "barn": barn,

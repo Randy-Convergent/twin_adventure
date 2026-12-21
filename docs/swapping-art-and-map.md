@@ -135,10 +135,13 @@ quiet, check its volume and that it isn't in silent mode.
 ## The dead end, the farm and the family cars
 
 - `tools/art/props.py` draws, at full 64-px detail: the curved red-and-white dead-end barricade with
-  its sign, the little free-library box, the white barn, Mom's and Dad's cars, the wire field fence
+  its sign, the little free-library box, the white barn, the wire field fence
   (with its electric top strand), the metal farm gate, a fire hydrant and a street sign. Multi-tile
   pictures are listed in `PROPS` (`tools/art/tile_names.py`); their top rows go in the `above` layer
   (drawn over the twins), the rest block walking.
+- `tools/art/cars.py` draws the parked cars: a front view (nose toward the viewer) and a side view
+  (nose to the left) for the generic sedans, Mom's silver SUV with its roof rack, and Dad's dark gray
+  hatchback. Colors and shapes are plain data at the top of the file.
 - The goats and horses (`sprites/goat.png`, `horse.png`, `horse2.png`: 5 frames a row, walk x3 and
   graze x2; row 0 faces left, row 1 right) graze inside the map object `pasture` (an area in the
   `markers` layer, with `goat` and `horse` counts). Their rules are in `src/services/grazing.ts`.
