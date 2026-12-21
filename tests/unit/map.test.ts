@@ -142,6 +142,25 @@ describe('neighborhood map', () => {
     expect(onLot).toBeGreaterThan(0);
   });
 
+  it('parks curb cars snug against the curb, not out in the lane', () => {
+    // Seen from above at an angle, a car parked at the top curb of a street has its far side on the
+    // curb, so its roof row hangs over the sidewalk and only its body row is on the road. The road
+    // tiles below it stay open for driving.
+    const solid = layer('solid');
+    const ground = layer('ground');
+    const road = new Set([gid('road'), gid('road_line')]);
+    let curbCars = 0;
+    for (let i = 0; i < solid.length; i++) {
+      const n = solid[i] ? TILE_NAMES[solid[i]! - 1]! : '';
+      if (!/^cars_\w+_1_0$/.test(n) || !road.has(ground[i]!)) continue; // a side-on car's body, on a street
+      curbCars++;
+      const x = i % W, y = Math.floor(i / W);
+      expect(ground[(y - 1) * W + x], `car at ${x},${y}: its roof should be over the sidewalk`).toBe(gid('sidewalk'));
+      for (let c = 0; c < 3; c++) expect(road.has(ground[(y + 1) * W + x + c]!) && !solid[(y + 1) * W + x + c], `lane beside the car at ${x},${y}`).toBe(true);
+    }
+    expect(curbCars).toBeGreaterThan(5);
+  });
+
   it('can reach every story spot on foot from the front door', () => {
     const seen = reachable();
     for (const [name, [x, y]] of Object.entries(markers)) {
