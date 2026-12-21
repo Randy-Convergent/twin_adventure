@@ -13,7 +13,11 @@ const STEPS: [string, boolean, string][] = [
   ['hide', false, 'go_home'],
 ];
 
-const stage = (p: Page) => p.evaluate(() => (window as any).game.scene.getScene('world')?.stage as string | undefined);
+// (undefined until World has made its quest: a scene can exist a moment before its create runs)
+const stage = (p: Page) => p.evaluate(() => {
+  const w = (window as any).game.scene.getScene('world');
+  return (w?.quest ? w.stage : undefined) as string | undefined;
+});
 const warp = (p: Page, m: string) => p.evaluate((m) => (window as any).game.scene.getScene('world').debugWarp(m), m);
 const activeScenes = (p: Page) => p.evaluate(() => (window as any).game.scene.getScenes(true).map((s: any) => s.sys.settings.key));
 
