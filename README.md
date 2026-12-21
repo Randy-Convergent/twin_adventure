@@ -32,6 +32,16 @@ turns sound off and on. Esc or P opens the pause menu.
 the right. Tap to continue talking. The round buttons at the top right are sound, map and the menu
 (☰). A yellow arrow always points to the next place to go.
 
+**Two players (same screen).** On the title screen, tap the "1 player" button (or press 2) to
+switch to 2 players; the choice is remembered on the device. Amelia is player 1 and Madison is
+player 2. On a keyboard, player 1 uses WASD, E for Action and Space to jump; player 2 uses the
+arrows, Enter or / for Action and Right Shift or . to jump. Game controllers (Joy-Con, Pro
+Controller, Xbox or PlayStation pads, through the browser's Gamepad API) take one twin each:
+the stick or d-pad walks, A is Action, B jumps, Start opens the menu. On the title screen the
+d-pad picks the pet, Y switches 1 or 2 players and A starts. The camera follows the midpoint and a
+leash keeps both twins on screen. Either twin can talk or pick up a clue. Swapping is off in
+2-player mode. iPad touch controls stay 1-player.
+
 **Map and teleport.** One tap on the map puts a green ring on that spot. A quick second tap
 (a double tap) takes the twins there, landing on the nearest open ground.
 
@@ -199,12 +209,8 @@ See [docs/parent-setup.md](docs/parent-setup.md).
 - Done: the real neighborhood map and story, title cast, drawn character sprites and portraits, the pause menu with
   volume, map teleport, parked cars, the church and cemetery, the playground, the pasture with
   goats and horses.
-- **Same-screen 2-player (in demo scope).**
-  - One twin per game controller, using the Gamepad API (Joy-Cons and Pro Controller work in
-    iPad Safari), plus a split keyboard on desktop (WASD and arrows).
-  - iPad touch stays single-player, and 1-player stays the default.
-  - Planned as small PRs: an input abstraction per player, a second physics body instead of the
-    follower, a camera that keeps both in view, and a join/leave flow.
+- Same-screen 2-player: one twin per game controller or half the keyboard, chosen on the title
+  screen (see "Two players" above). iPad touch stays single-player, and 1-player is the default.
 
 **After the demo** (ideas the parent parked, roughly by interest):
 

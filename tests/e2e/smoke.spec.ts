@@ -339,5 +339,18 @@ test('two players steer one twin each, with half the keyboard or a controller', 
   [a1, b1] = await xs();
   expect(a1!).toBeLessThan(a0! - 40);
   expect(Math.abs(b1! - b0!)).toBeLessThan(4);
+
+  // each twin jumps on their own player's key: Right Shift is Madison's
+  await page.evaluate(() => {
+    const w = window as any;
+    w.peaks = [0, 0];
+    w.game.events.on('poststep', () => {
+      const h = w.game.scene.getScene('world').heights;
+      w.peaks = [Math.max(w.peaks[0], h[0]), Math.max(w.peaks[1], h[1])];
+    });
+  });
+  await page.keyboard.press('ShiftRight');
+  await expect.poll(() => page.evaluate(() => (window as any).peaks[1]), { timeout: 3_000 }).toBeGreaterThan(0);
+  expect(await page.evaluate(() => (window as any).peaks[0])).toBe(0);
   expect(errors).toEqual([]);
 });
