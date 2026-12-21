@@ -136,4 +136,28 @@ describe('save file', () => {
     expect(to.getItem('other-site')).toBeNull();
     expect(before.get(SAVE_KEY)).toBeDefined();
   });
+
+  it('puts everything back when the store fills up halfway through loading', () => {
+    const from = new MemoryStore();
+    writeSave(from, mid);
+    from.setItem('twin-adventure.books-read', '["a","b","c"]');
+    const text = exportFile(from);
+
+    class FullStore extends MemoryStore {
+      writes = 0;
+      full = false;
+      setItem(k: string, v: string) {
+        if (this.full && ++this.writes === 2) throw new Error('QuotaExceededError'); // the second write of the file fails
+        super.setItem(k, v);
+      }
+    }
+    const to = new FullStore();
+    writeSave(to, { scenario: 'cubby', quests: {} }, 5);
+    to.setItem('twin-adventure.volume', '0.25');
+    const before = new Map(to.data);
+    to.full = true;
+    expect(importFile(to, text)).toBeNull();
+    to.full = false;
+    expect(to.data).toEqual(before);
+  });
 });

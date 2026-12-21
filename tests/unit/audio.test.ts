@@ -63,6 +63,18 @@ describe('audio plan', () => {
 });
 
 describe('AudioSettings', () => {
+  it('reads the saved choices again after a save file replaced them', () => {
+    const data = new Map<string, string>();
+    const store: KeyValueStore = { getItem: (k) => data.get(k) ?? null, setItem: (k, v) => void data.set(k, v) };
+    const a = new AudioSettings(store);
+    expect(a.volume).toBe(1);
+    data.set('twin-adventure.volume', '0.25');
+    data.set('twin-adventure.muted', '1');
+    a.reload();
+    expect(a.volume).toBe(0.25);
+    expect(a.muted).toBe(true);
+  });
+
   it('starts with sound on and remembers a mute', () => {
     const store = new MemoryStore();
     const a = new AudioSettings(store);

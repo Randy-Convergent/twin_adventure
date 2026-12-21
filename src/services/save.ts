@@ -173,15 +173,26 @@ export function importFile(store: SaveStore | null, text: string): SaveData | nu
   const saved = entries.find(([k]) => k === SAVE_KEY);
   const save = saved ? parseSave(saved[1]) : null;
   if (!save || !store) return null;
+  // keep the old values, so a failed write (a full store) can put everything back as it was
+  const old = new Map<string, string>();
   try {
-    const old: string[] = [];
     for (let i = 0; i < store.length; i++) {
       const k = store.key(i);
-      if (k?.startsWith(KEY_PREFIX)) old.push(k);
+      if (k?.startsWith(KEY_PREFIX)) old.set(k, store.getItem(k) ?? '');
     }
-    for (const k of old) store.removeItem(k);
+  } catch {
+    return null;
+  }
+  try {
+    for (const k of old.keys()) store.removeItem(k);
     for (const [k, val] of entries) store.setItem(k, val);
   } catch {
+    try {
+      for (const [k] of entries) store.removeItem(k);
+      for (const [k, val] of old) store.setItem(k, val);
+    } catch {
+      // the store refuses even the old values: nothing more can be done
+    }
     return null;
   }
   return save;

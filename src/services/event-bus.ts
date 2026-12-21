@@ -25,5 +25,6 @@ import * as Phaser from 'phaser';
  *   hud-ready (the HUD has started: World answers with quest-updated and clue-collected, for a saved game)
  *   save-now (write the autosave now, e.g. before the pause menu downloads a save file)
  *   load-save (a save file was loaded: World starts again from it; see services/save.ts)
+ *   settings-loaded (a save file replaced the stored settings: the audio director reads them again)
  */
 export const bus = new Phaser.Events.EventEmitter();

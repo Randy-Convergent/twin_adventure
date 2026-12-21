@@ -61,6 +61,12 @@ export class AudioDirector {
       else if (cue) this.sfx(cue);
     });
     bus.on('mute-toggle', () => this.toggleMute());
+    // a loaded save file brings its own sound settings
+    bus.on('settings-loaded', () => {
+      this.settings.reload();
+      this.game.sound.setMute(this.settings.muted);
+      this.game.sound.setVolume(this.settings.volume);
+    });
     bus.on('volume-set', (v: number) => {
       this.game.sound.setVolume(this.settings.setVolume(v));
       this.sfx('sfx-tap');

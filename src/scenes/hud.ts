@@ -125,6 +125,7 @@ export class HudScene extends Phaser.Scene {
         this.closeMenu();
         setScenario(scenarioById(save.scenario));
         setResume(save);
+        bus.emit('settings-loaded'); // the file's sound settings take effect now
         bus.emit('load-save');
       }),
     });
