@@ -50,6 +50,16 @@ export class DialogueService {
     return this.storyFor(knot).KnotContainerWithName(knot) !== null;
   }
 
+  /**
+   * What the last conversation decided, for the game to act on: the story's `outcome` variable,
+   * which a choice sets (Dad's golf invite sets "range" or "course"). Empty when there is none.
+   */
+  outcome(): string {
+    if (this.story.variablesState.GetVariableWithName('outcome') === null) return '';
+    const v: unknown = this.story.variablesState.$('outcome');
+    return typeof v === 'string' ? v : '';
+  }
+
   start(knot: string): void {
     this.story = this.storyFor(knot);
     this.story.ChoosePathString(knot);

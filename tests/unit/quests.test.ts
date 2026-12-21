@@ -71,6 +71,24 @@ describe('minigame quests', () => {
     expect(l.offeredBy('parent')?.id).toBe('archery');
     l.complete('archery');
     expect(l.offeredBy('parent')?.id).toBe('horses');
+    l.complete('horses');
+    expect(l.offeredBy('parent')?.id).toBe('golf');
+  });
+
+  it("plays Dad's golf quest: three golf balls, one after another, then back to Dad opens golf", () => {
+    const l = log({ [INTRO_QUEST]: { state: 'done' } });
+    expect(l.start('golf')).toBe(true);
+    expect(isUnlocked('golf', (q) => l.state(q))).toBe(false);
+    expect(l.handle({ type: 'talked', who: 'parent' })).toEqual([]); // the balls first
+    expect(l.handle({ type: 'picked', item: 'golf_ball2' })).toEqual([]); // one at a time, in order
+    for (const n of [1, 2, 3]) {
+      expect(l.step('golf')?.target).toBe(`golf_ball${n}`);
+      l.handle({ type: 'picked', item: `golf_ball${n}` });
+    }
+    expect(l.step('golf')?.id).toBe('give_balls');
+    expect(l.handle({ type: 'talked', who: 'parent' })).toEqual([{ quest: 'golf', kind: 'done' }]);
+    expect(isUnlocked('golf', (q) => l.state(q))).toBe(true);
+    expect(questFor('golf')?.unlocks).toBe('golf');
   });
 
   it('plays the basketball quest from the offer to the open court', () => {
@@ -149,6 +167,24 @@ describe('content/dialogue/quests.ink', () => {
         }
       }
     }
+  });
+
+  it("Dad's golf invite sets the outcome the game acts on: the range, the course, or nothing", () => {
+    const picks: string[] = [];
+    for (const choice of [0, 1, 2]) {
+      story.ResetState();
+      story.variablesState.$('stage', 'done');
+      story.ChoosePathString(questKnot('golf', 'invite'));
+      while (story.canContinue) story.Continue();
+      expect(story.currentChoices.map((c) => c.text)).toEqual(['The driving range', 'The golf course', 'Maybe later']);
+      story.ChooseChoiceIndex(choice);
+      while (story.canContinue) {
+        const text = story.Continue()!.trim();
+        if (text) expect((story.currentTags ?? []).some((t) => t.startsWith('speaker:')), text).toBe(true);
+      }
+      picks.push(story.variablesState.$('outcome') as string);
+    }
+    expect(picks).toEqual(['range', 'course', '']);
   });
 
   it('never calls the twins "detectives" (the parent asked for that)', () => {

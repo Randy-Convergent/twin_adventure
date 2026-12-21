@@ -379,7 +379,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     // ---- events
-    const onEnd = (knot: string) => this.afterDialogue(knot);
+    const onEnd = (knot: string, outcome?: string) => this.afterDialogue(knot, outcome ?? '');
     const onSwap = () => this.swap();
     const onMap = () => this.toggleMap();
     const onResize = () => this.fitMapCamera();
@@ -757,7 +757,14 @@ export class WorldScene extends Phaser.Scene {
       if (sideQuest(d.id) && st?.when.type === 'talked' && st.when.who === id) return questKnot(d.id, st.id);
     }
     const offer = this.quest.stage === 'done' ? this.quest.log.offeredBy(id) : undefined;
-    return offer ? questKnot(offer.id, 'offer') : id;
+    if (offer) return questKnot(offer.id, 'offer');
+    // Dad takes the twins golfing once his golf balls are back (or "Unlock all games" is on);
+    // while they are still looking for them, he reminds them
+    if (id === 'parent' && this.quest.stage === 'done') {
+      if (this.open('golf')) return questKnot('golf', 'invite');
+      if (this.quest.log.state('golf') === 'active') return questKnot('golf', 'locked');
+    }
+    return id;
   }
 
   /** Hand a side quest event to the quest log; if it finished a step of `quest`, say that step's lines. */
@@ -1285,13 +1292,18 @@ export class WorldScene extends Phaser.Scene {
     this.dialogueEndFrame = this.game.loop.frame; // the press that closed the book does nothing else
   }
 
-  private afterDialogue(knot: string): void {
+  private afterDialogue(knot: string, outcome = ''): void {
     this.talking = false;
     this.neighbors?.release(); // a neighbor who stopped to chat walks on
     this.dialogueEndFrame = this.game.loop.frame;
     const q = this.quest;
     const who = this.talkingTo;
     this.talkingTo = undefined;
+    if (knot === questKnot('golf', 'invite')) {
+      // Dad's golf invite: off to the driving range or the course (or "maybe later")
+      if (outcome === 'range' || outcome === 'course') this.startMinigame('golf-open', this.leader, outcome);
+      return;
+    }
     if (knot.startsWith('q_')) {
       // a side quest: an offer starts it; a "talk to" step is done once the talk is over
       const offered = /^q_(.+)_offer$/.exec(knot);

@@ -23,12 +23,13 @@ import { INTRO_QUEST, introQuest } from './quest';
 import type { Scenario, Spot } from './scenarios';
 
 /** The minigames a quest can unlock. */
-export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses';
-export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses'];
+export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf';
+export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf'];
 
 /** How the "Quest complete" banner names each minigame it opens. */
 export const UNLOCK_NAMES: Record<Minigame, string> = {
   library: 'The little library', hoops: 'Basketball', archery: 'Archery', trampoline: 'The trampoline', bikes: 'Bike riding', horses: 'Horse riding',
+  golf: 'Golf with Dad',
 };
 
 /** Something a quest asks the twins to find: drawn in code (objects/quest-items.ts), shown only while it is wanted. */
@@ -90,6 +91,22 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
     steps: [
       { id: 'find_apple', goal: 'Find an apple for the horses', target: 'apple', when: { type: 'picked', item: 'apple' } },
       { id: 'to_pasture', goal: 'Take the apple to the horses', target: 'pasture', when: { type: 'reached', place: 'pasture' } },
+    ],
+  },
+  {
+    // Dad has been practicing his swing in the yard and the field; once his three balls are back,
+    // he takes the twins golfing (a talk with Dad then offers the driving range or the course)
+    id: 'golf', title: "Dad's lucky golf balls", kind: 'side', giver: 'parent', after: [INTRO_QUEST], unlocks: 'golf',
+    items: [
+      { id: 'golf_ball1', spot: { marker: 'home_door', dx: -2, dy: 2 } },
+      { id: 'golf_ball2', spot: { marker: 'archery', dx: -3, dy: 2 } },
+      { id: 'golf_ball3', spot: { marker: 'playground', dx: -2, dy: 1 } },
+    ],
+    steps: [
+      { id: 'find_ball1', goal: "Find Dad's first golf ball", target: 'golf_ball1', when: { type: 'picked', item: 'golf_ball1' } },
+      { id: 'find_ball2', goal: "Find Dad's second golf ball", target: 'golf_ball2', when: { type: 'picked', item: 'golf_ball2' } },
+      { id: 'find_ball3', goal: "Find Dad's last golf ball", target: 'golf_ball3', when: { type: 'picked', item: 'golf_ball3' } },
+      { id: 'give_balls', goal: 'Bring the golf balls to {parent_name}', target: 'parent', when: { type: 'talked', who: 'parent' } },
     ],
   },
 ];
