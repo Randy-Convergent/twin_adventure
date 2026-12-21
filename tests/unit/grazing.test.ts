@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { GOAT, HORSE, spawnGrazer, stepGrazer, type Area } from '../../src/services/grazing';
+import { GOAT, HORSE, greetGrazer, spawnGrazer, stepGrazer, type Area } from '../../src/services/grazing';
 
 /** A small repeatable random source (so the tests always see the same walk). */
 function seeded(seed: number): () => number {
@@ -48,5 +48,18 @@ describe('pasture animals', () => {
     const copy = { ...s };
     stepGrazer(s, pasture, HORSE, 100_000, rand);
     expect(s).toEqual(copy);
+  });
+
+  it('stop, turn to face a twin and stay put while being talked to', () => {
+    const rand = seeded(3);
+    const walking = { ...spawnGrazer(pasture, GOAT, rand), mode: 'walk' as const, tx: 1400, ty: 1200, facing: 'right' as const, wait: 0 };
+    const greeted = greetGrazer(walking, walking.x - 100, 5000);
+    expect(greeted).toMatchObject({ mode: 'graze', facing: 'left', tx: walking.x, ty: walking.y, wait: 5000 });
+    expect(walking.mode).toBe('walk'); // the input is not changed
+    let s = greeted;
+    for (let t = 0; t < 4900; t += 100) s = stepGrazer(s, pasture, GOAT, 100, rand);
+    expect([s.x, s.y, s.mode]).toEqual([walking.x, walking.y, 'graze']);
+    // a twin straight above or below: keep the facing it had
+    expect(greetGrazer(walking, walking.x, 1000).facing).toBe('right');
   });
 });

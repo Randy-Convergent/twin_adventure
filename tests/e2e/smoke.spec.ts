@@ -451,3 +451,35 @@ test('two players steer one twin each, with half the keyboard or a controller', 
   expect(Math.abs(a1! - a0!)).toBeLessThan(4);
   expect(errors).toEqual([]);
 });
+
+test('the twins can talk to the goats and horses over the pasture fence', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  await page.waitForTimeout(800);
+  await talkThrough(page); // intro with the parents
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  for (const kind of ['goat', 'horse']) {
+    // stand the leading twin right next to one of the animals (the test skips the walk there)
+    const said = await page.evaluate((kind) => {
+      const w = (window as any).game.scene.getScene('world');
+      const a = w.herd.animals.find((x: any) => x.key.startsWith(kind));
+      const t = w.twins[w.leader].sprite;
+      t.body.reset(a.state.x - 40, a.state.y - w.heights[w.leader]);
+      w.tryInteract(w.leader);
+      return w.talking;
+    }, kind);
+    expect(said, kind).toBe(true);
+    await page.waitForTimeout(300);
+    const speaker = await page.evaluate(() => (window as any).game.scene.getScene('hud').speaker.text);
+    expect(speaker).toBe(kind === 'goat' ? 'Goat' : 'Horse');
+    if (kind === 'goat') await page.screenshot({ path: 'test-results/talk-goat.png' });
+    await talkThrough(page);
+    await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+  }
+  expect(errors).toEqual([]);
+});

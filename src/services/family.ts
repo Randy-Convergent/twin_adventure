@@ -38,6 +38,12 @@ export function nameVars(leaderIndex: number): Record<string, string> {
   };
 }
 
+/**
+ * The pasture animals, by the speaker name their lines use in the dialogue, and their sprite.
+ * They have no names of their own (yet), so the dialogue box just says "Goat" or "Horse".
+ */
+export const FIELD_ANIMALS: Record<string, string> = { Goat: 'goat', Horse: 'horse' };
+
 export interface Face {
   /** Portrait image key (public/assets/portraits/<key>.png), if there is one. */
   portrait?: string;
@@ -60,6 +66,7 @@ export function faceFor(speaker: string): Face | undefined {
   if (speaker === family.dog) return { portrait: family.pets.dog.portrait, sprite: 'lilly' };
   if (speaker === family.cat) return { portrait: family.pets.cat.portrait, sprite: 'stormy' };
   if (speaker === family.cat2) return { portrait: family.pets.cat2.portrait, sprite: 'cubby' };
+  if (Object.hasOwn(FIELD_ANIMALS, speaker)) return { sprite: FIELD_ANIMALS[speaker] };
   return undefined;
 }
 

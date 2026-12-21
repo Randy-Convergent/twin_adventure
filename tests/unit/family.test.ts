@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync } from 'node:fs';
-import { faceFor, family, portraitKeys } from '../../src/services/family';
+import { FIELD_ANIMALS, faceFor, family, portraitKeys } from '../../src/services/family';
 
 describe('faces for dialogue portraits', () => {
   it('finds a portrait or sprite for every speaker', () => {
@@ -11,6 +11,14 @@ describe('faces for dialogue portraits', () => {
       expect(f!.portrait ?? f!.sprite, name).toBeTruthy();
     }
     expect(faceFor('Nobody')).toBeUndefined();
+    expect(faceFor('toString')).toBeUndefined();
+  });
+
+  it('shows the goat and horse sprites for the pasture animals', () => {
+    for (const [name, sprite] of Object.entries(FIELD_ANIMALS)) {
+      expect(faceFor(name), name).toEqual({ sprite });
+      expect(existsSync(`public/assets/sprites/${sprite}.png`), sprite).toBe(true);
+    }
   });
 
   it('every portrait named in family.json exists on disk', () => {
