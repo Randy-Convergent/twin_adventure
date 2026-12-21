@@ -272,4 +272,5 @@ Can we have a snack now?
   - Nicker. (The horse swishes its tail. Check the goat fence!) # speaker: Horse
   }
 }
+Nicker? (The horse nods at the pasture gate. Come in and hop on for a ride!) # speaker: Horse
 -> END

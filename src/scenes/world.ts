@@ -22,6 +22,7 @@ import { fitMap } from '../services/map-view';
 import { overheadDepths } from '../services/depth';
 import { courtArea, onCourt, type CourtArea } from '../services/hoops';
 import { RINGS, TARGET_REACH, atTarget } from '../services/archery';
+import { HORSE_REACH, inPasture } from '../services/horse-ride';
 import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
 
 /** How far ahead of the twins the guiding pet may get before it stops and waits (pixels). */
@@ -106,6 +107,8 @@ export class WorldScene extends Phaser.Scene {
   /** The foot of the archery target's stand in the big field (world pixels), if the map has one, and its "!". */
   private archeryTarget?: Phaser.Math.Vector2;
   private archeryHint?: Phaser.GameObjects.Text;
+  /** The "!" over a horse when a twin inside the pasture is close enough to saddle up. */
+  private rideHint?: Phaser.GameObjects.Text;
   /** Yard gates: each has a sprite and a blocking body per tile while closed. */
   private gates: { gate: Gate; parts: { sprite: Phaser.GameObjects.Sprite; body: Phaser.Physics.Arcade.StaticBody }[] }[] = [];
   /** Closed gate tiles by "x,y", so a map teleport never lands in one. */
@@ -244,6 +247,10 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.buildArcheryTarget(depth.bubble);
+    this.rideHint = this.herd
+      ? this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+        .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble)
+      : undefined;
 
     // ---- clues: shown (sparkling) only when it is their turn
     sc.clues.forEach((c, i) => {
@@ -326,6 +333,7 @@ export class WorldScene extends Phaser.Scene {
     const onLibraryClose = () => this.afterReading();
     const onHoopsClose = () => this.afterReading();
     const onArcheryClose = () => this.afterReading();
+    const onRideClose = () => this.afterReading();
     const onRestart = () => this.scene.restart();
     const onTitle = () => this.scene.start('title');
     bus.on('menu-open', onMenu);
@@ -335,6 +343,7 @@ export class WorldScene extends Phaser.Scene {
     bus.on('library-close', onLibraryClose);
     bus.on('hoops-close', onHoopsClose);
     bus.on('archery-close', onArcheryClose);
+    bus.on('horse-ride-close', onRideClose);
     bus.on('swap', onSwap);
     bus.on('map-toggle', onMap);
     bus.on('map-pick', onPick);
@@ -344,6 +353,7 @@ export class WorldScene extends Phaser.Scene {
       bus.off('library-close', onLibraryClose);
       bus.off('hoops-close', onHoopsClose);
       bus.off('archery-close', onArcheryClose);
+      bus.off('horse-ride-close', onRideClose);
       bus.off('swap', onSwap);
       bus.off('map-toggle', onMap);
       bus.off('map-pick', onPick);
@@ -546,6 +556,12 @@ export class WorldScene extends Phaser.Scene {
     if (this.library && this.libraryHint) this.libraryHint.setVisible(this.near(this.library.x, this.library.y, LIBRARY_REACH));
     if (this.courtHint) this.courtHint.setVisible(this.twins.some((_, i) => this.onCourt(i)));
     if (this.archeryHint) this.archeryHint.setVisible(this.twins.some((_, i) => this.atArchery(i)));
+    if (this.rideHint) {
+      // the "!" bobs over the horse a twin could saddle up
+      const horse = this.twins.map((_, i) => this.horseNear(i)).find((h) => h);
+      this.rideHint.setVisible(!!horse);
+      if (horse) this.rideHint.setPosition(horse.x, horse.y - 116 - 6 * Math.abs(Math.sin(this.time.now / 250)));
+    }
   }
 
   private isTarget(id: string): boolean {
@@ -591,6 +607,13 @@ export class WorldScene extends Phaser.Scene {
     const g = gateInReach(this.gates.map((e) => e.gate), s.x, s.y + h);
     if (g) {
       this.moveGate(g, !g.open);
+      return;
+    }
+    // inside the pasture, next to a horse: saddle up and go for a ride
+    const horse = this.horseNear(i);
+    if (horse) {
+      this.herd!.greet(horse.index, s.x);
+      this.startMinigame('horse-ride-open', i);
       return;
     }
     // every pet has a few lines (a knot named after the pet); the lost one only once it is found
@@ -655,8 +678,22 @@ export class WorldScene extends Phaser.Scene {
     return atTarget(t.x, t.y, s.x, s.y + this.heights[i]!, TARGET_REACH);
   }
 
-  /** Stop the twins and ask the HUD to start a minigame (hoops-open or archery-open), with twin i shooting first. */
-  private startMinigame(event: 'hoops-open' | 'archery-open', i: number): void {
+  /**
+   * The horse twin i could saddle up: they are inside the pasture (through the gate) and close to
+   * one. Over the fence the twins talk to the horses instead.
+   */
+  private horseNear(i: number): { index: number; x: number; y: number } | undefined {
+    const s = this.twins[i]?.sprite;
+    const herd = this.herd;
+    if (!herd || !s) return undefined;
+    if (this.players === 1 && i !== this.leader) return undefined; // the follower isn't steering
+    const feet = s.y + this.heights[i]!;
+    if (!inPasture(herd.area, s.x, feet)) return undefined;
+    return herd.nearestHorse(s.x, feet, HORSE_REACH);
+  }
+
+  /** Stop the twins and ask the HUD to start a minigame (hoops, archery or the horse ride), with twin i going first. */
+  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open', i: number): void {
     if (this.talking) return;
     this.talking = true;
     if (this.mapCam) this.toggleMap();
@@ -938,7 +975,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking || this.quest.stage === 'done') return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : [])]);
+    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : [])]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();

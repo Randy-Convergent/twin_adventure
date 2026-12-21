@@ -7,6 +7,7 @@
  */
 import type { Stage } from './quest';
 import { isBasket, type ShotResult } from './hoops';
+import type { RideEvent } from './horse-ride';
 
 export const MUSIC = ['music-waltz', 'music-stroll', 'music-tiptoe', 'music-nap'] as const;
 export const SOUNDS = ['jingle-reunion', 'jingle-stormy', 'jingle-cubby', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate'] as const;
@@ -144,4 +145,12 @@ export class AudioSettings {
     this.write(MUTE_STORAGE_KEY, this.value ? '1' : '0');
     return this.value;
   }
+}
+
+/** The sound for something on the horse ride: a boing for a hop, a sparkle for an apple, a tap for a bump. */
+export function cueForRide(e: RideEvent): SoundKey | null {
+  if (e.kind === 'hop') return 'sfx-jump';
+  if (e.kind === 'apple') return 'sfx-clue';
+  if (e.kind === 'bump') return 'sfx-tap';
+  return null;
 }

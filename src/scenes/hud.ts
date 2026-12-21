@@ -14,6 +14,7 @@ import { PauseMenu } from '../ui/pause-menu';
 import { LibraryShelf } from '../ui/library-shelf';
 import { HoopsCourt } from '../ui/hoops-court';
 import { ArcheryRange } from '../ui/archery-range';
+import { RidingTrail } from '../ui/riding-trail';
 import { shootingOrder } from '../services/hoops';
 import { MENU_KEYS } from '../services/menu';
 import type { MapView } from '../services/map-view';
@@ -25,6 +26,9 @@ import { useUiCamera, viewSize } from '../ui/view';
  * Runs on top of the World scene: goal line, clue slots, touch controls and the dialogue box.
  * It talks to World only through the event bus and the shared input state.
  */
+/** A minigame the HUD can open: basketball, archery or the horse ride. */
+type Minigame = HoopsCourt | ArcheryRange | RidingTrail;
+
 export class HudScene extends Phaser.Scene {
   private dialogue = new DialogueService();
   private goal!: Phaser.GameObjects.Text;
@@ -55,9 +59,10 @@ export class HudScene extends Phaser.Scene {
   private library!: LibraryShelf;
   /** The frame the library opened in: the press that opened it (Action) does nothing in it. */
   private libraryOpenedFrame = -1;
-  /** The minigames: basketball at the court and archery in the field, and the frame one opened in (that Action press doesn't also shoot). */
+  /** The minigames: basketball at the court, archery in the field and the horse ride in the pasture, and the frame one opened in (that Action press doesn't also shoot). */
   private hoops!: HoopsCourt;
   private archery!: ArcheryRange;
+  private ride!: RidingTrail;
   private gameOpenedFrame = -1;
   /** Frame, title and dimmed edges around the map popout (the World scene draws the map). */
   private mapOverlay!: Phaser.GameObjects.Container;
@@ -128,6 +133,11 @@ export class HudScene extends Phaser.Scene {
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('archery-close');
     });
+    this.ride = new RidingTrail(this, () => {
+      this.menuClosedFrame = this.game.loop.frame;
+      this.setTouchVisible(!this.inDialogue && !this.mapOpen);
+      bus.emit('horse-ride-close');
+    });
     this.menuButton = addMenuButton(this, 0, 0, () => {
       if (this.library.isOpen || this.minigame) return; // they have their own Close and Done buttons
       if (this.menu.isOpen) this.closeMenu();
@@ -157,10 +167,12 @@ export class HudScene extends Phaser.Scene {
     const onLibrary = () => this.openLibrary();
     const onHoops = (twin: number) => this.openGame(this.hoops, 'hoops-close', twin);
     const onArchery = (twin: number) => this.openGame(this.archery, 'archery-close', twin);
+    const onRide = (twin: number) => this.openGame(this.ride, 'horse-ride-close', twin);
     bus.on('dialogue-start', onStart);
     bus.on('library-open', onLibrary);
     bus.on('hoops-open', onHoops);
     bus.on('archery-open', onArchery);
+    bus.on('horse-ride-open', onRide);
     bus.on('quest-updated', onQuest);
     bus.on('clue-collected', onClue);
     bus.on('leader-changed', onLeader);
@@ -171,6 +183,7 @@ export class HudScene extends Phaser.Scene {
       bus.off('library-open', onLibrary);
       bus.off('hoops-open', onHoops);
       bus.off('archery-open', onArchery);
+      bus.off('horse-ride-open', onRide);
       bus.off('quest-updated', onQuest);
       bus.off('clue-collected', onClue);
       bus.off('leader-changed', onLeader);
@@ -227,17 +240,17 @@ export class HudScene extends Phaser.Scene {
     this.setTouchVisible(false);
   }
 
-  /** The minigame that is open (basketball or archery), if any. */
-  private get minigame(): HoopsCourt | ArcheryRange | undefined {
-    return [this.hoops, this.archery].find((g) => g?.isOpen);
+  /** The minigame that is open (basketball, archery or the horse ride), if any. */
+  private get minigame(): Minigame | undefined {
+    return [this.hoops, this.archery, this.ride].find((g) => g?.isOpen);
   }
 
   /**
-   * Start a minigame (World asked: a twin pressed Action on the court or at the archery target).
+   * Start a minigame (World asked: a twin pressed Action on the court, at the archery target or at a horse).
    * With two players both twins shoot, taking turns. If something else is open, World is told the
    * game closed again (`closed`), so the twins can walk.
    */
-  private openGame(mini: HoopsCourt | ArcheryRange, closed: string, twin: number): void {
+  private openGame(mini: Minigame, closed: string, twin: number): void {
     if (this.minigame || this.library.isOpen || this.menu.isOpen) {
       if (!mini.isOpen) bus.emit(closed);
       return;
@@ -268,6 +281,7 @@ export class HudScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     this.hoops.tick(delta);
     this.archery.tick(delta);
+    this.ride.tick(delta);
     const pads = connectedPads(navigator.getGamepads?.() ?? []);
     this.pads.forEach((r, i) => {
       r.read(pads[i]);

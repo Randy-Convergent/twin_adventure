@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AUDIO_KEYS, AudioSettings, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForDialogue, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AUDIO_KEYS, AudioSettings, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -119,5 +119,15 @@ describe('archery sounds', () => {
     expect(cueForArrow(8)).toBe('sfx-tap');
     expect(cueForArrow(2)).toBe('sfx-tap');
     expect(cueForArrow(0)).toBeNull();
+  });
+});
+
+describe('horse ride sounds', () => {
+  it('boings for a hop, sparkles for an apple, taps for a bump', () => {
+    expect(cueForRide({ kind: 'hop' })).toBe('sfx-jump');
+    expect(cueForRide({ kind: 'apple', item: 0 })).toBe('sfx-clue');
+    expect(cueForRide({ kind: 'bump', item: 0 })).toBe('sfx-tap');
+    expect(cueForRide({ kind: 'jump', item: 0 })).toBeNull();
+    expect(cueForRide({ kind: 'finish' })).toBeNull();
   });
 });
