@@ -1,20 +1,24 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
-import { Library, libraryKey, pageLabel, pagePicture, pageText, type LibraryInput } from '../services/library';
+import { Library, bookcaseLayout, coverPicture, libraryKey, pageLabel, pagePicture, pageText, type LibraryInput } from '../services/library';
 import { viewSize } from './view';
 
-const PANEL = 0x1d1b2e;
 const EDGE = 0xf4e9c8;
 const PAPER = 0xfff8e7;
 const INK = '#3a2f25';
 const BTN = 0x3f7ac8;
 const BTN_IDLE = 0x2a2d4a;
 const GOLD = 0xffd166;
+/** The standalone library page's colours (tools/library_page/template.html, light theme). */
+const WALL = 0x2f6b4f;
+const WOOD = 0x9a6438;
+const WOOD_DARK = 0x7a4b27;
 /** Buttons are 44 points tall, the touch size Apple recommends. */
 const BTN_H = 44;
 
 /**
- * The little free library on screen: a shelf of book covers to pick from, then the book itself,
+ * The little free library on screen: a wooden bookcase of picture covers to pick from (the same
+ * look as the standalone library page), then the book itself,
  * one page at a time, with big Back, Next and Shelf buttons (or arrow keys, Enter and Esc, or a
  * controller's d-pad, A and B).
  *
@@ -25,7 +29,6 @@ const BTN_H = 44;
  */
 export class LibraryShelf {
   private root?: Phaser.GameObjects.Container;
-  private covers: Phaser.GameObjects.Rectangle[] = [];
   /** Each cover's place in the whole list of books. */
   private coverIndex: number[] = [];
   private readonly library = new Library();
@@ -50,7 +53,6 @@ export class LibraryShelf {
     if (!this.root) return;
     this.root.destroy();
     this.root = undefined;
-    this.covers = [];
     this.coverIndex = [];
     this.onClose();
   }
@@ -73,7 +75,6 @@ export class LibraryShelf {
   // ------------------------------------------------------------------ drawing
   private draw(): void {
     this.root?.destroy();
-    this.covers = [];
     this.coverIndex = [];
     const { width, height } = viewSize(this.scene);
     const shade = this.scene.add.rectangle(0, 0, width, height, 0x000000, 0.55).setOrigin(0, 0).setInteractive();
@@ -84,48 +85,62 @@ export class LibraryShelf {
 
   private drawShelf(width: number, height: number): void {
     const s = this.scene;
-    const pw = Math.min(width - 24, 500);
-    this.add(s.add.rectangle(width / 2, height / 2 - 6, pw, height - 60, PANEL, 0.96).setStrokeStyle(3, EDGE));
-    this.add(s.add.text(width / 2, 52, 'The Little Library', {
-      fontFamily: FONT, fontSize: '22px', color: '#ffd166', fontStyle: 'bold',
-    }).setOrigin(0.5).setStroke('#000000', 4));
     const lib = this.library;
     const many = lib.shelfCount > 1;
-    this.add(s.add.text(width / 2, 78, many ? `Pick a book to read  ·  shelf ${lib.shelf + 1} of ${lib.shelfCount}` : 'Pick a book to read', {
-      fontFamily: FONT, fontSize: '13px', color: '#ffffff',
+    const L = bookcaseLayout(width, height, many);
+    // the same look as the standalone library page: a green wall, a wooden bookcase, picture covers
+    this.add(s.add.rectangle(L.panel.x, L.panel.y, L.panel.w, L.panel.h, WALL, 0.98).setStrokeStyle(3, EDGE));
+    this.add(s.add.text(width / 2, 40, 'The Little Library', {
+      fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold',
+    }).setOrigin(0.5).setStroke('#173a2b', 4));
+    this.add(s.add.text(width / 2, 66, many ? `Pick a book to read  ·  shelf ${lib.shelf + 1} of ${lib.shelfCount}` : 'Pick a book to read', {
+      fontFamily: FONT, fontSize: '13px', color: '#d6f0e2',
     }).setOrigin(0.5));
-    // the books stand in two rows of two, each a coloured cover with its title
-    // with more than one shelf, arrows at the sides go to the next or previous shelf
-    const bw = Math.min(many ? 180 : 210, pw / 2 - (many ? 44 : 20));
-    const bh = 72;
+    this.add(s.add.rectangle(L.case.x + 4, L.case.y + 6, L.case.w, L.case.h, 0x000000, 0.3));
+    this.add(s.add.rectangle(L.case.x, L.case.y, L.case.w, L.case.h, WOOD).setStrokeStyle(6, WOOD_DARK));
+    this.add(s.add.rectangle(L.board.x, L.board.y, L.board.w, L.board.h, WOOD_DARK));
     lib.shelfBooks.forEach(({ book, index: i }, k) => {
-      const x = width / 2 + (k % 2 === 0 ? -1 : 1) * (bw / 2 + 8);
-      const y = 132 + Math.floor(k / 2) * (bh + 12);
+      const c = L.covers[k]!;
+      const on = i === lib.selected;
       const color = Phaser.Display.Color.HexStringToColor(book.cover).color;
-      const cover = s.add.rectangle(0, 0, bw, bh, color).setStrokeStyle(3, 0xffffff);
-      const spine = s.add.rectangle(-bw / 2 + 8, 0, 6, bh - 6, 0x000000, 0.25);
-      const title = s.add.text(6, 0, book.title, {
-        fontFamily: FONT, fontSize: '15px', color: '#ffffff', fontStyle: 'bold', align: 'center', wordWrap: { width: bw - 34 },
-      }).setOrigin(0.5).setStroke('#000000', 3);
-      const box = s.add.container(x, y, [cover, spine, title]).setSize(bw, bh).setInteractive({ useHandCursor: true });
+      const parts: Phaser.GameObjects.GameObject[] = [
+        s.add.rectangle(3, 4, c.w, c.h, 0x000000, 0.3),
+        s.add.rectangle(0, 0, c.w, c.h, color),
+      ];
+      // the cover picture fills the top, 4:3, like the page's covers
+      const pic = coverPicture(book);
+      const picH = Math.round(c.w * 0.75);
+      const picY = -c.h / 2 + picH / 2;
+      if (pic && s.textures.exists(`book-${pic}`)) {
+        // the pictures are 400 x 300 and shown much smaller here: smooth them rather than pixelate
+        s.textures.get(`book-${pic}`).setFilter(Phaser.Textures.FilterMode.LINEAR);
+        parts.push(s.add.image(0, picY, `book-${pic}`).setDisplaySize(c.w, picH));
+      } else {
+        parts.push(s.add.text(0, picY, book.title[0] ?? '', { fontFamily: FONT, fontSize: '34px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5).setAlpha(0.6));
+      }
+      parts.push(s.add.rectangle(0, picY + picH / 2, c.w, 2, 0x000000, 0.25));
+      parts.push(s.add.rectangle(-c.w / 2 + 3, 0, 6, c.h, 0x000000, 0.2)); // the spine
+      parts.push(s.add.text(-c.w / 2 + 10, picY + picH / 2 + 4, book.title, {
+        fontFamily: FONT, fontSize: '11px', color: '#ffffff', fontStyle: 'bold', wordWrap: { width: c.w - 16 }, lineSpacing: -3,
+      }).setStroke('#000000', 3));
+      parts.push(s.add.text(-c.w / 2 + 10, c.h / 2 - 6, `${book.pages.length} pages`, {
+        fontFamily: FONT, fontSize: '10px', color: '#ffffff',
+      }).setOrigin(0, 1).setAlpha(0.85));
+      if (on) parts.push(s.add.rectangle(0, 0, c.w, c.h).setStrokeStyle(4, GOLD));
+      // the highlighted book is lifted a little off the board, like the page's hover
+      const box = s.add.container(c.x, c.y - (on ? 5 : 0), parts).setSize(c.w, c.h).setInteractive({ useHandCursor: true });
       box.on('pointerdown', () => {
         this.library.pick(i);
         this.draw();
       });
-      this.covers.push(cover);
       this.coverIndex.push(i);
       this.add(box);
     });
-    if (many) {
-      const ax = bw + 8 + 30;
-      this.button(width / 2 - ax, 132 + (bh + 12) / 2, 44, '◀', () => this.flip(-1));
-      this.button(width / 2 + ax, 132 + (bh + 12) / 2, 44, '▶', () => this.flip(1));
+    if (L.arrows) {
+      this.button(L.arrows.left.x, L.arrows.left.y, L.arrows.left.w, '◀', () => this.flip(-1));
+      this.button(L.arrows.right.x, L.arrows.right.y, L.arrows.right.w, '▶', () => this.flip(1));
     }
-    this.button(width / 2, height - 68, 160, 'Close', () => this.close());
-    this.covers.forEach((c, j) => {
-      const on = this.coverIndex[j] === lib.selected;
-      c.setStrokeStyle(on ? 4 : 3, on ? GOLD : 0xffffff);
-    });
+    this.button(L.close.x, L.close.y, L.close.w, 'Close', () => this.close());
   }
 
   private drawPage(width: number, height: number): void {

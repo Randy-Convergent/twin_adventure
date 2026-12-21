@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { existsSync, readFileSync } from 'node:fs';
-import { BOOKS, Library, PER_SHELF, bookPictures, libraryKey, pageLabel, pagePicture, pageText, type Book } from '../../src/services/library';
+import { BOOKS, Library, PER_SHELF, bookPictures, bookcaseLayout, coverPicture, libraryKey, pageLabel, pagePicture, pageText, type Book } from '../../src/services/library';
 
 const two: Book[] = [
   { id: 'a', title: 'A', cover: '#112233', pages: ['a1', 'a2', 'a3'] },
@@ -181,4 +181,45 @@ describe('library helpers', () => {
     expect(libraryKey('Escape')).toBe('back');
     expect(libraryKey('x')).toBeUndefined();
   });
+});
+
+describe('bookcase shelf (same look as the standalone library page)', () => {
+  it('every book has a cover picture, its first picture', () => {
+    for (const b of BOOKS) {
+      const first = b.pages.map(pagePicture).find(Boolean);
+      expect(coverPicture(b), b.id).toBe(first);
+      expect(coverPicture(b), b.id).toBeTruthy();
+    }
+    expect(coverPicture({ id: 'x', title: 'X', cover: '#000', pages: ['words'] } as Book)).toBeUndefined();
+  });
+
+  for (const many of [false, true]) {
+    it(`fits the 640 x 360 view with ${many ? 'shelf arrows' : 'no arrows'}`, () => {
+      const L = bookcaseLayout(640, 360, many);
+      const inside = (a: { x: number; y: number; w: number; h: number }, b: typeof a) =>
+        a.x - a.w / 2 >= b.x - b.w / 2 && a.x + a.w / 2 <= b.x + b.w / 2 && a.y - a.h / 2 >= b.y - b.h / 2 && a.y + a.h / 2 <= b.y + b.h / 2;
+      expect(L.covers).toHaveLength(PER_SHELF);
+      expect(inside(L.case, L.panel)).toBe(true);
+      expect(inside(L.close, L.panel)).toBe(true);
+      for (const c of L.covers) {
+        expect(inside(c, L.case)).toBe(true);
+        expect(c.w).toBeGreaterThanOrEqual(88); // big enough to tap and to read the title
+        expect(c.y + c.h / 2).toBeLessThan(L.board.y - L.board.h / 2 + 1); // books stand on the board
+      }
+      // covers side by side, not touching
+      for (let k = 1; k < L.covers.length; k++) {
+        expect(L.covers[k]!.x - L.covers[k]!.w / 2).toBeGreaterThan(L.covers[k - 1]!.x + L.covers[k - 1]!.w / 2);
+      }
+      // the bookcase ends above the Close button
+      expect(L.case.y + L.case.h / 2).toBeLessThan(L.close.y - L.close.h / 2);
+      expect(L.close.h).toBeGreaterThanOrEqual(44);
+      if (many) {
+        const { left, right } = L.arrows!;
+        expect(left.w).toBeGreaterThanOrEqual(44);
+        expect(inside(left, L.panel) && inside(right, L.panel)).toBe(true);
+        expect(left.x + left.w / 2).toBeLessThan(L.case.x - L.case.w / 2);
+        expect(right.x - right.w / 2).toBeGreaterThan(L.case.x + L.case.w / 2);
+      } else expect(L.arrows).toBeUndefined();
+    });
+  }
 });
