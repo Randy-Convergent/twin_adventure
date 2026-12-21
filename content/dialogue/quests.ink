@@ -259,15 +259,15 @@ Grab your clubs. Talk to me any time and we'll go to the driving range or play t
 ~ outcome = ""
 # speaker: {parent_name}
 Want to go golfing? Where should we go?
-* [The driving range]
++ [The driving range]
   ~ outcome = "range"
   # speaker: {parent_name}
   Let's hit some balls at the flags! Steer, then press once to aim and once to swing.
-* [The golf course]
++ [The golf course]
   ~ outcome = "course"
   # speaker: {parent_name}
   Three holes, and watch out for the creek! Steer, then press once to aim and once to swing.
-* [Maybe later]
++ [Maybe later]
   # speaker: {parent_name}
   Okay! Just ask when you want to play.
 - -> END

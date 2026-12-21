@@ -171,9 +171,11 @@ describe('content/dialogue/quests.ink', () => {
 
   it("Dad's golf invite sets the outcome the game acts on: the range, the course, or nothing", () => {
     const picks: string[] = [];
-    for (const choice of [0, 1, 2]) {
-      story.ResetState();
-      story.variablesState.$('stage', 'done');
+    // The game reuses one story without resetting it, so each choice must stay on offer
+    // (sticky `+` choices): pick the range twice, then the course, then "Maybe later".
+    story.ResetState();
+    story.variablesState.$('stage', 'done');
+    for (const choice of [0, 0, 1, 2]) {
       story.ChoosePathString(questKnot('golf', 'invite'));
       while (story.canContinue) story.Continue();
       expect(story.currentChoices.map((c) => c.text)).toEqual(['The driving range', 'The golf course', 'Maybe later']);
@@ -184,7 +186,7 @@ describe('content/dialogue/quests.ink', () => {
       }
       picks.push(story.variablesState.$('outcome') as string);
     }
-    expect(picks).toEqual(['range', 'course', '']);
+    expect(picks).toEqual(['range', 'range', 'course', '']);
   });
 
   it('never calls the twins "detectives" (the parent asked for that)', () => {
