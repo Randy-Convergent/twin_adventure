@@ -52,7 +52,7 @@ Start with [README.md](README.md) for the architecture, pipelines and roadmap.
 - `src/scenes/` Boot, Title, World (map, story, map popout, teleport), HUD (goal, clues, touch
   controls, dialogue, pause menu, map frame), End
 - `src/services/` plain-TypeScript rules: quest state machine, players (2P keys, gamepads, leash), lost-pet scenarios (data), walking grid, event bus, input state, family
-  names, cast order, menu, basketball (hoops), archery, trampoline, horse ride, teleport, map view, jump, update gate, painted ground, grazing, walking neighbors (strollers), fence shapes, bikes, family bike ride
+  names, cast order, menu, basketball (hoops), archery, trampoline, horse ride, teleport, map view, jump, update gate, painted ground, grazing, walking neighbors (strollers), fence shapes, bikes, family bike ride, golf (range and course rules, the course holes)
 - `src/ui/` HUD widgets (pause menu, little library bookshelf, basketball court, archery range, riding trail, map and menu buttons, 640 x 360 view helper)
 - `src/objects/` character animation helper, follower trail, ground streamer, grazing herd, walking neighbors, bike pictures
 - `src/dialogue/` Ink runner and line tags (`# speaker:`, `# show:`)
