@@ -804,7 +804,18 @@ test('the twins hop on their bikes at home, ride faster than walking, and hop of
   expect(speed).toBeGreaterThan(300);
 
   await page.waitForTimeout(300);
+  // ride up to Dad and hop off: the next Action talks to him, it doesn't hop back on the bike
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const dad = w.npcs.find((n: any) => n.id === 'parent').ch.sprite;
+    w.twins[w.leader].sprite.body.reset(dad.x + 70, dad.y);
+  });
+  await page.waitForTimeout(200);
   await page.keyboard.press('e');
   await expect.poll(riders).toEqual([-1, -1]);
+  await page.waitForTimeout(200);
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
+  expect(await riders()).toEqual([-1, -1]);
   expect(errors).toEqual([]);
 });

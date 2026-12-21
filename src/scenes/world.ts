@@ -585,16 +585,9 @@ export class WorldScene extends Phaser.Scene {
       this.pressBike(i);
       return;
     }
-    // a parked bike in reach: hop on, unless someone (or the library) is closer
-    const bike = this.bikes.parkedNear({ x: s.x, y: s.y + h }, this.bikePositions());
-    const bikeD = bike === undefined ? Infinity : Phaser.Math.Distance.Between(s.x, s.y + h, this.bikeSprites[bike]!.x, this.bikeSprites[bike]!.y);
     // the little free library (pick a book and read it), unless someone is standing closer
     const lib = this.library;
     const libD = lib ? Phaser.Math.Distance.Between(s.x, s.y + h - 16, lib.x, lib.y) : Infinity;
-    if (bike !== undefined && bikeD < libD && (bikeD < bestD || bestD > REACH + 24)) {
-      this.pressBike(i);
-      return;
-    }
     if (libD <= LIBRARY_REACH && libD < bestD) {
       this.startReading();
       return;
@@ -616,6 +609,12 @@ export class WorldScene extends Phaser.Scene {
     const g = gateInReach(this.gates.map((e) => e.gate), s.x, s.y + h);
     if (g) {
       this.moveGate(g, !g.open);
+      return;
+    }
+    // a parked bike in reach: hop on. It comes after everything above, because a bike gets parked
+    // wherever its rider hopped off, often right beside someone to talk to or a gate.
+    if (this.bikes.parkedNear({ x: s.x, y: s.y + h }, this.bikePositions(), BIKE_REACH, i) !== undefined) {
+      this.pressBike(i);
       return;
     }
     // every pet has a few lines (a knot named after the pet); the lost one only once it is found
