@@ -14,7 +14,8 @@ portraits.json looks like:
     {"amelia": {"photo": "IMG_1615.jpg", "box": [x0, y0, x1, y1], "model": "bria-rmbg"}}
 where box is the crop as fractions of the photo's width and height. Optional: "tint": [r, g, b]
 multipliers to fix a color cast, "colors": palette size, "recolor": rules to change clothing
-colors (see recolor()), "rotate": degrees to turn a tilted head upright. Use "isnet-general-use" for pets.
+colors (see recolor()), "rotate": degrees to turn a tilted head upright, "squash": [y0, y1, k] to
+shorten a band of the picture (fractions of its height, e.g. a beard) to k times its height. Use "isnet-general-use" for pets.
 Tweak the box until the face fills about 60% of the square. Review every result before committing.
 """
 from __future__ import annotations
@@ -123,6 +124,26 @@ def recolor(img: Image.Image, rules: list) -> Image.Image:
     return img
 
 
+def squash(img: Image.Image, y0: float, y1: float, k: float) -> Image.Image:
+    """Shorten the rows from y0 to y1 (fractions of the height) to k times their height. What was
+    below moves up, and the bottom tenth stretches to fill the picture again."""
+    w, h = img.size
+    a, b = int(y0 * h), int(y1 * h)
+    band = img.crop((0, a, w, b)).resize((w, max(1, int((b - a) * k))), Image.LANCZOS)
+    rest = img.crop((0, b, w, h))
+    out = Image.new(img.mode, (w, h), (0, 0, 0, 0))
+    out.paste(img.crop((0, 0, w, a)), (0, 0))
+    out.paste(band, (0, a))
+    y = a + band.height
+    out.paste(rest, (0, y))
+    y += rest.height
+    if y < h:  # stretch the last tenth down to the bottom edge
+        tail_h = max(1, h // 10)
+        tail = img.crop((0, h - tail_h, w, h)).resize((w, h - y + tail_h), Image.LANCZOS)
+        out.paste(tail, (0, y - tail_h))
+    return out
+
+
 def pixelize(rgba: Image.Image, colors: int, tint=(1.0, 1.0, 1.0)) -> Image.Image:
     rgb = rgba.convert("RGB")
     if tint != (1.0, 1.0, 1.0):  # fix a color cast from the camera, e.g. [1.08, 1.0, 0.9] warms it up
@@ -168,6 +189,8 @@ def main(argv=None):
         if c.get("rotate"):  # turn a tilted head upright (degrees, counter-clockwise)
             crop = crop.rotate(c["rotate"], resample=Image.BICUBIC, fillcolor=(255, 255, 255))
         cut = cut_out(crop, c.get("model", "bria-rmbg"))
+        if c.get("squash"):  # e.g. trim a beard that photographs longer than it is now
+            cut = squash(cut, *c["squash"])
         out = pixelize(cut, c.get("colors", a.colors), tuple(c.get("tint", (1.0, 1.0, 1.0))))
         if c.get("recolor"):
             out = recolor(out, c["recolor"])
