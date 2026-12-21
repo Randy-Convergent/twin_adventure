@@ -11,6 +11,7 @@ import { addMuteButton } from '../audio/mute-button';
 import { addMapButton } from '../ui/map-button';
 import { addMenuButton } from '../ui/menu-button';
 import { PauseMenu } from '../ui/pause-menu';
+import { LibraryShelf } from '../ui/library-shelf';
 import { MENU_KEYS } from '../services/menu';
 import type { MapView } from '../services/map-view';
 import { DoubleTap, popoutFraction } from '../services/teleport';
@@ -47,6 +48,10 @@ export class HudScene extends Phaser.Scene {
   private mapButton!: Phaser.GameObjects.Container;
   private menuButton!: Phaser.GameObjects.Container;
   private menu!: PauseMenu;
+  /** The little free library's shelf and book reader. */
+  private library!: LibraryShelf;
+  /** The frame the library opened in: the press that opened it (Action) does nothing in it. */
+  private libraryOpenedFrame = -1;
   /** Frame, title and dimmed edges around the map popout (the World scene draws the map). */
   private mapOverlay!: Phaser.GameObjects.Container;
   private mapOpen = false;
@@ -101,7 +106,16 @@ export class HudScene extends Phaser.Scene {
       toggleMute: () => bus.emit('mute-toggle'),
       setVolume: (v) => bus.emit('volume-set', v),
     });
-    this.menuButton = addMenuButton(this, 0, 0, () => (this.menu.isOpen ? this.closeMenu() : this.openMenu()));
+    this.library = new LibraryShelf(this, () => {
+      this.menuClosedFrame = this.game.loop.frame; // the press that closed it does nothing else
+      this.setTouchVisible(!this.inDialogue && !this.mapOpen);
+      bus.emit('library-close');
+    });
+    this.menuButton = addMenuButton(this, 0, 0, () => {
+      if (this.library.isOpen) return; // the library's own Close button is right there
+      if (this.menu.isOpen) this.closeMenu();
+      else this.openMenu();
+    });
     this.mapOverlay = this.add.container(0, 0).setDepth(150).setVisible(false);
     this.mapOpen = false;
     this.buildDialogueBox();
@@ -123,7 +137,9 @@ export class HudScene extends Phaser.Scene {
       this.leader = i;
       this.updateGoal();
     };
+    const onLibrary = () => this.openLibrary();
     bus.on('dialogue-start', onStart);
+    bus.on('library-open', onLibrary);
     bus.on('quest-updated', onQuest);
     bus.on('clue-collected', onClue);
     bus.on('leader-changed', onLeader);
@@ -131,6 +147,7 @@ export class HudScene extends Phaser.Scene {
     bus.on('map-changed', onMap);
     this.events.once('shutdown', () => {
       bus.off('dialogue-start', onStart);
+      bus.off('library-open', onLibrary);
       bus.off('quest-updated', onQuest);
       bus.off('clue-collected', onClue);
       bus.off('leader-changed', onLeader);
@@ -142,6 +159,11 @@ export class HudScene extends Phaser.Scene {
 
     // Esc or P opens and closes the pause menu (an Esc that just closed the map doesn't also open it)
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      if (this.library.isOpen) {
+        if (this.game.loop.frame !== this.libraryOpenedFrame) this.library.key(e);
+        return;
+      }
+      if (this.menuClosedFrame === this.game.loop.frame) return; // the key that just closed the library
       if (this.menu.isOpen) {
         if ((MENU_KEYS as readonly string[]).includes(e.key)) this.menu.back();
         else this.menu.key(e);
@@ -165,6 +187,17 @@ export class HudScene extends Phaser.Scene {
   }
 
   private menuClosedFrame = -1;
+
+  /** Show the little library's shelf (World asked: a twin pressed Action at the library box). */
+  private openLibrary(): void {
+    if (this.library.isOpen || this.menu.isOpen) {
+      if (!this.library.isOpen) bus.emit('library-close');
+      return;
+    }
+    this.libraryOpenedFrame = this.game.loop.frame;
+    this.library.open();
+    this.setTouchVisible(false);
+  }
 
   /** Pause the game and show the menu. World pauses itself when it hears 'menu-open'. */
   private openMenu(): void {
@@ -190,6 +223,14 @@ export class HudScene extends Phaser.Scene {
       r.read(pads[i]);
       const p = r.pressed;
       if (!p.size) return;
+      if (this.library.isOpen) {
+        if (this.game.loop.frame === this.libraryOpenedFrame) return; // A opened it: not also a pick
+        if (p.has(PAD.b) || p.has(PAD.start)) this.library.press('back');
+        else if (p.has(PAD.a)) this.library.press('ok');
+        else if (p.has(PAD.up) || p.has(PAD.left)) this.library.press('prev');
+        else if (p.has(PAD.down) || p.has(PAD.right)) this.library.press('next');
+        return;
+      }
       if (p.has(PAD.start)) {
         if (this.menu.isOpen) this.closeMenu();
         else if (!this.mapOpen) this.openMenu();
@@ -464,7 +505,7 @@ export class HudScene extends Phaser.Scene {
     this.touchUi.push(...action, ...swap, ...jump);
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (this.inDialogue || this.mapOpen || this.menu.isOpen || this.game.loop.frame === this.mapClosedFrame || this.stick || p.worldX > viewSize(this).width / 2 || over.length) return;
+      if (this.inDialogue || this.mapOpen || this.menu.isOpen || this.library.isOpen || this.game.loop.frame === this.mapClosedFrame || this.stick || p.worldX > viewSize(this).width / 2 || over.length) return;
       const base = this.add.circle(p.worldX, p.worldY, 40, 0xffffff, 0.18).setStrokeStyle(3, 0xffffff, 0.5).setDepth(50);
       const knob = this.add.circle(p.worldX, p.worldY, 18, 0xffffff, 0.55).setDepth(51);
       this.stick = { base, knob, id: p.id, x: p.worldX, y: p.worldY };
