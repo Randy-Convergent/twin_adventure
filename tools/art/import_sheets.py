@@ -124,6 +124,20 @@ def save(img: Image.Image, *parts: str) -> None:
     print("wrote", os.path.relpath(path, os.path.join(HERE, "..", "..")))
 
 
+def write_manifest(sprites: list[str], portraits: list[str], path: str = MANIFEST) -> dict[str, list[str]]:
+    """Add the keys just imported to the manifest. Keys already listed stay listed, so importing
+    one character (or pointing at the wrong folder) never unprotects the others."""
+    old: dict[str, list[str]] = {"sprites": [], "portraits": []}
+    if os.path.exists(path):
+        with open(path) as f:
+            old.update(json.load(f))
+    merged = {"sprites": sorted(set(old["sprites"]) | set(sprites)), "portraits": sorted(set(old["portraits"]) | set(portraits))}
+    with open(path, "w") as f:
+        json.dump(merged, f, indent=2)
+        f.write("\n")
+    return merged
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--src", required=True, help="folder with <name>-sheet.png and <name>-portrait.png")
@@ -142,9 +156,7 @@ def main() -> None:
             portraits.append(name)
         else:
             missing.append(f"{name}-portrait.png")
-    with open(MANIFEST, "w") as f:
-        json.dump({"sprites": sorted(sprites), "portraits": sorted(portraits)}, f, indent=2)
-        f.write("\n")
+    write_manifest(sprites, portraits)
     if missing:
         print("not found (kept the old art):", ", ".join(missing))
 
