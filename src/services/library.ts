@@ -5,6 +5,9 @@
  * Walking up to the library box and pressing Action opens the shelf. The twins pick a book and read
  * it a page at a time; Back (Esc, or B on a controller) goes from a book to the shelf, and from the
  * shelf back to the game. The HUD scene draws it (src/ui/library-shelf.ts).
+ *
+ * Reading to the end of a book wins a prize: a celebration, and a gold star on that book's cover
+ * that is remembered between visits (localStorage). Reading every book wins the Super Reader trophy.
  */
 import data from '../../content/books.json';
 
@@ -37,8 +40,43 @@ export function bookPictures(books: readonly Book[] = BOOKS): string[] {
 /** Books on one shelf (two rows of two); more books go on further shelves, with arrows between them. */
 export const PER_SHELF = 4;
 
-/** What the reader shows: the shelf of books, or one page of one book. */
-export type LibraryView = { kind: 'shelf' } | { kind: 'book'; book: number; page: number };
+/**
+ * What the reader shows: the shelf of books, one page of one book, or the prize for finishing a book.
+ * A prize says whether this was the first time (a new gold star) and whether it finished the whole
+ * shelf (the Super Reader trophy).
+ */
+export type LibraryView =
+  | { kind: 'shelf' }
+  | { kind: 'book'; book: number; page: number }
+  | { kind: 'prize'; book: number; newStar: boolean; trophy: boolean };
+
+/** Minimal storage interface so tests can pass a fake instead of window.localStorage. */
+export interface KeyValueStore {
+  getItem(key: string): string | null;
+  setItem(key: string, value: string): void;
+}
+
+/** Where the finished books are remembered: a JSON list of book ids. */
+export const READ_KEY = 'twin-adventure.books-read';
+
+/** The finished books, from storage. Unknown ids (a book that was taken out) are dropped. */
+export function loadRead(store: KeyValueStore | null, books: readonly Book[] = BOOKS): Set<string> {
+  try {
+    const raw: unknown = JSON.parse(store?.getItem(READ_KEY) ?? '[]');
+    const ids = new Set(books.map((b) => b.id));
+    return new Set(Array.isArray(raw) ? raw.filter((x): x is string => typeof x === 'string' && ids.has(x)) : []);
+  } catch {
+    return new Set();
+  }
+}
+
+function saveRead(store: KeyValueStore | null, read: Set<string>): void {
+  try {
+    store?.setItem(READ_KEY, JSON.stringify([...read]));
+  } catch {
+    // private browsing: the stars last until the page closes
+  }
+}
 
 /** One press, from the keyboard, a controller or a button on screen. */
 export type LibraryInput = 'prev' | 'next' | 'ok' | 'back';
@@ -48,7 +86,25 @@ export class Library {
   /** The book highlighted on the shelf (keyboard and controller). */
   selected = 0;
 
-  constructor(readonly books: readonly Book[] = BOOKS) {}
+  /** Ids of the books read to the end. */
+  readonly read: Set<string>;
+
+  constructor(
+    readonly books: readonly Book[] = BOOKS,
+    private readonly store: KeyValueStore | null = null,
+  ) {
+    this.read = loadRead(store, books);
+  }
+
+  /** Has book i been read to the end (it has a gold star)? */
+  isRead(i: number): boolean {
+    const b = this.books[i];
+    return !!b && this.read.has(b.id);
+  }
+
+  get allRead(): boolean {
+    return this.books.length > 0 && this.books.every((b) => this.read.has(b.id));
+  }
 
   /** Open on the shelf, with the last book read still highlighted. */
   open(): void {
@@ -62,18 +118,27 @@ export class Library {
     this.view = { kind: 'book', book: i, page: 0 };
   }
 
-  /** Turn a page forward (1) or back (-1). The last page's "next" goes back to the shelf. */
+  /** Turn a page forward (1) or back (-1). The last page's "next" finishes the book and shows the prize. */
   turn(dir: 1 | -1): void {
     const v = this.view;
     if (v.kind !== 'book') return;
     const last = this.books[v.book]!.pages.length - 1;
-    if (dir === 1 && v.page >= last) this.view = { kind: 'shelf' };
+    if (dir === 1 && v.page >= last) this.finish(v.book);
     else this.view = { ...v, page: Math.min(last, Math.max(0, v.page + dir)) };
+  }
+
+  /** Book i was read to the end: give it a star (saved) and show the prize. */
+  private finish(i: number): void {
+    const id = this.books[i]!.id;
+    const newStar = !this.read.has(id);
+    this.read.add(id);
+    if (newStar) saveRead(this.store, this.read);
+    this.view = { kind: 'prize', book: i, newStar, trophy: newStar && this.allRead };
   }
 
   /** Back: from a book to the shelf. Returns true when it should close the library (back from the shelf). */
   back(): boolean {
-    if (this.view.kind === 'book') {
+    if (this.view.kind !== 'shelf') {
       this.view = { kind: 'shelf' };
       return false;
     }
@@ -83,6 +148,11 @@ export class Library {
   /** Handle one press. Returns true when the library should close. */
   input(i: LibraryInput): boolean {
     if (i === 'back') return this.back();
+    if (this.view.kind === 'prize') {
+      // any press after the celebration goes back to the shelf, where the new star is waiting
+      this.view = { kind: 'shelf' };
+      return false;
+    }
     if (this.view.kind === 'book') {
       this.turn(i === 'prev' ? -1 : 1);
       return false;
@@ -123,6 +193,11 @@ export class Library {
     const v = this.view;
     return v.kind === 'book' && v.page === this.books[v.book]!.pages.length - 1;
   }
+}
+
+/** "3 of 9 books read". */
+export function readLabel(read: number, total: number): string {
+  return `${read} of ${total} books read`;
 }
 
 /** "Page 2 of 6". */
