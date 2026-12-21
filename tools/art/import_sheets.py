@@ -41,7 +41,7 @@ DOG = Kind((256, 256), (3, 5), (64, 64), 0.25, 58)
 CAT = Kind((256, 256), (3, 3), (64, 64), 0.21, 58)
 
 # drawn file name -> (game sprite key, kind)
-SHEETS = {
+SHEETS: dict[str, tuple[str, Kind]] = {
     "amelia": ("twin1", PERSON),
     "madison": ("twin2", PERSON),
     "dad": ("parent", PERSON),
@@ -53,6 +53,9 @@ SHEETS = {
     "stormy": ("stormy", CAT),
     "cubby": ("cubby", CAT),
 }
+# Sheets drawn at a different scale from the rest: a factor on top of the kind's scale so every
+# character keeps their true height (the newer, more detailed sheets fill their cells more than the first ones).
+EXTRA_SCALE = {"marge": 0.88, "ellie": 0.88, "madison": 0.91}
 # Lilly's sheet has two sitting frames; the game wags between frames 13 and 14, so frame 14
 # repeats frame 12 (sitting, mouth closed) to give the wag two different pictures.
 COPY_FRAMES = {"lilly": {14: 12}}
@@ -72,34 +75,84 @@ def clean_alpha(img: Image.Image) -> Image.Image:
     return img
 
 
-def frame_from_cell(cell: Image.Image, kind: Kind) -> Image.Image:
+def frame_from_cell(cell: Image.Image, kind: Kind, extra: float = 1.0) -> Image.Image:
     fw, fh = kind.frame
+    scale = kind.scale * extra
     out = Image.new("RGBA", (fw, fh), (0, 0, 0, 0))
     box = cell.getchannel("A").point(lambda v: 255 if v > ALPHA_FLOOR else 0).getbbox()
     if box is None:
         return out
-    small = clean_alpha(shrink(cell.crop(box), kind.scale))
+    small = clean_alpha(shrink(cell.crop(box), scale))
     if small.width > fw or small.height > kind.baseline:
         raise ValueError(f"drawing {small.size} does not fit a {fw}x{fh} frame; lower the scale")
     # centre on the cell's own middle (not the drawing's), so walking poses don't jitter sideways
-    mid = (cell.width / 2 - box[0]) * kind.scale
+    mid = (cell.width / 2 - box[0]) * scale
     x = max(0, min(fw - small.width, round(fw / 2 - mid)))
     out.alpha_composite(small, (x, kind.baseline - small.height))
     return out
 
 
-def slice_sheet(sheet: Image.Image, kind: Kind, copies: dict[int, int] | None = None) -> Image.Image:
+def _runs(flags: list[bool], min_gap: int) -> list[tuple[int, int]]:
+    """Start and end of each run of True, merging runs split by gaps shorter than min_gap."""
+    runs: list[tuple[int, int]] = []
+    start = None
+    for i, on in enumerate(flags + [False]):
+        if on and start is None:
+            start = i
+        elif not on and start is not None:
+            if runs and start - runs[-1][1] < min_gap:
+                runs[-1] = (runs[-1][0], i)
+            else:
+                runs.append((start, i))
+            start = None
+    return runs
+
+
+def find_cells(sheet: Image.Image, kind: Kind) -> list[Image.Image] | None:
+    """Find each drawing by the empty space around it, for sheets whose rows don't sit exactly on
+    the grid (an image model doesn't always space them evenly). Each drawing is put back into a
+    cell of the usual size, in its column's slot and standing on the cell's bottom edge.
+    Returns None when the drawings don't fall into the expected rows and columns."""
     cw, ch = kind.cell
     cols, rows = kind.grid
-    if sheet.size != (cw * cols, ch * rows):
-        raise ValueError(f"sheet is {sheet.size}, expected {(cw * cols, ch * rows)}")
+    a = sheet.getchannel("A").point(lambda v: 255 if v > ALPHA_FLOOR else 0)
+    W, H = a.size
+    bands = _runs([a.crop((0, y, W, y + 1)).getbbox() is not None for y in range(H)], 8)
+    if len(bands) != rows:
+        return None
+    cells = []
+    for y0, y1 in bands:
+        figs = _runs([a.crop((x, y0, x + 1, y1)).getbbox() is not None for x in range(W)], 8)
+        if len(figs) != cols:
+            return None
+        for c, (x0, x1) in enumerate(figs):
+            box = a.crop((x0, y0, x1, y1)).getbbox()
+            fig = sheet.crop((x0 + box[0], y0 + box[1], x0 + box[2], y0 + box[3]))
+            if fig.width > cw or fig.height > ch:
+                return None
+            cell = Image.new("RGBA", (cw, ch), (0, 0, 0, 0))
+            x = min(max(0, x0 + box[0] - c * cw), cw - fig.width)
+            cell.alpha_composite(fig, (x, ch - fig.height))
+            cells.append(cell)
+    return cells
+
+
+def slice_sheet(sheet: Image.Image, kind: Kind, copies: dict[int, int] | None = None, extra: float = 1.0) -> Image.Image:
+    cw, ch = kind.cell
+    cols, rows = kind.grid
+    want = (cw * cols, ch * rows)
     sheet = sheet.convert("RGBA")
+    if sheet.size != want:
+        # a sheet drawn at another resolution is fine if the grid's shape matches: resize it first
+        if abs(sheet.width / sheet.height - want[0] / want[1]) > 0.01:
+            raise ValueError(f"sheet is {sheet.size}, expected the shape of {want}")
+        sheet = sheet.convert("RGBa").resize(want, Image.LANCZOS).convert("RGBA")
     fw, fh = kind.frame
     out = Image.new("RGBA", (fw * cols, fh * rows), (0, 0, 0, 0))
-    frames = []
-    for r in range(rows):
-        for c in range(cols):
-            frames.append(frame_from_cell(sheet.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)), kind))
+    cells = find_cells(sheet, kind) or [
+        sheet.crop((c * cw, r * ch, (c + 1) * cw, (r + 1) * ch)) for r in range(rows) for c in range(cols)
+    ]
+    frames = [frame_from_cell(cell, kind, extra) for cell in cells]
     for dst, src in (copies or {}).items():
         if frames[dst].getbbox() is None:
             frames[dst] = frames[src].copy()
@@ -146,7 +199,7 @@ def main() -> None:
     for name, (key, kind) in SHEETS.items():
         path = os.path.join(args.src, f"{name}-sheet.png")
         if os.path.exists(path):
-            save(slice_sheet(Image.open(path), kind, COPY_FRAMES.get(key)), "sprites", f"{key}.png")
+            save(slice_sheet(Image.open(path), kind, COPY_FRAMES.get(key), EXTRA_SCALE.get(name, 1.0)), "sprites", f"{key}.png")
             sprites.append(key)
         else:
             missing.append(f"{name}-sheet.png")
