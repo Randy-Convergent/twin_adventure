@@ -138,3 +138,72 @@ export function libraryKey(key: string): LibraryInput | undefined {
   if (['Escape', 'p', 'P', 'Backspace'].includes(key)) return 'back';
   return undefined;
 }
+
+/** The cover picture: a book's first picture, the same one the standalone library page shows. */
+export function coverPicture(book: Book): string | undefined {
+  for (const p of book.pages) {
+    const pic = pagePicture(p);
+    if (pic) return pic;
+  }
+  return undefined;
+}
+
+export interface Box {
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+}
+
+/** Where the bookcase, its covers and the shelf arrows go, in UI points (see `src/ui/view.ts`). */
+export interface BookcaseLayout {
+  panel: Box;
+  case: Box;
+  /** One per slot on the shelf (always PER_SHELF), left to right; centres. */
+  covers: Box[];
+  /** The board the books stand on. */
+  board: Box;
+  /** Centres of the ◀ ▶ buttons, when there is more than one shelf. */
+  arrows?: { left: Box; right: Box };
+  /** Centre of the Close button. */
+  close: Box;
+}
+
+const ARROW = 44;
+
+/**
+ * Lay out the shelf like the standalone library page: a wooden bookcase on a green wall, the books
+ * standing side by side on one board, each cover a picture with the title under it.
+ * Boxes are centres plus sizes, ready for Phaser objects with the default 0.5 origin.
+ */
+export function bookcaseLayout(width: number, height: number, many: boolean): BookcaseLayout {
+  const pw = Math.min(width - 24, 600);
+  const panel = { x: width / 2, y: height / 2, w: pw, h: height - 24 };
+  const side = many ? ARROW + 16 : 12;
+  const cw = pw - 2 * side;
+  const pad = 10;
+  const slot = (cw - 2 * pad) / PER_SHELF;
+  const coverW = Math.floor(slot - 12);
+  const coverH = Math.round(coverW * 0.75) + 68; // a 4:3 picture, then the title and page count
+  const top = 84;
+  const coverY = top + 14 + coverH / 2;
+  const boardH = 12;
+  const boardY = top + 14 + coverH + 6 + boardH / 2;
+  const caseH = boardY + boardH / 2 + 3 - top; // the board is the bottom of the case
+  const left = width / 2 - cw / 2 + pad;
+  const covers = Array.from({ length: PER_SHELF }, (_, k) => ({ x: left + slot * (k + 0.5), y: coverY, w: coverW, h: coverH }));
+  const arrowX = cw / 2 + 8 + ARROW / 2;
+  return {
+    panel,
+    case: { x: width / 2, y: top + caseH / 2, w: cw, h: caseH },
+    covers,
+    board: { x: width / 2, y: boardY, w: cw - 4, h: boardH },
+    arrows: many
+      ? {
+          left: { x: width / 2 - arrowX, y: coverY, w: ARROW, h: ARROW },
+          right: { x: width / 2 + arrowX, y: coverY, w: ARROW, h: ARROW },
+        }
+      : undefined,
+    close: { x: width / 2, y: height - 44, w: 160, h: 44 },
+  };
+}
