@@ -4,7 +4,7 @@ import { Compiler } from 'inkjs/full';
 import { INTRO_QUEST, ORDER, Quest, introQuest } from '../../src/services/quest';
 import { QuestLog } from '../../src/services/quest-log';
 import {
-  MINIGAMES, SIDE_QUESTS, allQuests, isUnlocked, loadUnlockAll, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, unlockAllOn,
+  MINIGAMES, SIDE_QUESTS, allQuests, isUnlocked, loadUnlockAll, parentGolfKnot, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, unlockAllOn,
 } from '../../src/services/quests';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -187,6 +187,19 @@ describe('content/dialogue/quests.ink', () => {
       picks.push(story.variablesState.$('outcome') as string);
     }
     expect(picks).toEqual(['range', 'range', 'course', '']);
+  });
+
+  it('Dad invites the twins golfing once golf is open, even during the lost-pet story when he is not needed for it', () => {
+    // "Unlock all games" on, in the middle of the lost-pet story: Dad offers golf
+    expect(parentGolfKnot('find_clue2', true, undefined)).toBe('q_golf_invite');
+    expect(parentGolfKnot('done', true, 'active')).toBe('q_golf_invite');
+    // the story needs Dad at its start and when the pet comes home
+    expect(parentGolfKnot('intro', true, undefined)).toBeUndefined();
+    expect(parentGolfKnot('go_home', true, undefined)).toBeUndefined();
+    // locked: a reminder while the twins look for his golf balls, otherwise his usual lines
+    expect(parentGolfKnot('done', false, 'active')).toBe('q_golf_locked');
+    expect(parentGolfKnot('done', false, 'available')).toBeUndefined();
+    expect(parentGolfKnot('find_clue2', false, undefined)).toBeUndefined();
   });
 
   it('never calls the twins "detectives" (the parent asked for that)', () => {

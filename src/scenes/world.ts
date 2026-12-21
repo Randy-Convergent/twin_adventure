@@ -15,7 +15,7 @@ import {
 } from '../services/players';
 import { CLUE_SLOTS, Quest, STAGES, type ClueSlot, type Stage } from '../services/quest';
 import {
-  UNLOCK_NAMES, allQuests, isUnlocked, loadUnlockAll, questItems, questKnot, setUnlockAll, sideQuest, unlockAllOn, type Minigame,
+  UNLOCK_NAMES, allQuests, isUnlocked, loadUnlockAll, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, unlockAllOn, type Minigame,
 } from '../services/quests';
 import type { QuestChange } from '../services/quest-log';
 import type { QuestLine } from '../services/menu';
@@ -758,11 +758,10 @@ export class WorldScene extends Phaser.Scene {
     }
     const offer = this.quest.stage === 'done' ? this.quest.log.offeredBy(id) : undefined;
     if (offer) return questKnot(offer.id, 'offer');
-    // Dad takes the twins golfing once his golf balls are back (or "Unlock all games" is on);
-    // while they are still looking for them, he reminds them
-    if (id === 'parent' && this.quest.stage === 'done') {
-      if (this.open('golf')) return questKnot('golf', 'invite');
-      if (this.quest.log.state('golf') === 'active') return questKnot('golf', 'locked');
+    // Dad takes the twins golfing once golf is open; while they look for his golf balls he reminds them
+    if (id === 'parent') {
+      const golf = parentGolfKnot(this.quest.stage, this.open('golf'), this.quest.log.state('golf'));
+      if (golf) return golf;
     }
     return id;
   }

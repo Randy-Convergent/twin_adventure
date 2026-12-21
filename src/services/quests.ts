@@ -181,3 +181,15 @@ export function questItems(): { quest: string; item: QuestItem }[] {
 export function questKnot(quest: string, moment: string): string {
   return `q_${quest}_${moment}`;
 }
+
+/**
+ * What Dad says about golf, or undefined for his usual lines. Once golf is open (his golf balls
+ * are back, or "Unlock all games" is on) he invites the twins, even during the lost-pet story,
+ * except when that story needs him: at the start, and when the pet comes home. While the twins
+ * are still looking for his golf balls he reminds them.
+ */
+export function parentGolfKnot(stage: string, golfOpen: boolean, golfQuest: string | undefined): string | undefined {
+  if (golfOpen && stage !== 'intro' && stage !== 'go_home') return questKnot('golf', 'invite');
+  if (stage === 'done' && golfQuest === 'active') return questKnot('golf', 'locked');
+  return undefined;
+}
