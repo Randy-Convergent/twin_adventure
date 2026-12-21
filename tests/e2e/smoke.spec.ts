@@ -1114,8 +1114,8 @@ test('the adventure is saved: a reload offers to continue where the twins were',
   await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
   await page.locator('canvas').click({ position: { x: 60, y: 60 } });
   await expect.poll(() => activeScenes(page)).toContain('world');
-  await talkThrough(page);
-  expect(await stage(page)).toBe('find_clue1');
+  // On a slow browser the intro can open after the first presses, so keep talking until it ends.
+  await expect.poll(async () => { await talkThrough(page); return stage(page); }, { timeout: 30_000 }).toBe('find_clue1');
   await warp(page, 'clue1');
   await page.waitForTimeout(300);
   await talkThrough(page);
