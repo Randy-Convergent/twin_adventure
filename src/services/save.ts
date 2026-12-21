@@ -63,9 +63,17 @@ export function loadSave(store: SaveStore | null): SaveData | null {
   return raw ? parseSave(raw) : null;
 }
 
+/** The save written last in this visit, kept in memory too, so a store that refuses writes never loses progress mid-visit. */
+let latest: SaveData | null = null;
+
+export function latestSave(): SaveData | null {
+  return latest;
+}
+
 export function writeSave(store: SaveStore | null, data: Omit<SaveData, 'version' | 'savedAt'>, now: number = Date.now()): void {
+  latest = { version: SAVE_VERSION, ...data, savedAt: now };
   try {
-    store?.setItem(SAVE_KEY, JSON.stringify({ version: SAVE_VERSION, ...data, savedAt: now }));
+    store?.setItem(SAVE_KEY, JSON.stringify(latest));
   } catch {
     // private browsing or a full store: the game goes on, it just isn't saved
   }
@@ -127,9 +135,13 @@ export function introStage(save: SaveData | null, stages: readonly Stage[]): Sta
   return q?.state === 'active' && stages.includes(q.step as Stage) ? (q.step as Stage) : 'intro';
 }
 
-/** True if a save holds an adventure to go back to (the title screen then offers to continue). */
+/**
+ * True if a save holds an adventure to go back to (the title screen then offers to continue): the
+ * intro story under way, or finished, with the neighborhood open to explore.
+ */
 export function canContinue(save: SaveData | null): boolean {
-  return !!save && save.quests[INTRO_QUEST]?.state === 'active';
+  const s = save?.quests[INTRO_QUEST]?.state;
+  return s === 'active' || s === 'done';
 }
 
 // ---------------------------------------------------------------- the save file

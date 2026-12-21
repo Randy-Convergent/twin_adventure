@@ -13,8 +13,9 @@ import { consume, inputState } from '../services/input-state';
 import {
   KEYS, NO_INPUT, PadReader, connectedPads, keyAxes, keyButton, leash, padsForTwo, playerCount, type PlayerCount, type PlayerInput,
 } from '../services/players';
-import { CLUE_SLOTS, ORDER, Quest, type ClueSlot, type Stage } from '../services/quest';
-import { INTRO_QUEST, clearSave, introEntry, introStage, takeResume, writeSave, type SaveData } from '../services/save';
+import { CLUE_SLOTS, Quest, type ClueSlot, type Stage } from '../services/quest';
+import { allQuests } from '../services/quests';
+import { clearSave, takeResume, writeSave, type SaveData } from '../services/save';
 import { storage } from '../services/storage';
 import { HOME_SPOTS, PETS, PET_IDS, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
 import { corners, findPath, nearestSpot, reachable, type Grid } from '../services/grid';
@@ -150,8 +151,8 @@ export class WorldScene extends Phaser.Scene {
   create(): void {
     bus.emit('update-safe', false); // see services/update-gate.ts
     this.resume = takeResume();
-    this.quest = new Quest(introStage(this.resume, ORDER));
     this.scenario = scenario();
+    this.quest = new Quest(this.resume?.quests ?? {}, allQuests(this.scenario));
     this.talking = false;
     this.petFollowing = false;
     this.guidePath = [];
@@ -302,7 +303,8 @@ export class WorldScene extends Phaser.Scene {
     // ---- pets: the lost one is hidden until the last stage; the others wait at home
     for (const id of PET_IDS) {
       const look = PETS[id];
-      const lost = id === sc.pet;
+      // once the story is done (a saved game after the intro), the found pet is back home with the others
+      const lost = id === sc.pet && this.quest.stage !== 'done';
       const p = lost ? this.spots.get('hide')! : place(HOME_SPOTS[id], false);
       const sprite = this.add.sprite(p.x, p.y + 16, look.sprite, look.restFrame).setOrigin(0.5, 1).setVisible(!lost);
       this.pets[id] = new Character(sprite, look.sprite, look.kind === 'dog' ? DOG : CAT);
@@ -446,7 +448,7 @@ export class WorldScene extends Phaser.Scene {
     const s = this.twins[this.leader]?.sprite;
     writeSave(storage(), {
       scenario: this.scenario.id,
-      quests: { [INTRO_QUEST]: introEntry(this.quest.stage) },
+      quests: this.quest.log.toSave(),
       position: s && { x: Math.round(s.x), y: Math.round(s.y + this.heights[this.leader]!) },
     });
   }
@@ -467,7 +469,9 @@ export class WorldScene extends Phaser.Scene {
         (lead.body as Phaser.Physics.Arcade.Body).reset(at.x, at.y);
         this.trail.reset({ x: at.x, y: at.y });
         const other = this.twins[1 - this.leader]!.sprite;
-        (other.body as Phaser.Physics.Arcade.Body).reset(at.x - (this.players === 2 ? 48 : 0), at.y);
+        // with two players the second twin stands beside the first, if that spot is open ground too
+        const side = this.players === 2 && !this.blockedTile(Math.floor((at.x - 48) / TILE), Math.floor((at.y - 1) / TILE)) ? 48 : 0;
+        (other.body as Phaser.Physics.Arcade.Body).reset(at.x - side, at.y);
         this.cameras.main.centerOn(at.x, at.y);
         this.camTarget?.setPosition(at.x, at.y);
       }
@@ -1414,7 +1418,7 @@ export class WorldScene extends Phaser.Scene {
       bus.emit('map-changed', false);
       return;
     }
-    if (this.talking || this.quest.stage === 'done') return;
+    if (this.talking) return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
     cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : [])]);
     this.mapCam = cam;
