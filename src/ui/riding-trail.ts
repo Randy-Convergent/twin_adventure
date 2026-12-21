@@ -3,7 +3,7 @@ import { FONT } from '../config';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
-  HIGH_APPLE, HOP_MS, RideGame, TRAIL_LENGTH, apples, horseFor, rideKey, rideWords, roundMessage, type RideEvent, type RideInput,
+  HIGH_APPLE, HOP_MS, RideGame, TRAIL_LENGTH, apples, ridingHorses, rideKey, rideWords, roundMessage, type HorseKey, type RideEvent, type RideInput,
 } from '../services/horse-ride';
 import { viewSize } from './view';
 
@@ -57,6 +57,8 @@ export class RidingTrail {
   private root?: Phaser.GameObjects.Container;
   private game?: RideGame;
   private names: string[] = [];
+  /** The horse for each turn (spritesheet keys): the one that was saddled first. */
+  private horses: HorseKey[] = [];
   private groundY = 0;
   private horseX = 0;
   private trail!: Phaser.GameObjects.Container;
@@ -86,9 +88,13 @@ export class RidingTrail {
     return !!this.root;
   }
 
-  /** Open with these twins (0 or 1) riding, in this order. Each twin rides their own horse. */
-  open(riders: number[]): void {
+  /**
+   * Open with these twins (0 or 1) riding, in this order. The first rides the horse they saddled
+   * (`horse`); with two players the other twin rides the other horse.
+   */
+  open(riders: number[], horse: HorseKey = 'horse'): void {
     if (this.root) return;
+    this.horses = ridingHorses(horse, riders.length);
     this.game = new RideGame(riders, Math.floor(Math.random() * 1_000_000));
     this.names = riders.map((i) => family.twins[i]!.name);
     this.draw();
@@ -139,7 +145,7 @@ export class RidingTrail {
   private startRider(): void {
     const g = this.game!;
     const twin = family.twins[g.rider]!;
-    const horse = horseFor(g.rider);
+    const horse = this.horses[g.turn]!;
     this.horse.setTexture(horse, HORSE_RIGHT);
     this.horse.anims.play(`${horse}-walk-right`, true);
     this.horse.anims.timeScale = 2.4;
@@ -183,7 +189,7 @@ export class RidingTrail {
       const left = g.bumpMs;
       lift = left < 400 ? Math.sin(((400 - left) / 400) * Math.PI) * 18 : 0;
     } else if (!this.horse.anims.isPlaying && g.phase === 'riding') {
-      this.horse.anims.play(`${horseFor(g.rider)}-walk-right`, true);
+      this.horse.anims.play(`${this.horses[g.turn]}-walk-right`, true);
     }
     const hopping = g.height > 0;
     if (hopping) this.horse.anims.pause();

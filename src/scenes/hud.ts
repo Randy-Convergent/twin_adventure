@@ -15,6 +15,7 @@ import { LibraryShelf } from '../ui/library-shelf';
 import { HoopsCourt } from '../ui/hoops-court';
 import { ArcheryRange } from '../ui/archery-range';
 import { RidingTrail } from '../ui/riding-trail';
+import { isHorse, type HorseKey } from '../services/horse-ride';
 import { shootingOrder } from '../services/hoops';
 import { MENU_KEYS } from '../services/menu';
 import type { MapView } from '../services/map-view';
@@ -167,7 +168,7 @@ export class HudScene extends Phaser.Scene {
     const onLibrary = () => this.openLibrary();
     const onHoops = (twin: number) => this.openGame(this.hoops, 'hoops-close', twin);
     const onArchery = (twin: number) => this.openGame(this.archery, 'archery-close', twin);
-    const onRide = (twin: number) => this.openGame(this.ride, 'horse-ride-close', twin);
+    const onRide = (twin: number, horse?: string) => this.openGame(this.ride, 'horse-ride-close', twin, horse && isHorse(horse) ? horse : undefined);
     bus.on('dialogue-start', onStart);
     bus.on('library-open', onLibrary);
     bus.on('hoops-open', onHoops);
@@ -250,13 +251,15 @@ export class HudScene extends Phaser.Scene {
    * With two players both twins shoot, taking turns. If something else is open, World is told the
    * game closed again (`closed`), so the twins can walk.
    */
-  private openGame(mini: Minigame, closed: string, twin: number): void {
+  private openGame(mini: Minigame, closed: string, twin: number, horse?: HorseKey): void {
     if (this.minigame || this.library.isOpen || this.menu.isOpen) {
       if (!mini.isOpen) bus.emit(closed);
       return;
     }
     this.gameOpenedFrame = this.game.loop.frame;
-    mini.open(shootingOrder(twin, playerCount()));
+    const order = shootingOrder(twin, playerCount());
+    if (mini === this.ride) this.ride.open(order, horse);
+    else mini.open(order);
     this.setTouchVisible(false);
   }
 

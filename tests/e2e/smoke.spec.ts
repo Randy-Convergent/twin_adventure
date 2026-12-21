@@ -869,7 +869,8 @@ test('horse ride: Action at a horse inside the pasture saddles up, the horse hop
     const w = (window as any).game.scene.getScene('world');
     const herd = w.herd;
     const { x, y, width, height } = herd.area;
-    const horse = herd.animals.find((a: any) => a.key === 'horse');
+    // the grey horse (not the first one in the herd), so the test sees the ride uses the horse saddled
+    const horse = herd.animals.find((a: any) => a.key === 'horse2');
     for (const o of herd.animals) {
       const at = o === horse ? { x: x + width / 2, y: y + height / 2 } : { x: x + width - 70, y: y + 70 };
       o.state = { ...o.state, ...at, tx: at.x, ty: at.y, mode: 'graze', wait: 60_000 };
@@ -885,6 +886,8 @@ test('horse ride: Action at a horse inside the pasture saddles up, the horse hop
   }).toPass({ timeout: 10_000 });
   expect((await ride()).phase).toBe('riding');
   expect((await ride()).hopMs).toBe(-1); // the E that saddled up didn't also hop
+  // riding the horse that was saddled
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').ride.horse.texture.key)).toBe('horse2');
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
   await expect.poll(async () => (await ride()).x!).toBeGreaterThan(100); // trotting along on its own
   await page.keyboard.press('Space');

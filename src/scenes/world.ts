@@ -654,7 +654,7 @@ export class WorldScene extends Phaser.Scene {
     const horse = this.horseNear(i);
     if (horse) {
       this.herd!.greet(horse.index, s.x);
-      this.startMinigame('horse-ride-open', i);
+      this.startMinigame('horse-ride-open', i, horse.key);
       return;
     }
     // every pet has a few lines (a knot named after the pet); the lost one only once it is found
@@ -753,7 +753,7 @@ export class WorldScene extends Phaser.Scene {
    * The horse twin i could saddle up: they are inside the pasture (through the gate) and close to
    * one. Over the fence the twins talk to the horses instead.
    */
-  private horseNear(i: number): { index: number; x: number; y: number } | undefined {
+  private horseNear(i: number): { index: number; key: string; x: number; y: number } | undefined {
     const s = this.twins[i]?.sprite;
     const herd = this.herd;
     if (!herd || !s) return undefined;
@@ -764,7 +764,7 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /** Stop the twins and ask the HUD to start a minigame (hoops, archery or the horse ride), with twin i going first. */
-  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open', i: number): void {
+  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open', i: number, horse?: string): void {
     if (this.talking) return;
     this.talking = true;
     if (this.mapCam) this.toggleMap();
@@ -772,7 +772,7 @@ export class WorldScene extends Phaser.Scene {
       (t.sprite.body as Phaser.Physics.Arcade.Body | null)?.setVelocity(0, 0);
       t.animate(0, 0);
     }
-    bus.emit(event, i);
+    bus.emit(event, i, horse);
   }
 
   // ------------------------------------------------------------------ bikes

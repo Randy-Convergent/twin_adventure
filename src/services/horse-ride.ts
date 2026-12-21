@@ -298,8 +298,20 @@ export function inPasture(area: Rect, x: number, y: number, pad = 16): boolean {
   return x >= area.x - pad && x <= area.x + area.width + pad && y >= area.y - pad && y <= area.y + area.height + pad;
 }
 
-/** The horse each twin rides: twin 0 the first horse sheet, twin 1 the second. One horse each. */
-export const HORSE_FOR = ['horse', 'horse2'] as const;
-export function horseFor(twin: number): (typeof HORSE_FOR)[number] {
-  return HORSE_FOR[twin % HORSE_FOR.length]!;
+/** The two horses in the pasture (their spritesheet keys): the bay with the blaze and the grey. */
+export const HORSES = ['horse', 'horse2'] as const;
+export type HorseKey = (typeof HORSES)[number];
+
+/** Whether a sprite key is one of the horses. */
+export function isHorse(key: string): key is HorseKey {
+  return (HORSES as readonly string[]).includes(key);
+}
+
+/**
+ * The horse for each turn: whoever saddled up rides the horse they walked up to, and with two
+ * players the other twin rides the other horse. One horse each.
+ */
+export function ridingHorses(saddled: HorseKey, riders: number): HorseKey[] {
+  const other = HORSES.find((h) => h !== saddled)!;
+  return Array.from({ length: riders }, (_, i) => (i === 0 ? saddled : other));
 }
