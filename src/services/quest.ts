@@ -59,7 +59,8 @@ export const CLUE_STAGE: Record<ClueSlot, Stage> = {
   clue3: 'find_clue3',
 };
 
-const ORDER: readonly Stage[] = [
+/** Every stage, in story order. */
+export const ORDER: readonly Stage[] = [
   'intro', 'find_clue1', 'ask_friend1', 'find_clue2', 'ask_friend2', 'find_clue3', 'ask_friend3', 'find_pet', 'go_home', 'done',
 ];
 
@@ -67,8 +68,10 @@ export class Quest {
   stage: Stage;
   readonly clues = new Set<ClueSlot>();
 
+  /** Start at a stage (a saved game picks up where it was): the clues of earlier stages count as found. */
   constructor(stage: Stage = 'intro') {
     this.stage = stage;
+    for (const c of CLUE_SLOTS) if (ORDER.indexOf(CLUE_STAGE[c]) < ORDER.indexOf(stage)) this.clues.add(c);
   }
 
   get info(): StageInfo {

@@ -6,11 +6,11 @@ describe('pause menu', () => {
     expect(MENU_ITEMS[0]!.action).toBe('resume');
     const actions = MENU_ITEMS.map((m) => m.action);
     expect(new Set(actions).size).toBe(actions.length);
-    expect([...actions].sort()).toEqual(['controls', 'map', 'restart', 'resume', 'sound', 'title']);
+    expect([...actions].sort()).toEqual(['controls', 'map', 'restart', 'resume', 'save', 'sound', 'title']);
   });
 
   it('asks before throwing away the adventure, and only then', () => {
-    expect(MENU_ITEMS.filter((m) => needsConfirm(m.action)).map((m) => m.action)).toEqual(['restart', 'title']);
+    expect(MENU_ITEMS.filter((m) => needsConfirm(m.action)).map((m) => m.action)).toEqual(['restart']);
   });
 
   it('lists the controls, including the menu itself', () => {

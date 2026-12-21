@@ -107,6 +107,13 @@ export class AudioSettings {
   private level: number;
 
   constructor(private readonly store: KeyValueStore | null) {
+    this.value = false;
+    this.level = 1;
+    this.reload();
+  }
+
+  /** Read the saved choices again (after a save file replaced them). */
+  reload(): void {
     this.value = this.read(MUTE_STORAGE_KEY) === '1';
     const v = Number(this.read(VOLUME_STORAGE_KEY) ?? 'NaN');
     this.level = Number.isFinite(v) ? Math.min(1, Math.max(0, v)) : 1;

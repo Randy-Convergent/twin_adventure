@@ -4,7 +4,7 @@
  */
 
 /** What each button on the pause menu does. */
-export type MenuAction = 'resume' | 'map' | 'controls' | 'sound' | 'restart' | 'title';
+export type MenuAction = 'resume' | 'map' | 'controls' | 'sound' | 'save' | 'restart' | 'title';
 
 /** The main page, in reading order (two columns on screen). */
 export const MENU_ITEMS: readonly { action: MenuAction; label: string }[] = [
@@ -12,13 +12,17 @@ export const MENU_ITEMS: readonly { action: MenuAction; label: string }[] = [
   { action: 'map', label: 'Map' },
   { action: 'controls', label: 'Controls' },
   { action: 'sound', label: 'Sound' },
+  { action: 'save', label: 'Save file' },
   { action: 'restart', label: 'Start over' },
   { action: 'title', label: 'Title screen' },
 ];
 
-/** Actions that lose the adventure so far: the menu asks "Are you sure?" first. */
+/**
+ * Actions that lose the adventure so far: the menu asks "Are you sure?" first. Going to the title
+ * screen doesn't: the adventure is saved, and the title screen offers to continue it.
+ */
 export function needsConfirm(action: MenuAction): boolean {
-  return action === 'restart' || action === 'title';
+  return action === 'restart';
 }
 
 /** Keys that open and close the menu (Esc first closes the map if it is open). */
