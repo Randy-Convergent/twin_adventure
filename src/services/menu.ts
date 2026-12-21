@@ -33,6 +33,8 @@ export const CONTROLS: readonly [string, string][] = [
   ['Map', 'M  ·  the map button'],
   ['Sound on/off', 'N  ·  the speaker button'],
   ['Menu', 'Esc or P  ·  the menu button'],
+  ['Controller', 'Stick walks · A Action · B Jump · Y Swap · Start Menu'],
+  ['2 players', 'P1: WASD, E, Space  ·  P2: arrows, Enter, Right Shift'],
 ];
 
 /** Volume levels the Sound page steps through (0 is silent, 1 is full). */

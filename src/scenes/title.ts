@@ -7,6 +7,7 @@ import {
   PETS, SCENARIOS, defaultScenario, rememberScenario, scenarioLabel, setScenario, stepScenario, type Scenario,
 } from '../services/scenarios';
 import { storage } from '../services/storage';
+import { PAD, PadReader, connectedPads, loadPlayerCount, savePlayerCount, setPlayerCount, type PlayerCount } from '../services/players';
 import { castLayout, castMembers } from '../services/cast';
 import { addMuteButton } from '../audio/mute-button';
 import { MUTE_KEY } from '../services/audio-plan';
@@ -78,24 +79,64 @@ export class TitleScene extends Phaser.Scene {
     this.add.text(width - 6, height - 4, `v${__APP_VERSION__}`, { fontFamily: FONT, fontSize: '10px', color: '#ffffff' }).setOrigin(1, 1);
 
     const mute = addMuteButton(this, 28, height - 28);
+
+    // ---- one or two players (two: each twin has a player, with controllers or half the keyboard each)
+    let players: PlayerCount = loadPlayerCount(storage());
+    const pBg = this.add.rectangle(0, 0, 104, 40, 0x1d1b2e, 0.85).setStrokeStyle(2, 0xf4e9c8);
+    const pText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '14px', color: '#ffffff', fontStyle: 'bold' })
+      .setOrigin(0.5).setStroke('#000000', 4);
+    const playersButton = this.add.container(width - 62, height - 34, [pBg, pText]).setSize(104, 44).setInteractive({ useHandCursor: true });
+    const showPlayers = (n: PlayerCount) => {
+      players = n;
+      setPlayerCount(n);
+      pText.setText(n === 2 ? '2 players' : '1 player');
+      pBg.setFillStyle(n === 2 ? 0x3a7d44 : 0x1d1b2e, n === 2 ? 0.95 : 0.85);
+    };
+    playersButton.on('pointerdown', () => showPlayers(players === 1 ? 2 : 1));
+    showPlayers(players);
+    this.togglePlayers = () => showPlayers(players === 1 ? 2 : 1);
+
     let started = false;
     const go = () => {
       if (started) return;
       started = true;
       setScenario(chosen);
+      setPlayerCount(players);
       rememberScenario(storage(), chosen); // next time the title screen offers the next pet
+      savePlayerCount(storage(), players);
       this.scene.start('world');
     };
     // a tap on the sound button or a pet button should not start the game
-    const pets = buttons.map((x) => x.b as Phaser.GameObjects.GameObject);
+    const pets = [...buttons.map((x) => x.b as Phaser.GameObjects.GameObject), playersButton];
     this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (!over.includes(mute) && !over.some((o) => pets.includes(o))) go();
     });
-    // the arrow keys pick the pet; any other key starts
+    // the arrow keys pick the pet, 2 toggles two players; any other key starts
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
       if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') show(stepScenario(chosen, -1));
       else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') show(stepScenario(chosen, 1));
+      else if (e.key === '1' || e.key === '2') showPlayers(e.key === '2' ? 2 : 1);
       else if (e.key.toLowerCase() !== MUTE_KEY) go();
+    });
+    // a controller: the d-pad picks the pet, Y switches 1 or 2 players, A or Start starts
+    this.pickPet = (by) => show(stepScenario(chosen, by));
+    this.start = go;
+  }
+
+  private pads = [new PadReader(), new PadReader()];
+  private pickPet: (by: number) => void = () => undefined;
+  private togglePlayers: () => void = () => undefined;
+  private start: () => void = () => undefined;
+
+  update(): void {
+    const pads = connectedPads(navigator.getGamepads?.() ?? []);
+    this.pads.forEach((r, i) => {
+      r.read(pads[i]);
+      const p = r.pressed;
+      if (p.has(PAD.left) || p.has(PAD.up)) this.pickPet(-1);
+      if (p.has(PAD.right) || p.has(PAD.down)) this.pickPet(1);
+      if (p.has(PAD.y)) this.togglePlayers();
+      if (p.has(PAD.a) || p.has(PAD.start)) this.start();
     });
   }
 }

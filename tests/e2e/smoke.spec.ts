@@ -212,7 +212,7 @@ test('a jump clears a fence or bush, but walking into one is still blocked', asy
   await page.keyboard.up('ArrowUp');
   await page.waitForTimeout(400);
   expect(await leaderY()).toBeLessThan(top);
-  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').jump.airborne)).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').jumps[0].airborne)).toBe(false);
   expect(errors).toEqual([]);
 });
 
@@ -295,3 +295,49 @@ for (const [presses, id, label] of [[1, 'stormy', 'Scenario 2 of 3: Stormy is lo
     expect(errors).toEqual([]);
   });
 }
+
+test('two players steer one twin each, with half the keyboard or a controller', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // a fake controller the test can press (the browser's Gamepad API can't be driven from a test)
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.fakePads = [];
+    Object.defineProperty(navigator, 'getGamepads', { value: () => w.fakePads });
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.keyboard.press('2');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').playerCount)).toBe(2);
+  await talkThrough(page); // the intro
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+  await warp(page, 'clue2'); // open lawn
+  await page.waitForTimeout(300);
+
+  const xs = () => page.evaluate(() => (window as any).game.scene.getScene('world').twins.map((t: any) => Math.round(t.sprite.x)) as number[]);
+  let [a0, b0] = await xs();
+  // player 1 walks right with D while player 2 walks left with the left arrow
+  await page.keyboard.down('KeyD');
+  await page.keyboard.down('ArrowLeft');
+  await page.waitForTimeout(500);
+  await page.keyboard.up('KeyD');
+  await page.keyboard.up('ArrowLeft');
+  let [a1, b1] = await xs();
+  expect(a1!).toBeGreaterThan(a0! + 40);
+  expect(b1!).toBeLessThan(b0! - 40);
+
+  // the first controller is player 1: its d-pad walks Amelia left; Madison stays put
+  [a0, b0] = [a1, b1];
+  await page.evaluate(() => {
+    const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === 14, value: i === 14 ? 1 : 0 }));
+    (window as any).fakePads = [{ connected: true, axes: [0, 0, 0, 0], buttons }];
+  });
+  await page.waitForTimeout(500);
+  await page.evaluate(() => ((window as any).fakePads = []));
+  [a1, b1] = await xs();
+  expect(a1!).toBeLessThan(a0! - 40);
+  expect(Math.abs(b1! - b0!)).toBeLessThan(4);
+  expect(errors).toEqual([]);
+});

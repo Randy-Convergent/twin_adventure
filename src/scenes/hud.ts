@@ -4,6 +4,7 @@ import { DialogueService, type Step } from '../dialogue/dialogue-service';
 import { bus } from '../services/event-bus';
 import { faceFor, family, nameVars } from '../services/family';
 import { inputState } from '../services/input-state';
+import { PAD, PadReader, connectedPads, playerCount } from '../services/players';
 import { CLUE_SLOTS, STAGES, fillNames, type ClueSlot, type Stage } from '../services/quest';
 import { PETS, goalFor, scenario, type PetId } from '../services/scenarios';
 import { addMuteButton } from '../audio/mute-button';
@@ -180,6 +181,37 @@ export class HudScene extends Phaser.Scene {
     bus.emit('menu-open', false);
   }
 
+  private pads = [new PadReader(), new PadReader()];
+
+  /** Game controllers work the dialogue and the pause menu too: A or B moves on, the d-pad picks, Start pauses. */
+  update(): void {
+    const pads = connectedPads(navigator.getGamepads?.() ?? []);
+    this.pads.forEach((r, i) => {
+      r.read(pads[i]);
+      const p = r.pressed;
+      if (!p.size) return;
+      if (p.has(PAD.start)) {
+        if (this.menu.isOpen) this.closeMenu();
+        else if (!this.mapOpen) this.openMenu();
+        return;
+      }
+      if (this.menu.isOpen) {
+        const key = p.has(PAD.up) ? 'ArrowUp' : p.has(PAD.down) ? 'ArrowDown' : p.has(PAD.left) ? 'ArrowLeft'
+          : p.has(PAD.right) ? 'ArrowRight' : p.has(PAD.a) ? 'Enter' : undefined;
+        if (key) this.menu.key({ key } as KeyboardEvent);
+        else if (p.has(PAD.b)) this.menu.back();
+        if (!this.menu.isOpen) this.closeMenu();
+        return;
+      }
+      if (!this.inDialogue) return;
+      if (this.choiceButtons.length) {
+        if (p.has(PAD.up) || p.has(PAD.left)) this.highlight(this.selected - 1);
+        if (p.has(PAD.down) || p.has(PAD.right)) this.highlight(this.selected + 1);
+        if (p.has(PAD.a)) this.pickChoice(this.selected);
+      } else if (p.has(PAD.a) || p.has(PAD.b)) this.advance();
+    });
+  }
+
   private isTouch(): boolean {
     return this.sys.game.device.input.touch;
   }
@@ -187,7 +219,9 @@ export class HudScene extends Phaser.Scene {
   private updateGoal(): void {
     const names = nameVars(this.leader);
     this.goal.setText(`★ ${fillNames(goalFor(scenario(), this.stage, STAGES[this.stage].goal), names)}`);
-    this.leaderName.setText(`Playing as ${family.twins[this.leader].name}`);
+    this.leaderName.setText(playerCount() === 2
+      ? `2 players: ${family.twins[0].name} and ${family.twins[1].name}`
+      : `Playing as ${family.twins[this.leader].name}`);
   }
 
   // ------------------------------------------------------------------ layout
