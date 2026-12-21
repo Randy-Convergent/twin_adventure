@@ -434,9 +434,11 @@ test('two players steer one twin each, with half the keyboard or a controller', 
   const xs = () => page.evaluate(() => (window as any).game.scene.getScene('world').twins.map((t: any) => Math.round(t.sprite.x)) as number[]);
   let [a0, b0] = await xs();
   // player 1 walks right with D while player 2 walks left with the left arrow
+  // hold the keys until both have walked a little way: a slow machine draws fewer frames in a set time,
+  // so waiting a fixed half second made this test depend on the runner's speed
   await page.keyboard.down('KeyD');
   await page.keyboard.down('ArrowLeft');
-  await page.waitForTimeout(500);
+  await expect.poll(async () => { const [a, b] = await xs(); return a! > a0! + 40 && b! < b0! - 40; }, { timeout: 5_000 }).toBe(true);
   await page.keyboard.up('KeyD');
   await page.keyboard.up('ArrowLeft');
   let [a1, b1] = await xs();
@@ -450,7 +452,7 @@ test('two players steer one twin each, with half the keyboard or a controller', 
     const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === 15, value: i === 15 ? 1 : 0 }));
     (window as any).fakePads = [{ connected: true, axes: [0, 0, 0, 0], buttons }];
   });
-  await page.waitForTimeout(500);
+  await expect.poll(async () => (await xs())[1]! > b0! + 40, { timeout: 5_000 }).toBe(true);
   await page.evaluate(() => ((window as any).fakePads = []));
   [a1, b1] = await xs();
   expect(b1!).toBeGreaterThan(b0! + 40);
@@ -477,7 +479,7 @@ test('two players steer one twin each, with half the keyboard or a controller', 
   await page.mouse.move(box.x + box.width * 0.2, sy);
   await page.mouse.down();
   await page.mouse.move(box.x + box.width * 0.2 - 60, sy, { steps: 5 });
-  await page.waitForTimeout(500);
+  await expect.poll(async () => (await xs())[0]! < a0! - 40, { timeout: 5_000 }).toBe(true);
   await page.mouse.up();
   [a1, b1] = await xs();
   expect(a1!).toBeLessThan(a0! - 40);
