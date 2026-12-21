@@ -1138,9 +1138,18 @@ def place_markers(ground, solid, above, houses, dims, seed=1, fixed=None, at_hou
     far = max(dist.values())
     scale = min(1.0, far / 90)
 
-    def snap(pt):
+    def clear(c):
+        """Open ground with nothing blocking around it: no fence, gate, wall or bush on the tile or
+        its 8 neighbors, so a clue never sits on a gate or squeezed against a fence."""
+        x, y = c
+        return all(0 <= x + dx < W and 0 <= y + dy < H and walkable(ground, solid, x + dx, y + dy)
+                   and ground[y + dy][x + dx] not in ("gate", "gate_v")
+                   for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+
+    def snap(pt, need_clear=False):
         tx, ty = int(pt.x / mpt), int(pt.y / mpt)
-        return min(dist, key=lambda c: (c[0] - tx) ** 2 + (c[1] - ty) ** 2)
+        cands = [c for c in dist if clear(c)] if need_clear else []
+        return min(cands or dist, key=lambda c: (c[0] - tx) ** 2 + (c[1] - ty) ** 2)
 
     def house_door(pt):
         h = min((h for h in houses if not h["home"]), key=lambda h: h["geom"].distance(pt))
@@ -1149,7 +1158,7 @@ def place_markers(ground, solid, above, houses, dims, seed=1, fixed=None, at_hou
         edge = [c for c in dist if any((c[0] + dx, c[1] + dy) in h["cells"] for dx, dy in ((0, 1), (0, -1), (1, 0), (-1, 0)))]
         return min(edge, key=lambda c: dist[c]) if edge else snap(pt)
 
-    preset = {k: snap(v) for k, v in fixed.items()}
+    preset = {k: snap(v, k.startswith("clue_")) for k, v in fixed.items()}
     preset.update({k: house_door(v) for k, v in at_house.items()})
     chosen = [door, *preset.values()]
 
@@ -1169,7 +1178,7 @@ def place_markers(ground, solid, above, houses, dims, seed=1, fixed=None, at_hou
         return c in neighbor_doors
 
     def on_grass(c):
-        return ground[c[1]][c[0]] in ("grass", "grass_flowers", "park", "field")
+        return ground[c[1]][c[0]] in ("grass", "grass_flowers", "park", "field") and clear(c)
 
     spawn = (door[0], door[1])
     parent = next(((door[0] + dx, door[1] + dy) for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1))
