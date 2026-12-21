@@ -142,6 +142,7 @@ export class GolfCourse {
       this.turning = i === 'left' ? -1 : 1;
       return true;
     }
+    if (e.repeat) return true; // holding Space doesn't keep the aim and swing at once
     this.press(i);
     return true;
   }
