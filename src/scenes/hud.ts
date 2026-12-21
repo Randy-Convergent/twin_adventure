@@ -495,7 +495,7 @@ export class HudScene extends Phaser.Scene {
       this.box.setVisible(false);
       this.inDialogue = false;
       this.setTouchVisible(true);
-      bus.emit('dialogue-end', this.knot);
+      bus.emit('dialogue-end', this.knot, this.dialogue.outcome());
       return;
     }
     if (step.line) {

@@ -11,7 +11,7 @@ export function itemKey(id: string): string {
 const OUTLINE = 0x1d1b2e;
 
 /**
- * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple) once, into
+ * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls) once, into
  * textures, so each one is an ordinary image afterwards. An item with no drawing here gets a gold
  * star, so new quest data never breaks the game.
  */
@@ -27,6 +27,15 @@ export function makeQuestItemTextures(scene: Phaser.Scene, ids: readonly string[
 }
 
 const c = ITEM_SIZE / 2;
+
+/** A white golf ball with dimples, sitting on a little red tee. */
+function golfBall(g: Phaser.GameObjects.Graphics): void {
+  g.fillStyle(0xd83a3a, 1).fillRect(c - 2, c + 10, 4, 10).fillRect(c - 6, c + 8, 12, 3);
+  g.fillStyle(0xffffff, 1).fillCircle(c, c, 10);
+  g.lineStyle(2, OUTLINE, 1).strokeCircle(c, c, 10);
+  g.fillStyle(0xc9ccd6, 1);
+  for (const [dx, dy] of [[-4, -3], [2, -5], [5, 1], [-1, 2], [-5, 4], [3, 6]] as const) g.fillCircle(c + dx, c + dy, 1.3);
+}
 
 const DRAW: Record<string, (g: Phaser.GameObjects.Graphics) => void> = {
   basketball(g) {
@@ -52,6 +61,9 @@ const DRAW: Record<string, (g: Phaser.GameObjects.Graphics) => void> = {
       g.fillStyle(0xffffff, 0.8).fillRect(c + dx - 2, c + 3, 4, 8);
     }
   },
+  golf_ball1: golfBall,
+  golf_ball2: golfBall,
+  golf_ball3: golfBall,
   apple(g) {
     g.fillStyle(0xd83a3a, 1).fillCircle(c - 5, c + 8, 11).fillCircle(c + 5, c + 8, 11);
     g.lineStyle(2, OUTLINE, 1).strokeCircle(c - 5, c + 8, 11).strokeCircle(c + 5, c + 8, 11);

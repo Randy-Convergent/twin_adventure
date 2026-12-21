@@ -17,6 +17,8 @@ VAR friend1_name = "Ellie"
 VAR friend2_name = "Marge"
 VAR friend3_name = "Olivia"
 VAR pet = "Lilly"
+// set by a choice, for the game to act on once the talk ends (Dad's golf invite: "range" or "course")
+VAR outcome = ""
 
 // ---------------------------------------------------------------- the little library
 === q_library_offer ===
@@ -208,3 +210,64 @@ Now they know us. Go in through the gate, stand by a horse and press Action to r
   Horses later! First we have to find {pet}.
 }
 -> END
+
+// ---------------------------------------------------------------- golf with Dad
+=== q_golf_offer ===
+# speaker: {parent_name}
+I was practicing my golf swing, and now my three lucky golf balls are gone!
+# speaker: {parent_name}
+One is in the front yard, one flew into the big field, and one bounced over by the playground.
+# speaker: {parent_name}
+Find all three, and I'll take you golfing. The driving range, or a round on the course!
+# speaker: {leader}
+Golfing with {parent_name}? We'll find them!
+-> END
+
+=== q_golf_find_ball1 ===
+# speaker: {leader}
+Here's one, right in the front yard! Two more to go.
+-> END
+
+=== q_golf_find_ball2 ===
+# speaker: {other}
+Found another one in the field! Wow, {parent_name} hit it far.
+-> END
+
+=== q_golf_find_ball3 ===
+# speaker: {leader}
+That's all three! Let's take them back to {parent_name}.
+-> END
+
+=== q_golf_give_balls ===
+# speaker: {parent_name}
+My lucky golf balls! Thank you, golfers.
+# speaker: {parent_name}
+Grab your clubs. Talk to me any time and we'll go to the driving range or play the course!
+-> END
+
+=== q_golf_locked ===
+{ stage == "done":
+  # speaker: {parent_name}
+  Did you find my three lucky golf balls yet? Then we can go golfing!
+- else:
+  # speaker: {leader}
+  Golf later! First we have to find {pet}.
+}
+-> END
+
+=== q_golf_invite ===
+~ outcome = ""
+# speaker: {parent_name}
+Want to go golfing? Where should we go?
++ [The driving range]
+  ~ outcome = "range"
+  # speaker: {parent_name}
+  Let's hit some balls at the flags! Steer, then press once to aim and once to swing.
++ [The golf course]
+  ~ outcome = "course"
+  # speaker: {parent_name}
+  Three holes, and watch out for the creek! Steer, then press once to aim and once to swing.
++ [Maybe later]
+  # speaker: {parent_name}
+  Okay! Just ask when you want to play.
+- -> END

@@ -437,6 +437,8 @@ for (const [presses, id, label] of [[1, 'stormy', 'Scenario 2 of 3: Stormy is lo
 test('two players steer one twin each, with half the keyboard or a controller', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  // games stay locked here, so Dad has his usual lines rather than the golf invite (a choice)
+  await page.addInitScript(() => localStorage.setItem('twin-adventure.unlock-all', '0'));
   // a fake controller the test can press (the browser's Gamepad API can't be driven from a test)
   await page.addInitScript(() => {
     const w = window as any;
@@ -1306,6 +1308,67 @@ test('after the lost pet is home, Olivia\'s quest opens the basketball court', a
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => !!(window as any).game.scene.getScene('hud').minigame)).toBe(true);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('twin-adventure.save')!).quests.hoops);
+  expect(saved).toEqual({ state: 'done' });
+  expect(errors).toEqual([]);
+});
+
+test("Dad's lucky golf balls: find all three, bring them back, and Dad takes the twins golfing", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // the switch off, and a save where the story and Dad's earlier quests are done
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.unlock-all', '0');
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('twin-adventure.save', JSON.stringify({
+        version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, archery: { state: 'done' }, horses: { state: 'done' } },
+      }));
+    }
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('done');
+  const quest = () => page.evaluate(() => {
+    const q = (window as any).game.scene.getScene('world').quests;
+    return { state: q.state('golf'), step: q.step('golf')?.id };
+  });
+  const knot = () => page.evaluate(() => (window as any).game.scene.getScene('hud').knot as string);
+  const talkToDad = async () => {
+    await warp(page, 'parent');
+    await page.waitForTimeout(300);
+    await page.keyboard.press('e');
+  };
+  expect(await quest()).toEqual({ state: 'available', step: undefined });
+
+  await talkToDad();
+  await expect.poll(knot).toBe('q_golf_offer');
+  await talkThrough(page);
+  await expect.poll(quest).toEqual({ state: 'active', step: 'find_ball1' });
+  // asking Dad before the balls are back only gets a reminder
+  await talkToDad();
+  await expect.poll(knot).toBe('q_golf_locked');
+  await talkThrough(page);
+  for (const n of [1, 2, 3]) {
+    await warp(page, `golf_ball${n}`);
+    await expect.poll(quest, { timeout: 5_000 }).not.toEqual({ state: 'active', step: `find_ball${n}` });
+    await talkThrough(page);
+  }
+  expect(await quest()).toEqual({ state: 'active', step: 'give_balls' });
+  await talkToDad();
+  await expect.poll(knot).toBe('q_golf_give_balls');
+  await talkThrough(page);
+  await expect.poll(quest).toEqual({ state: 'done', step: undefined });
+
+  // now Dad invites them: the first choice is the driving range
+  await talkToDad();
+  await expect.poll(knot).toBe('q_golf_invite');
+  await expect(async () => {
+    await page.keyboard.press('Space');
+    await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').golf.isOpen), { timeout: 500 }).toBe(true);
+  }).toPass({ timeout: 10_000 });
+  expect(await page.evaluate(() => !!(window as any).game.scene.getScene('hud').golf.range)).toBe(true);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('twin-adventure.save')!).quests.golf);
   expect(saved).toEqual({ state: 'done' });
   expect(errors).toEqual([]);
 });
