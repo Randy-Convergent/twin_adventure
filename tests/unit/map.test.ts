@@ -168,6 +168,22 @@ function reachable(): Set<number> {
   return seen;
 }
 
+describe('cemetery', () => {
+  it('has rows of headstones, some with flowers, inside a hedge', () => {
+    const solid = layer('solid');
+    const count = (name: string) => solid.filter((g) => g === gid(name)).length;
+    expect(count('headstone')).toBeGreaterThan(20);
+    expect(count('headstone_flowers')).toBeGreaterThan(5);
+    // every stone stands on open lawn with room to walk around it
+    const ground = layer('ground');
+    for (const [i] of solid.map((g, i) => [i, g] as const).filter(([, g]) => g === gid('headstone') || g === gid('headstone_flowers'))) {
+      expect(ground[i], `stone at ${cell(i)}`).toBe(gid('grass'));
+      const [x, y] = cell(i);
+      expect(blocked(x, y - 1) && blocked(x, y + 1), `stone at ${x},${y} walled in`).toBe(false);
+    }
+  });
+});
+
 describe('houses and yards', () => {
   // the decor layer holds door steps and yard gates (and the court floor): you must be able to
   // walk to every one of them, so no house door or gate is boxed in by fences or another house

@@ -366,6 +366,9 @@ def rasterize(feats, dims, home_hint, seed=1):
         open_paths(ground, solid, above, home_h["door"], W, H)
     play_area = playground(ground, solid, above, ex.get("playground"), paint, W, H, mpt)
     church_grounds(ground, solid, above, ex.get("church"), paint, W, H, mpt)
+    graves = [g for g, p in feats["land_use"] if g.geom_type in ("Polygon", "MultiPolygon")
+              and any(k in (p.get("subtype") or "") + " " + (p.get("class") or "") for k in ("cemetery", "grave"))]
+    cemetery(ground, solid, above, graves, W, H, mpt, seed)
     ex["areas"] = farm_and_props(ground, solid, above, ex, W, H, mpt)
     parked_cars(ground, solid, above, houses, W, H, seed)
     if play_area:
@@ -571,6 +574,58 @@ def church_grounds(ground, solid, above, ch, paint, W, H, mpt):
                     ground[y][x] = "parking_stripe"
     paint["parking"] = list(ch["lots"])
     paint["stalls"] = [line for group in stalls for line in group]
+
+
+def cemetery(ground, solid, above, polys, W, H, mpt, seed=1):
+    """Cemeteries from the map data: a mown lawn inside a low hedge, rows of small headstones
+    (some with flowers), and a few shade trees. The paths through it stay open, and they are the
+    ways in through the hedge. Gentle and quiet: nothing more."""
+    rnd = random.Random(seed * 31 + 5)
+    open_ground = ("grass", "grass_flowers", "park", "field")
+    for poly in polys:
+        inside = set(_line_cells(poly, mpt, W, H))
+        # where the map data's outline runs into house lots, leave the yards (and a little room in
+        # front of them) out, so the hedge never shuts a door step or gate in
+        built = {(x, y) for x, y in inside for dx in range(-3, 4) for dy in range(-3, 4)
+                 if 0 <= x + dx < W and 0 <= y + dy < H and (
+                     ground[y + dy][x + dx] in ("porch", "gate")
+                     or solid[y + dy][x + dx] not in (None, *TREE_TOPS, "bush"))}
+        inside -= built
+        if not inside:
+            continue
+
+        def clear(x, y):
+            if solid[y][x] in TREE_TOPS and y > 0 and above[y - 1][x] == TREE_TOPS[solid[y][x]]:
+                above[y - 1][x] = None
+            if solid[y][x] in (*TREE_TOPS, "bush"):
+                solid[y][x] = None
+
+        for x, y in inside:
+            if ground[y][x] in open_ground:
+                clear(x, y)
+                ground[y][x] = "grass"
+        edge = {(x, y) for x, y in inside
+                if any((x + dx, y + dy) not in inside for dx, dy in ((1, 0), (-1, 0), (0, 1), (0, -1)))}
+        for x, y in edge:  # the hedge; a path through it is a way in
+            if ground[y][x] == "grass" and not solid[y][x]:
+                solid[y][x] = "hedge"
+        near_edge = {(x + dx, y + dy) for x, y in edge for dx in (-1, 0, 1) for dy in (-1, 0, 1)}
+
+        def roomy(x, y):  # open lawn all around, so the stones never block a path
+            return all(0 <= x + dx < W and 0 <= y + dy < H and ground[y + dy][x + dx] == "grass"
+                       and solid[y + dy][x + dx] in (None, "headstone", "headstone_flowers")
+                       for dx in (-1, 0, 1) for dy in (-1, 0, 1))
+
+        for x, y in sorted(inside):  # rows of stones: every other tile, every third row
+            if (x, y) in near_edge or y % 3 or x % 2 or not roomy(x, y) or rnd.random() < 0.2:
+                continue
+            solid[y][x] = "headstone_flowers" if rnd.random() < 0.3 else "headstone"
+        for x, y in sorted(inside):  # a few shade trees in the gaps
+            if (x, y) in near_edge or solid[y][x] or y % 3 == 0 or ground[y][x] != "grass" or rnd.random() > 0.03:
+                continue
+            if y > 0 and not above[y - 1][x] and _clear(ground, solid, x, y, W, H):
+                solid[y][x] = "tree_trunk"
+                above[y - 1][x] = "tree_top"
 
 
 def parking_stalls(lot, mpt, depth=5.0, width=2.8, aisle=6.5):
