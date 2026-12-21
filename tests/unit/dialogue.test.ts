@@ -100,6 +100,16 @@ for (const sc of SCENARIOS) {
       }
     });
 
+    it('once the pet is home, Mom and Dad talk about more than the lost pet', () => {
+      const vars = { stage: 'done', pet: 'PET', dog: 'PET', cat: 'PET', cat2: 'Cubby', parent_name: 'Dad', parent2_name: 'Mom' };
+      for (const k of ['parent', 'parent2']) {
+        const said = new Set<string>();
+        for (let n = 0; n < 30; n++) said.add(play(story, k, vars).map((l) => l.text).join(' '));
+        expect(said.size, k).toBeGreaterThan(1);
+        expect([...said].some((t) => !t.includes('PET') && !/finders/.test(t)), k).toBe(true);
+      }
+    });
+
     it('never calls the twins "detectives" (the parent asked for that)', () => {
       expect(src.toLowerCase()).not.toContain('detective');
     });
