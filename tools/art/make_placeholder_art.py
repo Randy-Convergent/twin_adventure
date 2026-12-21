@@ -9,6 +9,7 @@ overwrites the placeholders, so stop running it once real art is in.
 """
 from __future__ import annotations
 
+import json
 import os
 import random
 import sys
@@ -213,6 +214,10 @@ def make_tileset():
             r, c = int(r), int(c)
             big.paste(pictures[key].crop((c * 64, r * 64, c * 64 + 64, r * 64 + 64)), ((i % COLS) * 64, (i // COLS) * 64))
     save(big, "tilesets", "neighborhood.png")
+    # the tile names in tileset order (a tile's map number is its index + 1), for the map tests
+    with open(os.path.join(ROOT, "tools", "art", "tile_names.json"), "w") as f:
+        json.dump(TILE_NAMES, f, indent=0)
+        f.write("\n")
     _ = (HOME_W, HOUSE_PARTS)
 
 
