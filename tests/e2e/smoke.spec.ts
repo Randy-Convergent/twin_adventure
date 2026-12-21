@@ -677,5 +677,20 @@ test('the basketball court: Action on the court starts the game, a shot flies, a
   await expect.poll(async () => (await hoops()).open).toBe(false);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
   expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+
+  // leaving in the middle of a shot (the shooter mid-hop, the ball in the air) is fine too
+  await page.waitForTimeout(100);
+  await expect(async () => {
+    await page.keyboard.press('e');
+    await expect.poll(async () => (await hoops()).open, { timeout: 2_000 }).toBe(true);
+  }).toPass({ timeout: 10_000 });
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Space');
+  await page.waitForTimeout(60);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await hoops()).open).toBe(false);
+  await page.waitForTimeout(1500); // long enough for any leftover tween or timer to fire
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
   expect(errors).toEqual([]);
 });

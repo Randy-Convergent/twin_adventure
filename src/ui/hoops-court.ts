@@ -82,6 +82,9 @@ export class HoopsCourt {
     if (!this.root) return;
     this.flight?.stop();
     this.flight = undefined;
+    // stop every tween on the court's pictures (the shooter's hop, the friend's cheer, the net, the
+    // words) first: a tween that finishes after its sprite is gone would touch a destroyed object
+    this.scene.tweens.killTweensOf(this.root.getAll());
     this.root.destroy();
     this.root = undefined;
     this.endPanel = undefined;
@@ -137,7 +140,7 @@ export class HoopsCourt {
     this.status.setText('').setVisible(false); // an empty label would still show its dark background
     this.shooter.setFrame(FACING_UP + 1); // a little hop as the ball leaves the hands
     this.scene.tweens.add({ targets: this.shooter, y: this.shooter.y - 10, duration: 120, yoyo: true,
-      onComplete: () => this.shooter.setFrame(FACING_UP) });
+      onComplete: () => this.shooter.active && this.shooter.setFrame(FACING_UP) });
     this.fly(r, () => this.afterShot(r));
   }
 
