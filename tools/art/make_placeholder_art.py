@@ -57,7 +57,15 @@ def x2(img: Image.Image) -> Image.Image:
     return img.resize((img.width * 2, img.height * 2), Image.NEAREST)
 
 
+# sprites replaced by drawn art (tools/art/import_sheets.py); don't overwrite them
+_DRAWN = os.path.join(os.path.dirname(os.path.abspath(__file__)), "drawn_art.json")
+DRAWN_SPRITES = set(json.load(open(_DRAWN))["sprites"]) if os.path.exists(_DRAWN) else set()
+
+
 def save(img: Image.Image, *parts: str) -> None:
+    if parts[0] == "sprites" and os.path.splitext(parts[-1])[0] in DRAWN_SPRITES:
+        print("kept drawn sprite", parts[-1])
+        return
     path = os.path.join(OUT, *parts)
     os.makedirs(os.path.dirname(path), exist_ok=True)
     img.save(path)

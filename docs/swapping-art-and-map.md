@@ -17,11 +17,22 @@ reloads the game on save.
 |---|---|---|
 | `twin1.png`, `twin2.png`, `parent.png`, `parent2.png`, `friend1.png`, `friend2.png`, `friend3.png` | 64 x 96 | 3 columns (stand, step, step) x 4 rows (down, left, right, up) |
 | `lilly.png` | 64 x 64 | rows: walk left, walk right, walk down, walk up (3 frames each); row 5: sit, wag, wag |
-| `stormy.png` | 64 x 64 | row 1: sit, blink; row 2: walk left x3; row 3: walk right x3 |
+| `stormy.png`, `cubby.png` | 64 x 64 | row 1: sit, sit, blink; row 2: walk left x3; row 3: walk right x3 |
 | `items.png` | 64 x 64 | collar tag, paw prints, tennis ball, sparkle |
 
-Draw over the placeholders in Aseprite or Pixelorama, keep the canvas size, and save with the
-same name. Don't run `npm run art` again after that, or the placeholders come back.
+The people, Lilly and the cats are drawn art made with an image model from the prompts in the
+private `sprite-prompts.md`. The big drawings stay in the private folder (`character-art/`);
+`tools/art/import_sheets.py` slices them, shrinks them to the frame sizes above (one scale per
+kind, so grown-ups stay taller than the twins), stands every frame on the same baseline and writes
+the sprites and portraits:
+
+```bash
+python3 tools/art/import_sheets.py --src ~/TwinAdventurePrivate/character-art
+```
+
+It lists what it wrote in `tools/art/drawn_art.json`; `npm run art` and `make_portraits.py` skip
+those files so the drawings are never overwritten (`make_portraits.py --force` overrides). To
+redo one character, replace its `<name>-sheet.png` or `<name>-portrait.png` and run it again.
 
 ## Tiles (`public/assets/tilesets/neighborhood.png`)
 
@@ -34,8 +45,9 @@ the home (drawn by hand from a street photo that stays private).
 
 ## Dialogue portraits (`public/assets/portraits/`)
 
-96 x 96 pixel-art pictures shown in the dialogue box next to whoever is talking. They are made
-from family photos on your own computer, and only the finished picture goes in Git:
+192 x 192 pictures shown in the dialogue box next to whoever is talking. Most are now the drawn
+portraits (see Characters). The older photo pipeline still works for anyone new, from family
+photos on your own computer; only the finished picture goes in Git:
 
 ```bash
 python3 -m pip install -r tools/requirements.txt

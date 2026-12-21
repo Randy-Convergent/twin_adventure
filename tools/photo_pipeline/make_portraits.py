@@ -176,12 +176,18 @@ def main(argv=None):
     ap.add_argument("--only", help="comma-separated ids to (re)build")
     ap.add_argument("--colors", type=int, default=64)
     ap.add_argument("--out", default=OUT)
+    ap.add_argument("--force", action="store_true", help="also overwrite portraits replaced by drawn art")
     a = ap.parse_args(argv)
+    drawn_list = os.path.join(ROOT, "tools", "art", "drawn_art.json")
+    drawn = set(json.load(open(drawn_list))["portraits"]) if os.path.exists(drawn_list) and not a.force else set()
     cfg = json.load(open(os.path.expanduser(a.config)))
     only = set(a.only.split(",")) if a.only else None
     os.makedirs(a.out, exist_ok=True)
     for pid, c in cfg.items():
         if pid.startswith("$") or (only and pid not in only):
+            continue
+        if pid in drawn:  # drawn art (tools/art/import_sheets.py) replaced this one
+            print("kept drawn portrait", pid)
             continue
         src = Image.open(os.path.join(os.path.expanduser(a.photos), c["photo"]))
         src = ImageOps.exif_transpose(src).convert("RGB")  # new image: no metadata carried over
