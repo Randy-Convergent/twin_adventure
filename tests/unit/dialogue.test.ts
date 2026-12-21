@@ -57,4 +57,8 @@ describe('find_lilly.ink', () => {
     const chat = play(story, 'friend1', { stage: 'find_ball' });
     expect(chat).toHaveLength(1);
   });
+
+  it('never calls the twins "detectives" (the parent asked for that)', () => {
+    expect(src.toLowerCase()).not.toContain('detective');
+  });
 });
