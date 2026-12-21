@@ -211,7 +211,12 @@ export function hit(hole: Hole, from: Point, angle: number, power: number): Shot
   if (distance(landed, hole.pin) <= CUP) {
     return { ...base, landed, rest: { ...hole.pin }, lie: 'green', holed: true, gimme: false, penalty: false };
   }
-  return finish(hole, base, landed, angle, carry * club.roll * LIE_ROLL[landLie]);
+  const roll = carry * club.roll * LIE_ROLL[landLie];
+  // a ball that lands short and rolls through the cup drops, like a putt
+  if (roll > 0 && puttDrops(landed, angle, roll, hole.pin)) {
+    return { ...base, landed, rest: { ...hole.pin }, lie: 'green', holed: true, gimme: false, penalty: false };
+  }
+  return finish(hole, base, landed, angle, roll);
 }
 
 /** Roll a ball from `start` for `roll` yards a yard at a time: a bunker stops it, water brings it back. */

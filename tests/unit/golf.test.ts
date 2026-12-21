@@ -147,6 +147,14 @@ describe('a shot', () => {
     expect(shotWords(s, h, 1)).toBe('Hole in one!!');
   });
 
+  it('a ball that lands short of the cup and rolls through it drops', () => {
+    const s = hit(HOLES[0]!, { x: 40, y: 66 }, UP, 38 / CLUBS.wedge.max); // lands 2 yards short, rolls on
+    expect(s.club).toBe('wedge');
+    expect(s.holed).toBe(true);
+    expect(s.gimme).toBe(false);
+    expect(strokesFor(s)).toBe(1);
+  });
+
   it('names scores against par', () => {
     expect(scoreName(1, 3)).toBe('Hole in one');
     expect(scoreName(3, 4)).toBe('Birdie');
