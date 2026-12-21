@@ -48,17 +48,21 @@ describe('Jump', () => {
     expect(j.carrying).toBe(false);
   });
 
-  it('gives up gliding after MAX_CARRY_MS, so nobody floats forever', () => {
-    const j = new Jump(400, 30);
-    j.start();
-    j.update(400, true);
-    let t = 0;
-    while (j.airborne && t < 5000) {
-      j.update(16, true);
-      t += 16;
+  it('gives up gliding after MAX_CARRY_MS at any frame rate, so nobody floats forever', () => {
+    for (const frame of [8, 16, 33]) {
+      const j = new Jump(400, 30);
+      j.start();
+      let t = 0;
+      let glide = 0;
+      while (j.airborne && t < 10_000) {
+        j.update(frame, true);
+        t += frame;
+        if (j.carrying) glide += frame;
+      }
+      expect(j.airborne, `${frame} ms frames`).toBe(false);
+      expect(glide, `${frame} ms frames`).toBeLessThanOrEqual(MAX_CARRY_MS + frame);
+      expect(t, `${frame} ms frames`).toBeLessThanOrEqual(400 + MAX_CARRY_MS + HOLD_MS + 2 * frame);
     }
-    expect(j.airborne).toBe(false);
-    expect(t).toBeLessThanOrEqual(MAX_CARRY_MS + HOLD_MS + 32);
   });
 
   it('starts every jump with a fresh glide allowance', () => {

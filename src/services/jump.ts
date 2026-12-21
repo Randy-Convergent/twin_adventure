@@ -18,6 +18,7 @@ export const MAX_CARRY_MS = 500;
 export class Jump {
   private t = -1;
   private carried = 0;
+  private gliding = false;
 
   constructor(
     readonly durationMs = JUMP_MS,
@@ -33,6 +34,7 @@ export class Jump {
     if (this.airborne) return false;
     this.t = 0;
     this.carried = 0;
+    this.gliding = false;
     return true;
   }
 
@@ -40,30 +42,44 @@ export class Jump {
   land(): void {
     this.t = -1;
     this.carried = 0;
+    this.gliding = false;
   }
 
   /** True while the jump is gliding on to get clear of something low it would land on. */
   get carrying(): boolean {
-    return this.airborne && this.carried > 0;
+    return this.airborne && this.gliding;
   }
 
   /**
    * Moves time on and returns the height above the ground: a smooth arc, 0 on the ground.
    * overLow says the twin is above a low obstacle right now; then the jump doesn't come down
-   * on it but stays just off the ground (for at most MAX_CARRY_MS) so the twin can glide clear.
+   * on it but stays just off the ground so the twin can glide clear. Every gliding frame counts
+   * toward MAX_CARRY_MS, so the glide lasts the same time at any frame rate.
    */
   update(dtMs: number, overLow = false): number {
     if (!this.airborne) return 0;
+    if (this.gliding) {
+      if (overLow && this.carried < MAX_CARRY_MS) {
+        this.carried += dtMs;
+        return this.height();
+      }
+      this.gliding = false; // clear of it (or out of time): finish the last bit of the arc
+    }
     this.t += dtMs;
     if (this.t >= this.durationMs) {
       if (overLow && this.carried < MAX_CARRY_MS) {
+        this.gliding = true;
         this.carried += dtMs;
         this.t = this.durationMs - HOLD_MS;
-      } else {
-        this.land();
-        return 0;
+        return this.height();
       }
+      this.land();
+      return 0;
     }
+    return this.height();
+  }
+
+  private height(): number {
     const k = this.t / this.durationMs;
     return 4 * this.peak * k * (1 - k);
   }

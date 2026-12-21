@@ -452,10 +452,10 @@ export class WorldScene extends Phaser.Scene {
   private updateJump(dtMs: number): number {
     const s = this.twins[this.leader].sprite;
     const groundY = s.y + this.jumpHeight;
-    if (this.talking) this.jump.land();
+    if (this.talking && this.jump.airborne) this.landNow();
     const wasUp = this.jump.airborne;
     const h = this.jump.update(dtMs, this.underFeet((i) => this.lowTiles.has(i)));
-    if (wasUp && !this.jump.airborne && this.underFeet((i) => i >= 0)) this.unstick();
+    if (wasUp && !this.jump.airborne) this.landNow(); // touched down: back on the ground, and out of any fence
     if (h !== this.jumpHeight) {
       // lift the picture and push the body's offset down by the same amount: the body (the
       // feet, which is what collides) stays exactly where it was
@@ -488,18 +488,22 @@ export class WorldScene extends Phaser.Scene {
     return false;
   }
 
-  /** A jump that ran out of glide over a fence (say, a fence right against a wall) lands on the nearest open spot instead. */
+  /**
+   * A jump that comes down inside a fence (it ran out of glide against a wall, or a conversation
+   * or a swap cut it short) puts the twin on the nearest open spot instead.
+   */
   private unstick(): void {
+    if (!this.underFeet(() => true)) return;
     const s = this.twins[this.leader].sprite;
     const b = s.body as Phaser.Physics.Arcade.Body;
     const open = nearestOpenTile(Math.floor(b.center.x / TILE), Math.floor(b.center.y / TILE), (x, y) => this.blockedTile(x, y));
     if (!open) return;
-    this.landNow();
     b.reset(open.x * TILE + TILE / 2, open.y * TILE + TILE - 4);
   }
 
   /** Puts the current leader back on the ground at once (before a swap). */
   private landNow(): void {
+    const wasUp = this.jump.airborne || this.jumpHeight > 0;
     this.jump.land();
     const s = this.twins[this.leader].sprite;
     const body = s.body as Phaser.Physics.Arcade.Body;
@@ -510,6 +514,7 @@ export class WorldScene extends Phaser.Scene {
     this.jumpHeight = 0;
     this.cameras.main.setFollowOffset(0, 0);
     this.shadow.setVisible(false);
+    if (wasUp) this.unstick();
   }
 
   // ------------------------------------------------------------------ map popout
