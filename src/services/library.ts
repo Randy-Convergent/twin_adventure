@@ -8,15 +8,31 @@
  */
 import data from '../../content/books.json';
 
+/** A page: its text, or its text and a picture (public/assets/pictures/books/<picture>.png). */
+export type Page = string | { text: string; picture: string };
+
 export interface Book {
   id: string;
   title: string;
   /** Cover colour, as #rrggbb. */
   cover: string;
-  pages: string[];
+  pages: Page[];
 }
 
 export const BOOKS: readonly Book[] = data.books;
+
+export function pageText(p: Page): string {
+  return typeof p === 'string' ? p : p.text;
+}
+
+export function pagePicture(p: Page): string | undefined {
+  return typeof p === 'string' ? undefined : p.picture;
+}
+
+/** Every picture the books use, once each (Boot loads them as `book-<key>`). */
+export function bookPictures(books: readonly Book[] = BOOKS): string[] {
+  return [...new Set(books.flatMap((b) => b.pages.map(pagePicture).filter((k): k is string => !!k)))];
+}
 
 /** Books on one shelf (two rows of two); more books go on further shelves, with arrows between them. */
 export const PER_SHELF = 4;

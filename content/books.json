@@ -1,17 +1,23 @@
 {
-  "_note": "Books in the little free library. Original stories written for this game, for 2nd to 3rd grade readers. Keep each page under about 55 words so it fits. The shelf shows four books at a time.",
+  "_note": "Books in the little free library. Original stories written for this game, for 2nd to 3rd grade readers. Keep each page under about 55 words so it fits. The shelf shows four books at a time. A page can be {\"text\", \"picture\"}: the picture is public/assets/pictures/books/<picture>.png (tools/art/make_book_pictures.py).",
   "books": [
     {
       "id": "snail",
       "title": "Shelly Goes Fast",
       "cover": "#4b9a3c",
       "pages": [
-        "Shelly the snail lived under a wide green leaf at the edge of a vegetable garden. She liked her quiet life. But she had one big dream. She wanted to win the Great Garden Race.",
+        {
+          "text": "Shelly the snail lived under a wide green leaf at the edge of a vegetable garden. She liked her quiet life. But she had one big dream. She wanted to win the Great Garden Race.",
+          "picture": "snail-garden"
+        },
         "Every morning, the beetles zoomed past her. \"Better hurry, Shelly!\" they teased. \"You'll get there next Tuesday!\" Shelly laughed with them. But secretly, she wished she could be fast too.",
         "So Shelly began to practice. She practiced sliding down the smooth stones. She practiced leaning around the flower pots. She even practiced her winning wave, just in case.",
         "Finally, race day arrived. Everyone lined up at the starting line beside the old watering can. The grasshopper raised a tiny flag. \"Ready, set, GO!\" Away they went, and the beetles were in the lead.",
         "Then the sky grew dark and gray. Plip. Plop. SPLASH! A rainstorm poured down on the garden. The beetles scurried under mushrooms, and the ants raced home to their hill. The race seemed to be over.",
-        "But Shelly loved the rain. The wet stones were slippery and shiny. She glided over them like a skater on ice. Whoosh! She passed one mushroom, then another, then another.",
+        {
+          "text": "But Shelly loved the rain. The wet stones were slippery and shiny. She glided over them like a skater on ice. Whoosh! She passed one mushroom, then another, then another.",
+          "picture": "snail-rain"
+        },
         "\"Look at Shelly go!\" shouted the beetles. Shelly zipped past the watering can. She crossed the finish line all by herself! The whole garden cheered through the raindrops.",
         "Shelly stood on a pebble and did her winning wave. It was a very good wave, because she had practiced it so many times. After that, the beetles never teased her again. Well, not on rainy days.\n\nThe End."
       ]
@@ -21,10 +27,16 @@
       "title": "The Cloud Who Wanted to Be a Dog",
       "cover": "#3f7ac8",
       "pages": [
-        "High above the rooftops floated a small, fluffy cloud named Wisp. Wisp spent every day drifting over the neighborhood, looking down at everything happening below.",
+        {
+          "text": "High above the rooftops floated a small, fluffy cloud named Wisp. Wisp spent every day drifting over the neighborhood, looking down at everything happening below.",
+          "picture": "cloud-rooftops"
+        },
         "Wisp's favorite thing to watch was the dogs. They chased tennis balls across the grass. They rolled in the leaves and wagged their tails at everyone. \"Dogs have the best life,\" Wisp sighed. \"I wish I could be a dog.\"",
         "One morning, Wisp decided to try. First, Wisp squeezed and stretched until four puffy legs appeared. Next came a long, round nose. Last of all, Wisp shaped two enormous, floppy ears.",
-        "Down below, a girl in a backyard looked up and gasped. \"Look, everybody! There's a puppy in the sky!\" Her friends pointed and giggled. Wisp felt so happy that a fluffy tail popped out and began to wag.",
+        {
+          "text": "Down below, a girl in a backyard looked up and gasped. \"Look, everybody! There's a puppy in the sky!\" Her friends pointed and giggled. Wisp felt so happy that a fluffy tail popped out and began to wag.",
+          "picture": "cloud-puppy"
+        },
         "But then a strong gust of wind came whistling through the sky. Whoosh! Wisp's ears blew sideways, and the legs got stretched out long and thin.",
         "In just a few seconds, the cloud puppy turned into a dragon. Then the dragon turned into a teapot. Then the teapot turned into a very surprised duck. Wisp felt disappointed. \"Oh no,\" Wisp groaned. \"I'm not a dog anymore.\"",
         "Down in the backyard, the children were still laughing and pointing. \"Now it's a dragon!\" \"Now it's a teapot!\" \"Now it's a duck!\" They were having the best time guessing what Wisp would become next.",
@@ -36,11 +48,17 @@
       "title": "Where Did the Other Sock Go?",
       "cover": "#ac3232",
       "pages": [
-        "Something strange kept happening at the Parker family's house. Every week, one sock went missing from the laundry basket. Never two socks. Never a shirt or a towel. Always just one sock.",
+        {
+          "text": "Something strange kept happening at the Parker family's house. Every week, one sock went missing from the laundry basket. Never two socks. Never a shirt or a towel. Always just one sock.",
+          "picture": "sock-basket"
+        },
         "The family searched everywhere. They looked under the beds and behind the dryer. They checked the couch cushions. Dad even peeked inside the cereal box, just in case. But the socks were nowhere to be found.",
         "\"It's a mystery,\" said Mom. She held up a lonely striped sock with no partner. The kids decided to solve it. That night, they stayed up with a flashlight and listened carefully.",
         "Just after midnight, they heard a tiny sound in the hall closet. Snip, snip. Stitch, stitch. They tiptoed over and held their breath. Then they slowly opened the door.",
-        "Inside, a family of mice was busy sewing! They were turning the lost socks into cozy sleeping bags. There was a striped one, a spotted one, and a fuzzy one covered in rockets.",
+        {
+          "text": "Inside, a family of mice was busy sewing! They were turning the lost socks into cozy sleeping bags. There was a striped one, a spotted one, and a fuzzy one covered in rockets.",
+          "picture": "sock-mice"
+        },
         "The mama mouse froze with a needle in her paws. \"Oh dear,\" she squeaked. \"We're so sorry. We thought nobody needed just one sock. Our babies were cold, and socks are so soft and warm.\"",
         "The kids looked at each other and smiled. They weren't angry at all. \"You can keep them,\" said the oldest. \"And from now on, we'll leave you a sock every week, on purpose.\"",
         "Now, every Saturday, the family leaves one sock by the closet door. Every Sunday morning, they find a thank-you note in its place. The note is very, very tiny. But the writing is always beautiful.\n\nThe End."
@@ -51,12 +69,18 @@
       "title": "Pip and the Giant Acorn",
       "cover": "#b5762e",
       "pages": [
-        "Pip was a small gray squirrel who lived in a tall oak tree at the end of the street. One chilly autumn morning, Pip discovered something amazing. It was the biggest acorn in the whole neighborhood, and it was almost as big as Pip!",
+        {
+          "text": "Pip was a small gray squirrel who lived in a tall oak tree at the end of the street. One chilly autumn morning, Pip discovered something amazing. It was the biggest acorn in the whole neighborhood, and it was almost as big as Pip!",
+          "picture": "acorn-pip"
+        },
         "\"This will feed me all winter long,\" Pip said happily. \"I just have to get it home.\" Pip pushed the acorn with all her might. It wobbled a little, but it didn't roll.",
         "Next, Pip tried pulling it. Then she tried balancing it on her head. Wobble, wobble, THUMP! Pip tumbled over into a pile of leaves. \"Maybe I can't do this by myself,\" she said with a sigh.",
         "Just then, a shiny black crow landed on the fence. \"Do you need a hand?\" asked the crow. Pip giggled. \"You don't have hands, silly!\" The crow flapped proudly. \"Then I'll lend you a wing instead.\"",
         "Soon, more friends came to help. A rabbit hopped over from the garden. Two chipmunks scampered down from the stone wall. Last of all, a very slow turtle began crawling across the lawn. \"Wait for me!\" he called.",
-        "Everyone lined up behind the giant acorn. \"Ready?\" asked Pip. \"One, two, three, PUSH!\" The acorn began to roll. It bounced over a root, bumped against a rock, and rolled all the way to Pip's oak tree.",
+        {
+          "text": "Everyone lined up behind the giant acorn. \"Ready?\" asked Pip. \"One, two, three, PUSH!\" The acorn began to roll. It bounced over a root, bumped against a rock, and rolled all the way to Pip's oak tree.",
+          "picture": "acorn-push"
+        },
         "The crow grabbed it with her feet and lifted it up to Pip's cozy hole in the tree. Plop! It landed perfectly. Everyone cheered and gave each other high fives, high paws, and one high wing.",
         "That night, Pip cracked the giant acorn open and shared it with all her new friends. There was plenty for everyone. Even the slow turtle got some, because he arrived just in time for dessert.\n\nThe End."
       ]
@@ -66,13 +90,19 @@
       "title": "Biscuit and the Lighthouse",
       "cover": "#2f6f8f",
       "pages": [
-        "On a rocky island far out in the sea stood a tall white lighthouse. At the very top lived an orange cat named Biscuit and an old lighthouse keeper named Mr. Finn.",
+        {
+          "text": "On a rocky island far out in the sea stood a tall white lighthouse. At the very top lived an orange cat named Biscuit and an old lighthouse keeper named Mr. Finn.",
+          "picture": "lighthouse-island"
+        },
         "Every evening, Mr. Finn climbed the winding stairs and lit the big lamp. Its bright beam swept across the dark water. \"Our light keeps the boats safe,\" he told Biscuit. \"It shows them where the rocks are.\"",
         "Biscuit loved to sit beside the lamp and watch the beam spin around and around. She counted the boats as they sailed safely past. One, two, three, four.",
         "One stormy night, the wind howled and the waves crashed against the rocks. Mr. Finn had a bad cold, and he had fallen fast asleep in his chair. The lamp was still dark.",
         "Biscuit looked out the window. Far away, she saw a tiny fishing boat bobbing in the waves. It was heading straight toward the rocks! Biscuit knew she had to do something.",
         "She raced to Mr. Finn and meowed as loudly as she could. She tapped his nose with her paw. She even licked his ear. \"Hmm? What is it, Biscuit?\" he mumbled, opening one eye.",
-        "Biscuit dashed to the stairs and looked back at him. Suddenly, Mr. Finn understood. He hurried up the steps and lit the lamp. The bright beam shone across the stormy sea.",
+        {
+          "text": "Biscuit dashed to the stairs and looked back at him. Suddenly, Mr. Finn understood. He hurried up the steps and lit the lamp. The bright beam shone across the stormy sea.",
+          "picture": "lighthouse-storm"
+        },
         "The little boat turned just in time and sailed safely into the harbor. The next morning, the fishermen brought Biscuit a present. It was the biggest, freshest fish she had ever seen.\n\nThe End."
       ]
     },
@@ -81,12 +111,18 @@
       "title": "Rosie's Rainbow Garden",
       "cover": "#c86fb0",
       "pages": [
-        "Rosie found a little paper packet at the back of her grandmother's kitchen drawer. On the front, in curly letters, it said: Rainbow Seeds. Plant with care. Be patient.",
+        {
+          "text": "Rosie found a little paper packet at the back of her grandmother's kitchen drawer. On the front, in curly letters, it said: Rainbow Seeds. Plant with care. Be patient.",
+          "picture": "garden-packet"
+        },
         "Rosie dug a neat row of holes in the backyard. She dropped one seed into each hole and patted the dirt down gently. Then she watered them with her green watering can.",
         "The next morning, Rosie ran outside in her pajamas. Nothing had happened. The dirt looked exactly the same. \"Be patient,\" Grandma reminded her with a smile.",
         "Rosie watered her seeds every single day. She pulled out the weeds. She even sang songs to the dirt. Her little brother thought that was silly, but Rosie didn't mind.",
         "After two whole weeks, tiny green sprouts poked out of the ground. Rosie was so excited that she did a happy dance. The sprouts grew taller and taller every day.",
-        "Then one sunny morning, the buds finally opened. Rosie gasped. There were red, orange, yellow, green, blue and purple flowers, all in a perfect row.",
+        {
+          "text": "Then one sunny morning, the buds finally opened. Rosie gasped. There were red, orange, yellow, green, blue and purple flowers, all in a perfect row.",
+          "picture": "garden-rainbow"
+        },
         "\"It's a real rainbow!\" Rosie shouted. Grandma came outside and clapped her hands. Butterflies and bumblebees came from all over the neighborhood to visit the colorful flowers.",
         "At the end of the summer, Rosie saved the seeds in a new paper packet. On the front, she wrote in her best letters: Rainbow Seeds. Plant with care. Be patient. It is worth it!\n\nThe End."
       ]
@@ -99,10 +135,16 @@
         "Ember was a young dragon with shiny purple scales and a long, curly tail. She could fly over mountains and breathe warm puffs of smoke. But Ember had a secret. She was afraid of the dark.",
         "Every night, when the sun went down, Ember lit a little fire beside her cave. She kept it burning all night long. \"Dragons aren't supposed to be scared,\" she whispered to herself.",
         "One evening, a big rainstorm blew over the mountains. The rain fell harder and harder. Hiss! Ember's little fire went out, and the cave became very, very dark.",
-        "Ember curled into a ball and squeezed her eyes shut. Then she heard a tiny voice. \"Excuse me, may I come in out of the rain?\" Ember peeked. A small yellow light was floating at the cave door.",
+        {
+          "text": "Ember curled into a ball and squeezed her eyes shut. Then she heard a tiny voice. \"Excuse me, may I come in out of the rain?\" Ember peeked. A small yellow light was floating at the cave door.",
+          "picture": "dragon-cave"
+        },
         "It was a firefly named Glim. Her tail glowed like a little lantern. \"Why are your eyes closed?\" Glim asked. Ember felt her cheeks get warm. \"Because I'm scared of the dark,\" she admitted.",
         "\"Lots of creatures are,\" said Glim kindly. \"But the dark has wonderful things in it. Come and look.\" She led Ember to the mouth of the cave just as the rain clouds drifted away.",
-        "Ember looked up and gasped. The sky was full of twinkling stars. Fireflies blinked over the meadow, and the moon glowed like a silver coin. \"I never saw it before,\" Ember said softly. \"It's beautiful.\"",
+        {
+          "text": "Ember looked up and gasped. The sky was full of twinkling stars. Fireflies blinked over the meadow, and the moon glowed like a silver coin. \"I never saw it before,\" Ember said softly. \"It's beautiful.\"",
+          "picture": "dragon-stars"
+        },
         "From then on, Ember and Glim watched the night sky together. Ember still lit her little fire sometimes, but now it was only for toasting marshmallows. She wasn't afraid anymore.\n\nThe End."
       ]
     },
@@ -112,11 +154,17 @@
       "cover": "#5a7d8c",
       "pages": [
         "Bolt was a shiny silver robot with blinking blue lights and wheels instead of feet. He lived with the Lee family, and more than anything, he wanted to be helpful.",
-        "On Monday, Bolt tried to wash the dishes. He scrubbed so hard that soap bubbles filled the whole kitchen. Bubbles floated into the living room and out the window. \"Oops,\" beeped Bolt.",
+        {
+          "text": "On Monday, Bolt tried to wash the dishes. He scrubbed so hard that soap bubbles filled the whole kitchen. Bubbles floated into the living room and out the window. \"Oops,\" beeped Bolt.",
+          "picture": "robot-bubbles"
+        },
         "On Tuesday, he tried to mow the lawn. He zoomed around so fast that he mowed a giant smiley face into the grass. The neighbors thought it was funny, but Mr. Lee scratched his head.",
         "On Wednesday, Bolt tried to bake cookies. He used one cup of salt instead of one cup of sugar. Everyone took a bite and made a very funny face. Bolt's blue lights blinked sadly.",
         "\"I am not a good helper,\" Bolt said quietly. He rolled into the corner and turned his lights down low. That night, there was a big thunderstorm, and all the power went out.",
-        "The house was completely dark. The youngest Lee, May, started to cry. \"I can't see anything!\" Then a soft blue glow filled the room. It was Bolt, shining his lights as brightly as he could.",
+        {
+          "text": "The house was completely dark. The youngest Lee, May, started to cry. \"I can't see anything!\" Then a soft blue glow filled the room. It was Bolt, shining his lights as brightly as he could.",
+          "picture": "robot-glow"
+        },
         "Bolt rolled from room to room so everyone could find their flashlights. Then he played gentle music from his speaker until May fell asleep. \"Bolt,\" whispered Mrs. Lee, \"you're the best helper we have.\"",
         "Bolt's lights glowed happily. He learned that everyone is good at something different. And the next time he baked cookies, May helped him read the recipe. They were delicious.\n\nThe End."
       ]
