@@ -85,6 +85,12 @@ Look! {cat2}'s toy mouse! It still squeaks.
   # speaker: {friend1_name}
   It kept stopping to roll around in every sunny spot!
   -> choice
+- "done":
+  { shuffle:
+  - You found {pet}! I knew you would! # speaker: {friend1_name}
+  - Now that {pet} is home, go explore! There is so much to do around here. # speaker: {friend1_name}
+  }
+  -> END
 - else:
   # speaker: {friend1_name}
   { shuffle:
@@ -119,6 +125,12 @@ It's {cat2}'s! {friend2_name}'s house is up the street. Let's ask her!
   {cat2} loves yarn. Even more than naps. Almost.
   # speaker: {friend2_name}
   Then follow the yarn!
+- "done":
+  { shuffle:
+  - {pet} is safe! Best day ever! # speaker: {friend2_name}
+  - Have you been to the little library box? It has great books. # speaker: {friend2_name}
+  }
+  -> END
 - else:
   { shuffle:
   - Watch my cartwheel! ...okay, after we find {cat2}. # speaker: {friend2_name}
@@ -148,6 +160,12 @@ A ball of yarn, all unraveled!
   {cat}?! Did you come to help us find {cat2}?
   # speaker: {friend3_name}
   {cat} knows the way. Follow {cat}!
+- "done":
+  { shuffle:
+  - Yay, {pet} is home! You two were amazing. # speaker: {friend3_name}
+  - The court is free if you want to shoot some hoops! # speaker: {friend3_name}
+  }
+  -> END
 - else:
   { shuffle:
   - Want to see my new drawing? It's a dog with wings. # speaker: {friend3_name}

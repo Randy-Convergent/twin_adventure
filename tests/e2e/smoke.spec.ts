@@ -13,7 +13,11 @@ const STEPS: [string, boolean, string][] = [
   ['hide', false, 'go_home'],
 ];
 
-const stage = (p: Page) => p.evaluate(() => (window as any).game.scene.getScene('world')?.stage as string | undefined);
+// (undefined until World has made its quest: a scene can exist a moment before its create runs)
+const stage = (p: Page) => p.evaluate(() => {
+  const w = (window as any).game.scene.getScene('world');
+  return (w?.quest ? w.stage : undefined) as string | undefined;
+});
 const warp = (p: Page, m: string) => p.evaluate((m) => (window as any).game.scene.getScene('world').debugWarp(m), m);
 const activeScenes = (p: Page) => p.evaluate(() => (window as any).game.scene.getScenes(true).map((s: any) => s.sys.settings.key));
 
@@ -85,6 +89,21 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   await page.waitForTimeout(300);
   await talkThrough(page);
   await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toContain('end');
+
+  // the intro quest is done: a tap goes back into the neighborhood, free to explore
+  await page.waitForTimeout(3300);
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toContain('world');
+  expect(await stage(page)).toBe('done');
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').pets.lilly.sprite.visible)).toBe(true);
+  await page.keyboard.press('m'); // the map opens after the story too
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').cameras.cameras.length)).toBe(2);
+  await page.keyboard.press('m');
+  await warp(page, 'friend3');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
+  await talkThrough(page);
   expect(errors).toEqual([]);
 });
 
@@ -397,10 +416,14 @@ for (const [presses, id, label] of [[1, 'stormy', 'Scenario 2 of 3: Stormy is lo
     await page.waitForTimeout(300);
     await talkThrough(page);
     await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toContain('end');
-    // the next visit offers the pet after this one
+    // the next visit offers to keep exploring after this pet's story; the next pet starts a new adventure
     await page.goto('/');
     await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await expect.poll(texts).toContain(label);
+    await expect.poll(texts).toContain('Tap to continue');
+    await page.keyboard.press('ArrowRight');
     await expect.poll(texts).toContain(id === 'stormy' ? 'Scenario 3 of 3: Cubby is lost' : 'Scenario 1 of 3: Lilly is lost');
+    await expect.poll(texts).toContain('Tap to start a new adventure');
     expect(errors).toEqual([]);
   });
 }
@@ -1100,5 +1123,52 @@ test('a family bike ride: on bikes, Action by Dad sets Mom and Dad off on their 
   expect(await page.evaluate(`${world}.familyRide`)).toBeUndefined();
   expect(await dadAt()).toEqual(home);
   await talkThrough(page);
+  expect(errors).toEqual([]);
+});
+
+test('the adventure is saved: a reload offers to continue where the twins were', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  // the parents' intro starts a moment after the world appears: wait for it before talking through
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(true);
+  await talkThrough(page);
+  await expect.poll(() => stage(page)).toBe('find_clue1');
+  await warp(page, 'clue1');
+  await page.waitForTimeout(300);
+  await talkThrough(page);
+  expect(await stage(page)).toBe('ask_friend1');
+  await warp(page, 'clue_prints');
+  await page.keyboard.press('Escape'); // the pause menu saves on opening
+  await page.waitForTimeout(300);
+  const where = await page.evaluate(() => {
+    const s = (window as any).game.scene.getScene('world').twins[0].sprite;
+    return { x: s.x, y: s.y };
+  });
+
+  await page.reload();
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  const prompt = () => page.evaluate(() => (window as any).game.scene.getScene('title').children.list
+    .filter((o: any) => o.type === 'Text').map((o: any) => o.text as string));
+  expect(await prompt()).toContain('Tap to continue');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('ask_friend1');
+  const now = await page.evaluate(() => {
+    const s = (window as any).game.scene.getScene('world').twins[0].sprite;
+    return { x: s.x, y: s.y };
+  });
+  expect(Math.abs(now.x - where.x)).toBeLessThan(80);
+  expect(Math.abs(now.y - where.y)).toBeLessThan(80);
+  // the HUD shows the clue already found
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').slots[0].alpha)).toBe(1);
+  // and the next friend can be asked, as before the reload
+  await warp(page, 'friend1');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await talkThrough(page);
+  expect(await stage(page)).toBe('find_clue2');
   expect(errors).toEqual([]);
 });

@@ -6,9 +6,13 @@ import { viewSize } from './view';
 /** What the menu asks its scene to do. The scene turns these into event-bus messages. */
 export interface PauseMenuHandlers {
   /** A main-page action other than the pages the menu shows itself (controls, sound). */
-  act(action: Exclude<MenuAction, 'controls' | 'sound'>): void;
+  act(action: Exclude<MenuAction, 'controls' | 'sound' | 'save'>): void;
   toggleMute(): void;
   setVolume(v: number): void;
+  /** Download everything the game keeps as a save file. */
+  exportSave(): void;
+  /** Ask for a save file and load it; `failed` runs if the file isn't a save file. */
+  importSave(failed: () => void): void;
 }
 
 const PANEL = 0x1d1b2e;
@@ -23,8 +27,8 @@ type Button = { box: Phaser.GameObjects.Container; bg: Phaser.GameObjects.Rectan
 
 /**
  * The pause menu: a dark panel over the game with big buttons (tap them, or use the arrow keys and
- * Enter). Pages: the main list, Controls, Sound (on/off and volume), and "Are you sure?" before
- * starting over or leaving for the title screen.
+ * Enter). Pages: the main list, Controls, Sound (on/off and volume), Save file (download or load
+ * one), and "Are you sure?" before starting over.
  *
  * Phaser idea: everything sits in one Container at a high depth, drawn by the HUD scene (which keeps
  * running) while the World scene is paused underneath. A full-screen interactive rectangle at the back
@@ -34,7 +38,7 @@ export class PauseMenu {
   private root?: Phaser.GameObjects.Container;
   private buttons: Button[] = [];
   private selected = 0;
-  private page: 'main' | 'controls' | 'sound' | 'confirm' = 'main';
+  private page: 'main' | 'controls' | 'sound' | 'save' | 'confirm' = 'main';
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -94,7 +98,8 @@ export class PauseMenu {
   private choose(action: MenuAction): void {
     if (action === 'controls') return this.showControls();
     if (action === 'sound') return this.showSound();
-    if (needsConfirm(action)) return this.showConfirm(action as 'restart' | 'title');
+    if (action === 'save') return this.showSave();
+    if (needsConfirm(action)) return this.showConfirm(action as 'restart');
     this.close();
     this.handlers.act(action);
   }
@@ -136,14 +141,32 @@ export class PauseMenu {
     this.highlight(0);
   }
 
-  private showConfirm(action: 'restart' | 'title'): void {
-    this.reset('confirm', action === 'restart' ? 'Start the adventure over?' : 'Go back to the title screen?');
+  private showSave(): void {
+    this.reset('save', 'Save file');
     const { width } = viewSize(this.scene);
-    this.add(this.scene.add.text(width / 2, 120, 'Your clues so far will be lost.', {
+    const note = this.scene.add.text(width / 2, 104, 'The adventure saves by itself.\nYou can also keep a copy as a file, or load one.', {
+      fontFamily: FONT, fontSize: '13px', color: '#ffffff', align: 'center',
+    }).setOrigin(0.5);
+    this.add(note);
+    this.button(width / 2, 160, 260, 'Download save file', () => {
+      this.handlers.exportSave();
+      note.setText('Saved! Look for the file in Downloads\n(on the iPad: Save to Files).');
+    });
+    this.button(width / 2, 216, 260, 'Load a save file', () => {
+      this.handlers.importSave(() => note.setText("That file isn't a save file from this game.\nNothing was changed."));
+    });
+    this.button(width / 2, 272, 180, 'Back', () => this.showMain());
+    this.highlight(0);
+  }
+
+  private showConfirm(action: 'restart'): void {
+    this.reset('confirm', 'Start the adventure over?');
+    const { width } = viewSize(this.scene);
+    this.add(this.scene.add.text(width / 2, 120, 'The saved adventure will be erased.', {
       fontFamily: FONT, fontSize: '14px', color: '#ffffff',
     }).setOrigin(0.5));
     this.button(width / 2 - 100, 180, 170, 'No, keep playing', () => this.showMain());
-    this.button(width / 2 + 100, 180, 170, action === 'restart' ? 'Yes, start over' : 'Yes, title screen', () => {
+    this.button(width / 2 + 100, 180, 170, 'Yes, start over', () => {
       this.close();
       this.handlers.act(action);
     });

@@ -1,0 +1,215 @@
+/**
+ * The quest system: every quest in the game, what state each one is in, and which step comes
+ * next. Plain TypeScript with no Phaser in it (tests/unit/quest-log.test.ts).
+ *
+ * A quest is data (a QuestDef): a title and a list of steps. Each step has a goal line for the
+ * HUD, a place for the guide arrow to point, and the event that finishes it ("talked to Olivia",
+ * "a basketball round ended with 3 baskets or more"). The World scene turns what happens in the
+ * game into QuestEvents and hands them to the QuestLog; the log moves every active quest along
+ * and says what changed, so the HUD can show it.
+ *
+ * Each quest is in one of four states:
+ *   locked     waiting for the quests in `after` to be done
+ *   available  ready; a quest with a `giver` waits here until that person offers it
+ *   active     being played: `step` is the step it is on
+ *   done       finished
+ * A quest with no giver starts by itself as soon as it unlocks (the intro quest starts at once).
+ */
+
+import type { QuestState, SavedQuest } from './save';
+
+export type { QuestState, SavedQuest };
+
+/** Something that happened in the game, e.g. { type: 'talked', who: 'friend3' } or { type: 'played', game: 'hoops', score: 4 }. */
+export interface QuestEvent {
+  type: string;
+  [field: string]: string | number | boolean | undefined;
+}
+
+/** A field in an EventMatch: the event's field must equal it, or be at least `min`. */
+export type MatchValue = string | number | boolean | { min: number };
+
+/** Which events finish a step: the same type, and every other field listed here must match. */
+export interface EventMatch {
+  type: string;
+  [field: string]: MatchValue;
+}
+
+export interface QuestStep {
+  /** Unique within the quest. Saves store it, so renaming a step sends a saved game back to the quest's first step. */
+  id: string;
+  /** Short goal line for the HUD. {placeholders} are filled with names (see fillNames in quest.ts). */
+  goal: string;
+  /** Where the guide arrow points: a map marker, an NPC id, or a place the World scene knows. None: no arrow. */
+  target?: string;
+  when: EventMatch;
+  /** How many matching events the step needs (default 1). */
+  times?: number;
+}
+
+export interface QuestDef {
+  id: string;
+  title: string;
+  /** The main story, or a side quest (the HUD tracks the main quest first). */
+  kind: 'main' | 'side';
+  /** The NPC who offers the quest. Without one, the quest starts as soon as it unlocks. */
+  giver?: string;
+  /** Quests that must be done before this one unlocks. */
+  after?: string[];
+  steps: QuestStep[];
+}
+
+
+export interface QuestProgress {
+  state: QuestState;
+  /** Index of the current step while active. */
+  step: number;
+  /** Matching events counted so far for the current step. */
+  count: number;
+}
+
+
+export interface QuestChange {
+  quest: string;
+  /** What happened: it started, moved to its next step, counted one more event, or finished. */
+  kind: 'started' | 'step' | 'count' | 'done';
+}
+
+const STATES: readonly QuestState[] = ['locked', 'available', 'active', 'done'];
+
+export function matches(m: EventMatch, e: QuestEvent): boolean {
+  if (m.type !== e.type) return false;
+  for (const [k, want] of Object.entries(m)) {
+    if (k === 'type') continue;
+    const got = e[k];
+    if (typeof want === 'object') {
+      if (typeof got !== 'number' || got < want.min) return false;
+    } else if (got !== want) return false;
+  }
+  return true;
+}
+
+export class QuestLog {
+  private readonly defs: readonly QuestDef[];
+  private readonly progress = new Map<string, QuestProgress>();
+
+  constructor(defs: readonly QuestDef[], saved: Record<string, SavedQuest> = {}) {
+    const ids = new Set<string>();
+    for (const d of defs) {
+      if (ids.has(d.id)) throw new Error(`quest ${d.id} is listed twice`);
+      if (d.steps.length === 0) throw new Error(`quest ${d.id} has no steps`);
+      ids.add(d.id);
+    }
+    this.defs = defs;
+    for (const d of defs) this.progress.set(d.id, restore(d, saved[d.id]));
+    this.unlock();
+  }
+
+  get quests(): readonly QuestDef[] {
+    return this.defs;
+  }
+
+  def(id: string): QuestDef | undefined {
+    return this.defs.find((d) => d.id === id);
+  }
+
+  state(id: string): QuestState | undefined {
+    return this.progress.get(id)?.state;
+  }
+
+  /** The step a quest is on, while it is active. */
+  step(id: string): QuestStep | undefined {
+    const p = this.progress.get(id);
+    return p?.state === 'active' ? this.def(id)!.steps[p.step] : undefined;
+  }
+
+  /** Events counted toward the current step, and how many it needs (for "2 of 3" in the HUD). */
+  count(id: string): { have: number; need: number } | undefined {
+    const s = this.step(id);
+    return s && { have: this.progress.get(id)!.count, need: s.times ?? 1 };
+  }
+
+  /** Start an available quest (when its giver offers it). Returns false if it isn't available. */
+  start(id: string): boolean {
+    const p = this.progress.get(id);
+    if (p?.state !== 'available') return false;
+    p.state = 'active';
+    p.step = 0;
+    p.count = 0;
+    return true;
+  }
+
+  /** A quest that this NPC can offer now, if any. */
+  offeredBy(npc: string): QuestDef | undefined {
+    return this.defs.find((d) => d.giver === npc && this.state(d.id) === 'available');
+  }
+
+  /** The quest the HUD shows: the active main quest, else the first active side quest. */
+  tracked(): QuestDef | undefined {
+    const active = this.defs.filter((d) => this.state(d.id) === 'active');
+    return active.find((d) => d.kind === 'main') ?? active[0];
+  }
+
+  /** Move every active quest whose current step this event finishes. Returns what changed. */
+  handle(e: QuestEvent): QuestChange[] {
+    const changes: QuestChange[] = [];
+    for (const d of this.defs) {
+      const p = this.progress.get(d.id)!;
+      if (p.state !== 'active') continue;
+      const s = d.steps[p.step]!;
+      if (!matches(s.when, e)) continue;
+      p.count += 1;
+      if (p.count < (s.times ?? 1)) {
+        changes.push({ quest: d.id, kind: 'count' });
+        continue;
+      }
+      p.count = 0;
+      if (p.step + 1 < d.steps.length) {
+        p.step += 1;
+        changes.push({ quest: d.id, kind: 'step' });
+      } else {
+        p.state = 'done';
+        changes.push({ quest: d.id, kind: 'done' });
+      }
+    }
+    if (changes.some((c) => c.kind === 'done')) changes.push(...this.unlock());
+    return changes;
+  }
+
+  /** Every quest's state, for a save. */
+  toSave(): Record<string, SavedQuest> {
+    const out: Record<string, SavedQuest> = {};
+    for (const d of this.defs) {
+      const p = this.progress.get(d.id)!;
+      out[d.id] = p.state === 'active' ? { state: p.state, step: d.steps[p.step]!.id, count: p.count } : { state: p.state };
+    }
+    return out;
+  }
+
+  /** Locked quests whose `after` quests are all done become available; those without a giver start. */
+  private unlock(): QuestChange[] {
+    const changes: QuestChange[] = [];
+    for (const d of this.defs) {
+      const p = this.progress.get(d.id)!;
+      if (p.state !== 'locked' || !(d.after ?? []).every((id) => this.state(id) === 'done')) continue;
+      p.state = 'available';
+      if (!d.giver) {
+        this.start(d.id);
+        changes.push({ quest: d.id, kind: 'started' });
+      }
+    }
+    return changes;
+  }
+}
+
+/** A quest's progress from a save, checked against the quest data (which may have changed since). */
+function restore(d: QuestDef, s: SavedQuest | undefined): QuestProgress {
+  const fresh: QuestProgress = { state: 'locked', step: 0, count: 0 };
+  if (!s || !STATES.includes(s.state)) return fresh;
+  if (s.state !== 'active') return { ...fresh, state: s.state === 'available' && !d.giver ? 'locked' : s.state };
+  const i = d.steps.findIndex((st) => st.id === s.step);
+  if (i < 0) return { state: 'active', step: 0, count: 0 };
+  const need = d.steps[i]!.times ?? 1;
+  const count = typeof s.count === 'number' && s.count >= 0 && s.count < need ? Math.floor(s.count) : 0;
+  return { state: 'active', step: i, count };
+}

@@ -6,7 +6,10 @@ import { FIELD_ANIMALS, faceFor, family, nameVars } from '../services/family';
 import { inputState } from '../services/input-state';
 import { PAD, PadReader, connectedPads, playerCount } from '../services/players';
 import { CLUE_SLOTS, STAGES, fillNames, type ClueSlot, type Stage } from '../services/quest';
-import { PETS, goalFor, scenario, type PetId } from '../services/scenarios';
+import { PETS, goalFor, scenario, scenarioById, setScenario, type PetId } from '../services/scenarios';
+import { exportFile, exportFileName, importFile, setResume } from '../services/save';
+import { storage } from '../services/storage';
+import { downloadText, pickTextFile } from '../ui/save-file';
 import { addMuteButton } from '../audio/mute-button';
 import { addMapButton } from '../ui/map-button';
 import { addMenuButton } from '../ui/menu-button';
@@ -118,6 +121,19 @@ export class HudScene extends Phaser.Scene {
       },
       toggleMute: () => bus.emit('mute-toggle'),
       setVolume: (v) => bus.emit('volume-set', v),
+      exportSave: () => {
+        bus.emit('save-now'); // World writes the latest save first
+        downloadText(exportFileName(), exportFile(storage()));
+      },
+      importSave: (failed) => pickTextFile((text) => {
+        const save = importFile(storage(), text);
+        if (!save) return failed();
+        this.closeMenu();
+        setScenario(scenarioById(save.scenario));
+        setResume(save);
+        bus.emit('settings-loaded'); // the file's sound settings take effect now
+        bus.emit('load-save');
+      }),
     });
     this.library = new LibraryShelf(this, () => {
       this.menuClosedFrame = this.game.loop.frame; // the press that closed it does nothing else
@@ -193,6 +209,7 @@ export class HudScene extends Phaser.Scene {
       inputState.stickX = inputState.stickY = 0;
       if (this.menu.isOpen) bus.emit('menu-open', false);
     });
+    bus.emit('hud-ready'); // World answers with the stage and found clues (a saved game starts partway)
 
     // Esc or P opens and closes the pause menu (an Esc that just closed the map doesn't also open it)
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
