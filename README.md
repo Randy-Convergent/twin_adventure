@@ -193,7 +193,7 @@ rembg.
     `tools/art/tile_names.json`.
   - Everything is drawn in code: houses (`houses.py`), people (`people.py`, including the walking
     neighbors `jogger`, `mail_carrier` and `dog_walker`), and props, trees,
-    cars, fences and headstones (`props.py`). Sprites listed in `tools/art/drawn_art.json` are
+    fences and headstones (`props.py`), and the parked cars (`cars.py`). Sprites listed in `tools/art/drawn_art.json` are
     skipped, because drawn art replaced them (next item).
   - The dog walker's dog is Lilly's drawn sheet recolored: `python3 tools/art/neighbor_dog.py`.
   - It also rewrites the app icons. Run `git checkout public/icons` afterwards unless you meant to
