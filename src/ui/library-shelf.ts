@@ -126,7 +126,7 @@ export class LibraryShelf {
       fontFamily: FONT, fontSize: '15px', color: INK, fontStyle: 'bold italic', align: 'center', wordWrap: { width: pw - 40 },
     }).setOrigin(0.5));
     this.add(s.add.text(width / 2, top + ph / 2 + 6, book.pages[v.page]!, {
-      fontFamily: FONT, fontSize: '20px', color: INK, align: 'center', lineSpacing: 6, wordWrap: { width: pw - 60 },
+      fontFamily: FONT, fontSize: '18px', color: INK, align: 'center', lineSpacing: 5, wordWrap: { width: pw - 60 },
     }).setOrigin(0.5));
     this.add(s.add.text(width / 2, top + ph - 16, pageLabel(v.page, book.pages.length), {
       fontFamily: FONT, fontSize: '12px', color: '#8a7a66',
