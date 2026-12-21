@@ -469,7 +469,9 @@ export class WorldScene extends Phaser.Scene {
         (lead.body as Phaser.Physics.Arcade.Body).reset(at.x, at.y);
         this.trail.reset({ x: at.x, y: at.y });
         const other = this.twins[1 - this.leader]!.sprite;
-        (other.body as Phaser.Physics.Arcade.Body).reset(at.x - (this.players === 2 ? 48 : 0), at.y);
+        // with two players the second twin stands beside the first, if that spot is open ground too
+        const side = this.players === 2 && !this.blockedTile(Math.floor((at.x - 48) / TILE), Math.floor((at.y - 1) / TILE)) ? 48 : 0;
+        (other.body as Phaser.Physics.Arcade.Body).reset(at.x - side, at.y);
         this.cameras.main.centerOn(at.x, at.y);
         this.camTarget?.setPosition(at.x, at.y);
       }
