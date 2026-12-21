@@ -873,12 +873,19 @@ test('neighbors walk the sidewalks, and one stops to chat when a twin talks to t
   await page.waitForTimeout(100);
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').speaker.text), { timeout: 5_000 }).toBe('Mail carrier');
+  // however long the conversation stays open, the mail carrier stays put
   const stopped = (await walkers())[1]!;
-  await page.waitForTimeout(1000);
+  await page.waitForTimeout(7000);
   const still = (await walkers())[1]!;
   expect([still.x, still.y]).toEqual([stopped.x, stopped.y]);
   await page.screenshot({ path: 'test-results/neighbor-chat.png' });
   await talkThrough(page);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+  // and walks on once it is over (move the twin away so nobody is in the way)
+  await page.evaluate(() => (window as any).game.scene.getScene('world').debugWarp('home_door'));
+  await expect.poll(async () => {
+    const now = (await walkers())[1]!;
+    return Math.hypot(now.x - stopped.x, now.y - stopped.y);
+  }, { timeout: 15_000 }).toBeGreaterThan(32);
   expect(errors).toEqual([]);
 });

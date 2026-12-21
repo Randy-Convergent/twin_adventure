@@ -793,6 +793,7 @@ export class WorldScene extends Phaser.Scene {
 
   private afterDialogue(knot: string): void {
     this.talking = false;
+    this.neighbors?.release(); // a neighbor who stopped to chat walks on
     this.dialogueEndFrame = this.game.loop.frame;
     const q = this.quest;
     if (knot === 'intro') q.handle({ type: 'talked', who: 'parent' });

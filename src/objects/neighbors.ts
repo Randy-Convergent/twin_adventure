@@ -22,6 +22,8 @@ export const NEIGHBOR_DOG = 'neighbor_dog';
 const DOG_SCALE = 0.85;
 /** Feet sit this far below the middle of their tile, like the friends standing on their markers. */
 const FEET = 24;
+/** How long (ms) a neighbor stands still after a chat before walking on. */
+const LINGER_MS = 1500;
 
 interface Walker {
   key: string;
@@ -39,6 +41,8 @@ interface Walker {
  */
 export class Neighbors {
   private walkers: Walker[] = [];
+  /** The neighbor a twin is talking to: they stay put until the conversation ends (release). */
+  private held?: number;
 
   constructor(scene: Phaser.Scene, private map: PathMap, starts: Tile[], private rand: () => number = Math.random) {
     starts.forEach((tile, i) => {
@@ -65,6 +69,7 @@ export class Neighbors {
     this.walkers.forEach((w, i) => {
       const others = this.walkers.filter((_, j) => j !== i).flatMap((o) => occupies(o.state));
       const blocked = (x: number, y: number) => taken(x, y) || others.some((t) => t.x === x && t.y === y);
+      if (i === this.held) return; // in a conversation: standing still, facing the twin
       const before = position(w.state);
       w.state = stepStroller(w.state, this.map, w.kind, dt, this.rand, blocked);
       const after = position(w.state);
@@ -86,12 +91,23 @@ export class Neighbors {
     return best;
   }
 
-  /** A twin (feet at x, y in pixels) talks to neighbor `index`: they stop, face the twin and stay put a while. */
-  greet(index: number, x: number, y: number, pauseMs = 6000): void {
+  /**
+   * A twin (feet at x, y in pixels) talks to neighbor `index`: they stop, face the twin and stay
+   * put for the whole conversation, until release().
+   */
+  greet(index: number, x: number, y: number): void {
     const w = this.walkers[index];
     if (!w) return;
-    w.state = greetStroller(w.state, x / TILE - 0.5, (y - FEET) / TILE - 0.5, pauseMs);
+    w.state = greetStroller(w.state, x / TILE - 0.5, (y - FEET) / TILE - 0.5, LINGER_MS);
+    this.held = index;
     this.show(w, false);
+  }
+
+  /** The conversation ended: the neighbor lingers a moment, then walks on. */
+  release(): void {
+    const w = this.held === undefined ? undefined : this.walkers[this.held];
+    this.held = undefined;
+    if (w) w.state = { ...w.state, wait: LINGER_MS };
   }
 
   /** Tiles the neighbors take up (so a map teleport or a friend never lands on one). */
