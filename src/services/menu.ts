@@ -27,7 +27,7 @@ export const MENU_KEYS = ['Escape', 'p', 'P'] as const;
 /** How the game is played, shown on the Controls page. */
 export const CONTROLS: readonly [string, string][] = [
   ['Walk', 'Arrow keys or WASD  ·  iPad: drag the joystick'],
-  ['Action', 'E or Enter (talk, open gates)  ·  iPad: Action button'],
+  ['Action', 'E or Enter (talk, open gates, read books)  ·  iPad: Action button'],
   ['Jump', 'Space or J  ·  iPad: Jump button'],
   ['Swap twins', 'Q or Tab  ·  iPad: Swap button'],
   ['Map', 'M  ·  the map button'],

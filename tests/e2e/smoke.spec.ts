@@ -451,3 +451,51 @@ test('two players steer one twin each, with half the keyboard or a controller', 
   expect(Math.abs(a1! - a0!)).toBeLessThan(4);
   expect(errors).toEqual([]);
 });
+
+test('the little library opens, a book can be read page by page, and it closes again', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const libraryOpen = () => page.evaluate(() => (window as any).game.scene.getScene('hud').library.isOpen as boolean);
+  const view = () => page.evaluate(() => (window as any).game.scene.getScene('hud').library.library.view);
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await page.waitForTimeout(1000);
+
+  // stand the leader on open ground right beside the library box
+  const placed = await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const lib = w.library;
+    if (!lib) return false;
+    const blocked = (x: number, y: number) => w.blockers.some((l: any) => l.getTileAt(x, y)?.collides);
+    const tx = Math.floor(lib.x / 64), ty = Math.floor(lib.y / 64) - 1; // the box's bottom tile
+    const [nx, ny] = [[tx - 1, ty], [tx, ty + 1], [tx + 1, ty]].find(([x, y]) => !blocked(x!, y!))!;
+    w.twins[w.leader].sprite.body.reset(nx! * 64 + 32, ny! * 64 + 40);
+    return true;
+  });
+  expect(placed).toBe(true);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+  await expect(async () => {
+    await page.keyboard.press('e');
+    await expect.poll(libraryOpen, { timeout: 2_000 }).toBe(true);
+  }).toPass({ timeout: 10_000 });
+  expect(await view()).toEqual({ kind: 'shelf' }); // the E that opened it didn't also pick a book
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
+
+  await page.keyboard.press('Enter');
+  await expect.poll(view).toEqual({ kind: 'book', book: 0, page: 0 });
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(view).toEqual({ kind: 'book', book: 0, page: 1 });
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(view).toEqual({ kind: 'book', book: 0, page: 0 });
+  await page.keyboard.press('Escape'); // back to the shelf
+  await expect.poll(view).toEqual({ kind: 'shelf' });
+  await page.keyboard.press('Escape'); // and back to the game, without opening the pause menu
+  await expect.poll(libraryOpen).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+  expect(errors).toEqual([]);
+});
