@@ -1,12 +1,19 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
-import { CONTROLS, MENU_ITEMS, needsConfirm, stepVolume, volumeBars, type MenuAction } from '../services/menu';
+import { CONTROLS, MENU_ITEMS, needsConfirm, questLineText, stepVolume, volumeBars, type MenuAction, type QuestLine } from '../services/menu';
 import { viewSize } from './view';
+import { INTRO_QUEST } from '../services/save';
 
 /** What the menu asks its scene to do. The scene turns these into event-bus messages. */
 export interface PauseMenuHandlers {
   /** A main-page action other than the pages the menu shows itself (controls, sound). */
-  act(action: Exclude<MenuAction, 'controls' | 'sound' | 'save'>): void;
+  act(action: Exclude<MenuAction, 'quests' | 'controls' | 'sound' | 'save'>): void;
+  /** The quests to list (names already filled in), and the "Unlock all games" switch. */
+  quests(): QuestLine[];
+  unlockAll(): boolean;
+  setUnlockAll(on: boolean): void;
+  /** Follow the next active side quest (the goal line and arrow switch to it). */
+  followNext(): void;
   toggleMute(): void;
   setVolume(v: number): void;
   /** Download everything the game keeps as a save file. */
@@ -38,7 +45,7 @@ export class PauseMenu {
   private root?: Phaser.GameObjects.Container;
   private buttons: Button[] = [];
   private selected = 0;
-  private page: 'main' | 'controls' | 'sound' | 'save' | 'confirm' = 'main';
+  private page: 'main' | 'quests' | 'controls' | 'sound' | 'save' | 'confirm' = 'main';
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -99,6 +106,7 @@ export class PauseMenu {
     if (action === 'controls') return this.showControls();
     if (action === 'sound') return this.showSound();
     if (action === 'save') return this.showSave();
+    if (action === 'quests') return this.showQuests();
     if (needsConfirm(action)) return this.showConfirm(action as 'restart');
     this.close();
     this.handlers.act(action);
@@ -138,6 +146,35 @@ export class PauseMenu {
     this.button(width / 2 - 110, 176, 64, '−', () => change(-1));
     this.button(width / 2 + 110, 176, 64, '+', () => change(1));
     this.button(width / 2, 240, 180, 'Back', () => this.showMain());
+    this.highlight(0);
+  }
+
+  /** The quests so far (done, under way, offered), and the switch that opens every minigame without its quest. */
+  private showQuests(): void {
+    this.reset('quests', 'Quests');
+    const { width } = viewSize(this.scene);
+    const lines = this.handlers.quests().slice(0, 7);
+    if (!lines.length) lines.push({ id: '', title: 'No quests yet', state: 'available', note: 'look for a ! over someone' });
+    lines.forEach((q, i) => {
+      const color = q.state === 'done' ? '#9be89b' : q.state === 'active' ? '#ffd166' : '#ffffff';
+      this.add(this.scene.add.text(width / 2 - 200, 86 + i * 20, questLineText(q), {
+        fontFamily: FONT, fontSize: '13px', color, wordWrap: { width: 400 },
+      }).setOrigin(0, 0.5));
+    });
+    const label = () => `Unlock all games: ${this.handlers.unlockAll() ? 'on' : 'off'}`;
+    // with two or more side quests under way, a button switches which one the goal line follows
+    const following = lines.filter((q) => q.state === 'active' && q.id !== INTRO_QUEST).length > 1;
+    if (following) {
+      this.button(width / 2 - 112, 248, 210, 'Follow next quest', () => {
+        this.handlers.followNext();
+        this.showQuests();
+      });
+    }
+    const toggle = this.button(following ? width / 2 + 112 : width / 2, 248, following ? 210 : 260, label(), () => {
+      this.handlers.setUnlockAll(!this.handlers.unlockAll());
+      (toggle.box.list[1] as Phaser.GameObjects.Text).setText(label());
+    });
+    this.button(width / 2, 298, 180, 'Back', () => this.showMain());
     this.highlight(0);
   }
 

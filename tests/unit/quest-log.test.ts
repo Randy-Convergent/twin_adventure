@@ -79,3 +79,26 @@ describe('quest log', () => {
     expect(() => new QuestLog([{ ...intro, steps: [] }])).toThrow(/no steps/);
   });
 });
+
+describe('following a quest', () => {
+  const side = (id: string): QuestDef => ({ id, title: id, kind: 'side', steps: [{ id: 's', goal: id, when: { type: 'never' } }] });
+
+  it('follows the chosen side quest, the next one on request, and never over the main quest', () => {
+    const log = new QuestLog([side('a'), side('b'), side('c')]);
+    expect(log.tracked()?.id).toBe('a');
+    expect(log.followNext()?.id).toBe('b');
+    expect(log.tracked()?.id).toBe('b');
+    expect(log.followNext()?.id).toBe('c');
+    expect(log.followNext()?.id).toBe('a'); // wraps around
+    expect(log.follow('c')).toBe(true);
+    expect(log.followed).toBe('c');
+    expect(log.follow('nope')).toBe(false);
+    // a finished quest isn't followed any more: the goal line moves on
+    log.complete('c');
+    expect(log.tracked()?.id).toBe('a');
+    // the main quest always comes first
+    const withMain = new QuestLog([intro, side('a'), side('b')]);
+    withMain.follow('b');
+    expect(withMain.tracked()?.id).toBe('intro');
+  });
+});

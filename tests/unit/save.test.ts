@@ -24,7 +24,7 @@ class MemoryStore implements SaveStore {
   }
 }
 
-const mid = { scenario: 'stormy', quests: { [INTRO_QUEST]: introEntry('ask_friend2') }, position: { x: 1200, y: 840 } };
+const mid = { scenario: 'stormy', quests: { [INTRO_QUEST]: introEntry('ask_friend2') }, position: { x: 1200, y: 840 }, tracked: 'hoops' };
 
 describe('saved game', () => {
   it('writes and reads back the scenario, the story stage and where the twins stood', () => {

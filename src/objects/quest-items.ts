@@ -1,0 +1,72 @@
+import * as Phaser from 'phaser';
+
+/** Quest item pictures are this big (world pixels); the item sits on the ground at its bottom middle. */
+export const ITEM_SIZE = 48;
+
+/** Texture key for a quest item's picture. */
+export function itemKey(id: string): string {
+  return `quest-item-${id}`;
+}
+
+const OUTLINE = 0x1d1b2e;
+
+/**
+ * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple) once, into
+ * textures, so each one is an ordinary image afterwards. An item with no drawing here gets a gold
+ * star, so new quest data never breaks the game.
+ */
+export function makeQuestItemTextures(scene: Phaser.Scene, ids: readonly string[]): void {
+  for (const id of ids) {
+    const key = itemKey(id);
+    if (scene.textures.exists(key)) continue;
+    const g = scene.make.graphics({}, false);
+    (DRAW[id] ?? star)(g);
+    g.generateTexture(key, ITEM_SIZE, ITEM_SIZE);
+    g.destroy();
+  }
+}
+
+const c = ITEM_SIZE / 2;
+
+const DRAW: Record<string, (g: Phaser.GameObjects.Graphics) => void> = {
+  basketball(g) {
+    g.fillStyle(0xe07a2e, 1).fillCircle(c, c + 4, 17);
+    g.lineStyle(2, OUTLINE, 1).strokeCircle(c, c + 4, 17);
+    g.lineBetween(c - 17, c + 4, c + 17, c + 4).lineBetween(c, c - 13, c, c + 21);
+    g.beginPath().arc(c - 22, c + 4, 15, -0.9, 0.9).strokePath();
+    g.beginPath().arc(c + 22, c + 4, 15, Math.PI - 0.9, Math.PI + 0.9).strokePath();
+  },
+  arrows(g) {
+    // three suction-cup arrows sticking out of a brown quiver
+    for (const [dx, col] of [[-7, 0xff6b6b], [0, 0x6ab0ff], [7, 0xffd166]] as const) {
+      g.lineStyle(3, 0xf4e9c8, 1).lineBetween(c + dx, c + 12, c + dx, 6);
+      g.fillStyle(col, 1).fillTriangle(c + dx - 4, 10, c + dx + 4, 10, c + dx, 4);
+    }
+    g.fillStyle(0x8a5a32, 1).fillRoundedRect(c - 11, c - 2, 22, 24, 4);
+    g.lineStyle(2, OUTLINE, 1).strokeRoundedRect(c - 11, c - 2, 22, 24, 4);
+  },
+  helmets(g) {
+    for (const [dx, col] of [[-10, 0xff8fc7], [10, 0x7fd8c8]] as const) {
+      g.fillStyle(col, 1).beginPath().arc(c + dx, c + 12, 11, Math.PI, 0).closePath().fillPath();
+      g.lineStyle(2, OUTLINE, 1).beginPath().arc(c + dx, c + 12, 11, Math.PI, 0).closePath().strokePath();
+      g.fillStyle(0xffffff, 0.8).fillRect(c + dx - 2, c + 3, 4, 8);
+    }
+  },
+  apple(g) {
+    g.fillStyle(0xd83a3a, 1).fillCircle(c - 5, c + 8, 11).fillCircle(c + 5, c + 8, 11);
+    g.lineStyle(2, OUTLINE, 1).strokeCircle(c - 5, c + 8, 11).strokeCircle(c + 5, c + 8, 11);
+    g.lineStyle(3, 0x6b4423, 1).lineBetween(c, c - 2, c + 2, c - 9);
+    g.fillStyle(0x5bbf4a, 1).fillEllipse(c + 8, c - 6, 10, 5);
+  },
+};
+
+function star(g: Phaser.GameObjects.Graphics): void {
+  const pts: Phaser.Math.Vector2[] = [];
+  for (let i = 0; i < 10; i++) {
+    const r = i % 2 ? 8 : 18;
+    const a = -Math.PI / 2 + (i * Math.PI) / 5;
+    pts.push(new Phaser.Math.Vector2(c + Math.cos(a) * r, c + 4 + Math.sin(a) * r));
+  }
+  g.fillStyle(0xffd166, 1).fillPoints(pts, true);
+  g.lineStyle(2, OUTLINE, 1).strokePoints(pts, true);
+}
