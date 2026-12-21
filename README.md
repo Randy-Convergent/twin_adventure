@@ -153,8 +153,9 @@ in `services/bikes.ts`.
 **Family bike ride.** On a bike, Action next to Mom or Dad asks them along (once each time on the
 bike; otherwise Action on a bike hops off). They get their own bikes out and Dad leads the way
 along the streets to the nearest roundabout, once around it and back home, with Mom behind him.
-The parents wait whenever no twin is close, so nobody gets left behind; a map teleport ends the
-ride. The route is worked out from the map's road tiles (`services/family-ride.ts`: a roundabout
+The parents wait whenever no twin is close, so nobody gets left behind. Getting off the bikes, a
+map teleport, or a story scene where the parents speak (like bringing the pet home) ends the ride
+and puts them back at home. The route is worked out from the map's road tiles (`services/family-ride.ts`: a roundabout
 is a small, roundish island ringed by road), so a redrawn map needs no extra markers.
 
 **Horse ride.** Inside the pasture (through its gate), Action next to a horse saddles it up. The

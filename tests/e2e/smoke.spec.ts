@@ -1077,10 +1077,28 @@ test('a family bike ride: on bikes, Action by Dad sets Mom and Dad off on their 
   await page.waitForTimeout(700);
   expect(await dadAt()).toEqual(waiting);
 
-  // ending the ride (a map teleport does): Mom and Dad are home again, standing (their bodies back on)
-  await page.evaluate(() => (window as any).game.scene.getScene('world').endFamilyRide());
+  // getting off the bike ends the ride: Mom and Dad go home instead of waiting out on the street,
+  // standing there again (their bodies back on)
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(`${world}.bikes.riding(${world}.leader)`)).toBe(false);
   expect(await page.evaluate(`${world}.familyRide`)).toBeUndefined();
   expect(await dadAt()).toEqual(home);
   expect(await page.evaluate(`${world}.npcs.find((n) => n.id === 'parent').ch.sprite.body.enable`)).toBe(true);
+
+  // a story scene where the parents speak (here, talking to Dad's knot) brings them home from a ride first
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    w.askedForRide = false;
+    w.bikes.riders[0] = 0; // straight back on (and Madison too), then off on another ride
+    w.bikes.riders[1] = 1;
+    w.startFamilyRide();
+    w.ride.dad.pos = { x: w.ride.dad.pos.x + 2000, y: w.ride.dad.pos.y }; // far out on the route
+  });
+  await page.waitForTimeout(200);
+  expect(await page.evaluate(`!!${world}.familyRide`)).toBe(true);
+  await page.evaluate(() => (window as any).game.scene.getScene('world').talk('parent'));
+  expect(await page.evaluate(`${world}.familyRide`)).toBeUndefined();
+  expect(await dadAt()).toEqual(home);
+  await talkThrough(page);
   expect(errors).toEqual([]);
 });

@@ -188,3 +188,15 @@ export class RideLeader {
 export function canInvite(riding: boolean, rideOn: boolean, askedThisTime: boolean): boolean {
   return riding && !rideOn && !askedThisTime;
 }
+
+/**
+ * Conversations in which Mom or Dad speak at home (the story's own scenes). If one starts while the
+ * parents are out on the ride, the ride ends first so they are home to say their lines.
+ * tests/unit/family-ride.test.ts checks this list against the dialogue files.
+ */
+export const PARENT_SCENES: ReadonlySet<string> = new Set(['intro', 'parent', 'parent2', 'home_end']);
+
+/** The ride is over once no twin is on a bike any more: the parents head home instead of waiting out on the street. */
+export function rideAbandoned(riding: readonly boolean[]): boolean {
+  return !riding.some(Boolean);
+}

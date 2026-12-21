@@ -27,7 +27,7 @@ import { RINGS, TARGET_REACH, atTarget } from '../services/archery';
 import { HORSE_REACH, inPasture } from '../services/horse-ride';
 import { BOUNCE_HEIGHTS, Bounce, MAX_LEVEL, matAt, onMat, type Mat } from '../services/trampoline';
 import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
-import { PARENT_BIKE_COLORS, PARENT_RIDE_SPEED, RideLeader, canInvite, findRoundabouts, rideRoute } from '../services/family-ride';
+import { PARENT_BIKE_COLORS, PARENT_RIDE_SPEED, PARENT_SCENES, RideLeader, canInvite, findRoundabouts, rideAbandoned, rideRoute } from '../services/family-ride';
 import { BIKE_COLORS, BIKE_REACH, Bikes, RIDE_LIFT, bikeKey, bikeView, parkingTiles, speedFor } from '../services/bikes';
 import { BIKE_H, makeBikeTextures } from '../objects/bike';
 
@@ -723,6 +723,8 @@ export class WorldScene extends Phaser.Scene {
     if (this.talking) return;
     this.talking = true;
     if (this.mapCam) this.toggleMap(); // a conversation always closes the map
+    // a story scene where Mom or Dad speak (like bringing the pet home) needs them at home
+    if (this.ride && PARENT_SCENES.has(knot)) this.endFamilyRide();
     const lead = this.twins[this.leader];
     if (npc) {
       npc.ch.faceToward(lead.sprite.x, lead.sprite.y);
@@ -847,6 +849,9 @@ export class WorldScene extends Phaser.Scene {
     this.updateBikes();
     if (changes.length) bus.emit('bike', this.bikes.riding(i));
     if (!this.bikes.riding(i)) this.askedForRide = false; // off the bike: next time on, they can ask again
+    // everyone off their bikes in the middle of the family ride: Mom and Dad go home instead of
+    // waiting out on the street for riders who aren't coming
+    if (this.ride && rideAbandoned(this.twins.map((_, k) => this.bikes.riding(k)))) this.endFamilyRide();
   }
 
   /** Keeps every ridden bike under its rider, turned the way they face, drawn just in front of them. */
@@ -929,7 +934,10 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
-  /** The ride is over (or cut short by a teleport): the parents' bikes are put away and they stand at home again. */
+  /**
+   * The ride is over, or cut short (the twins got off their bikes, a teleport, or a story scene where
+   * the parents speak): their bikes are put away and they stand at home again.
+   */
   private endFamilyRide(): void {
     const r = this.ride;
     if (!r) return;
@@ -944,6 +952,10 @@ export class WorldScene extends Phaser.Scene {
       body.enable = true;
       body.reset(r.homes[k]!.x, r.homes[k]!.y); // moves the picture there too, with the body at its feet
       n.ch.face('down');
+      // they fade in at home rather than popping into place
+      this.tweens.killTweensOf(s);
+      s.setAlpha(0);
+      this.tweens.add({ targets: s, alpha: 1, duration: 400 });
     }
     bus.emit('family-ride', false);
   }

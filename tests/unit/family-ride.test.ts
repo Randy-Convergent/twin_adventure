@@ -1,6 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
-import { RideLeader, canInvite, findRoundabouts, rideRoute, type Pt } from '../../src/services/family-ride';
+import { Compiler } from 'inkjs/full';
+import { PARENT_SCENES, RideLeader, canInvite, findRoundabouts, rideAbandoned, rideRoute, type Pt } from '../../src/services/family-ride';
+import { SCENARIOS } from '../../src/services/scenarios';
 import type { Grid } from '../../src/services/grid';
 
 /** A little town: '#' is road, anything else isn't. */
@@ -117,5 +119,38 @@ describe('the real map', () => {
     const route = rideRoute({ width: w, height: h, open: road }, rings, start!);
     expect(route.length).toBeGreaterThan(4);
     expect(route.some((p) => rings.some((r) => r.ring.some((q) => q.x === p.x && q.y === p.y)))).toBe(true);
+  });
+});
+
+describe('ending the ride early', () => {
+  it('ends once nobody is on a bike (one twin still riding keeps it going)', () => {
+    expect(rideAbandoned([false, false])).toBe(true);
+    expect(rideAbandoned([true, false])).toBe(false);
+    expect(rideAbandoned([true, true])).toBe(false);
+  });
+
+  it('brings the parents home for every scene where they speak, in every scenario', () => {
+    for (const sc of SCENARIOS) {
+      const story = new Compiler(readFileSync(`content/dialogue/find_${sc.id}.ink`, 'utf8')).Compile();
+      const knots = [...(story.mainContentContainer.namedContent.keys() as Iterable<string>)];
+      for (const knot of knots) {
+        if (knot.startsWith('bike_ride') || PARENT_SCENES.has(knot)) continue;
+        // a knot outside the list must not give Mom or Dad a line
+        story.ResetState();
+        story.ChoosePathString(knot);
+        const speakers: string[] = [];
+        for (let guard = 0; guard < 50; guard++) {
+          while (story.canContinue) {
+            story.Continue();
+            const tag = (story.currentTags ?? []).find((t) => t.startsWith('speaker:'));
+            if (tag) speakers.push(tag.slice(8).trim());
+          }
+          if (!story.currentChoices.length) break;
+          story.ChooseChoiceIndex(0);
+        }
+        expect(speakers, `${sc.id}: ${knot}`).not.toContain('Dad');
+        expect(speakers, `${sc.id}: ${knot}`).not.toContain('Mom');
+      }
+    }
   });
 });
