@@ -274,3 +274,21 @@ Can we have a snack now?
 }
 Nicker? (The horse nods at the pasture gate. Come in and hop on for a ride!) # speaker: Horse
 -> END
+
+=== bike_ride ===
+// Riding a bike up to Mom or Dad and pressing Action: they come along on a family bike ride.
+# speaker: {parent_name}
+Bikes out? Count us in! Let's all go for a family bike ride.
+# speaker: {parent2_name}
+We'll ride to the roundabout, go around it, and come back home. Stay right behind us!
+# speaker: {leader}
+Let's go! {other}, ring your bell!
+-> END
+
+=== bike_ride_end ===
+// Back home after the family bike ride.
+# speaker: {parent_name}
+What a ride! You two are great on your bikes.
+# speaker: {parent2_name}
+Our bikes go back in the garage. Yours can stay out for more riding!
+-> END

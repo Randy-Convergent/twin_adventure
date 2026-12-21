@@ -22,7 +22,7 @@ function play(story: Story, knot: string, vars: Record<string, string> = {}) {
   return lines;
 }
 
-const KNOTS = ['intro', 'parent', 'parent2', 'friend1', 'friend2', 'friend3', 'clue1', 'clue2', 'clue3', 'reunion', 'home_end'];
+const KNOTS = ['intro', 'parent', 'parent2', 'friend1', 'friend2', 'friend3', 'clue1', 'clue2', 'clue3', 'reunion', 'home_end', 'bike_ride', 'bike_ride_end'];
 const STAGES = ['intro', 'find_clue1', 'ask_friend1', 'find_clue2', 'ask_friend2', 'find_clue3', 'ask_friend3', 'find_pet', 'go_home', 'done'];
 const NAMES = [
   ...family.twins.map((t) => t.name), family.parent.name, family.parent2.name,

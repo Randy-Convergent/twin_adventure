@@ -937,11 +937,12 @@ test('the twins hop on their bikes at home, ride faster than walking, and hop of
   expect(speed).toBeGreaterThan(300);
 
   await page.waitForTimeout(300);
-  // ride up to Dad and hop off: the next Action talks to him, it doesn't hop back on the bike
+  // ride up to a friend and hop off: the next Action talks to her, it doesn't hop back on the bike
+  // (by Mom or Dad, Action on a bike asks them for a family ride instead: see the next test)
   await page.evaluate(() => {
     const w = (window as any).game.scene.getScene('world');
-    const dad = w.npcs.find((n: any) => n.id === 'parent').ch.sprite;
-    w.twins[w.leader].sprite.body.reset(dad.x + 70, dad.y);
+    const friend = w.npcs.find((n: any) => n.id === 'friend1').ch.sprite;
+    w.twins[w.leader].sprite.body.reset(friend.x + 70, friend.y);
   });
   await page.waitForTimeout(200);
   await page.keyboard.press('e');
@@ -950,5 +951,85 @@ test('the twins hop on their bikes at home, ride faster than walking, and hop of
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
   expect(await riders()).toEqual([-1, -1]);
+  expect(errors).toEqual([]);
+});
+
+test('a family bike ride: on bikes, Action by Dad sets Mom and Dad off on their bikes, and they wait for the twins', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await page.waitForTimeout(1000);
+  const world = 'window.game.scene.getScene("world")';
+  const talking = () => page.evaluate(`${world}.talking`);
+  await expect.poll(talking, { timeout: 10_000 }).toBe(false);
+
+  // on the bikes...
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const b = w.bikeSprites[w.leader];
+    w.twins[w.leader].sprite.body.reset(b.x - 30, b.y);
+  });
+  await page.waitForTimeout(200);
+  await expect(async () => {
+    await page.keyboard.press('e');
+    await expect.poll(() => page.evaluate(`${world}.bikes.riding(${world}.leader)`), { timeout: 2_000 }).toBe(true);
+  }).toPass({ timeout: 10_000 });
+
+  // ...ride up to Dad and press Action: he and Mom come along
+  const dadAt = () => page.evaluate(() => {
+    const s = (window as any).game.scene.getScene('world').npcs.find((n: any) => n.id === 'parent').ch.sprite;
+    return { x: s.x as number, y: s.y as number };
+  });
+  const home = await dadAt();
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const dad = w.npcs.find((n: any) => n.id === 'parent').ch.sprite;
+    w.twins[w.leader].sprite.body.reset(dad.x + 70, dad.y);
+  });
+  await page.waitForTimeout(200);
+  await page.keyboard.press('e');
+  await expect.poll(talking).toBe(true);
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(`!!${world}.familyRide`)).toBe(true);
+  expect(await page.evaluate(`${world}.bikes.riding(${world}.leader)`)).toBe(true); // asking didn't hop them off
+
+  // the twins stay close (moved along with Dad every frame): he rides off along the route
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    w.game.events.on('poststep', () => {
+      if (!w.keepUp) return;
+      const dad = w.npcs.find((n: any) => n.id === 'parent').ch.sprite;
+      w.twins[w.leader].sprite.body.reset(dad.x - 60, dad.y);
+    });
+    w.keepUp = true;
+  });
+  await expect.poll(async () => {
+    const d = await dadAt();
+    return Math.hypot(d.x - home.x, d.y - home.y);
+  }, { timeout: 10_000 }).toBeGreaterThan(300);
+  const next = await page.evaluate(`${world}.familyRide.next`);
+  expect(next).toBeGreaterThan(0);
+
+  // left far behind, Dad waits
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    w.keepUp = false;
+    w.twins[w.leader].sprite.body.reset(w.twins[w.leader].sprite.x - 900, w.twins[w.leader].sprite.y);
+  });
+  await page.waitForTimeout(300);
+  const waiting = await dadAt();
+  await page.waitForTimeout(700);
+  expect(await dadAt()).toEqual(waiting);
+
+  // ending the ride (a map teleport does): Mom and Dad are home again, standing (their bodies back on)
+  await page.evaluate(() => (window as any).game.scene.getScene('world').endFamilyRide());
+  expect(await page.evaluate(`${world}.familyRide`)).toBeUndefined();
+  expect(await dadAt()).toEqual(home);
+  expect(await page.evaluate(`${world}.npcs.find((n) => n.id === 'parent').ch.sprite.body.enable`)).toBe(true);
   expect(errors).toEqual([]);
 });

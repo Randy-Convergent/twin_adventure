@@ -150,6 +150,13 @@ The people aren't redrawn: the bike, drawn in code (`objects/bike.ts`), sits in 
 rider, who is lifted a few pixels onto the seat, so the walking frames read as pedaling. Rules
 in `services/bikes.ts`.
 
+**Family bike ride.** On a bike, Action next to Mom or Dad asks them along (once each time on the
+bike; otherwise Action on a bike hops off). They get their own bikes out and Dad leads the way
+along the streets to the nearest roundabout, once around it and back home, with Mom behind him.
+The parents wait whenever no twin is close, so nobody gets left behind; a map teleport ends the
+ride. The route is worked out from the map's road tiles (`services/family-ride.ts`: a roundabout
+is a small, roundish island ringed by road), so a redrawn map needs no extra markers.
+
 **Horse ride.** Inside the pasture (through its gate), Action next to a horse saddles it up. The
 horse trots along a side-view trail on its own; Action or a tap hops it over logs (a bump is gentle:
 it stops and steps over) and up to apples hanging from branches, while apples in the grass are
@@ -261,9 +268,7 @@ See [docs/parent-setup.md](docs/parent-setup.md).
 
 **After the demo** (ideas the parent parked, roughly by interest):
 
-- Activities: laser tag, a family bike ride with Mom and Dad.
-
-- Activities: basketball at the court, archery in the field, a horse ride in the pasture, laser tag, a bike ride.
+- Activities: laser tag.
 - Places to visit: inside the family's house (with a surprise visitor), friends' houses when
   invited, a grocery store with shopping (needs money and an inventory), and the school by
   school bus.
