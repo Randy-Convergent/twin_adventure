@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { ORDER } from '../../src/services/quest';
 import {
   FILE_KIND, INTRO_QUEST, SAVE_KEY, canContinue, clearSave, exportFile, exportFileName, importFile, introEntry, introStage,
-  loadSave, newer, parseSave, setResume, takeResume, writeSave, type SaveStore,
+  latestSave, loadSave, newer, parseSave, setResume, takeResume, writeSave, type SaveStore,
 } from '../../src/services/save';
 
 class MemoryStore implements SaveStore {
@@ -59,6 +59,8 @@ describe('saved game', () => {
       key: () => null,
     };
     expect(() => writeSave(angry, mid)).not.toThrow();
+    // the save is still kept in memory for the rest of the visit
+    expect(latestSave()?.scenario).toBe('stormy');
     expect(loadSave(angry)).toBeNull();
     expect(() => clearSave(angry)).not.toThrow();
     expect(loadSave(null)).toBeNull();
@@ -68,7 +70,7 @@ describe('saved game', () => {
     for (const stage of ORDER) {
       const save = { version: 1 as const, scenario: 'lilly', quests: { [INTRO_QUEST]: introEntry(stage) } };
       expect(introStage(save, ORDER)).toBe(stage);
-      expect(canContinue(save)).toBe(stage !== 'done');
+      expect(canContinue(save)).toBe(true);
     }
     // no save, or a step this version doesn't know, starts the story from the beginning
     expect(introStage(null, ORDER)).toBe('intro');
