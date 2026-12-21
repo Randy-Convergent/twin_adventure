@@ -31,7 +31,7 @@ from shapely.prepared import prep
 
 sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "art"))
 from paint_ground import paint, property_value, smooth_creek, smooth_line, write_chunks  # noqa: E402
-from tile_names import (CAR_COLORS, COLS, COURT_H, COURT_W, HOME, HOME_H, HOME_W, HOUSE_PICS, HOUSE_STYLES, PROP_TOP,  # noqa: E402
+from tile_names import (FENCE_JOINTS, CAR_COLORS, COLS, COURT_H, COURT_W, HOME, HOME_H, HOME_W, HOUSE_PICS, HOUSE_STYLES, PROP_TOP,  # noqa: E402
                         PROPS, SOLID, TILE_NAMES, TREE_TOPS, WALKABLE, pic_layout)
 
 GID = {n: i + 1 for i, n in enumerate(TILE_NAMES)}
@@ -1032,30 +1032,54 @@ def open_paths(ground, solid, above, start, W, H):
 
 
 FENCE_SIDE = {"fence": "fence_v", "tall_fence": "tall_fence_v", "wire_fence": "wire_fence_v"}
-FENCE_LIKE = set(FENCE_SIDE) | set(FENCE_SIDE.values()) | {"farm_gate"}
+FENCE_LIKE = set(FENCE_SIDE) | set(FENCE_SIDE.values()) | {"farm_gate"} | set(FENCE_JOINTS)
 
 
 def orient_fences(ground, solid, W, H):
     """Fences are first laid as face-on runs. A fence tile (or gate) whose fence neighbors are only
-    above or below it runs up and down the screen, so it gets the edge-on tile instead. Corners and
-    runs across the screen keep the face-on tile."""
+    above or below it runs up and down the screen, so it gets the edge-on tile instead. Runs across
+    the screen keep the face-on tile, and corners and T's get a joint tile (face-on boards meeting the
+    edge-on run at one shared post)."""
     def fence_at(x, y):
         return 0 <= x < W and 0 <= y < H and (solid[y][x] in FENCE_LIKE or ground[y][x] in ("gate", "gate_v"))
 
-    flips = []
+    def run(x, y, dx, dy):  # fence cells in a row through (x, y) along (dx, dy)
+        n = 1
+        for sgn in (1, -1):
+            k = 1
+            while fence_at(x + sgn * k * dx, y + sgn * k * dy):
+                n, k = n + 1, k + 1
+        return n
+
+    def linked(x, y, dx, dy):
+        """Is (x, y) joined to its neighbor at (x+dx, y+dy) as one fence? A fence drawn two tiles
+        thick makes pairs of side-by-side cells: those are two parallel runs, not a link across."""
+        nx, ny = x + dx, y + dy
+        if not fence_at(nx, ny):
+            return False
+        ox, oy = dy, dx  # the other direction
+        return not (run(x, y, dx, dy) <= 2 and run(x, y, ox, oy) >= 3 and run(nx, ny, ox, oy) >= 3)
+
+    flips, joints = [], []
     for y in range(H):
         for x in range(W):
             if not fence_at(x, y):
                 continue
-            across = fence_at(x - 1, y) or fence_at(x + 1, y)
-            along = fence_at(x, y - 1) or fence_at(x, y + 1)
-            if along and not across:
+            left, right, up, down = linked(x, y, -1, 0), linked(x, y, 1, 0), linked(x, y, 0, -1), linked(x, y, 0, 1)
+            if (up or down) and not (left or right):
                 flips.append((x, y))
+            elif (up or down) and solid[y][x] in FENCE_SIDE:
+                # a corner or a T: a joint tile whose boards stop at a shared corner post where the
+                # edge-on run meets it (see props.fence_joint_tile)
+                mask = (1 if left else 0) | (2 if right else 0) | (4 if up else 0) | (8 if down else 0)
+                joints.append((x, y, f"{solid[y][x]}_j{mask}"))
     for x, y in flips:  # decided first, changed after, so the order of the scan doesn't matter
         if solid[y][x] in FENCE_SIDE:
             solid[y][x] = FENCE_SIDE[solid[y][x]]
         elif ground[y][x] == "gate" and solid[y][x] is None:
             ground[y][x] = "gate_v"
+    for x, y, name in joints:
+        solid[y][x] = name
 
 
 def walkable(ground, solid, x, y):
