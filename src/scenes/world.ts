@@ -5,6 +5,8 @@ import { FOLLOW_GAP, REACH, TILE, UI_ZOOM, WALK_SPEED } from '../config';
 import { CAT, Character, DOG, PERSON } from '../objects/character';
 import { Trail } from '../objects/trail';
 import { Herd } from '../objects/herd';
+import { Neighbors } from '../objects/neighbors';
+import { startTiles, type PathMap } from '../services/strollers';
 import { bus } from '../services/event-bus';
 import { family, nameVars } from '../services/family';
 import { consume, inputState } from '../services/input-state';
@@ -74,6 +76,8 @@ export class WorldScene extends Phaser.Scene {
   private guide!: Phaser.GameObjects.Graphics;
   private groundStreamer?: GroundStreamer;
   private herd?: Herd;
+  /** Neighbors who walk the sidewalks (a jogger, the mail carrier, a dog walker). */
+  private neighbors?: Neighbors;
   private talking = false;
   private dialogueEndFrame = -1;
   /** One or two players (chosen on the title screen). With two, each steers one twin. */
@@ -175,6 +179,7 @@ export class WorldScene extends Phaser.Scene {
     this.mapPick = undefined;
     this.teleporting = false;
     this.herd = undefined;
+    this.neighbors = undefined;
     for (const o of map.getObjectLayer('markers')?.objects ?? []) {
       this.markers.set(o.name, new Phaser.Math.Vector2(o.x ?? 0, o.y ?? 0));
       if (o.type === 'area' && o.name === 'pasture') {
@@ -250,6 +255,7 @@ export class WorldScene extends Phaser.Scene {
       this.tweens.add({ targets: this.courtHint, y: y - 32, duration: 400, yoyo: true, repeat: -1 });
     }
 
+    this.addNeighbors(map, ground, spawn);
     this.buildArcheryTarget(depth.bubble);
     this.buildTrampoline();
 
@@ -396,6 +402,7 @@ export class WorldScene extends Phaser.Scene {
     for (const n of this.npcs) n.ch.sprite.setDepth(n.ch.sprite.y);
     for (const id of PET_IDS) this.pets[id].sprite.setDepth(this.pets[id].sprite.y);
     this.herd?.update(dtMs);
+    this.neighbors?.update(dtMs, this.takenTiles());
 
     this.closeGatesBehind();
     if (!this.talking) this.checkProximity();
@@ -586,6 +593,14 @@ export class WorldScene extends Phaser.Scene {
       this.talk(best.id, best);
       return;
     }
+    // a neighbor out for a walk stops for a chat (knots jogger, mail_carrier, dog_walker)
+    const neighbor = this.neighbors?.nearest(s.x, s.y + h, REACH + 24);
+    if (neighbor) {
+      this.neighbors!.greet(neighbor.index, s.x, s.y + h);
+      this.twins[i]!.faceToward(neighbor.x, neighbor.y);
+      this.talk(neighbor.knot);
+      return;
+    }
     // on the basketball court: shoot some hoops
     if (this.onCourt(i)) {
       this.startMinigame('hoops-open', i);
@@ -616,6 +631,32 @@ export class WorldScene extends Phaser.Scene {
       this.herd!.greet(animal.index, s.x);
       this.talk(animal.kind);
     }
+  }
+
+  /**
+   * The neighbors who walk around: one on each of the stretches of sidewalk nearest home. The
+   * sidewalk is the ground layer's sidewalk tiles that nothing blocks.
+   */
+  private addNeighbors(map: Phaser.Tilemaps.Tilemap, ground: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer, spawn: Phaser.Math.Vector2): void {
+    const firstGid = map.tilesets[0]?.firstgid ?? 1;
+    const sidewalk = tileNames.indexOf('sidewalk') + firstGid;
+    const walk = this.walkGrid();
+    const path: PathMap = {
+      width: walk.width,
+      height: walk.height,
+      onPath: (x, y) => ground.getTileAt(x, y)?.index === sidewalk && walk.open(x, y),
+    };
+    const home = { x: Math.floor(spawn.x / TILE), y: Math.floor(spawn.y / TILE) };
+    this.neighbors = new Neighbors(this, path, startTiles(path, home, 3));
+  }
+
+  /** Tiles where a twin, a parent or a friend stands, which the walking neighbors keep off. */
+  private takenTiles(): (x: number, y: number) => boolean {
+    const taken = new Set<string>();
+    const mark = (px: number, py: number) => taken.add(`${Math.floor(px / TILE)},${Math.floor(py / TILE)}`);
+    this.twins.forEach((t, i) => mark(t.sprite.x, t.sprite.y - 8 + (this.heights[i] ?? 0)));
+    for (const n of this.npcs) mark(n.ch.sprite.x, n.ch.sprite.y - 8);
+    return (x, y) => taken.has(`${x},${y}`);
   }
 
   private talk(knot: string, npc?: Npc): void {

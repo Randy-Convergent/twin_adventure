@@ -52,9 +52,9 @@ Start with [README.md](README.md) for the architecture, pipelines and roadmap.
 - `src/scenes/` Boot, Title, World (map, story, map popout, teleport), HUD (goal, clues, touch
   controls, dialogue, pause menu, map frame), End
 - `src/services/` plain-TypeScript rules: quest state machine, players (2P keys, gamepads, leash), lost-pet scenarios (data), walking grid, event bus, input state, family
-  names, cast order, menu, basketball (hoops), archery, trampoline, teleport, map view, jump, update gate, painted ground, grazing, fence shapes
+  names, cast order, menu, basketball (hoops), archery, trampoline, teleport, map view, jump, update gate, painted ground, grazing, walking neighbors (strollers), fence shapes
 - `src/ui/` HUD widgets (pause menu, little library bookshelf, basketball court, archery range, map and menu buttons, 640 x 360 view helper)
-- `src/objects/` character animation helper, follower trail, ground streamer, grazing herd
+- `src/objects/` character animation helper, follower trail, ground streamer, grazing herd, walking neighbors
 - `src/dialogue/` Ink runner and line tags (`# speaker:`, `# show:`)
 - `src/audio/` audio director (music and effects from bus events) and the mute button
 - `content/family.json` names shown in the game; `content/books.json` the little library's storybooks; `content/dialogue/find_<pet>.ink` dialogue, one per scenario (compiled at build)

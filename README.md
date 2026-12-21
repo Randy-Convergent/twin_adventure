@@ -150,6 +150,14 @@ with no press in time comes down a step. Each twin bounces on their own, so it w
 players. Only the picture goes up, like a jump. Rules in `services/trampoline.ts`; World draws it
 and does the bouncing.
 
+**Walking neighbors.** Three made-up neighbors walk the sidewalks near home: a jogger, the mail
+carrier, and a dog walker with Biscuit the dog on a leash. Each walks one stretch of sidewalk
+(the ground layer's `sidewalk` tiles), mostly straight on, sometimes turning where it branches and
+turning back at the end. They wait for anyone in their way and turn back if the wait drags on, and
+Action next to one stops them for a friendly chat (knots `jogger`, `mail_carrier` and `dog_walker`,
+the same in every scenario). They have no physics body, so they can never trap the twins. Rules in
+`services/strollers.ts`, drawing in `objects/neighbors.ts`.
+
 **Audio.** `AudioDirector` plays music and effects in response to bus events. Volume and mute
 are saved in `localStorage`. All music and effects are original, rendered by
 `tools/audio/make_audio.py`.
@@ -168,9 +176,11 @@ rembg.
 - **Art:** `cd tools/art && python3 make_placeholder_art.py`.
   - It writes the tileset (`public/assets/tilesets/neighborhood.png`), the sprites, the props and
     `tools/art/tile_names.json`.
-  - Everything is drawn in code: houses (`houses.py`), people (`people.py`), and props, trees,
+  - Everything is drawn in code: houses (`houses.py`), people (`people.py`, including the walking
+    neighbors `jogger`, `mail_carrier` and `dog_walker`), and props, trees,
     cars, fences and headstones (`props.py`). Sprites listed in `tools/art/drawn_art.json` are
     skipped, because drawn art replaced them (next item).
+  - The dog walker's dog is Lilly's drawn sheet recolored: `python3 tools/art/neighbor_dog.py`.
   - It also rewrites the app icons. Run `git checkout public/icons` afterwards unless you meant to
     change them.
   - The tile list is in `tile_names.py` and is **append-only**.
@@ -250,7 +260,7 @@ See [docs/parent-setup.md](docs/parent-setup.md).
 - Places to visit: inside the family's house (with a surprise visitor), friends' houses when
   invited, a grocery store with shopping (needs money and an inventory), and the school by
   school bus.
-- A livelier neighborhood: moving cars, NPCs who walk around, friends who join the group, and
+- A livelier neighborhood: moving cars, more neighbors out walking, friends who join the group, and
   more sound effects (footsteps, doors, gates, the dog, ambience).
 - Settings: a day/night cycle, and seasonal looks (holiday lights, Halloween).
 - Multi-device multiplayer, which needs a server.
