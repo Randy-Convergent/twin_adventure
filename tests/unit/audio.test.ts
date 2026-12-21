@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AUDIO_KEYS, AudioSettings, boingRate, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AUDIO_KEYS, AudioSettings, boingRate, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -131,6 +131,15 @@ describe('archery sounds', () => {
     expect(cueForArrow(8)).toBe('sfx-tap');
     expect(cueForArrow(2)).toBe('sfx-tap');
     expect(cueForArrow(0)).toBeNull();
+  });
+});
+
+describe('golf sounds', () => {
+  it('taps for a swing, sparkles for the cup or a range flag, and stays quiet for a splash', () => {
+    expect(cueForGolf('hit')).toBe('sfx-tap');
+    expect(cueForGolf('holed')).toBe('sfx-clue');
+    expect(cueForGolf('flag')).toBe('sfx-clue');
+    expect(cueForGolf('splash')).toBeNull();
   });
 });
 

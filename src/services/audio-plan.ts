@@ -92,6 +92,12 @@ export function cueForArrow(points: number): SoundKey | null {
   return points > 0 ? 'sfx-tap' : null;
 }
 
+/** The sound for a golf moment: a tap for the swing, a sparkle for a ball in the cup or on a range flag, nothing for a splash. */
+export function cueForGolf(e: string): SoundKey | null {
+  if (e === 'holed' || e === 'flag') return 'sfx-clue';
+  return e === 'hit' ? 'sfx-tap' : null;
+}
+
 /** Minimal storage interface so tests can pass a fake instead of window.localStorage. */
 export interface KeyValueStore {
   getItem(key: string): string | null;

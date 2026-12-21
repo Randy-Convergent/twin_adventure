@@ -399,6 +399,7 @@ export class WorldScene extends Phaser.Scene {
     const onHoopsClose = () => this.afterReading();
     const onArcheryClose = () => this.afterReading();
     const onRideClose = () => this.afterReading();
+    const onGolfClose = () => this.afterReading();
     // starting over erases the save; a loaded save file restarts the scene from that save (services/save.ts)
     const onRestart = () => {
       clearSave(storage());
@@ -436,6 +437,7 @@ export class WorldScene extends Phaser.Scene {
     bus.on('library-close', onLibraryClose);
     bus.on('hoops-close', onHoopsClose);
     bus.on('archery-close', onArcheryClose);
+    bus.on('golf-close', onGolfClose);
     bus.on('horse-ride-close', onRideClose);
     bus.on('swap', onSwap);
     bus.on('map-toggle', onMap);
@@ -446,6 +448,7 @@ export class WorldScene extends Phaser.Scene {
       bus.off('library-close', onLibraryClose);
       bus.off('hoops-close', onHoopsClose);
       bus.off('archery-close', onArcheryClose);
+      bus.off('golf-close', onGolfClose);
       bus.off('horse-ride-close', onRideClose);
       bus.off('swap', onSwap);
       bus.off('map-toggle', onMap);
@@ -1005,8 +1008,11 @@ export class WorldScene extends Phaser.Scene {
     return herd.nearestHorse(s.x, feet, HORSE_REACH);
   }
 
-  /** Stop the twins and ask the HUD to start a minigame (hoops, archery or the horse ride), with twin i going first. */
-  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open', i: number, horse?: string): void {
+  /**
+   * Stop the twins and ask the HUD to start a minigame (hoops, archery, the horse ride or golf), with
+   * twin i going first. `extra` is the horse to ride, or golf's mode ('range' or 'course').
+   */
+  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open', i: number, extra?: string): void {
     if (this.talking) return;
     this.talking = true;
     if (this.mapCam) this.toggleMap();
@@ -1014,7 +1020,7 @@ export class WorldScene extends Phaser.Scene {
       (t.sprite.body as Phaser.Physics.Arcade.Body | null)?.setVelocity(0, 0);
       t.animate(0, 0);
     }
-    bus.emit(event, i, horse);
+    bus.emit(event, i, extra);
   }
 
   // ------------------------------------------------------------------ bikes

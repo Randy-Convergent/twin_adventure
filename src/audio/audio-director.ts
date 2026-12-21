@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { bus } from '../services/event-bus';
 import type { Stage } from '../services/quest';
 import {
-  AudioSettings, MUTE_KEY, SCENE_MUSIC, VOLUME, boingRate, cueForArrow, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type MusicKey, type SoundKey,
+  AudioSettings, MUTE_KEY, SCENE_MUSIC, VOLUME, boingRate, cueForArrow, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type MusicKey, type SoundKey,
 } from '../services/audio-plan';
 import { scenario } from '../services/scenarios';
 import type { ShotResult } from '../services/hoops';
@@ -94,6 +94,11 @@ export class AudioDirector {
       if (cue) this.sfx(cue);
     });
     bus.on('horse-ride-over', () => this.sfx('sfx-goal'));
+    bus.on('golf-shot', (e: string) => {
+      const cue = cueForGolf(e);
+      if (cue) this.sfx(cue);
+    });
+    bus.on('golf-over', () => this.sfx('sfx-goal'));
     bus.on('book-read', () => this.sfx('sfx-goal'));
     window.addEventListener('keydown', (e) => {
       if (e.key === MUTE_KEY || e.key === MUTE_KEY.toUpperCase()) this.toggleMute();
