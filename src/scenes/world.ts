@@ -23,6 +23,7 @@ import { overheadDepths } from '../services/depth';
 import { courtArea, onCourt, type CourtArea } from '../services/hoops';
 import { RINGS, TARGET_REACH, atTarget } from '../services/archery';
 import { HORSE_REACH, inPasture } from '../services/horse-ride';
+import { BOUNCE_HEIGHTS, Bounce, MAX_LEVEL, matAt, onMat, type Mat } from '../services/trampoline';
 import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
 
 /** How far ahead of the twins the guiding pet may get before it stops and waits (pixels). */
@@ -87,6 +88,10 @@ export class WorldScene extends Phaser.Scene {
   private camTarget?: Phaser.GameObjects.Zone;
   /** Each twin's hop: the jump, how high it is now, and its shadow on the ground. */
   private jumps = [new Jump(), new Jump()];
+  /** Each twin's bouncing on the trampoline (see services/trampoline.ts). */
+  private bounces = [new Bounce(), new Bounce()];
+  /** The trampoline's springy mat (world pixels), if the map has one. */
+  private trampoline?: Mat;
   private heights = [0, 0];
   private shadows: Phaser.GameObjects.Ellipse[] = [];
   /** Tile numbers (as the map stores them) a jump can clear: fences, hedges, bushes. */
@@ -139,6 +144,8 @@ export class WorldScene extends Phaser.Scene {
     for (const p of this.pending) p.action = p.jump = p.swap = false;
     this.pads = [new PadReader(), new PadReader()];
     this.jumps = [new Jump(), new Jump()];
+    this.bounces = [new Bounce(), new Bounce()];
+    this.trampoline = undefined;
     this.heights = [0, 0];
     this.camTarget = undefined;
     this.mapCam = undefined;
@@ -251,6 +258,7 @@ export class WorldScene extends Phaser.Scene {
       ? this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
         .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble)
       : undefined;
+    this.buildTrampoline();
 
     // ---- clues: shown (sparkling) only when it is their turn
     sc.clues.forEach((c, i) => {
@@ -467,7 +475,7 @@ export class WorldScene extends Phaser.Scene {
       vy /= len;
     }
     if (input.action) this.tryInteract(i);
-    if (input.jump && this.jumps[i]!.start()) bus.emit('jumped');
+    if (input.jump) this.pressJump(i);
     if (this.jumps[i]!.carrying && !this.mapCam && !this.talking) {
       // coming down on a fence: glide on the way the twin faces until clear of it
       [vx, vy] = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[twin.dir];
@@ -736,6 +744,44 @@ export class WorldScene extends Phaser.Scene {
     this.tweens.add({ targets: this.archeryHint, y: y - 132, duration: 400, yoyo: true, repeat: -1 });
   }
 
+  /**
+   * The trampoline in the neighbor's backyard: a round black mat in a blue safety pad on short
+   * legs, drawn once into a texture like the archery target. It lies flat on the lawn, so it
+   * doesn't block walking: its depth is the mat's top edge, so a twin standing on it (feet lower
+   * down the screen) draws in front of it. updateJump() does the bouncing.
+   */
+  private buildTrampoline(): void {
+    const m = this.markers.get('trampoline');
+    if (!m) return;
+    const mat = matAt(Math.floor(m.x / TILE), Math.floor(m.y / TILE), TILE);
+    const key = 'trampoline';
+    const w = Math.ceil(mat.rx * 2 + 24);
+    const cx = w / 2;
+    const cy = mat.ry + 12;
+    const h = Math.ceil(cy + mat.ry + 34);
+    if (!this.textures.exists(key)) {
+      const g = this.make.graphics({}, false);
+      // legs: a few W-shaped steel legs showing under the front of the frame
+      g.lineStyle(4, 0x5b6170, 1);
+      for (const f of [-0.75, -0.25, 0.25, 0.75]) {
+        const lx = cx + f * mat.rx;
+        const top = cy + mat.ry * Math.sqrt(1 - f * f);
+        g.lineBetween(lx - 8, h - 2, lx, top).lineBetween(lx + 8, h - 2, lx, top);
+      }
+      // the frame's padding, a darker edge for its side, then the black mat with a stitched ring
+      g.fillStyle(0x1f5fa8, 1).fillEllipse(cx, cy + 6, mat.rx * 2 + 22, mat.ry * 2 + 22);
+      g.fillStyle(0x3a86ff, 1).fillEllipse(cx, cy, mat.rx * 2 + 22, mat.ry * 2 + 22);
+      g.fillStyle(0xbfc6d4, 1).fillEllipse(cx, cy, mat.rx * 2 + 2, mat.ry * 2 + 2);
+      g.fillStyle(0x1c1f27, 1).fillEllipse(cx, cy, mat.rx * 2 - 6, mat.ry * 2 - 6);
+      g.lineStyle(2, 0x3a3f4c, 1).strokeEllipse(cx, cy, mat.rx * 1.4, mat.ry * 1.4);
+      g.lineStyle(2, 0x9cc3ff, 0.7).strokeEllipse(cx, cy - 2, mat.rx * 2 + 16, mat.ry * 2 + 16);
+      g.generateTexture(key, w, h);
+      g.destroy();
+    }
+    this.add.image(mat.x, mat.y, key).setOrigin(cx / w, cy / h).setDepth(mat.y - mat.ry);
+    this.trampoline = mat;
+  }
+
   private afterReading(): void {
     this.talking = false;
     this.dialogueEndFrame = this.game.loop.frame; // the press that closed the book does nothing else
@@ -886,10 +932,19 @@ export class WorldScene extends Phaser.Scene {
     const jump = this.jumps[i]!;
     const before = this.heights[i]!;
     const groundY = s.y + before;
-    if (this.talking && jump.airborne) this.landNow(i);
-    const wasUp = jump.airborne;
-    const h = jump.update(dtMs, this.underFeet(i, (t) => this.lowTiles.has(t)));
-    if (wasUp && !jump.airborne) this.landNow(i); // touched down: back on the ground, and out of any fence
+    const bounce = this.bounces[i]!;
+    if (this.talking && (jump.airborne || bounce.airborne)) this.landNow(i);
+    let h: number;
+    if (jump.airborne || !this.trampoline) {
+      const wasUp = jump.airborne;
+      h = jump.update(dtMs, this.underFeet(i, (t) => this.lowTiles.has(t)));
+      if (wasUp && !jump.airborne) this.landNow(i); // touched down: back on the ground, and out of any fence
+    } else {
+      // on the trampoline (or still in the air from it): bounce instead of walking flat
+      const r = bounce.update(dtMs, !this.talking && this.onTrampoline(i));
+      if (r.takeOff) bus.emit('bounced', r.takeOff);
+      h = r.height;
+    }
     const now = this.heights[i]!;
     if (h !== now) {
       // lift the picture and push the body's offset down by the same amount: the body (the
@@ -902,10 +957,35 @@ export class WorldScene extends Phaser.Scene {
     const shadow = this.shadows[i]!;
     shadow.setVisible(h > 0);
     if (h > 0) {
-      const k = 1 - (0.4 * h) / jump.peak;
+      const k = jump.airborne ? 1 - (0.4 * h) / jump.peak : 1 - (0.5 * h) / BOUNCE_HEIGHTS[MAX_LEVEL];
       shadow.setPosition(s.x, groundY - 4).setScale(k).setDepth(groundY - 1);
     }
     return groundY;
+  }
+
+  /**
+   * Jump pressed for twin i. On the trampoline it asks for a big bounce (or a higher one, pressed
+   * just before landing); anywhere else it is an ordinary hop.
+   */
+  private pressJump(i: number): void {
+    const bounce = this.bounces[i]!;
+    if (bounce.airborne || this.onTrampoline(i)) {
+      const level = bounce.press(this.onTrampoline(i));
+      if (level) bus.emit('bounced', level);
+      return;
+    }
+    if (this.jumps[i]!.start()) bus.emit('jumped');
+  }
+
+  /** Whether twin i's feet (its physics body, which a jump or a bounce never moves) are on the trampoline's mat. */
+  private onTrampoline(i: number): boolean {
+    const b = this.twins[i]?.sprite.body as Phaser.Physics.Arcade.Body | undefined;
+    return !!this.trampoline && !!b && onMat(this.trampoline, b.center.x, b.center.y);
+  }
+
+  /** The leader's bounce level on the trampoline, 0 to MAX_LEVEL (the e2e test reads it). */
+  get bounceLevel(): number {
+    return this.bounces[this.leader]!.level;
   }
 
   /** The leader's jump height (the e2e test reads it). */
@@ -951,6 +1031,7 @@ export class WorldScene extends Phaser.Scene {
     const h = this.heights[i]!;
     const wasUp = jump.airborne || h > 0;
     jump.land();
+    this.bounces[i]!.land();
     const s = this.twins[i]!.sprite;
     if (h) {
       s.y += h;

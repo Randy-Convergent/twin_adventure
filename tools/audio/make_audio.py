@@ -532,6 +532,23 @@ def sfx_gate() -> np.ndarray:
     return sfx(0.45, draw, 0.08)
 
 
+def sfx_boing() -> np.ndarray:
+    """Trampoline: a deep, wobbly spring 'boinnng' that dips and then swoops up (the game speeds
+    it up for higher bounces)."""
+    n = int(0.55 * SR)
+    t = np.arange(n) / SR
+    f = 150 + 90 * np.exp(-t / 0.03) + 420 * (1 - np.exp(-t / 0.22))
+    wobble = 1 + 0.06 * np.sin(2 * np.pi * 11 * t) * np.exp(-t / 0.4)
+    phase = 2 * np.pi * np.cumsum(f * wobble) / SR
+    sig = (np.sin(phase) + 0.3 * np.sin(2 * phase)) * env(n, 0.004, 0.3, 0.0, 0.1)
+    thump = np.sin(2 * np.pi * np.cumsum(90 * np.exp(-t[: int(0.08 * SR)] / 0.04) + 50) / SR) * env(int(0.08 * SR), 0.002, 0.05, 0.0, 0.02)
+
+    def draw(m: Mix) -> None:
+        m.add(0, thump, 0.5)
+        m.add(0, sig, 0.4)
+    return sfx(0.6, draw, 0.1)
+
+
 if __name__ == "__main__":
     write_mp3("music-stroll", stroll())
     write_mp3("music-waltz", waltz())
@@ -548,3 +565,4 @@ if __name__ == "__main__":
     write_mp3("music-nap", nap())
     write_mp3("jingle-stormy", reunion_stormy())
     write_mp3("jingle-cubby", reunion_cubby())
+    write_mp3("sfx-boing", sfx_boing(), mono=True, kbps=96)

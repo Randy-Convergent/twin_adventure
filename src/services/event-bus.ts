@@ -25,5 +25,6 @@ import * as Phaser from 'phaser';
  *   horse-ride-close (the horse ride closed: World lets the twins walk again)
  *   horse-ride (RideEvent: a hop, an apple, a jump, a bump or the finish, for its sound)
  *   horse-ride-over (a round of rides ended)
+ *   bounced (level: a big bounce took off on the trampoline, 1 to 4, for its boing)
  */
 export const bus = new Phaser.Events.EventEmitter();

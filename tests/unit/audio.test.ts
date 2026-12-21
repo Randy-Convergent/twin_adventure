@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AUDIO_KEYS, AudioSettings, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AUDIO_KEYS, AudioSettings, boingRate, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -119,6 +119,18 @@ describe('archery sounds', () => {
     expect(cueForArrow(8)).toBe('sfx-tap');
     expect(cueForArrow(2)).toBe('sfx-tap');
     expect(cueForArrow(0)).toBeNull();
+  });
+});
+
+describe('trampoline sounds', () => {
+  it('boings higher for higher bounces, within a gentle range', () => {
+    const rates = [1, 2, 3, 4].map(boingRate);
+    expect(rates).toEqual([...rates].sort((a, b) => a - b));
+    expect(new Set(rates).size).toBe(4);
+    expect(boingRate(0)).toBe(boingRate(1));
+    expect(boingRate(9)).toBe(boingRate(4));
+    expect(Math.min(...rates)).toBeGreaterThan(0.8);
+    expect(Math.max(...rates)).toBeLessThan(1.3);
   });
 });
 

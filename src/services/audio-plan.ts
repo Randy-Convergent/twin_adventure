@@ -10,7 +10,7 @@ import { isBasket, type ShotResult } from './hoops';
 import type { RideEvent } from './horse-ride';
 
 export const MUSIC = ['music-waltz', 'music-stroll', 'music-tiptoe', 'music-nap'] as const;
-export const SOUNDS = ['jingle-reunion', 'jingle-stormy', 'jingle-cubby', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate'] as const;
+export const SOUNDS = ['jingle-reunion', 'jingle-stormy', 'jingle-cubby', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate', 'sfx-boing'] as const;
 export type MusicKey = (typeof MUSIC)[number];
 export type SoundKey = (typeof SOUNDS)[number];
 export const AUDIO_KEYS: readonly (MusicKey | SoundKey)[] = [...MUSIC, ...SOUNDS];
@@ -73,6 +73,11 @@ export function cueForDialogue(knot: string): SoundKey | null {
 export function cueForStage(previous: Stage | undefined, next: Stage): SoundKey | null {
   if (previous === undefined || previous === next) return null;
   return next.startsWith('find_') ? 'sfx-goal' : null;
+}
+
+/** How fast to play the trampoline's boing for a bounce of this level (1 to 4): higher bounces sound higher. */
+export function boingRate(level: number): number {
+  return 0.85 + 0.1 * Math.max(1, Math.min(level, 4));
 }
 
 /** The sound for a basketball shot landing: a sparkle for a basket, a tap off the rim, nothing for a miss. */
