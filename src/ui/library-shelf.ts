@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
-import { Library, libraryKey, pageLabel, type LibraryInput } from '../services/library';
+import { Library, libraryKey, pageLabel, pagePicture, pageText, type LibraryInput } from '../services/library';
 import { viewSize } from './view';
 
 const PANEL = 0x1d1b2e;
@@ -143,9 +143,25 @@ export class LibraryShelf {
     this.add(s.add.text(width / 2, top + 22, book.title, {
       fontFamily: FONT, fontSize: '15px', color: INK, fontStyle: 'bold italic', align: 'center', wordWrap: { width: pw - 40 },
     }).setOrigin(0.5));
-    this.add(s.add.text(width / 2, top + ph / 2 + 6, book.pages[v.page]!, {
-      fontFamily: FONT, fontSize: '18px', color: INK, align: 'center', lineSpacing: 5, wordWrap: { width: pw - 60 },
-    }).setOrigin(0.5));
+    const page = book.pages[v.page]!;
+    const pic = pagePicture(page);
+    const midY = top + ph / 2 + 6;
+    if (pic && s.textures.exists(`book-${pic}`)) {
+      // a picture on the left (400 x 300 px shown at 200 x 150 points: sharp under the 2x UI zoom), the words on the right
+      const left = width / 2 - pw / 2;
+      const img = s.add.image(left + 24 + 100, midY, `book-${pic}`).setScale(0.5);
+      this.add(s.add.rectangle(img.x + 3, img.y + 4, img.displayWidth, img.displayHeight, 0x000000, 0.18));
+      this.add(img);
+      this.add(s.add.rectangle(img.x, img.y, img.displayWidth, img.displayHeight).setStrokeStyle(2, 0x3a2f25));
+      const tw = pw - 24 - 200 - 20 - 20;
+      this.add(s.add.text(left + 24 + 200 + 20 + tw / 2, midY, pageText(page), {
+        fontFamily: FONT, fontSize: '16px', color: INK, align: 'center', lineSpacing: 4, wordWrap: { width: tw },
+      }).setOrigin(0.5));
+    } else {
+      this.add(s.add.text(width / 2, midY, pageText(page), {
+        fontFamily: FONT, fontSize: '18px', color: INK, align: 'center', lineSpacing: 5, wordWrap: { width: pw - 60 },
+      }).setOrigin(0.5));
+    }
     this.add(s.add.text(width / 2, top + ph - 16, pageLabel(v.page, book.pages.length), {
       fontFamily: FONT, fontSize: '12px', color: '#8a7a66',
     }).setOrigin(0.5));

@@ -7,6 +7,7 @@ import { useUiCamera, viewSize } from '../ui/view';
 import { AudioDirector } from '../audio/audio-director';
 import { AUDIO_KEYS, AUDIO_TIMEOUT_MS, AudioSettings } from '../services/audio-plan';
 import { PICTURES } from '../dialogue/tags';
+import { bookPictures } from '../services/library';
 
 /** Loads every asset once and builds the animations, then shows the title. */
 export class BootScene extends Phaser.Scene {
@@ -37,6 +38,8 @@ export class BootScene extends Phaser.Scene {
     for (const k of portraitKeys()) this.load.image(`portrait-${k}`, `portraits/${k}.png`);
     // pictures a friend shows during a dialogue line (`# show: drawing` in the .ink file)
     for (const k of PICTURES) this.load.image(`picture-${k}`, `pictures/${k}.png`);
+    // pictures in the little library's books (tools/art/make_book_pictures.py)
+    for (const k of bookPictures()) this.load.image(`book-${k}`, `pictures/books/${k}.png`);
     // Sound is optional: a file that fails or takes too long is skipped (the AudioDirector
     // plays only what loaded), so a network problem can never stop the game from starting.
     for (const key of AUDIO_KEYS) this.load.audio(key, `audio/${key}.mp3`, undefined, { responseType: 'arraybuffer', timeout: AUDIO_TIMEOUT_MS });

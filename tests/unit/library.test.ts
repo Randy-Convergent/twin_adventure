@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import { BOOKS, Library, PER_SHELF, libraryKey, pageLabel, type Book } from '../../src/services/library';
+import { existsSync, readFileSync } from 'node:fs';
+import { BOOKS, Library, PER_SHELF, bookPictures, libraryKey, pageLabel, pagePicture, pageText, type Book } from '../../src/services/library';
 
 const two: Book[] = [
   { id: 'a', title: 'A', cover: '#112233', pages: ['a1', 'a2', 'a3'] },
@@ -15,7 +16,8 @@ describe('little library books', () => {
       expect(b.title.length, `${b.id}: title fits on a cover`).toBeLessThanOrEqual(40);
       expect(b.cover, b.id).toMatch(/^#[0-9a-f]{6}$/i);
       expect(b.pages.length, b.id).toBeGreaterThanOrEqual(6);
-      for (const p of b.pages) {
+      for (const page of b.pages) {
+        const p = pageText(page);
         expect(p.trim().length, b.id).toBeGreaterThan(0);
         expect(p.split(/\s+/).length, `${b.id}: "${p.slice(0, 30)}..." fits on one page`).toBeLessThanOrEqual(55);
       }
@@ -24,7 +26,7 @@ describe('little library books', () => {
 
   it('reads at about a 2nd to 3rd grade level: real stories, in short sentences', () => {
     for (const b of BOOKS) {
-      const text = b.pages.join(' ').replace('The End.', '');
+      const text = b.pages.map(pageText).join(' ').replace('The End.', '');
       const words = text.split(/\s+/).filter(Boolean);
       const sentences = text.split(/[.!?]+["]?(?:\s|$)/).filter((s) => s.trim());
       expect(words.length, `${b.id}: long enough to be a story`).toBeGreaterThanOrEqual(200);
@@ -37,6 +39,32 @@ describe('little library books', () => {
   it('keeps the stories kind: nobody calls the twins "detectives", nobody gets hurt', () => {
     const text = JSON.stringify(BOOKS).toLowerCase();
     for (const word of ['detective', 'kill', 'blood', 'dead', 'die ']) expect(text, word).not.toContain(word);
+  });
+});
+
+describe('book pictures', () => {
+  it('gives every book some pictures, and every picture is drawn', () => {
+    for (const b of BOOKS) expect(b.pages.filter((p) => pagePicture(p)).length, b.id).toBeGreaterThanOrEqual(2);
+    const keys = bookPictures();
+    expect(new Set(keys).size).toBe(keys.length);
+    const script = readFileSync('tools/art/make_book_pictures.py', 'utf8');
+    for (const k of keys) {
+      expect(existsSync(`public/assets/pictures/books/${k}.png`), `${k}.png`).toBe(true);
+      expect(script, `${k} in make_book_pictures.py`).toContain(`"${k}"`);
+    }
+  });
+
+  it('reads a page with or without a picture', () => {
+    expect(pageText('hi')).toBe('hi');
+    expect(pagePicture('hi')).toBeUndefined();
+    expect(pageText({ text: 'hi', picture: 'p' })).toBe('hi');
+    expect(pagePicture({ text: 'hi', picture: 'p' })).toBe('p');
+  });
+
+  it('keeps picture pages short enough to share the page with the picture', () => {
+    for (const b of BOOKS) {
+      for (const p of b.pages.filter((p) => pagePicture(p))) expect(pageText(p).split(/\s+/).length, b.id).toBeLessThanOrEqual(45);
+    }
   });
 });
 
