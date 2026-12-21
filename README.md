@@ -119,6 +119,11 @@ knots), compiled at build time by a small Vite plugin. To add a scenario: add it
 check that the knots, the places and the icons line up. Lines carry tags: `# speaker: Name` picks the portrait, and `# show: drawing` pops up a
 picture. Names come from `content/family.json`, so the game can be re-cast without code changes.
 
+**The little library.** Action at the little free-library box (a prop on the map, by the house)
+opens a shelf of short storybooks to read a page at a time. The stories are original and
+live in `content/books.json` (about 40 words a page, up to four books); the rules are in
+`services/library.ts` and the screen in `ui/library-shelf.ts`.
+
 **Audio.** `AudioDirector` plays music and effects in response to bus events. Volume and mute
 are saved in `localStorage`. All music and effects are original, rendered by
 `tools/audio/make_audio.py`.

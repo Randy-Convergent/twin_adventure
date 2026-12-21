@@ -1,0 +1,57 @@
+{
+  "_note": "Books in the little free library. Original stories written for this game. Keep each page short: about 40 words fits the page.",
+  "books": [
+    {
+      "id": "snail",
+      "title": "Shelly Goes Fast",
+      "cover": "#4b9a3c",
+      "pages": [
+        "Shelly the snail lived under a big green leaf by the garden path.",
+        "Every morning the bugs zoomed past her. \"Too slow, Shelly!\" buzzed the beetles. But they always said it with a smile.",
+        "\"One day I will win a race,\" said Shelly. She practiced sliding. She practiced leaning. She even practiced her winning wave.",
+        "On race day, it rained. The beetles hid under mushrooms. The ants ran home. Splish, splash, splosh!",
+        "But Shelly loved rain. She slid over the wet stones, smooth as butter, all the way to the finish line.",
+        "\"Shelly wins!\" cheered everyone from under their mushrooms. Shelly did her winning wave. She had practiced it a lot.\n\nThe End."
+      ]
+    },
+    {
+      "id": "cloud",
+      "title": "The Cloud Who Wanted to Be a Dog",
+      "cover": "#3f7ac8",
+      "pages": [
+        "High above the rooftops floated a small, puffy cloud named Wisp.",
+        "Wisp watched the dogs down below chase balls and wag their tails. \"I wish I could be a dog,\" Wisp sighed.",
+        "So Wisp puffed out four legs. Then a long nose. Then two big, floppy ears.",
+        "A girl in a backyard pointed up. \"Look! A cloud puppy!\" Wisp was so happy that a tail popped out and wagged.",
+        "Then the wind blew. Wisp turned into a dragon, then a teapot, then a very surprised duck.",
+        "\"That's okay,\" Wisp giggled. \"I can be anything I like. Tomorrow, maybe a kitten!\"\n\nThe End."
+      ]
+    },
+    {
+      "id": "sock",
+      "title": "Where Did the Other Sock Go?",
+      "cover": "#ac3232",
+      "pages": [
+        "Every week, one sock went missing from the laundry basket. Never two. Always just one.",
+        "The family looked under the beds. Behind the dryer. Even inside the cereal box, just in case.",
+        "One night, a tiny sound came from the closet. Snip, snip. Stitch, stitch.",
+        "Inside was a family of mice, sewing the socks into sleeping bags! Striped ones, spotty ones, and one covered in rockets.",
+        "\"Oh dear,\" squeaked the mama mouse. \"We thought nobody needed just one sock.\"",
+        "Now the family leaves one sock out every week, on purpose. And the mice leave a thank-you note. A very, very tiny one.\n\nThe End."
+      ]
+    },
+    {
+      "id": "acorn",
+      "title": "Pip and the Giant Acorn",
+      "cover": "#b5762e",
+      "pages": [
+        "Pip the squirrel found the biggest acorn in the whole neighborhood. It was as big as Pip!",
+        "Pip pushed it. Pip pulled it. Pip tried to carry it on her head, and fell right over.",
+        "A crow landed on the fence. \"Need a hand?\" \"You don't have hands,\" said Pip. \"Wings, then,\" said the crow.",
+        "Along came a rabbit, two chipmunks and a very slow turtle. \"One, two, three, PUSH!\"",
+        "The acorn rolled, bumped, and plopped right into Pip's tree. Hooray!",
+        "Pip cracked it open and shared it with everyone. Even the turtle, who got there just in time for dessert.\n\nThe End."
+      ]
+    }
+  ]
+}
