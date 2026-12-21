@@ -9,7 +9,7 @@ export const JUMP_MS = 420;
 export const JUMP_HEIGHT = 30;
 
 /** Tiles a jump clears. Tall things (houses, trees, cars, water) and the electric field fence don't. */
-export const LOW_TILES: ReadonlySet<string> = new Set(['fence', 'tall_fence', 'hedge', 'bush']);
+export const LOW_TILES: ReadonlySet<string> = new Set(['fence', 'fence_v', 'tall_fence', 'tall_fence_v', 'hedge', 'bush']);
 /** If a jump would come down on top of a fence, it glides on at this height... */
 export const HOLD_MS = 60;
 /** ...for at most this long (about two tiles at walking speed) before landing anyway. */

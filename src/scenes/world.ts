@@ -279,7 +279,7 @@ export class WorldScene extends Phaser.Scene {
       consume('talk');
       consume('jump');
     }
-    if (this.jump.carrying) {
+    if (this.jump.carrying && !this.mapCam && !this.talking) {
       // coming down on a fence: glide on the way the twin faces until clear of it
       const d = { left: [-1, 0], right: [1, 0], up: [0, -1], down: [0, 1] }[lead.dir];
       [vx, vy] = d;

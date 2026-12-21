@@ -77,6 +77,6 @@ describe('Jump', () => {
   it('only clears low things, and every one of them is a real, solid tile', () => {
     const names = JSON.parse(readFileSync('tools/art/tile_names.json', 'utf8')) as string[];
     for (const n of LOW_TILES) expect(names, n).toContain(n);
-    for (const tall of ['roof', 'water', 'tree_trunk', 'wire_fence', 'headstone']) expect(LOW_TILES.has(tall), tall).toBe(false);
+    for (const tall of ['roof', 'water', 'tree_trunk', 'wire_fence', 'wire_fence_v', 'headstone']) expect(LOW_TILES.has(tall), tall).toBe(false);
   });
 });
