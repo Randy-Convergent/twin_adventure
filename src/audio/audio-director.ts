@@ -66,6 +66,7 @@ export class AudioDirector {
       this.sfx('sfx-tap');
     });
     bus.on('jumped', () => this.sfx('sfx-jump'));
+    bus.on('bike', () => this.sfx('sfx-tap'));
     bus.on('gate-moved', () => this.sfx('sfx-gate'));
     bus.on('map-changed', () => this.sfx('sfx-tap'));
     bus.on('teleported', () => this.sfx('sfx-swap'));
