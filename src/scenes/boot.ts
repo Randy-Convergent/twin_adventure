@@ -30,6 +30,7 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('lilly', 'sprites/lilly.png', { frameWidth: 64, frameHeight: 64 });
     for (const cat of ['stormy', 'cubby']) this.load.spritesheet(cat, `sprites/${cat}.png`, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('items', 'sprites/items.png', { frameWidth: 64, frameHeight: 64 });
+    for (const g of ['gate', 'gate_side']) this.load.spritesheet(g, `sprites/${g}.png`, { frameWidth: 64, frameHeight: 64 });
     for (const { key, size } of ANIMALS) this.load.spritesheet(key, `sprites/${key}.png`, { frameWidth: size, frameHeight: size });
     // dialogue portraits made from family photos (tools/photo_pipeline/make_portraits.py)
     for (const k of portraitKeys()) this.load.image(`portrait-${k}`, `portraits/${k}.png`);
@@ -45,6 +46,10 @@ export class BootScene extends Phaser.Scene {
     makeAnims(this, 'lilly', DOG, 10);
     for (const cat of ['stormy', 'cubby']) makeAnims(this, cat, CAT, 8);
     makeAnimalAnims(this);
+    for (const g of ['gate', 'gate_side']) {  // a yard gate swinging open, and shut (the same frames backward)
+      this.anims.create({ key: `${g}-open`, frames: this.anims.generateFrameNumbers(g, { start: 0, end: 3 }), frameRate: 14 });
+      this.anims.create({ key: `${g}-close`, frames: this.anims.generateFrameNumbers(g, { start: 3, end: 0 }), frameRate: 14 });
+    }
     this.anims.create({ key: 'lilly-wag', frames: [13, 14].map((frame) => ({ key: 'lilly', frame })), frameRate: 6, repeat: -1 });
     for (const cat of ['stormy', 'cubby']) {
       this.anims.create({ key: `${cat}-sit`, frames: [0, 0, 0, 0, 1].map((frame) => ({ key: cat, frame })), frameRate: 3, repeat: -1 });

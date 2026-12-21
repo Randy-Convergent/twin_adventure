@@ -7,12 +7,13 @@ export const inputState = {
   stickX: 0,
   stickY: 0,
   /** Set by a button tap; the reader clears it. */
-  talk: false,
+  /** The Action button: talk to someone, open or close a gate. */
+  action: false,
   swap: false,
   jump: false,
 };
 
-export function consume(flag: 'talk' | 'swap' | 'jump'): boolean {
+export function consume(flag: 'action' | 'swap' | 'jump'): boolean {
   const v = inputState[flag];
   inputState[flag] = false;
   return v;

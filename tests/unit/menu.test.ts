@@ -14,7 +14,7 @@ describe('pause menu', () => {
   });
 
   it('lists the controls, including the menu itself', () => {
-    expect(CONTROLS.map(([k]) => k)).toEqual(expect.arrayContaining(['Walk', 'Talk', 'Jump', 'Map', 'Menu']));
+    expect(CONTROLS.map(([k]) => k)).toEqual(expect.arrayContaining(['Walk', 'Action', 'Jump', 'Map', 'Menu']));
   });
 
   it('steps the volume up and down and stays within 0..1', () => {
