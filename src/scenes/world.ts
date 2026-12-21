@@ -25,6 +25,8 @@ import { overheadDepths } from '../services/depth';
 const GUIDE_WAIT = 260;
 /** The guiding pet's walking speed (pixels per second), a little slower than the twins. */
 const GUIDE_SPEED = 200;
+/** How close (px, from a twin's feet) to the foot of the library box to open it. */
+const LIBRARY_REACH = REACH + 16;
 
 interface Npc {
   id: 'parent' | 'parent2' | 'friend1' | 'friend2' | 'friend3';
@@ -92,6 +94,9 @@ export class WorldScene extends Phaser.Scene {
   /** The spot picked on the map with one tap (a ring); a double tap goes there. */
   private mapPick?: Phaser.Math.Vector2;
   private teleporting = false;
+  /** The foot of the little free-library box (world pixels), if the map has one, and its "!" hint. */
+  private library?: Phaser.Math.Vector2;
+  private libraryHint?: Phaser.GameObjects.Text;
   /** Yard gates: each has a sprite and a blocking body per tile while closed. */
   private gates: { gate: Gate; parts: { sprite: Phaser.GameObjects.Sprite; body: Phaser.Physics.Arcade.StaticBody }[] }[] = [];
   /** Closed gate tiles by "x,y", so a map teleport never lands in one. */
@@ -122,6 +127,8 @@ export class WorldScene extends Phaser.Scene {
     this.heights = [0, 0];
     this.camTarget = undefined;
     this.mapCam = undefined;
+    this.library = undefined;
+    this.libraryHint = undefined;
 
     // ---- map
     const map = this.make.tilemap({ key: 'map' });
@@ -197,6 +204,14 @@ export class WorldScene extends Phaser.Scene {
     if (sc.guide) {
       this.spots.set('guide_from', place(sc.guide.from, false));
       this.spots.set('guide_to', place(sc.guide.to, false));
+    }
+
+    // a "!" over the library box when a twin is close enough to open it
+    if (this.library) {
+      const { x, y } = this.library;
+      this.libraryHint = this.add.text(x, y - 150, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+        .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble);
+      this.tweens.add({ targets: this.libraryHint, y: y - 162, duration: 400, yoyo: true, repeat: -1 });
     }
 
     // ---- clues: shown (sparkling) only when it is their turn
@@ -277,18 +292,21 @@ export class WorldScene extends Phaser.Scene {
       if (open) this.scene.pause();
       else this.scene.resume();
     };
+    const onLibraryClose = () => this.afterReading();
     const onRestart = () => this.scene.restart();
     const onTitle = () => this.scene.start('title');
     bus.on('menu-open', onMenu);
     bus.on('restart', onRestart);
     bus.on('go-title', onTitle);
     bus.on('dialogue-end', onEnd);
+    bus.on('library-close', onLibraryClose);
     bus.on('swap', onSwap);
     bus.on('map-toggle', onMap);
     bus.on('map-pick', onPick);
     this.scale.on('resize', onResize);
     this.events.once('shutdown', () => {
       bus.off('dialogue-end', onEnd);
+      bus.off('library-close', onLibraryClose);
       bus.off('swap', onSwap);
       bus.off('map-toggle', onMap);
       bus.off('map-pick', onPick);
@@ -488,6 +506,7 @@ export class WorldScene extends Phaser.Scene {
       return;
     }
     for (const n of this.npcs) n.bubble.setVisible(this.near(n.ch.sprite.x, n.ch.sprite.y - 40, REACH + 24) || this.isTarget(n.id));
+    if (this.library && this.libraryHint) this.libraryHint.setVisible(this.near(this.library.x, this.library.y, LIBRARY_REACH));
   }
 
   private isTarget(id: string): boolean {
@@ -508,6 +527,13 @@ export class WorldScene extends Phaser.Scene {
         bestD = d;
         best = n;
       }
+    }
+    // the little free library (pick a book and read it), unless someone is standing closer
+    const lib = this.library;
+    const libD = lib ? Phaser.Math.Distance.Between(s.x, s.y + h - 16, lib.x, lib.y) : Infinity;
+    if (libD <= LIBRARY_REACH && libD < bestD) {
+      this.startReading();
+      return;
     }
     if (best && bestD <= REACH + 24) {
       this.talk(best.id, best);
@@ -549,6 +575,23 @@ export class WorldScene extends Phaser.Scene {
       t.animate(0, 0);
     }
     bus.emit('dialogue-start', knot, { ...nameVars(this.leader), stage: this.quest.stage });
+  }
+
+  /** Stop the twins and ask the HUD to open the library's shelf. Like a conversation, it holds the game still. */
+  private startReading(): void {
+    if (this.talking) return;
+    this.talking = true;
+    if (this.mapCam) this.toggleMap();
+    for (const t of this.players === 2 ? this.twins : [this.twins[this.leader]]) {
+      (t.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+      t.animate(0, 0);
+    }
+    bus.emit('library-open');
+  }
+
+  private afterReading(): void {
+    this.talking = false;
+    this.dialogueEndFrame = this.game.loop.frame; // the press that closed the book does nothing else
   }
 
   private afterDialogue(knot: string): void {
@@ -673,6 +716,9 @@ export class WorldScene extends Phaser.Scene {
       });
     }
     const props = propTiles(cells);
+    // the little free library: remember the foot of the box (the middle of its bottom edge)
+    const lib = spotTile({ prop: 'library' }, markers, props);
+    this.library = lib && new Phaser.Math.Vector2(lib.x * TILE + TILE / 2, lib.y * TILE);
     // clues stay off gate tiles too (they are walkable, but a gate swings there)
     const clearGrid: Grid = { ...walk, open: (x, y) => walk.open(x, y) && !this.closedGateTiles.has(`${x},${y}`) };
     const ok = reachable(walk, toTile(spawn));
@@ -776,7 +822,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking || this.quest.stage === 'done') return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble)]);
+    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : [])]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();

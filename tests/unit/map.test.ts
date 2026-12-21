@@ -168,6 +168,18 @@ describe('neighborhood map', () => {
     }
   });
 
+  it('has a little free library the twins can walk up to', () => {
+    // the World scene opens the bookshelf from within about 1.5 tiles of the foot of the box, so
+    // a tile beside it or in front of it must be open ground you can walk to from the front door
+    const solid = layer('solid');
+    const i = solid.indexOf(gid('library_1_0'));
+    expect(i, 'library box on the solid layer').toBeGreaterThanOrEqual(0);
+    const [x, y] = cell(i);
+    const seen = reachable();
+    const beside = [[x - 1, y], [x + 1, y], [x, y + 1]].filter(([nx, ny]) => seen.has(ny! * W + nx!));
+    expect(beside.length, 'a reachable tile next to the library').toBeGreaterThan(0);
+  });
+
   it('puts every clue on open ground, away from fences, gates and walls', () => {
     const gates = new Set([gid('gate'), gid('gate_v')]);
     const ground = layer('ground');

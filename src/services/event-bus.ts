@@ -12,5 +12,7 @@ import * as Phaser from 'phaser';
  *   restart (start the adventure over)   go-title (back to the title screen)
  *   map-pick (fx, fy, go: a tap on the map popout; go = it was a double tap)   teleported
  *   jumped   gate-moved (open: a yard gate swung open, or shut)
+ *   library-open (a twin pressed Action at the little library: the HUD shows the bookshelf)
+ *   library-close (the bookshelf closed: World lets the twins walk again)
  */
 export const bus = new Phaser.Events.EventEmitter();
