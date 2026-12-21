@@ -293,7 +293,9 @@ describe('fence directions', () => {
         if (FACE.some((n) => here.includes(gid(n)))) expect(along && !across, `face-on fence in an up-down run at ${x},${y}`).toBe(false);
         if (SIDE.some((n) => here.includes(gid(n)))) {
           side++;
-          expect(along, `edge-on fence with no fence above or below at ${x},${y}`).toBe(true);
+          // a gate in a one-tile gap between two houses hangs between their walls
+          const walls = here.includes(gid('gate_v')) && blocked(x, y - 1) && blocked(x, y + 1);
+          expect(along || walls, `edge-on fence with no fence above or below at ${x},${y}`).toBe(true);
         }
       }
     }
@@ -340,6 +342,54 @@ describe('fence directions', () => {
       }
     }
     expect(gates).toBeGreaterThan(5);
+  });
+
+  it('hangs every gate between two posts, opening onto open ground on both sides', () => {
+    for (const file of ['neighborhood', 'placeholder']) {
+      const m = JSON.parse(readFileSync(`public/assets/maps/${file}.tmj`, 'utf8'));
+      const mw: number = m.width;
+      const mh: number = m.height;
+      const data = (name: string): number[] => m.layers.find((l: { name: string }) => l.name === name).data;
+      const [g, s] = [data('ground'), data('solid')];
+      const gates = new Set([gid('gate'), gid('gate_v')]);
+      const inMap = (x: number, y: number) => x >= 0 && y >= 0 && x < mw && y < mh;
+      const isGate = (x: number, y: number) => inMap(x, y) && gates.has(g[y * mw + x]!);
+      // a post: a fence, a wall or another gate leaf beside it (a double gate)
+      const post = (x: number, y: number) => inMap(x, y) && (isGate(x, y) || collides.has(s[y * mw + x]!));
+      const open = (x: number, y: number) => inMap(x, y) && !isGate(x, y) && !collides.has(s[y * mw + x]!) && !collides.has(g[y * mw + x]!);
+      let n = 0;
+      for (let y = 0; y < mh; y++) {
+        for (let x = 0; x < mw; x++) {
+          if (!isGate(x, y)) continue;
+          n++;
+          const across = g[y * mw + x] === gid('gate'); // across the screen: posts left and right
+          const ok = across
+            ? post(x - 1, y) && post(x + 1, y) && open(x, y - 1) && open(x, y + 1)
+            : post(x, y - 1) && post(x, y + 1) && open(x - 1, y) && open(x + 1, y);
+          expect(ok, `${file}: gate at ${x},${y}`).toBe(true);
+        }
+      }
+      expect(n, file).toBeGreaterThan(5);
+    }
+  });
+
+  it('leaves a side yard between a house and its own side fence, closed by a gate', () => {
+    // The old builder ran a lone side fence right along the house wall, with its gate in line,
+    // opening onto the wall. Now most gates stand in a short fence from the wall out to the side
+    // fence: a gate whose one post is a house wall.
+    const wall = (x: number, y: number) => {
+      const t = layer('solid')[y * W + x]!;
+      return collides.has(t) && !TILE_NAMES[t - map.tilesets[0].firstgid]!.includes('fence');
+    };
+    let besideWall = 0;
+    for (let y = 1; y < H - 1; y++) {
+      for (let x = 1; x < W - 1; x++) {
+        const t = layer('ground')[y * W + x]!;
+        if (t === gid('gate') && (wall(x - 1, y) || wall(x + 1, y))) besideWall++;
+        if (t === gid('gate_v') && (wall(x, y - 1) || wall(x, y + 1))) besideWall++;
+      }
+    }
+    expect(besideWall).toBeGreaterThan(30);
   });
 
   it('keeps edge-on fences solid and edge-on gates walkable', () => {
