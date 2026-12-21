@@ -1,5 +1,5 @@
 import { Story } from 'inkjs';
-import { STORIES } from './stories';
+import { QUEST_STORY, STORIES } from './stories';
 import { scenario } from '../services/scenarios';
 import { parseTags } from './tags';
 
@@ -19,26 +19,39 @@ export interface Step {
 /**
  * Thin wrapper over inkjs: start a knot, then pull lines and answer choices one at a time.
  * Each lost-pet scenario has its own .ink file; this plays the one for the scenario being played.
+ * The side quests share one more file (content/dialogue/quests.ink): knots named `q_...` come
+ * from it.
  */
 export class DialogueService {
+  private readonly scenarioStory: Story;
+  private readonly questStory: Story;
   private story: Story;
 
-  constructor(json: string = STORIES[scenario().id]) {
-    this.story = new Story(json);
+  constructor(json: string = STORIES[scenario().id], quests: string = QUEST_STORY) {
+    this.scenarioStory = new Story(json);
+    this.questStory = new Story(quests);
+    this.story = this.scenarioStory;
+  }
+
+  private storyFor(knot: string): Story {
+    return knot.startsWith('q_') ? this.questStory : this.scenarioStory;
   }
 
   setVars(vars: Record<string, string>): void {
-    for (const [k, v] of Object.entries(vars)) {
-      // only variables the .ink file declares; others are ignored
-      if (this.story.variablesState.GetVariableWithName(k) !== null) this.story.variablesState.$(k, v);
+    for (const story of [this.scenarioStory, this.questStory]) {
+      for (const [k, v] of Object.entries(vars)) {
+        // only variables the .ink file declares; others are ignored
+        if (story.variablesState.GetVariableWithName(k) !== null) story.variablesState.$(k, v);
+      }
     }
   }
 
   hasKnot(knot: string): boolean {
-    return this.story.KnotContainerWithName(knot) !== null;
+    return this.storyFor(knot).KnotContainerWithName(knot) !== null;
   }
 
   start(knot: string): void {
+    this.story = this.storyFor(knot);
     this.story.ChoosePathString(knot);
   }
 

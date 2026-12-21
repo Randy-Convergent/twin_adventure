@@ -178,72 +178,103 @@ def side_view(paint, shape="sedan", rim=(176, 182, 190), caliper=None, accent=No
 
 # ---------------------------------------------------------------- front view (128 x 128, nose toward the viewer)
 def front_view(paint, shape="sedan") -> Image.Image:
-    """128 x 128: a car parked nose toward the viewer, seen from above and in front."""
+    """128 x 128: a car parked nose toward the viewer, seen from high up and in front, the way the
+    houses are drawn. The whole length of the car shows, receding up the picture: the hood nearest,
+    then the sloping windshield, the roof, the back window and the trunk. The cabin is narrower than
+    the body, so the body's shoulders run along both sides of it, with the side windows sloping in
+    from the shoulders to the roof."""
     suv = shape == "suv"
     img = Image.new("RGBA", (128, 128), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
     lt, dk = shade(paint, 1.2), shade(paint, 0.66)
     if paint[0] > 220:
         lt, dk = (252, 252, 250), shade(paint, 0.76)
-    # the layout from the top of the picture down: roof, windshield, hood, front face
-    roof_top, roof_bot = (8, 46) if suv else (32, 51)
-    hood_top = 70 if suv else 72
-    face_top, face_bot = (84, 112) if suv else (88, 110)
-    half = 58 if suv else 54  # half the car's width at the front
+    half = 56 if suv else 52              # half the body's width
+    belt = half - (8 if suv else 10)      # half-width of the cabin where the side windows start
+    roof_w = belt - 3                     # half-width of the roof: the side windows show as thin strips
+    rear = 4                              # the back end of the car, at the top of the picture
+    cabin_back = rear + (2 if suv else 15)
+    roof_back, roof_front = (rear + 4, 48) if suv else (rear + 27, 47)
+    hood_top = 66 if suv else 64
+    face_top, face_bot = (84, 112) if suv else (92, 109)
     d.ellipse([4, 110, 124, 128], fill=SHADOW)
-    # tires below the body
-    tw = 18 if suv else 15
+    tw = 18 if suv else 15  # tires below the body
     for x in (64 - half + 4, 64 + half - 4 - tw):
         d.rounded_rectangle([x, face_bot - 14, x + tw, 123], 4, fill=TIRE, outline=(12, 12, 14))
         d.line([(x + 3, 118), (x + tw - 3, 118)], fill=(50, 50, 56))
-    rw = half - (10 if suv else 16)
-    if not suv:  # behind the roof: the back window sloping away and the trunk lid
-        _gradient_fill(img, [(64 - rw + 10, roof_top - 16), (64 + rw - 10, roof_top - 16), (64 + rw - 6, roof_top - 8),
-                             (64 - rw + 6, roof_top - 8)], paint, lt, roof_top - 16, roof_top - 8)
-        _gradient_fill(img, [(64 - rw + 6, roof_top - 9), (64 + rw - 6, roof_top - 9), (64 + rw - 2, roof_top + 2),
-                             (64 - rw + 2, roof_top + 2)], GLASS_BOT, GLASS_TOP, roof_top - 9, roof_top + 2, outline=TRIM)
-    # roof (top surface, lit from above), its corners rounded
-    _gradient_fill(img, [(64 - rw + 8, roof_top), (64 + rw - 8, roof_top), (64 + rw - 3, roof_top + 3), (64 + rw, roof_bot),
-                         (64 - rw, roof_bot), (64 - rw + 3, roof_top + 3)],
-                   shade(lt, 1.05), paint, roof_top, roof_bot)
+    # the body seen from above: trunk, shoulders and hood, rounded at the back corners
+    # the outline bulges a little over the front and back wheels and is rounded at the back corners
+    bulge = 1 if suv else 3
+    right = []
+    for k in range(0, 41):
+        y = rear + (face_top - rear) * k / 40
+        x = half - bulge
+        for wy in (rear + 14, hood_top + 8):  # back and front wheels
+            x += bulge * max(0.0, 1 - abs(y - wy) / 12)
+        corner = 8 if suv else 12  # rounded back corners
+        if y - rear < corner:
+            x -= corner - (corner * corner - (corner - (y - rear)) ** 2) ** 0.5
+        right.append((64 + x, y))
+    top = right + [(128 - x, y) for x, y in reversed(right)]
+    _gradient_fill(img, top, paint, lt, rear, face_top)
+    d = ImageDraw.Draw(img)
+    for sgn in (-1, 1):  # a highlight along each shoulder
+        d.line([(64 + sgn * (x - 3), y) for x, y in ((rx - 64 if sgn > 0 else rx - 64, ry) for rx, ry in right[6:-1])],
+               fill=shade(lt, 1.06))
+    if not suv:
+        d.line([(64 - half + 8, rear + 6), (64 + half - 8, rear + 6)], fill=dk)  # trunk lid seam
+    # the cabin: black window frames, then the glass
+    d.polygon([(64 - belt + 2, cabin_back - 1), (64 + belt - 2, cabin_back - 1), (64 + belt + 1, hood_top + 1),
+               (64 - belt - 1, hood_top + 1)], fill=TRIM)
+    glass = []
+    for sgn in (-1, 1):  # side windows, sloping in from the shoulders to the roof
+        glass.append([(64 + sgn * (belt - 1), cabin_back + 1), (64 + sgn * roof_w, roof_back),
+                      (64 + sgn * roof_w, roof_front), (64 + sgn * (belt - 1), hood_top - 1)])
+    windshield = [(64 - roof_w, roof_front), (64 + roof_w, roof_front), (64 + belt - 2, hood_top - 1), (64 - belt + 2, hood_top - 1)]
+    masks = [_gradient_fill(img, g, GLASS_TOP, GLASS_BOT, cabin_back, hood_top, outline=None) for g in glass]
+    wm = _gradient_fill(img, windshield, GLASS_TOP, GLASS_BOT, roof_front, hood_top, outline=None)
+    if not suv:  # the back window, sloping away behind the roof
+        _gradient_fill(img, [(64 - belt + 3, cabin_back + 1), (64 + belt - 3, cabin_back + 1), (64 + roof_w, roof_back),
+                             (64 - roof_w, roof_back)], GLASS_TOP, mix(GLASS_TOP, GLASS_BOT, 0.6), cabin_back, roof_back, outline=None)
+    d = ImageDraw.Draw(img)
+    st = Image.new("L", img.size, 0)  # reflection streaks on the windshield
+    sd = ImageDraw.Draw(st)
+    sd.polygon([(64 - 28, hood_top), (64 - 14, roof_front), (64 - 7, roof_front), (64 - 21, hood_top)], fill=80)
+    sd.polygon([(64 - 15, hood_top), (64 - 1, roof_front), (64 + 2, roof_front), (64 - 12, hood_top)], fill=50)
+    img.paste(Image.new("RGBA", img.size, (230, 240, 250, 255)), (0, 0), Image.composite(st, Image.new("L", img.size, 0), wm))
+    d = ImageDraw.Draw(img)
+    # pillars in the body color: A at the windshield, B across the side windows, C at the back
+    for sgn in (-1, 1):
+        d.line([(64 + sgn * roof_w, roof_front), (64 + sgn * (belt - 1), hood_top - 1)], fill=paint, width=3)
+        d.line([(64 + sgn * roof_w, roof_back), (64 + sgn * (belt - 1), cabin_back + 1)], fill=paint, width=3)
+    # the roof (top surface, lit from above)
+    _gradient_fill(img, [(64 - roof_w + 2, roof_back), (64 + roof_w - 2, roof_back), (64 + roof_w, roof_back + 2),
+                         (64 + roof_w, roof_front), (64 - roof_w, roof_front), (64 - roof_w, roof_back + 2)],
+                   shade(lt, 1.04), lt, roof_back, roof_front)
     d = ImageDraw.Draw(img)
     if suv:  # roof rack: two rails along the edges on little feet, and two cross bars
-        for x in (64 - rw + 6, 64 + rw - 9):
-            d.rectangle([x, roof_top + 2, x + 3, roof_bot - 3], fill=TRIM, outline=(16, 16, 18))
-            for y in (roof_top + 4, roof_bot - 7):
+        for x in (64 - roof_w + 2, 64 + roof_w - 5):
+            d.rectangle([x, roof_back + 2, x + 3, roof_front - 2], fill=TRIM, outline=(16, 16, 18))
+            for y in (roof_back + 3, roof_front - 6):
                 d.rectangle([x - 1, y, x + 4, y + 3], fill=(20, 20, 22))
-        for y in (roof_top + 12, roof_bot - 14):
-            d.rectangle([64 - rw + 4, y, 64 + rw - 4, y + 3], fill=TRIM, outline=(16, 16, 18))
-            d.line([(64 - rw + 6, y), (64 + rw - 6, y)], fill=(90, 90, 98))
+        for y in (roof_back + 9, roof_front - 13):
+            d.rectangle([64 - roof_w + 1, y, 64 + roof_w - 1, y + 3], fill=TRIM, outline=(16, 16, 18))
+            d.line([(64 - roof_w + 3, y), (64 + roof_w - 3, y)], fill=(90, 90, 98))
     else:
-        d.line([(64 - rw + 8, roof_top + 3), (64 + rw - 8, roof_top + 3)], fill=shade(lt, 1.1))
-    # windshield between the A-pillars, with a reflection and wipers
-    ww_top, ww_bot = rw + 1, half - 4
-    pillar = [(64 - ww_top - 2, roof_bot - 1), (64 + ww_top + 2, roof_bot - 1), (64 + ww_bot + 3, hood_top), (64 - ww_bot - 3, hood_top)]
-    d.polygon(pillar, fill=paint, outline=OUTLINE)
-    glass = [(64 - ww_top + 3, roof_bot + 1), (64 + ww_top - 3, roof_bot + 1), (64 + ww_bot - 3, hood_top - 1), (64 - ww_bot + 3, hood_top - 1)]
-    gm = _gradient_fill(img, glass, GLASS_TOP, GLASS_BOT, roof_bot, hood_top, outline=TRIM)
-    d = ImageDraw.Draw(img)
-    st = Image.new("L", img.size, 0)
-    sd = ImageDraw.Draw(st)
-    sd.polygon([(64 - 30, hood_top), (64 - 12, roof_bot), (64 - 4, roof_bot), (64 - 22, hood_top)], fill=80)
-    sd.polygon([(64 - 16, hood_top), (64 + 2, roof_bot), (64 + 5, roof_bot), (64 - 13, hood_top)], fill=50)
-    img.paste(Image.new("RGBA", img.size, (230, 240, 250, 255)), (0, 0), Image.composite(st, Image.new("L", img.size, 0), gm))
-    d = ImageDraw.Draw(img)
-    d.line([(64 - 30, hood_top - 2), (64 - 6, hood_top - 6)], fill=TRIM, width=2)  # wipers
-    d.line([(64 + 4, hood_top - 2), (64 + 28, hood_top - 6)], fill=TRIM, width=2)
-    # mirrors sticking out at the bottom corners of the windshield
+        d.line([(64 - roof_w + 3, roof_back + 2), (64 + roof_w - 3, roof_back + 2)], fill=shade(lt, 1.1))
+    d.line([(64 - 28, hood_top - 2), (64 - 6, hood_top - 5)], fill=TRIM, width=2)  # wipers
+    d.line([(64 + 4, hood_top - 2), (64 + 26, hood_top - 5)], fill=TRIM, width=2)
+    # mirrors sticking out from the doors, just behind the hood
     for sgn in (-1, 1):
-        x = 64 + sgn * (ww_bot + 3)
-        m = [(x, hood_top - 8), (x + sgn * 8, hood_top - 9), (x + sgn * 9, hood_top - 2), (x, hood_top)]
+        x = 64 + sgn * half
+        m = [(x, hood_top - 6), (x + sgn * 7, hood_top - 7), (x + sgn * 8, hood_top - 1), (x, hood_top)]
         d.polygon(m, fill=paint, outline=OUTLINE)
-        d.line([(x + sgn * 2, hood_top - 7), (x + sgn * 7, hood_top - 8)], fill=lt)
-    # hood (top surface, bright) with two creases; fenders bulge out at the sides
-    hood = [(64 - ww_bot - 3, hood_top), (64 + ww_bot + 3, hood_top), (64 + half, face_top), (64 - half, face_top)]
-    _gradient_fill(img, hood, shade(lt, 1.04), lt, hood_top, face_top)
-    d = ImageDraw.Draw(img)
+        d.line([(x + sgn * 2, hood_top - 5), (x + sgn * 6, hood_top - 6)], fill=lt)
+    # hood creases
     for sgn in (-1, 1):
-        d.line([(64 + sgn * 14, hood_top + 2), (64 + sgn * 18, face_top - 1)], fill=paint)
+        d.line([(64 + sgn * 16, hood_top + 3), (64 + sgn * 20, face_top - 1)], fill=paint)
+    ImageDraw.Draw(img).polygon(top, outline=OUTLINE)
+    d = ImageDraw.Draw(img)
     # front face, a little darker than the hood
     face = [(64 - half, face_top), (64 + half, face_top), (64 + half, face_bot - 4), (64 + half - 4, face_bot),
             (64 - half + 4, face_bot), (64 - half, face_bot - 4)]
@@ -271,19 +302,18 @@ def front_view(paint, shape="sedan") -> Image.Image:
     else:
         # headlights swept toward the corners, and a grille with a small round emblem
         for sgn in (-1, 1):
-            pts = [(64 + sgn * (half - 2), face_top + 3), (64 + sgn * 24, face_top + 5),
-                   (64 + sgn * 24, face_top + 10), (64 + sgn * (half - 4), face_top + 11)]
+            pts = [(64 + sgn * (half - 2), face_top + 2), (64 + sgn * 24, face_top + 3),
+                   (64 + sgn * 24, face_top + 7), (64 + sgn * (half - 4), face_top + 9)]
             d.polygon(pts, fill=LAMP, outline=OUTLINE)
-            d.line([(64 + sgn * (half - 5), face_top + 6), (64 + sgn * 27, face_top + 7)], fill=(255, 255, 255))
-            d.rectangle(sorted_box(64 + sgn * (half - 6), face_top + 12, 64 + sgn * (half - 12), face_top + 13), fill=AMBER)
-        d.rounded_rectangle([64 - 20, face_top + 4, 64 + 20, face_top + 12], 3, fill=TRIM, outline=OUTLINE)
-        for y in (face_top + 7, face_top + 10):
-            d.line([(64 - 17, y), (64 + 17, y)], fill=(60, 60, 68))
-        d.ellipse([61, face_top + 6, 67, face_top + 11], fill=(200, 204, 210))
-        by = face_bot - 7
-        d.rounded_rectangle([64 - 26, by - 2, 64 + 26, by + 3], 2, fill=TRIM)  # lower intake
+            d.line([(64 + sgn * (half - 5), face_top + 5), (64 + sgn * 27, face_top + 5)], fill=(255, 255, 255))
+            d.rectangle(sorted_box(64 + sgn * (half - 6), face_top + 11, 64 + sgn * (half - 12), face_top + 12), fill=AMBER)
+        d.rounded_rectangle([64 - 19, face_top + 2, 64 + 19, face_top + 9], 3, fill=TRIM, outline=OUTLINE)
+        d.line([(64 - 16, face_top + 5), (64 + 16, face_top + 5)], fill=(60, 60, 68))
+        d.ellipse([61, face_top + 3, 67, face_top + 8], fill=(200, 204, 210))
+        by = face_bot - 4
+        d.rounded_rectangle([64 - 26, by - 2, 64 + 26, by + 2], 2, fill=TRIM)  # lower intake
         for x in (64 - half + 6, 64 + half - 12):
-            d.rectangle([x, by - 1, x + 6, by + 2], fill=(210, 214, 220), outline=OUTLINE)
+            d.rectangle([x, by - 2, x + 6, by + 1], fill=(210, 214, 220), outline=OUTLINE)
     d.line([(64 - half + 4, face_bot), (64 + half - 4, face_bot)], fill=TRIM, width=2)  # bumper lip
     return img
 

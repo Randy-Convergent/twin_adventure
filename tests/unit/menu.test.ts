@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { CONTROLS, MENU_ITEMS, VOLUME_STEPS, needsConfirm, stepVolume, volumeBars } from '../../src/services/menu';
+import { CONTROLS, MENU_ITEMS, VOLUME_STEPS, needsConfirm, questLineText, stepVolume, volumeBars } from '../../src/services/menu';
 
 describe('pause menu', () => {
   it('has resume first, and every action once', () => {
     expect(MENU_ITEMS[0]!.action).toBe('resume');
     const actions = MENU_ITEMS.map((m) => m.action);
     expect(new Set(actions).size).toBe(actions.length);
-    expect([...actions].sort()).toEqual(['controls', 'map', 'restart', 'resume', 'save', 'sound', 'title']);
+    expect([...actions].sort()).toEqual(['controls', 'map', 'quests', 'restart', 'resume', 'save', 'sound', 'title']);
   });
 
   it('asks before throwing away the adventure, and only then', () => {
@@ -30,5 +30,12 @@ describe('pause menu', () => {
     expect(volumeBars(0)).toBe('▯▯▯▯▯');
     expect(volumeBars(0.25)).toBe('▮▮▯▯▯');
     expect(volumeBars(1)).toBe('▮▮▮▮▮');
+  });
+
+  it('marks each quest on the Quests page: done, followed, under way, or offered', () => {
+    expect(questLineText({ id: 'a', title: 'Ball', state: 'done', note: '' })).toBe('✓ Ball');
+    expect(questLineText({ id: 'a', title: 'Ball', state: 'active', note: 'Find it', tracked: true })).toBe('★ Ball: Find it');
+    expect(questLineText({ id: 'a', title: 'Ball', state: 'active', note: 'Find it' })).toBe('• Ball: Find it');
+    expect(questLineText({ id: 'a', title: 'Ball', state: 'available', note: 'talk to Olivia' })).toBe('! Ball: talk to Olivia');
   });
 });

@@ -21,7 +21,8 @@ import { RidingTrail } from '../ui/riding-trail';
 import { GolfCourse, type GolfMode } from '../ui/golf-course';
 import { isHorse, type HorseKey } from '../services/horse-ride';
 import { shootingOrder } from '../services/hoops';
-import { MENU_KEYS } from '../services/menu';
+import { MENU_KEYS, type QuestLine } from '../services/menu';
+import { saveUnlockAll, setUnlockAll, unlockAllOn } from '../services/quests';
 import type { MapView } from '../services/map-view';
 import { DoubleTap, popoutFraction } from '../services/teleport';
 import { useUiCamera, viewSize } from '../ui/view';
@@ -81,6 +82,9 @@ export class HudScene extends Phaser.Scene {
   private stick?: { base: Phaser.GameObjects.Arc; knob: Phaser.GameObjects.Arc; id: number; x: number; y: number };
   private stage: Stage = 'intro';
   private leader = 0;
+  /** The goal line World sent (names still in braces), and the quests for the menu's Quests page. */
+  private goalText?: string;
+  private questLines: QuestLine[] = [];
   private inDialogue = false;
 
   constructor() {
@@ -123,6 +127,14 @@ export class HudScene extends Phaser.Scene {
       },
       toggleMute: () => bus.emit('mute-toggle'),
       setVolume: (v) => bus.emit('volume-set', v),
+      quests: () => this.questLines.map((q) => ({ ...q, title: fillNames(q.title, nameVars(this.leader)), note: fillNames(q.note, nameVars(this.leader)) })),
+      unlockAll: () => unlockAllOn(),
+      followNext: () => bus.emit('quest-follow-next'), // World switches and sends the new goal and list at once
+      setUnlockAll: (on) => {
+        setUnlockAll(on);
+        saveUnlockAll(storage(), on);
+        bus.emit('unlock-all', on);
+      },
       exportSave: () => {
         bus.emit('save-now'); // World writes the latest save first
         downloadText(exportFileName(), exportFile(storage()));
@@ -177,8 +189,19 @@ export class HudScene extends Phaser.Scene {
     const onStart = (knot: string, vars: Record<string, string>) => this.startDialogue(knot, vars);
     const onQuest = (stage: Stage) => {
       this.stage = stage;
+      // once the lost pet is home, the clue slots make way for the quests
+      this.slots.forEach((sl, i) => {
+        sl.setVisible(stage !== 'done');
+        (this.children.getByName(`slotbg${i}`) as Phaser.GameObjects.Rectangle | null)?.setVisible(stage !== 'done');
+      });
       this.updateGoal();
     };
+    const onGoal = (goal: string, lines: QuestLine[]) => {
+      this.goalText = goal;
+      this.questLines = lines;
+      this.updateGoal();
+    };
+    const onQuestDone = (title: string, unlocked: string) => this.questBanner(title, unlocked);
     const onClue = (key: ClueSlot) => {
       const s = this.slots[CLUE_SLOTS.indexOf(key)]!;
       s.clearTint().setAlpha(1);
@@ -200,6 +223,8 @@ export class HudScene extends Phaser.Scene {
     const onGolf = (twin: number, mode?: string) => this.openGame(this.golf, 'golf-close', twin, undefined, mode === 'range' ? 'range' : 'course');
     bus.on('golf-open', onGolf);
     bus.on('quest-updated', onQuest);
+    bus.on('quest-goal', onGoal);
+    bus.on('quest-done', onQuestDone);
     bus.on('clue-collected', onClue);
     bus.on('leader-changed', onLeader);
     const onMap = (open: boolean, view?: MapView) => this.showMapOverlay(open, view);
@@ -212,6 +237,8 @@ export class HudScene extends Phaser.Scene {
       bus.off('horse-ride-open', onRide);
       bus.off('golf-open', onGolf);
       bus.off('quest-updated', onQuest);
+      bus.off('quest-goal', onGoal);
+      bus.off('quest-done', onQuestDone);
       bus.off('clue-collected', onClue);
       bus.off('leader-changed', onLeader);
       bus.off('map-changed', onMap);
@@ -370,10 +397,24 @@ export class HudScene extends Phaser.Scene {
 
   private updateGoal(): void {
     const names = nameVars(this.leader);
-    this.goal.setText(`★ ${fillNames(goalFor(scenario(), this.stage, STAGES[this.stage].goal), names)}`);
+    const goal = this.goalText ?? goalFor(scenario(), this.stage, STAGES[this.stage].goal);
+    this.goal.setText(`★ ${fillNames(goal, names)}`);
     this.leaderName.setText(playerCount() === 2
       ? `2 players: ${family.twins[0].name} and ${family.twins[1].name}`
       : `Playing as ${family.twins[this.leader].name}`);
+  }
+
+  /** "Quest complete!" across the top for a few seconds, with the minigame it opened. */
+  private questBanner(title: string, unlocked: string): void {
+    const { width } = viewSize(this);
+    const names = nameVars(this.leader);
+    const lines = [`Quest complete: ${fillNames(title, names)}`, ...(unlocked ? [`${unlocked} is open now!`] : [])];
+    const t = this.add.text(width / 2, 92, lines.join('\n'), {
+      fontFamily: FONT, fontSize: '18px', color: '#ffd166', fontStyle: 'bold', align: 'center',
+      backgroundColor: '#1d1b2ee6', padding: { x: 12, y: 8 },
+    }).setOrigin(0.5).setStroke('#000000', 4).setDepth(250).setScale(0.6).setAlpha(0);
+    this.tweens.add({ targets: t, scale: 1, alpha: 1, duration: 300, ease: 'Back.Out' });
+    this.tweens.add({ targets: t, alpha: 0, delay: 3200, duration: 500, onComplete: () => t.destroy() });
   }
 
   // ------------------------------------------------------------------ layout

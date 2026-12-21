@@ -21,6 +21,12 @@ const stage = (p: Page) => p.evaluate(() => {
 const warp = (p: Page, m: string) => p.evaluate((m) => (window as any).game.scene.getScene('world').debugWarp(m), m);
 const activeScenes = (p: Page) => p.evaluate(() => (window as any).game.scene.getScenes(true).map((s: any) => s.sys.settings.key));
 
+// Every minigame stays locked until its quest is done. The minigame tests below turn on the pause
+// menu's "Unlock all games" switch (its saved setting) so they can go straight to the game.
+test.beforeEach(async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('twin-adventure.unlock-all', '1'));
+});
+
 async function talkThrough(p: Page) {
   for (let i = 0; i < 30; i++) {
     await p.keyboard.press('Space');
@@ -1240,5 +1246,64 @@ test('golf with Dad: the range and the course open, a swing is two presses, and 
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await golf()).open).toBe(false);
   await page.waitForTimeout(1500);
+  expect(errors).toEqual([]);
+});
+
+test('after the lost pet is home, Olivia\'s quest opens the basketball court', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // the switch off, and a save with the lost-pet story already done
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.unlock-all', '0');
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' } } }));
+    }
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('done');
+  const quest = (id: string) => page.evaluate((id) => {
+    const q = (window as any).game.scene.getScene('world').quests;
+    return { state: q.state(id), step: q.step(id)?.id };
+  }, id);
+  const knot = () => page.evaluate(() => (window as any).game.scene.getScene('hud').knot as string);
+  const talking = () => page.evaluate(() => (window as any).game.scene.getScene('world').talking as boolean);
+  expect(await quest('hoops')).toEqual({ state: 'available', step: undefined });
+
+  // the court is locked: Action there only gives a hint
+  await warp(page, 'court');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(talking).toBe(true);
+  expect(await knot()).toBe('q_hoops_locked');
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').minigame)).toBeFalsy();
+  await talkThrough(page);
+
+  // Olivia asks for her ball, the twins find it and bring it back
+  await warp(page, 'friend3');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(knot).toBe('q_hoops_offer');
+  await talkThrough(page);
+  await expect.poll(() => quest('hoops')).toEqual({ state: 'active', step: 'find_ball' });
+  await warp(page, 'basketball');
+  await expect.poll(() => quest('hoops'), { timeout: 5_000 }).toEqual({ state: 'active', step: 'give_ball' });
+  await talkThrough(page);
+  await warp(page, 'friend3');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(knot).toBe('q_hoops_give_ball');
+  await talkThrough(page);
+  await expect.poll(() => quest('hoops')).toEqual({ state: 'done', step: undefined });
+
+  // now Action on the court starts the game, and the quest is saved
+  await warp(page, 'court');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => !!(window as any).game.scene.getScene('hud').minigame)).toBe(true);
+  const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('twin-adventure.save')!).quests.hoops);
+  expect(saved).toEqual({ state: 'done' });
   expect(errors).toEqual([]);
 });

@@ -1,6 +1,7 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import family from '../../content/family.json';
+import { questItems } from '../../src/services/quests';
 import { findPath, isClear, nearestSpot, reachable, type Grid } from '../../src/services/grid';
 import {
   HOME_SPOTS, PETS, SCENARIOS, defaultScenario, propTiles, rememberScenario, scenarioById, scenarioLabel, spotTile, stepScenario,
@@ -130,5 +131,15 @@ describe('scenario places on the neighborhood map', () => {
 
   it('names every pet in content/family.json', () => {
     for (const p of Object.values(PETS)) expect(family[p.name]).toBeTruthy();
+  });
+});
+
+describe('side quest items on the neighborhood map', () => {
+  it('every quest item lies on open ground the twins can reach, close to where it was meant to be', () => {
+    for (const { quest, item } of questItems()) {
+      const t = place(item.spot, true);
+      expect(isClear(clearGrid, t.x, t.y), `${quest}/${item.id} at ${t.x},${t.y}`).toBe(true);
+      expect(dist(t, spotTile(item.spot, markers, props)!), `${quest}/${item.id}`).toBeLessThan(6);
+    }
   });
 });

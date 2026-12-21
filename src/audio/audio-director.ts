@@ -72,6 +72,7 @@ export class AudioDirector {
       this.game.sound.setVolume(this.settings.setVolume(v));
       this.sfx('sfx-tap');
     });
+    bus.on('quest-done', () => this.sfx('sfx-goal')); // a side quest finished: its minigame is open
     bus.on('jumped', () => this.sfx('sfx-jump'));
     bus.on('bike', () => this.sfx('sfx-tap'));
     bus.on('gate-moved', () => this.sfx('sfx-gate'));
