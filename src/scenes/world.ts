@@ -25,6 +25,8 @@ import { RINGS, TARGET_REACH, atTarget } from '../services/archery';
 import { HORSE_REACH, inPasture } from '../services/horse-ride';
 import { BOUNCE_HEIGHTS, Bounce, MAX_LEVEL, matAt, onMat, type Mat } from '../services/trampoline';
 import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
+import { BIKE_COLORS, BIKE_REACH, Bikes, RIDE_LIFT, bikeKey, bikeView, parkingTiles, speedFor } from '../services/bikes';
+import { BIKE_H, makeBikeTextures } from '../objects/bike';
 
 /** How far ahead of the twins the guiding pet may get before it stops and waits (pixels). */
 const GUIDE_WAIT = 260;
@@ -121,6 +123,10 @@ export class WorldScene extends Phaser.Scene {
   /** Tile numbers of fences and gates: they block only along their foot (services/fences.ts), not the whole tile. */
   private fenceTiles = new Set<number>();
   private solidMap?: Phaser.Tilemaps.Tilemap;
+  /** Who rides which bike (services/bikes.ts), each bike's sprite, and the "!" over a parked bike in reach. */
+  private bikes = new Bikes();
+  private bikeSprites: Phaser.GameObjects.Sprite[] = [];
+  private bikeHints: Phaser.GameObjects.Text[] = [];
 
   constructor() {
     super('world');
@@ -155,6 +161,9 @@ export class WorldScene extends Phaser.Scene {
     this.courtHint = undefined;
     this.archeryTarget = undefined;
     this.archeryHint = undefined;
+    this.bikes = new Bikes();
+    this.bikeSprites = [];
+    this.bikeHints = [];
 
     // ---- map
     const map = this.make.tilemap({ key: 'map' });
@@ -254,6 +263,7 @@ export class WorldScene extends Phaser.Scene {
     }
 
     this.buildArcheryTarget(depth.bubble);
+    this.buildBikes(depth.bubble);
     this.rideHint = this.herd
       ? this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
         .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble)
@@ -403,6 +413,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.petFollowing) this.follow(this.pets[this.scenario.pet], FOLLOW_GAP * 2, dtMs);
 
+    this.updateBikes();
     for (const n of this.npcs) n.ch.sprite.setDepth(n.ch.sprite.y);
     for (const id of PET_IDS) this.pets[id].sprite.setDepth(this.pets[id].sprite.y);
     this.herd?.update(dtMs);
@@ -486,7 +497,8 @@ export class WorldScene extends Phaser.Scene {
       const v = this.cameras.main.worldView;
       ({ x: vx, y: vy } = leash(twin.sprite, other, { x: vx, y: vy }, { x: v.width - 160, y: v.height - 200 }));
     }
-    body.setVelocity(vx * WALK_SPEED, vy * WALK_SPEED);
+    const speed = speedFor(this.bikes.riding(i), WALK_SPEED);
+    body.setVelocity(vx * speed, vy * speed);
     twin.animate(vx, vy);
     const groundY = this.updateJump(i, dtMs);
     twin.sprite.setDepth(groundY);
@@ -564,6 +576,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.library && this.libraryHint) this.libraryHint.setVisible(this.near(this.library.x, this.library.y, LIBRARY_REACH));
     if (this.courtHint) this.courtHint.setVisible(this.twins.some((_, i) => this.onCourt(i)));
     if (this.archeryHint) this.archeryHint.setVisible(this.twins.some((_, i) => this.atArchery(i)));
+    this.showBikeHints();
     if (this.rideHint) {
       // the "!" bobs over the horse a twin could saddle up
       const horse = this.twins.map((_, i) => this.horseNear(i)).find((h) => h);
@@ -590,6 +603,11 @@ export class WorldScene extends Phaser.Scene {
         bestD = d;
         best = n;
       }
+    }
+    // on a bike, Action always hops off (with one player, both twins get off)
+    if (this.bikes.riding(i)) {
+      this.pressBike(i);
+      return;
     }
     // the little free library (pick a book and read it), unless someone is standing closer
     const lib = this.library;
@@ -638,7 +656,11 @@ export class WorldScene extends Phaser.Scene {
     if (animal) {
       this.herd!.greet(animal.index, s.x);
       this.talk(animal.kind);
+      return;
     }
+    // a parked bike in reach: hop on. It comes last, after everything above, because a bike gets
+    // parked wherever its rider hopped off, often right beside someone or something to talk to.
+    if (this.bikes.parkedNear({ x: s.x, y: s.y + h }, this.bikePositions(), BIKE_REACH, i) !== undefined) this.pressBike(i);
   }
 
   private talk(knot: string, npc?: Npc): void {
@@ -710,6 +732,89 @@ export class WorldScene extends Phaser.Scene {
       t.animate(0, 0);
     }
     bus.emit(event, i);
+  }
+
+  // ------------------------------------------------------------------ bikes
+  /**
+   * Two bikes parked at home just past the end of the driveway (or at a "bikes" marker, if a map
+   * has one). Each is an ordinary sprite whose picture was drawn once in code (objects/bike.ts).
+   * While someone rides it, the bike is moved to the rider's feet every frame and drawn just in
+   * front of them, so the drawn person seems to sit on it; the rules are in services/bikes.ts.
+   */
+  private buildBikes(bubbleDepth: number): void {
+    makeBikeTextures(this, BIKE_COLORS);
+    const ground = this.blockers[0];
+    const door = this.markers.get('home_door') ?? this.markers.get('spawn');
+    if (!ground || !door) return;
+    const driveway = tileNames.indexOf('driveway') + this.firstGid;
+    const isDriveway = (x: number, y: number) => ground.getTileAt(x, y)?.index === driveway;
+    const marker = this.markers.get('bikes');
+    const tile = (v: Phaser.Math.Vector2) => ({ x: Math.floor(v.x / TILE), y: Math.floor(v.y / TILE) });
+    const spots = marker
+      ? [tile(marker), { x: tile(marker).x, y: tile(marker).y + 1 }]
+      : parkingTiles(tile(door), (x, y) => !this.blockedTile(x, y) && !isDriveway(x, y), isDriveway);
+    if (!spots) return;
+    this.bikeSprites = spots.map((t, b) => {
+      const x = t.x * TILE + TILE / 2;
+      const y = t.y * TILE + TILE - 8;
+      return this.add.sprite(x, y, bikeKey(b, 'side')).setOrigin(0.5, 1).setFlipX(b === 1).setDepth(y - 1);
+    });
+    // the "!" bobs like the others, but follows its bike (bikes get parked all over the map)
+    this.bikeHints = this.bikeSprites.map(() =>
+      this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+        .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(bubbleDepth));
+  }
+
+  /** Where each bike's wheels touch the ground (world pixels). */
+  private bikePositions(): { x: number; y: number }[] {
+    return this.bikeSprites.map((b) => ({ x: b.x, y: b.y }));
+  }
+
+  /** Twin i pressed Action by a bike or while riding: hop on or off (services/bikes.ts decides who). */
+  private pressBike(i: number): void {
+    const feet = this.twins.map((t, k) => ({ x: t.sprite.x, y: t.sprite.y + this.heights[k]! }));
+    const changes = this.bikes.press(i, this.players, feet, this.bikePositions());
+    for (const c of changes) {
+      // A rider sits up on the seat: the picture is drawn RIDE_LIFT px higher by moving its origin
+      // (the point at x, y) below the feet, and the body's offset moves down to match, so the feet
+      // (the body) don't move at all.
+      const s = this.twins[c.twin]!.sprite;
+      s.setOrigin(0.5, 1 + (c.on ? RIDE_LIFT : 0) / s.height);
+      (s.body as Phaser.Physics.Arcade.Body).setOffset(16, this.feetOffset(c.twin, this.heights[c.twin]!));
+      if (c.on) continue; // updateBikes moves the bike under its rider
+      // park it where the rider got off, standing on the ground (even if they hopped off mid-jump)
+      // and turn it side on, the way a parked bike stands
+      const p = feet[c.twin]!;
+      const dir = this.twins[c.twin]!.dir;
+      this.bikeSprites[c.bike]!.setTexture(bikeKey(c.bike, 'side')).setFlipX(dir === 'left').setPosition(p.x, p.y).setDepth(p.y - 1);
+    }
+    this.updateBikes();
+    if (changes.length) bus.emit('bike', this.bikes.riding(i));
+  }
+
+  /** Keeps every ridden bike under its rider, turned the way they face, drawn just in front of them. */
+  private updateBikes(): void {
+    this.bikes.riders.forEach((rider, b) => {
+      const sprite = this.bikeSprites[b];
+      if (rider === undefined || !sprite) return;
+      const twin = this.twins[rider]!;
+      const { view, flip } = bikeView(twin.dir);
+      sprite.setTexture(bikeKey(b, view)).setFlipX(flip).setPosition(twin.sprite.x, twin.sprite.y).setDepth(twin.sprite.depth + 0.1);
+    });
+  }
+
+  /** A "!" over a parked bike when a twin who could hop on is close to it. */
+  private showBikeHints(): void {
+    const who = this.players === 1 ? [this.leader] : [0, 1];
+    this.bikeSprites.forEach((b, k) => {
+      const free = this.bikes.riders[k] === undefined;
+      const close = free && who.some((i) => {
+        const s = this.twins[i]!.sprite;
+        return !this.bikes.riding(i) && Phaser.Math.Distance.Between(s.x, s.y + this.heights[i]!, b.x, b.y) <= BIKE_REACH;
+      });
+      const bob = 6 * Math.sin((this.time.now / 400) * Math.PI);
+      this.bikeHints[k]?.setPosition(b.x, b.y - BIKE_H - 30 + bob).setVisible(close);
+    });
   }
 
   /**
@@ -950,7 +1055,7 @@ export class WorldScene extends Phaser.Scene {
       // lift the picture and push the body's offset down by the same amount: the body (the
       // feet, which is what collides) stays exactly where it was
       s.y -= h - now;
-      (s.body as Phaser.Physics.Arcade.Body).setOffset(16, 74 + h);
+      (s.body as Phaser.Physics.Arcade.Body).setOffset(16, this.feetOffset(i, h));
       if (this.players === 1) this.cameras.main.setFollowOffset(0, -h);
       this.heights[i] = h;
     }
@@ -961,6 +1066,14 @@ export class WorldScene extends Phaser.Scene {
       shadow.setPosition(s.x, groundY - 4).setScale(k).setDepth(groundY - 1);
     }
     return groundY;
+  }
+
+  /**
+   * Where the physics body (the feet) sits in twin i's picture, with the picture raised `h` px by a
+   * jump and by RIDE_LIFT on a bike: raising the picture pushes the body down by the same amount.
+   */
+  private feetOffset(i: number, h: number): number {
+    return 74 + h + (this.bikes.riding(i) ? RIDE_LIFT : 0);
   }
 
   /**
@@ -1035,7 +1148,7 @@ export class WorldScene extends Phaser.Scene {
     const s = this.twins[i]!.sprite;
     if (h) {
       s.y += h;
-      (s.body as Phaser.Physics.Arcade.Body).setOffset(16, 74);
+      (s.body as Phaser.Physics.Arcade.Body).setOffset(16, this.feetOffset(i, 0));
     }
     this.heights[i] = 0;
     if (this.players === 1) this.cameras.main.setFollowOffset(0, 0);
