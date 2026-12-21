@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { sidewalks, startTiles } from '../../src/services/strollers';
 
 // The generated map must keep every story spot on a walkable tile that the twins can reach
 // from the front door (the map builder places them; this catches a bad hand edit in Tiled).
@@ -434,5 +435,24 @@ describe('fence directions', () => {
   it('keeps edge-on fences solid and edge-on gates walkable', () => {
     for (const n of ['fence_v', 'tall_fence_v', 'wire_fence_v', ...JOINTS]) expect(collides.has(gid(n)), n).toBe(true);
     expect(collides.has(gid('gate_v'))).toBe(false);
+  });
+});
+
+describe('sidewalks for the walking neighbors', () => {
+  const sidewalk = gid('sidewalk');
+  const path = { width: W, height: H, onPath: (x: number, y: number) => layer('ground')[y * W + x] === sidewalk && !blocked(x, y) };
+  const [hx, hy] = markers.spawn!;
+
+  it('has three stretches of sidewalk long enough for a walk, the first two close to home', () => {
+    const near = sidewalks(path, { x: hx, y: hy }, 40).slice(0, 3);
+    expect(near).toHaveLength(3);
+    expect(near[0]!.distance, 'tiles from the front door').toBeLessThan(15);
+    expect(near[1]!.distance, 'tiles from the front door').toBeLessThan(40);
+  });
+
+  it('starts each neighbor on the sidewalk', () => {
+    const starts = startTiles(path, { x: hx, y: hy }, 3);
+    expect(starts).toHaveLength(3);
+    for (const t of starts) expect(path.onPath(t.x, t.y)).toBe(true);
   });
 });

@@ -44,6 +44,12 @@ export function nameVars(leaderIndex: number): Record<string, string> {
  */
 export const FIELD_ANIMALS: Record<string, string> = { Goat: 'goat', Horse: 'horse' };
 
+/**
+ * The made-up neighbors who walk around (services/strollers.ts), by the speaker name their lines
+ * use in the dialogue, and their sprite. Their dialogue knot has the same name as the sprite.
+ */
+export const NEIGHBORS: Record<string, string> = { Jogger: 'jogger', 'Mail carrier': 'mail_carrier', 'Dog walker': 'dog_walker' };
+
 export interface Face {
   /** Portrait image key (public/assets/portraits/<key>.png), if there is one. */
   portrait?: string;
@@ -67,6 +73,7 @@ export function faceFor(speaker: string): Face | undefined {
   if (speaker === family.cat) return { portrait: family.pets.cat.portrait, sprite: 'stormy' };
   if (speaker === family.cat2) return { portrait: family.pets.cat2.portrait, sprite: 'cubby' };
   if (Object.hasOwn(FIELD_ANIMALS, speaker)) return { sprite: FIELD_ANIMALS[speaker] };
+  if (Object.hasOwn(NEIGHBORS, speaker)) return { sprite: NEIGHBORS[speaker] };
   return undefined;
 }
 

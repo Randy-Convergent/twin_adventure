@@ -372,6 +372,42 @@ def frame(p: dict, facing: str, f: int) -> Image.Image:
         if style == "pony":
             R(44, 16, 50, 22, p.get("tie", (220, 70, 90)))
 
+    if p.get("cap"):  # a ball cap: crown over the hair and a brim out front
+        cap = p["cap"]
+        if facing == "up":
+            d.pieslice([14, 2 + bob, 50, 34 + bob], 180, 360, fill=cap)
+            R(14, 16, 50, 19, sh(cap, 0.8))
+        elif facing == "down":
+            d.pieslice([14, 2 + bob, 50, 34 + bob], 180, 360, fill=cap)
+            d.arc([20, 5 + bob, 34, 15 + bob], 200, 300, fill=lt(cap, 1.3))
+            E(15, 14, 49, 20, sh(cap, 0.78))
+            R(29, 8, 34, 13, lt(cap, 1.25), 2)  # a little badge
+        else:
+            PG([(16, 12), (30, 10), (30, 20), (16, 20)], skin)  # no bangs under the brim
+            d.pieslice([16, 2 + bob, 50, 34 + bob], 180, 360, fill=cap)
+            d.arc([24, 5 + bob, 38, 15 + bob], 200, 300, fill=lt(cap, 1.3))
+            PG([(5, 15), (22, 13), (24, 18), (6, 18)], sh(cap, 0.78))
+            R(16, 14, 50, 18, sh(cap, 0.85))
+
+    if p.get("bag"):  # a satchel worn across the body (the mail carrier's mail bag)
+        bag = p["bag"]
+        strap = sh(bag, 0.7)
+        if facing == "down":
+            L([(21, 42), (43, 60)], strap, 3)
+            R(38, 56, 51, 70, bag, 3)
+            R(38, 56, 51, 60, sh(bag, 0.82), 2)
+            for x in (40, 43, 46):  # letters peeking out
+                R(x, 53, x + 3, 57, (246, 244, 236))
+        elif facing == "up":
+            L([(42, 42), (20, 60)], strap, 3)
+            R(12, 56, 25, 70, bag, 3)
+        else:
+            L([(30, 42), (32, 58)], strap, 3)
+            R(31, 56, 46, 70, bag, 3)
+            R(31, 56, 46, 60, sh(bag, 0.82), 2)
+            for x in (34, 38):
+                R(x, 53, x + 3, 57, (246, 244, 236))
+
     if p.get("earrings") and facing != "up":  # small gold hoops below the ears
         gold = p["earrings"]
         spots = ((36, 29),) if side else ((15, 29), (45, 29))
@@ -450,4 +486,14 @@ PEOPLE = {
                     shoes=(240, 240, 240)),                                                      # Olivia: green (family.json friend3)
     "friend3": dict(skin=(226, 184, 150), hair=(30, 24, 26), hair_style="long", hair_len=4, part="side", outfit="tee",
                     slim=True, eye=(52, 36, 28), bracelet=(214, 40, 48), top=(150, 108, 196), bottom=(60, 90, 150), shoes=(200, 60, 60)),  # Ellie: purple (family.json friend1)
+    # made-up neighbors who walk around (not real people): see src/services/strollers.ts
+    "jogger": dict(skin=(150, 102, 74), hair=(28, 22, 22), hair_style="short", part="side", outfit="tank", eye=(60, 40, 30),
+                   top=(250, 128, 60), bottom=(40, 44, 56), shorts=True, socks=(245, 245, 245),
+                   shoes=(60, 200, 210), cap=(60, 170, 190)),                                    # jogger: orange tank, teal cap
+    "mail_carrier": dict(skin=(232, 190, 160), hair=(150, 146, 150), broad=True, hair_style="short", part="side", outfit="shirt",
+                         eye=(80, 100, 130), top=(150, 182, 222), bottom=(52, 62, 96), shoes=(40, 40, 46),
+                         cap=(52, 62, 110), bag=(150, 100, 60)),                                 # mail carrier: blue uniform, mail bag
+    "dog_walker": dict(skin=(246, 214, 190), hair=(196, 98, 52), hair_style="pony", part="side", outfit="hoodie",
+                       eye=(80, 120, 90), top=(84, 150, 120), bottom=(70, 90, 130), shoes=(230, 230, 232),
+                       tie=(250, 210, 80)),                                                       # dog walker: red ponytail, green hoodie
 }

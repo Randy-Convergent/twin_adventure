@@ -952,3 +952,51 @@ test('the twins hop on their bikes at home, ride faster than walking, and hop of
   expect(await riders()).toEqual([-1, -1]);
   expect(errors).toEqual([]);
 });
+
+test('neighbors walk the sidewalks, and one stops to chat when a twin talks to them', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  const walkers = () => page.evaluate(() =>
+    (window as any).game.scene.getScene('world').neighbors.walkers.map((w: any) => ({ key: w.key, x: w.sprite.x, y: w.sprite.y })) as { key: string; x: number; y: number }[]);
+  const start = await walkers();
+  expect(start.map((w) => w.key)).toEqual(['dog_walker', 'mail_carrier', 'jogger']);
+  // the jogger never stands still for long
+  await expect.poll(async () => {
+    const now = (await walkers())[2]!;
+    return Math.hypot(now.x - start[2]!.x, now.y - start[2]!.y);
+  }, { timeout: 8_000 }).toBeGreaterThan(64);
+
+  // put the leader next to the mail carrier and press Action: they stop and chat
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const n = w.neighbors.walkers[1].sprite;
+    const s = w.twins[w.leader].sprite;
+    s.body.reset(n.x + 60, n.y - (s.body.center.y - s.y));
+  });
+  await page.waitForTimeout(100);
+  await page.keyboard.press('e');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').speaker.text), { timeout: 5_000 }).toBe('Mail carrier');
+  // however long the conversation stays open, the mail carrier stays put
+  const stopped = (await walkers())[1]!;
+  await page.waitForTimeout(7000);
+  const still = (await walkers())[1]!;
+  expect([still.x, still.y]).toEqual([stopped.x, stopped.y]);
+  await page.screenshot({ path: 'test-results/neighbor-chat.png' });
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+  // and walks on once it is over (move the twin away so nobody is in the way)
+  await page.evaluate(() => (window as any).game.scene.getScene('world').debugWarp('home_door'));
+  await expect.poll(async () => {
+    const now = (await walkers())[1]!;
+    return Math.hypot(now.x - stopped.x, now.y - stopped.y);
+  }, { timeout: 15_000 }).toBeGreaterThan(32);
+  expect(errors).toEqual([]);
+});

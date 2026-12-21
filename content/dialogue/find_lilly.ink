@@ -277,3 +277,63 @@ Can we have a snack now?
 }
 Nicker? (The horse nods at the pasture gate. Come in and hop on for a ride!) # speaker: Horse
 -> END
+
+// ---- Neighbors who walk around the neighborhood (src/services/strollers.ts). Made-up people,
+// the same in every scenario. They stop and chat when a twin talks to them.
+
+=== jogger ===
+{ stage:
+- "done":
+  { shuffle:
+  - You found {pet}? Woo-hoo! That deserves a victory lap! # speaker: Jogger
+  - Hi, {leader}! I heard the good news about {pet}. High five! # speaker: Jogger
+  }
+- "go_home":
+  Hey, there's {pet}! Better get home, your family will be so happy! # speaker: Jogger
+- else:
+  { shuffle:
+  - Hi there! Just doing my morning jog. Three more laps to go! # speaker: Jogger
+  - Whew! Hi, {leader}! Hi, {other}! Running is fun, but I need a little break. # speaker: Jogger
+  - Looking for {pet}? I haven't seen {pet} on my run. Try asking your friends! # speaker: Jogger
+  - Did you know running makes your heart strong? Want to race to the next driveway? Ha ha, just kidding! # speaker: Jogger
+  }
+}
+-> END
+
+=== mail_carrier ===
+{ stage:
+- "done":
+  { shuffle:
+  - {pet} is home safe? That's the best news on my whole route today! # speaker: Mail carrier
+  - Hello again, {leader}! I'll have your family's mail there soon. # speaker: Mail carrier
+  }
+- "go_home":
+  Well hello, {pet}! Off you go home now, all of you. # speaker: Mail carrier
+- else:
+  { shuffle:
+  - Good day, {leader}! Rain or shine, the mail gets delivered. # speaker: Mail carrier
+  - My bag is full of letters and birthday cards today. Somebody's going to be happy! # speaker: Mail carrier
+  - Lost {pet}? Oh no! I'll keep my eyes open on my route. Your friends might know something too. # speaker: Mail carrier
+  - Hi, {other}! I know every mailbox on this street. Some of them even have flags! # speaker: Mail carrier
+  }
+}
+-> END
+
+=== dog_walker ===
+{ stage:
+- "done":
+  { shuffle:
+  - You found {pet}! Biscuit is wagging her tail for you. # speaker: Dog walker
+  - Hooray! Biscuit says woof, that means "welcome home, {pet}!" # speaker: Dog walker
+  }
+- "go_home":
+  Look, Biscuit, it's {pet}! Sniff, sniff. Okay, time for everybody to go home. # speaker: Dog walker
+- else:
+  { shuffle:
+  - Hi! This is my dog Biscuit. She loves meeting new friends. # speaker: Dog walker
+  - Biscuit stops to sniff every single tree. We walk very slowly! # speaker: Dog walker
+  - Oh no, {pet} is lost? Biscuit has a great nose, but she's busy sniffing a bush. Try asking your friends! # speaker: Dog walker
+  - Biscuit, sit! Good girl. Want to say hi, {leader}? She gives gentle kisses. # speaker: Dog walker
+  }
+}
+-> END
