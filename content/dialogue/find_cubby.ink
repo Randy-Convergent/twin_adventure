@@ -266,4 +266,5 @@ Can we have a snack now?
   - Nicker. (The horse thinks you should follow the toys.) # speaker: Horse
   }
 }
+Nicker? (The horse nods at the pasture gate. Come in and hop on for a ride!) # speaker: Horse
 -> END

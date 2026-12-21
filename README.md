@@ -150,6 +150,13 @@ The people aren't redrawn: the bike, drawn in code (`objects/bike.ts`), sits in 
 rider, who is lifted a few pixels onto the seat, so the walking frames read as pedaling. Rules
 in `services/bikes.ts`.
 
+**Horse ride.** Inside the pasture (through its gate), Action next to a horse saddles it up. The
+horse trots along a side-view trail on its own; Action or a tap hops it over logs (a bump is gentle:
+it stops and steps over) and up to apples hanging from branches, while apples in the grass are
+munched by staying on the ground. Most apples wins; in 2P each twin rides their own horse, taking
+turns on the same trail. Over the fence, Action still talks to the horses. Rules in
+`services/horse-ride.ts`, the screen in `ui/riding-trail.ts`.
+
 **Trampoline.** A round trampoline stands in the next-door neighbor's backyard (the map's
 `trampoline` marker), through the gate in their side yard. Standing on the mat, a twin hops by
 itself; Jump (Space, J, controller B or the touch button) makes a big bounce, and pressing Jump
@@ -255,6 +262,8 @@ See [docs/parent-setup.md](docs/parent-setup.md).
 **After the demo** (ideas the parent parked, roughly by interest):
 
 - Activities: laser tag, a family bike ride with Mom and Dad.
+
+- Activities: basketball at the court, archery in the field, a horse ride in the pasture, laser tag, a bike ride.
 - Places to visit: inside the family's house (with a surprise visitor), friends' houses when
   invited, a grocery store with shopping (needs money and an inventory), and the school by
   school bus.
