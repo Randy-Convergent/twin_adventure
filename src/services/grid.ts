@@ -85,12 +85,12 @@ export function nearestSpot(g: Grid, want: Tile, ok: Map<number, number>, needCl
 export function findPath(g: Grid, from: Tile, to: Tile): Tile[] {
   const dist = reachable(g, to); // search back from the goal, then walk downhill from the start
   const key = (x: number, y: number) => y * g.width + x;
-  if (!dist.has(key(from.x, from.y))) return [];
+  if (!inside(g, from.x, from.y) || !dist.has(key(from.x, from.y))) return [];
   const path: Tile[] = [{ ...from }];
   let cur = from;
   while (cur.x !== to.x || cur.y !== to.y) {
     const d = dist.get(key(cur.x, cur.y))!;
-    const next = STEPS.map((s) => ({ x: cur.x + s.x, y: cur.y + s.y })).find((n) => dist.get(key(n.x, n.y)) === d - 1)!;
+    const next = STEPS.map((s) => ({ x: cur.x + s.x, y: cur.y + s.y })).find((n) => inside(g, n.x, n.y) && dist.get(key(n.x, n.y)) === d - 1)!;
     path.push(next);
     cur = next;
   }
