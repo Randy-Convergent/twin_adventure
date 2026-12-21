@@ -329,7 +329,8 @@ test('two players steer one twin each, with half the keyboard or a controller', 
   expect(b1!).toBeLessThan(b0! - 40);
 
   // the first controller is player 1: its d-pad walks Amelia left; Madison stays put
-  [a0, b0] = [a1, b1];
+  await page.waitForTimeout(200); // let the last frame of walking finish (WebKit can be a frame behind the keyup)
+  [a0, b0] = await xs();
   await page.evaluate(() => {
     const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: i === 14, value: i === 14 ? 1 : 0 }));
     (window as any).fakePads = [{ connected: true, axes: [0, 0, 0, 0], buttons }];
