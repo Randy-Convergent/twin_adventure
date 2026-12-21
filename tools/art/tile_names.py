@@ -119,16 +119,23 @@ CEMETERY = ["headstone", "headstone_flowers"]
 # gate_v is walkable ground with the side gate drawn on it, like gate
 SIDE_FENCES = ["fence_v", "gate_v", "tall_fence_v", "wire_fence_v"]
 
+# where a face-on fence meets a fence running up and down the screen (a corner or a T): the face-on
+# picture with its boards stopped at a shared corner post in the middle of the tile, on each side
+# that has no fence beside it, and the edge-on strip joined on above and/or below.
+# "_j<mask>": 1 = fence to the left, 2 = to the right, 4 = above, 8 = below
+JOINT_MASKS = [m for m in range(16) if m & 12]
+FENCE_JOINTS = [f"{b}_j{m}" for b in ("fence", "tall_fence", "wire_fence") for m in JOINT_MASKS]
+
 # append only: a tile's number is its place in this list, and the maps store those numbers
 TILE_NAMES = (BASE + OUTDOOR + HOUSE + HOME + COURT + SLOPE + GATE + PIC_TILES + FARM + _prop_tiles(FIRST_PROPS)
               + FIRS + PLAY + _prop_tiles(PLAY_PROPS) + LOT + _prop_tiles(CHURCH_PROPS)
-              + _prop_tiles(CAR_PROPS) + CEMETERY + SIDE_FENCES)
+              + _prop_tiles(CAR_PROPS) + CEMETERY + SIDE_FENCES + FENCE_JOINTS)
 # the court's back half is fenced: its top row and the upper half of both sides block walking
 COURT_FENCED = {f"court_0_{c}" for c in range(COURT_W)} | {
     f"court_{r}_{c}" for r in range(1, COURT_H // 2) for c in (0, COURT_W - 1)}
 SOLID = {"roof", "roof_gray", "home_roof", "bush", "water", "hedge", "fence", "tree_trunk", "hoop",
          *HOUSE, *HOME, *PIC_TILES, *COURT_FENCED, "wire_fence", "hydrant", "street_sign", "fir_trunk",
-         "tall_fence", "sapling_trunk", *CEMETERY, "fence_v", "tall_fence_v", "wire_fence_v",
+         "tall_fence", "sapling_trunk", *CEMETERY, "fence_v", "tall_fence_v", "wire_fence_v", *FENCE_JOINTS,
          *(set(PROP_TILES) - PROP_TOP)}
 
 WALKABLE = {"grass", "grass_flowers", "road", "road_line", "sidewalk", "driveway", "park", "mud", "sand",
