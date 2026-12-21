@@ -817,6 +817,44 @@ def wire_fence_side_tile() -> Image.Image:
     return img
 
 
+def gate_sheet() -> Image.Image:
+    """4 frames (64 x 64 each) of the cedar gate swinging open, hinged on its left post: closed,
+    turning, nearly edge-on, open. The game plays them forward to open and backward to close
+    (the right half of a double gate is the same picture flipped)."""
+    closed = cedar_gate_overlay()
+    sheet = Image.new("RGBA", (4 * T, T), (0, 0, 0, 0))
+    sheet.alpha_composite(closed, (0, 0))
+    panel = closed.crop((5, 0, T - 5, T))  # the gate between its posts
+    for k, w in enumerate((36, 16, 6), start=1):
+        f = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+        d = ImageDraw.Draw(f)
+        for x in (0, T - 5):  # the posts stay put
+            d.rectangle([x, 1, x + 4, 60], fill=(104, 90, 78), outline=CEDAR_DK)
+        swung = panel.resize((w, T), Image.NEAREST)
+        f.alpha_composite(swung, (5, 0 if k < 3 else 4))
+        sheet.alpha_composite(f, (k * T, 0))
+    return sheet
+
+
+def gate_side_sheet() -> Image.Image:
+    """4 frames of the edge-on gate (in a fence running up and down) swinging open into the yard,
+    hinged on its top post: the edge-on strip gets shorter while the gate's face turns toward us."""
+    closed = cedar_gate_side_overlay()
+    face = cedar_gate_overlay().crop((5, 0, T - 5, T))
+    sheet = Image.new("RGBA", (4 * T, T), (0, 0, 0, 0))
+    sheet.alpha_composite(closed, (0, 0))
+    for k, (strip, w) in enumerate(((30, 14), (12, 24), (0, 30)), start=1):
+        f = Image.new("RGBA", (T, T), (0, 0, 0, 0))
+        d = ImageDraw.Draw(f)
+        if strip:
+            d.rectangle([26, 10, 37, 10 + strip], fill=CEDAR_NEW[0], outline=CEDAR_DK)
+        f.alpha_composite(face.resize((w, 40), Image.NEAREST), (34, 8))
+        for y in (0, T - 10):  # the posts stay put
+            d.rectangle([24, y, 39, y + 9], fill=(104, 90, 78), outline=CEDAR_DK)
+        sheet.alpha_composite(f, (k * T, 0))
+    return sheet
+
+
 TILE_DRAW.update({"fence_v": cedar_fence_side_tile, "tall_fence_v": tall_fence_side_tile, "wire_fence_v": wire_fence_side_tile})
 
 

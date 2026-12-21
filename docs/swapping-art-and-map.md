@@ -19,6 +19,7 @@ reloads the game on save.
 | `lilly.png` | 64 x 64 | rows: walk left, walk right, walk down, walk up (3 frames each); row 5: sit, wag, wag |
 | `stormy.png`, `cubby.png` | 64 x 64 | row 1: sit, sit, blink; row 2: walk left x3; row 3: walk right x3 |
 | `items.png` | 64 x 64 | collar tag, paw prints, tennis ball, sparkle |
+| `gate.png`, `gate_side.png` | 64 x 64 | a yard gate swinging open: closed, turning, nearly edge-on, open (face-on and in a side fence) |
 
 The people, Lilly and the cats are drawn art made with an image model from the prompts in the
 private `sprite-prompts.md`. The big drawings stay in the private folder (`character-art/`);
@@ -101,7 +102,7 @@ AWS (no account needed). The home is the building nearest the center of `area.js
 | `music-waltz.mp3` | title and end screens (loops) |
 | `music-stroll.mp3` | while exploring (loops) |
 | `jingle-reunion.mp3` | once, when the twins find Lilly (the music dips under it) |
-| `sfx-clue.mp3`, `sfx-talk.mp3`, `sfx-goal.mp3`, `sfx-swap.mp3`, `sfx-tap.mp3`, `sfx-jump.mp3` | clue found, someone talks, new goal, swap twins, buttons and map, jump |
+| `sfx-clue.mp3`, `sfx-talk.mp3`, `sfx-goal.mp3`, `sfx-swap.mp3`, `sfx-tap.mp3`, `sfx-jump.mp3`, `sfx-gate.mp3` | clue found, someone talks, new goal, swap twins, buttons and map, jump, a gate opening or closing |
 
 All of it is original and made by `python3 tools/audio/make_audio.py` (numpy and ffmpeg). The
 tunes are written as notes near the bottom of that script, so they are easy to change. To use

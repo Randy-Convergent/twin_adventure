@@ -8,7 +8,7 @@
 import type { Stage } from './quest';
 
 export const MUSIC = ['music-waltz', 'music-stroll'] as const;
-export const SOUNDS = ['jingle-reunion', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump'] as const;
+export const SOUNDS = ['jingle-reunion', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate'] as const;
 export type MusicKey = (typeof MUSIC)[number];
 export type SoundKey = (typeof SOUNDS)[number];
 export const AUDIO_KEYS: readonly (MusicKey | SoundKey)[] = [...MUSIC, ...SOUNDS];

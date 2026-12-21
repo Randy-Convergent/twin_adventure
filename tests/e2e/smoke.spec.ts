@@ -159,3 +159,49 @@ test('a double tap on the map teleports; a single tap only picks the spot', asyn
   expect(gap).toBeLessThan(200);
   expect(errors).toEqual([]);
 });
+
+test('a closed gate blocks; Action opens it, and it shuts again behind the twins', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click();
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await page.waitForTimeout(1000);
+
+  // stand just below the nearest gate across the screen
+  const gate = await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const lead = w.twins[w.leader].sprite;
+    let best: { cx: number; cy: number; d: number } | null = null;
+    for (const { gate: g } of w.gates) {
+      if (g.side) continue;
+      const d = Math.hypot(g.cx - lead.x, g.cy - lead.y);
+      if (!best || d < best.d) best = { cx: g.cx, cy: g.cy, d };
+    }
+    lead.body.reset(best!.cx, best!.cy + 64 + 40);
+    return best!;
+  });
+  const leaderY = () => page.evaluate(() => { const w = (window as any).game.scene.getScene('world'); return w.twins[w.leader].sprite.y; });
+  const gateOpen = () => page.evaluate(([x, y]) => (window as any).game.scene.getScene('world').gates.find((e: any) => e.gate.cx === x && e.gate.cy === y).gate.open, [gate.cx, gate.cy]);
+
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(700);
+  await page.keyboard.up('ArrowUp');
+  expect(await leaderY()).toBeGreaterThanOrEqual(gate.cy + 32); // stopped at the closed gate
+
+  await page.keyboard.press('e');
+  await expect.poll(gateOpen).toBe(true);
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(700);
+  await page.keyboard.up('ArrowUp');
+  expect(await leaderY()).toBeLessThan(gate.cy - 32); // through it
+
+  await page.keyboard.down('ArrowUp');
+  await page.waitForTimeout(1500);
+  await page.keyboard.up('ArrowUp');
+  await expect.poll(gateOpen, { timeout: 5_000 }).toBe(false); // swung shut once both twins were away
+  expect(errors).toEqual([]);
+});

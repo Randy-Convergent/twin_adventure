@@ -10,6 +10,8 @@ import { family, nameVars } from '../services/family';
 import { consume, inputState } from '../services/input-state';
 import { CLUE_STAGE, Quest, type Stage } from '../services/quest';
 import { Jump } from '../services/jump';
+import { canClose, gateInReach, groupGates, shouldClose, type Gate, type GateCell } from '../services/gates';
+import tileNames from '../../tools/art/tile_names.json';
 import { nearestOpenTile } from '../services/teleport';
 import { fitMap } from '../services/map-view';
 import { overheadDepths } from '../services/depth';
@@ -67,6 +69,10 @@ export class WorldScene extends Phaser.Scene {
   /** The spot picked on the map with one tap (a ring); a double tap goes there. */
   private mapPick?: Phaser.Math.Vector2;
   private teleporting = false;
+  /** Yard gates: each has a sprite and a blocking body per tile while closed. */
+  private gates: { gate: Gate; parts: { sprite: Phaser.GameObjects.Sprite; body: Phaser.Physics.Arcade.StaticBody }[] }[] = [];
+  /** Closed gate tiles by "x,y", so a map teleport never lands in one. */
+  private closedGateTiles = new Set<string>();
 
   constructor() {
     super('world');
@@ -129,6 +135,8 @@ export class WorldScene extends Phaser.Scene {
     }
     this.trail.reset({ x: spawn.x, y: spawn.y + 16 }, { x: spawn.x, y: spawn.y - 60 });
 
+    this.buildGates(map, ground);
+
     // ---- people
     for (const id of ['parent', 'parent2', 'friend1', 'friend2', 'friend3'] as const) {
       // older maps have no parent2 marker: stand Mom next to Dad
@@ -182,7 +190,7 @@ export class WorldScene extends Phaser.Scene {
       // button-style keys use events, so a quick tap is never missed between frames
       const talk = () => {
         // the key press that closed a conversation must not open a new one
-        if (!this.talking && this.game.loop.frame !== this.dialogueEndFrame) inputState.talk = true;
+        if (!this.talking && this.game.loop.frame !== this.dialogueEndFrame) inputState.action = true;
       };
       for (const k of ['E', 'ENTER']) kb.on(`keydown-${k}`, talk);
       for (const k of ['Q', 'TAB']) kb.on(`keydown-${k}`, () => (inputState.swap = true));
@@ -243,7 +251,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.mapCam) {
       // the map is open: everyone stands still until it closes
       consume('swap');
-      consume('talk');
+      consume('action');
       consume('jump');
       this.drawMapMarks();
     } else if (!this.talking) {
@@ -263,11 +271,11 @@ export class WorldScene extends Phaser.Scene {
         vy /= len;
       }
       if (consume('swap')) this.swap();
-      if (consume('talk')) this.tryInteract();
+      if (consume('action')) this.tryInteract();
       if (consume('jump') && this.jump.start()) bus.emit('jumped');
     } else {
       consume('swap');
-      consume('talk');
+      consume('action');
       consume('jump');
     }
     body.setVelocity(vx * WALK_SPEED, vy * WALK_SPEED);
@@ -286,6 +294,7 @@ export class WorldScene extends Phaser.Scene {
     this.lilly.sprite.setDepth(this.lilly.sprite.y);
     this.herd?.update(dtMs);
 
+    this.closeGatesBehind();
     if (!this.talking) this.checkProximity();
     if (this.quest.stage === 'find_lilly') this.leadStormy(dtMs);
     this.drawGuide();
@@ -361,6 +370,11 @@ export class WorldScene extends Phaser.Scene {
     }
     if (best && bestD <= REACH + 24) {
       this.talk(best.id, best);
+      return;
+    }
+    const g = gateInReach(this.gates.map((e) => e.gate), s.x, s.y + this.jumpHeight);
+    if (g) {
+      this.moveGate(g, !g.open);
       return;
     }
     if (this.stormy.sprite.visible && this.near(this.stormy.sprite.x, this.stormy.sprite.y - 16, REACH + 16)) this.talk('stormy');
@@ -530,12 +544,75 @@ export class WorldScene extends Phaser.Scene {
     }
   }
 
+  // ------------------------------------------------------------------ gates
+  /**
+   * The map stores gates as walkable ground tiles. Here each one becomes a sprite that can swing
+   * open (the tile's own picture is taken off the map) and, while closed, a static physics body
+   * that blocks like the fence around it.
+   */
+  private buildGates(map: Phaser.Tilemaps.Tilemap, ground: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer): void {
+    this.gates = [];
+    this.closedGateTiles.clear();
+    const firstGid = map.tilesets[0]?.firstgid ?? 1;
+    const gid = (name: string) => tileNames.indexOf(name) + firstGid;
+    const across = gid('gate');
+    const side = gid('gate_v');
+    const grass = gid('grass');
+    const decor = map.getLayer('decor') ? map.getLayer('decor')!.tilemapLayer : undefined;
+    const cells: GateCell[] = [];
+    for (let y = 0; y < map.height; y++) {
+      for (let x = 0; x < map.width; x++) {
+        const i = ground.getTileAt(x, y)?.index;
+        if (i !== across && i !== side) continue;
+        cells.push({ x, y, side: i === side });
+        ground.putTileAt(grass, x, y); // the gate sprite draws it now
+        decor?.removeTileAt(x, y);
+      }
+    }
+    for (const gate of groupGates(cells, TILE)) {
+      const parts = gate.cells.map((c, k) => {
+        const key = c.side ? 'gate_side' : 'gate';
+        const sprite = this.add.sprite(c.x * TILE + TILE / 2, (c.y + 1) * TILE, key, 0).setOrigin(0.5, 1);
+        // a double gate opens from both outer posts: the right-hand half is the left one mirrored
+        if (!c.side && gate.cells.length > 1 && k === gate.cells.length - 1) sprite.setFlipX(true);
+        const zone = this.add.zone(c.x * TILE + TILE / 2, c.y * TILE + TILE / 2, TILE, TILE);
+        this.physics.add.existing(zone, true);
+        for (const t of this.twins) this.physics.add.collider(t.sprite, zone);
+        this.closedGateTiles.add(`${c.x},${c.y}`);
+        return { sprite, body: zone.body as Phaser.Physics.Arcade.StaticBody };
+      });
+      this.gates.push({ gate, parts });
+    }
+  }
+
+  /** Swings a gate open or shut (with its creak) and turns its blocking bodies off or on. */
+  private moveGate(gate: Gate, open: boolean): void {
+    const twins = this.twins.map((t) => ({ x: t.sprite.x, y: t.sprite.y + (t === this.twins[this.leader] ? this.jumpHeight : 0) }));
+    if (gate.open === open || (!open && !canClose(gate, twins, TILE))) return;
+    gate.open = open;
+    const entry = this.gates.find((e) => e.gate === gate)!;
+    for (const [k, p] of entry.parts.entries()) {
+      p.sprite.play(`${gate.cells[k]!.side ? 'gate_side' : 'gate'}-${open ? 'open' : 'close'}`);
+      p.body.enable = !open;
+      const key = `${gate.cells[k]!.x},${gate.cells[k]!.y}`;
+      if (open) this.closedGateTiles.delete(key);
+      else this.closedGateTiles.add(key);
+    }
+    bus.emit('gate-moved', open);
+  }
+
+  /** An open gate swings shut once both twins have walked well away from it. */
+  private closeGatesBehind(): void {
+    const twins = this.twins.map((t) => ({ x: t.sprite.x, y: t.sprite.y + (t === this.twins[this.leader] ? this.jumpHeight : 0) }));
+    for (const { gate } of this.gates) if (shouldClose(gate, twins, TILE)) this.moveGate(gate, false);
+  }
+
   // ------------------------------------------------------------------ map teleport
   /** Is this tile a wall, a house, water or off the map? */
   private blockedTile(tx: number, ty: number): boolean {
     const layer = this.blockers[0];
     if (!layer || tx < 0 || ty < 0 || tx >= layer.layer.width || ty >= layer.layer.height) return true;
-    return this.blockers.some((l) => l.getTileAt(tx, ty)?.collides ?? false);
+    return this.closedGateTiles.has(`${tx},${ty}`) || this.blockers.some((l) => l.getTileAt(tx, ty)?.collides ?? false);
   }
 
   /**
