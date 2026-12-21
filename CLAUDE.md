@@ -4,6 +4,9 @@ A gift RPG for two 9-year-old twins, set in their real neighborhood. Phaser 4 + 
 Tiled maps, Ink dialogue. Runs in iPad Safari (installed to the Home Screen) and desktop browsers.
 The parent is an experienced developer who is new to games: explain Phaser ideas in PR descriptions.
 Start with [README.md](README.md) for the architecture, pipelines and roadmap.
+The spec (requirements, design, tasks) is in [docs/spec/](docs/spec/README.md) and every parked idea
+and reported bug is in [docs/backlog.md](docs/backlog.md). When a PR finishes a backlog item or
+changes what the game does, update its status there and in the spec.
 
 ## Standing rules
 

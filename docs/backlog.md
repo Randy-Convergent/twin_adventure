@@ -1,0 +1,87 @@
+# Backlog
+
+Every idea the family parked and every bug reported, with its status. Updated December 21, 2026.
+New ideas go at the end of their section. Any new minigame needs its own unlock quest (see
+[CLAUDE.md](../CLAUDE.md)), and bug fixes come before new features.
+
+Statuses: **Done** (merged, PR number given), **Open** (wanted, not started), **Idea** (needs more
+detail from the family before it can be built).
+
+## Bugs
+
+| Bug | Status | Notes |
+|---|---|---|
+| Front-facing cars: the roof's perspective still looks off | **Open** | PR #66 redrew the whole car from above like the houses, and PR #61 improved shading, but the cars that face the viewer still read wrong. Next step: compare with the side-facing cars and the house roofs, and redraw the roof and windshield in `tools/art/cars.py` (test in `tests/unit/cars.test.ts`). |
+| Dad still talks about the lost pet after every game is unlocked | **Done** (#69, #70) | With "Unlock all games" on, Dad invites the twins golfing even during the intro quest, except at its very start and when the pet comes home, where the story needs him (`parentGolfKnot`). Once the pet is home, Mom and Dad have new lines (#70). Recheck on the iPad. |
+
+## Minigames and activities
+
+| Idea | Status | Notes |
+|---|---|---|
+| Basketball at the court | **Done** (#48) | Power meter, 5 shots a turn, 2P takes turns. Unlock quest "The lost basketball". |
+| Archery in the big field | **Done** (#51) | Suction-cup arrows, rings 10 to 2. Unlock quest "Arrows for the target". |
+| Little free library storybooks | **Done** (#40, #43, #44, #46, #47, #49, #50, #52) | Original stories for 2nd to 3rd grade readers, pictures, a bookcase shelf, a star per book and a Super Reader trophy, and a standalone library page built from the same books. |
+| Trampoline in the neighbor's backyard | **Done** (#53) | Timed jumps bounce higher. Unlock quest "Can we bounce?". |
+| Bikes, and a family bike ride | **Done** (#54, #59, #63) | Ride faster; Mom and Dad lead a ride to the roundabout and back. Unlock quest "Helmets first". |
+| Horse ride in the pasture | **Done** (#55, #57, #60) | Side-view trail, hop logs, collect apples. Unlock quest "An apple for the horses". |
+| Golf with Dad | **Done** (#64, #67, #69) | Driving range or a made-up three-hole course. Unlock quest "Dad's lucky golf balls", then Dad's invite. |
+| Cubby hunts a bird: tap-to-flap side-scroller | **Open** | Cubby starts stalking a bird, which turns into a flappy side-scroller with original art. The player picks whether to play as Cubby or as the bird. Keep it gentle: the bird always gets away. Needs its own unlock quest. |
+| Drone from the back deck | **Open** | Launch a drone from the back deck for a neighborhood photo hunt from above (snap a list of things). Start with only the high view from public-domain USDA NAIP aerial photos (kept out of the public repo); a low swoop into the painted map can come later. Unlock quest idea: Dad's photo list. |
+| Fishing at the creek | **Open** | Gentle and silly; catch-and-release. Needs its own unlock quest. |
+| Creek activities: swimming, floating on an inner tube | **Idea** | |
+| Floor-is-lava at the playground | **Open** | Hop between the slide, posts, bark chips and picnic table before the timer runs out; 2P race. Needs its own unlock quest. |
+| Street crossing at a main intersection | **Idea** | A dodge-the-traffic game with original art and levels, with a look-both-ways safety twist. Needs its own unlock quest. |
+| Laser tag | **Idea** | |
+| Play-fighting | **Idea** | Keep it gentle and silly (pillow fight, tickle tag), since there is no violence in the game. |
+| Walk Lilly on a leash | **Idea** | She stops to poop along the way, and the twins pick it up with a poop bag. |
+
+## Quests and story
+
+| Idea | Status | Notes |
+|---|---|---|
+| Lost-pet intro with three scenarios (Lilly, Stormy, Cubby) | **Done** | Pet picker on the title screen. |
+| Open world: the neighborhood stays open after the intro | **Done** (#65) | |
+| Every minigame locked until its quest is done, plus an "Unlock all games" switch | **Done** (#68) | |
+| Quest tracker for several quests at once | **Done** (#68) | The HUD goal line tracks one quest; the pause menu's Quests page lists them all and "Follow next quest" switches which one the goal line and arrow follow. |
+| A hint from a friendly character when the twins are stuck | **Open** | |
+| More storylines after the side quests, and a personal birthday ending | **Open** | Keep the ending a surprise for the twins. |
+
+## Places
+
+| Idea | Status | Notes |
+|---|---|---|
+| Inside the family's house | **Open** | An interior map behind the front door. |
+| A surprise relative inside the house | **Idea** | Needs the house interior first. |
+| Friends' houses, when a friend invites the twins in | **Idea** | |
+| The local grocery store, with shopping | **Idea** | Extends the map. Needs money and a real inventory first. |
+| The twins' school, reached by school bus | **Idea** | The bus loads a school map. |
+
+## A livelier neighborhood
+
+| Idea | Status | Notes |
+|---|---|---|
+| Neighbors who walk around | **Done** (#56) | A jogger, the mail carrier and a dog walker with Biscuit. They are drawn in code and could be redrawn to match the family's art. |
+| Moving cars on the streets | **Open** | |
+| Friends who join the group and follow the twins | **Open** | |
+| Other dogs in the neighborhood | **Idea** | Which dogs, and where, still to be decided. |
+| More sound effects: footsteps, doors, gates, the dog, ambient sounds | **Open** | A basic set exists (clue, talk, goal, swap, jump, gate, boing). |
+| Day and night cycle | **Idea** | |
+| Seasonal looks: holiday lights, Halloween decorations | **Idea** | |
+
+## Saves and multiplayer
+
+| Idea | Status | Notes |
+|---|---|---|
+| Autosave, Continue, and a save file to download and load | **Done** (#58) | |
+| Same-screen two players with controllers | **Done** (#39) | |
+| Cloud saves | **Open** | Cloudflare Worker with a Durable Object per family member, newest save wins. Adds a network call, so confirm with the parent before building. |
+| Two players on two devices | **Open** | Cloudflare Durable Objects with WebSocket Hibernation (chosen over Supabase). Same okay needed as cloud saves. |
+
+## Polish and tools
+
+| Idea | Status | Notes |
+|---|---|---|
+| Volume control | **Done** (#19) | Volume steps in the pause menu. |
+| Drawn character art that looks like the real people | **Done** (#27) | Image-model drawings, used as they are. |
+| Handoff docs for a new developer account | **Done** (#26 and this spec) | The private bundle is handed over separately, never in the repo. |
+| Fill the little library from PDFs of real books | **Idea** | Only books the family owns, kept out of the public repo. |

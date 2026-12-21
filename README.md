@@ -12,6 +12,8 @@ agents: the parent is an experienced developer who is new to games.
 - Replacing art, photos, music and the map: [docs/swapping-art-and-map.md](docs/swapping-art-and-map.md)
 - Hosting for the family (Cloudflare Pages and Access): [docs/parent-setup.md](docs/parent-setup.md)
 - Credits: [docs/credits.md](docs/credits.md)
+- Spec (requirements, design, tasks): [docs/spec/](docs/spec/README.md)
+- Backlog of ideas and bugs, with status: [docs/backlog.md](docs/backlog.md)
 
 ## Play it
 
@@ -279,7 +281,8 @@ See [docs/parent-setup.md](docs/parent-setup.md).
 - Same-screen 2-player: one twin per game controller or half the keyboard, chosen on the title
   screen (see "Two players" above). iPad touch stays single-player, and 1-player is the default.
 
-**After the demo** (ideas the parent parked, roughly by interest):
+**After the demo** (ideas the parent parked, roughly by interest; the full list with status is in
+[docs/backlog.md](docs/backlog.md)):
 
 - Activities: laser tag.
 - Places to visit: inside the family's house (with a surprise visitor), friends' houses when
