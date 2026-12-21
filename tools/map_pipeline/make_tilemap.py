@@ -395,7 +395,7 @@ def rasterize(feats, dims, home_hint, seed=1):
               and any(k in (p.get("subtype") or "") + " " + (p.get("class") or "") for k in ("cemetery", "grave"))]
     cemetery(ground, solid, above, graves, W, H, mpt, seed)
     ex["areas"] = farm_and_props(ground, solid, above, ex, W, H, mpt)
-    parked_cars(ground, solid, above, houses, W, H, seed)
+    parked_cars(ground, solid, above, houses, W, H, seed, paint.get("road"), mpt)
     if play_area:
         ex["areas"]["playground"] = play_area
     paint["fire_lanes"] = [line.buffer(2 * mpt) for line in ex.get("fire_lanes", [])]  # red curb near these
@@ -482,7 +482,14 @@ def farm_and_props(ground, solid, above, ex, W, H, mpt):
     return areas
 
 
-def parked_cars(ground, solid, above, houses, W, H, seed=1):
+# inside a car picture (pixels): the side-on car's wheels touch the ground at this row, and the
+# front-on car's body starts at this column. A real car is about 1.8 m wide.
+CAR_SIDE_WHEELS, CAR_FRONT_SIDE, CAR_WIDTH_M = 123, 6, 1.8
+TILE_PX = 64  # a tile in the game, in pixels
+CURB_GAP = 4  # pixels between the painted curb and the car
+
+
+def parked_cars(ground, solid, above, houses, W, H, seed=1, road=None, mpt=1.0):
     """Generic parked cars (tile_names.CAR_PROPS): nose-out in most driveways, side-on along
     some curbs, and a few in the church lot. Its own random stream, so the rest of the map doesn't
     change when this does. A car never covers a door step, a gate, a sidewalk or a road's center line,
@@ -540,7 +547,23 @@ def parked_cars(ground, solid, above, houses, W, H, seed=1):
             if len(ys) >= 2:
                 side(bx1 + 1 if h["face"] == "right" else bx0 - 3, ys[0], ("driveway",))
 
-    # curbs: side-on along streets that run across the screen, nose-out along those that run up and down
+    # curbs: side-on along streets that run across the screen, nose-out along those that run up and
+    # down. The painted curb (the edge of the smooth road picture) doesn't sit on a tile edge, so each
+    # car's row (or column) is picked from where the curb really is, so the car parks snug against
+    # the curb rather than out in the lane.
+    def curb(x0, y0, x1, y1):
+        """Where the painted road starts along a line across the curb (meters): its first point."""
+        if road is None:
+            return None
+        hit = LineString([(x0, y0), (x1, y1)]).intersection(road)
+        if hit.is_empty:
+            return None
+        bx0, by0, _, _ = hit.bounds
+        return by0 if x0 == x1 else bx0
+
+    def lane_ok(cells):
+        return all(0 <= x < W and 0 <= y < H and ground[y][x] == "road" for x, y in cells)
+
     last = {}
     for y in range(1, H - 4):
         for x in range(1, W - 4):
@@ -548,11 +571,27 @@ def parked_cars(ground, solid, above, houses, W, H, seed=1):
                 continue
             if all(ground[y - 1][x + c] == "sidewalk" for c in range(3)) and all(
                     ground[y + r][x + c] == "road" for r in range(4) for c in range(3)):
-                if abs(x - last.get(("h", y), -99)) >= 7 and side(x, y, ("road",)):
+                if abs(x - last.get(("h", y), -99)) < 7:
+                    continue
+                c_m = curb((x + 1.5) * mpt, (y - 2) * mpt, (x + 1.5) * mpt, (y + 2) * mpt)
+                # seen from above at an angle, the car's far side is on the curb and its wheels are one car
+                # width out into the street, so the roof hangs over the sidewalk like a real parked car's
+                ty = y if c_m is None else round(
+                    (c_m / mpt * TILE_PX + CURB_GAP + CAR_WIDTH_M / mpt * TILE_PX - CAR_SIDE_WHEELS) / TILE_PX)
+                # the roof row may hang over the sidewalk; the body row and two lanes below are road
+                if ty in (y - 1, y) and free([(x + c, ty) for c in range(3)], ("road", "sidewalk")) \
+                        and lane_ok([(x + c, ty + r) for r in range(1, 4) for c in range(3)]) \
+                        and side(x, ty, ("road", "sidewalk")):
                     last[("h", y)] = x
             elif all(ground[y + r][x - 1] == "sidewalk" for r in range(2)) and all(
                     ground[y + r][x + c] == "road" for r in range(2) for c in range(4)):
-                if abs(y - last.get(("v", x), -99)) >= 6 and front(x, y, ("road",)):
+                if abs(y - last.get(("v", x), -99)) < 6:
+                    continue
+                c_m = curb((x - 2) * mpt, (y + 1) * mpt, (x + 2) * mpt, (y + 1) * mpt)
+                tx = x if c_m is None else round((c_m / mpt * TILE_PX - CAR_FRONT_SIDE + CURB_GAP) / TILE_PX)
+                if tx in (x - 1, x) and lane_ok([(tx + c, y + 1) for c in range(2)]) \
+                        and lane_ok([(tx + c, y + r) for r in range(2) for c in range(2, 4)]) \
+                        and front(tx, y, ("road", "sidewalk")):
                     last[("v", x)] = y
 
     # a few in the church lot
