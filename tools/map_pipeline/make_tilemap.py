@@ -1060,6 +1060,24 @@ def orient_fences(ground, solid, W, H):
         ox, oy = dy, dx  # the other direction
         return not (run(x, y, dx, dy) <= 2 and run(x, y, ox, oy) >= 3 and run(nx, ny, ox, oy) >= 3)
 
+    # A gate's posts are at its tile's edges, so a run going up or down can't meet a gate at a corner
+    # post. Where a fence drawn two tiles thick runs up or down from a gate and its neighbor, the
+    # half under (or over) the gate is taken away: the other half then meets the gate's neighbor at
+    # a corner post, right beside the gate.
+    for y in range(H):
+        for x in range(W):
+            if ground[y][x] != "gate" or solid[y][x] is not None:
+                continue
+            for dy in (1, -1):
+                for side in (1, -1):
+                    if not (fence_at(x + side, y) and run(x, y + dy, 0, 1) >= 3 and run(x + side, y + dy, 0, 1) >= 3):
+                        continue
+                    k = 1
+                    while (0 <= y + k * dy < H and solid[y + k * dy][x] in FENCE_SIDE and fence_at(x + side, y + k * dy)
+                           and not fence_at(x - side, y + k * dy)):
+                        solid[y + k * dy][x] = None
+                        k += 1
+
     flips, joints = [], []
     for y in range(H):
         for x in range(W):
