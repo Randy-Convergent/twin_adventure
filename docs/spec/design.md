@@ -69,11 +69,12 @@ Vitest file in `tests/unit/`:
 | `fences.ts`, `gates.ts`, `depth.ts`, `facing.ts`, `jump.ts` | Fence collision strips, gate rules, draw order, facing, hops. |
 | `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `bird-chase.ts`, `lava.ts` | One file per minigame or activity. |
 | `strollers.ts`, `grazing.ts` | Walking neighbors and grazing animals. |
+| `streets.ts`, `traffic.ts` | The drives cars can take, found from the map's road tiles, and the cars on them: driving, stopping for people, beeping, turning around. |
 | `menu.ts`, `audio-plan.ts`, `footsteps.ts`, `update-gate.ts`, `cast.ts`, `family.ts`, `painted-ground.ts` | Menu items and volume, which sound for which event, footfalls and surfaces, when an update may take over, cast order, names, ground chunks. |
 
 `src/ui/` holds the HUD widgets (pause menu, library shelf, basketball court, archery range,
 riding trail, golf course, bird chase, floor-is-lava, map and menu buttons, save file), `src/objects/` reusable game objects
-(character animation, follower trail, ground streamer, grazing herd, walking neighbors, bike
+(character animation, follower trail, ground streamer, grazing herd, walking neighbors, driving cars, bike
 and bluebird pictures), `src/dialogue/` the Ink runner and line tags, `src/audio/` the audio director and mute
 button.
 

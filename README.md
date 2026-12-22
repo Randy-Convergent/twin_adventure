@@ -204,6 +204,13 @@ Action next to one stops them for a friendly chat (knots `jogger`, `mail_carrier
 the same in every scenario). They have no physics body, so they can never trap the twins. Rules in
 `services/strollers.ts`, drawing in `objects/neighbors.ts`.
 
+**Cars.** Now and then a car drives by on the street, sometimes with a second one behind it. A car slows
+down near people and stops for anyone in the road (twins, pets, neighbors, a parked bike). It waits,
+beeps, and turns around if nobody moves, so nobody is ever hit and no street stays blocked. A car is
+solid, like a parked one. `services/streets.ts` finds the drives from the map's road tiles when the
+world loads, `services/traffic.ts` has the driving rules (how often, how fast), `objects/cars.ts` draws
+them, and `tools/art/make_cars.py` makes their pictures from the parked cars' drawings.
+
 **Audio.** `AudioDirector` plays music and effects in response to bus events. While exploring,
 `objects/outdoor-sounds.ts` reports footsteps (by the tile underfoot) and how near the creek is
 (rules in `services/footsteps.ts`), and birds loop quietly under the music. Volume and mute
@@ -309,7 +316,7 @@ See [docs/parent-setup.md](docs/parent-setup.md).
 - Places to visit: inside the family's house (with a surprise visitor), friends' houses when
   invited, a grocery store with shopping (needs money and an inventory), and the school by
   school bus.
-- A livelier neighborhood: moving cars, more neighbors out walking, and friends who join the group.
+- A livelier neighborhood: more neighbors out walking, and friends who join the group.
 - Settings: a day/night cycle, and seasonal looks (holiday lights, Halloween).
 - Multi-device multiplayer, which needs a server.
 

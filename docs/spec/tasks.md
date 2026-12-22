@@ -70,7 +70,7 @@ World.
 - [x] 5. A hint from a friendly character when the twins are stuck. — _R6.7_
 - [x] 6. More sound effects: footsteps, doors, the dog, ambience. — _R13.4_
 - [x] 7. Floor-is-lava at the playground; unlock quest (#77). — _R8.4_
-- [ ] 8. Moving cars on the streets. — _R20.3_
+- [x] 8. Moving cars on the streets. — _R20.3_
 - [ ] 9. The birthday ending and credits (kept a surprise). — _R14.4, R6.8_
 - [ ] 10. Settings: text speed, hint arrow on or off. — _R12.6_
 - [ ] 11. iPad soak test (two hours of play, background and resume, controllers) and a privacy

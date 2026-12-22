@@ -634,6 +634,20 @@ def sfx_bark() -> np.ndarray:
     return sfx(0.65, draw, 0.12)
 
 
+def sfx_beep() -> np.ndarray:
+    """A small car's polite horn: 'beep beep!', two notes at once with rounded edges."""
+    def toot(dur: float) -> np.ndarray:
+        n = int(dur * SR)
+        t = np.arange(n) / SR
+        tone = sum(np.sin(2 * np.pi * f * k * t) / k ** 1.6 for f in (freq("F4"), freq("A4")) for k in (1, 2, 3, 4, 5))
+        return tone * np.minimum(1, np.minimum(t / 0.015, (t[-1] - t) / 0.04))
+
+    def draw(m: Mix) -> None:
+        m.add(0, toot(0.11), 0.3)
+        m.add(0.18, toot(0.17), 0.3)
+    return sfx(0.5, draw, 0.08)
+
+
 # How long each ambience loops for. src/services/audio-plan.ts (AMBIENCE_LOOP) repeats exactly this
 # much of the file; the extra LOOP_TAIL covers the silence an mp3 adds at its ends.
 LOOPS = {"amb-birds": 24.0, "amb-creek": 8.0}
@@ -717,3 +731,4 @@ if __name__ == "__main__":
     write_mp3("sfx-bark", sfx_bark(), mono=True, kbps=96)
     write_mp3("amb-birds", amb_birds(), mono=True, kbps=64)
     write_mp3("amb-creek", amb_creek(), mono=True, kbps=64)
+    write_mp3("sfx-beep", sfx_beep(), mono=True, kbps=96)
