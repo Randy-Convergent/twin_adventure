@@ -322,6 +322,8 @@ Good nose, {dog}! Come on, {cat}. Let's go home!
 Thank you, girls. And {dog}, you get a treat too.
 # speaker: {other}
 Can we have a snack now?
+# speaker: {leader}
+Wait. What is {pet} holding?
 -> END
 
 === goat ===

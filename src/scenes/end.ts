@@ -5,6 +5,7 @@ import { family, petName } from '../services/family';
 import { PETS, scenario } from '../services/scenarios';
 import { addMuteButton } from '../audio/mute-button';
 import { MUTE_KEY } from '../services/audio-plan';
+import { itemKey, makeQuestItemTextures } from '../objects/quest-items';
 import { useUiCamera, viewSize } from '../ui/view';
 import { latestSave, loadSave, setResume } from '../services/save';
 import { storage } from '../services/storage';
@@ -40,7 +41,16 @@ export class EndScene extends Phaser.Scene {
       fontFamily: FONT, fontSize: '24px', color: '#ffffff', fontStyle: 'bold', align: 'center', wordWrap: { width: width - 60 },
     }).setOrigin(0.5).setStroke('#000000', 5).setAlpha(0);
     this.tweens.add({ targets: line, alpha: 1, delay: 1200, duration: 1000 });
-    const again = this.add.text(width / 2, height - 36, 'Tap to keep exploring', { fontFamily: FONT, fontSize: '16px', color: '#cccccc' })
+    // something shiny drops in front of the pet: the start of the mystery key quest
+    makeQuestItemTextures(this, ['old_key']);
+    const key = this.add.image(width / 2 + 4, height / 2 - 60, itemKey('old_key')).setAlpha(0);
+    this.tweens.add({ targets: key, alpha: 1, delay: 2000, duration: 200 });
+    this.tweens.add({ targets: key, y: height / 2 + 34, delay: 2000, duration: 700, ease: 'Bounce.Out' });
+    const tease = this.add.text(width / 2, height - 60, `But what did ${petName(sc.pet)} bring home?`, {
+      fontFamily: FONT, fontSize: '18px', color: '#ffd166', fontStyle: 'bold',
+    }).setOrigin(0.5).setStroke('#000000', 5).setAlpha(0);
+    this.tweens.add({ targets: tease, alpha: 1, delay: 2600, duration: 500 });
+    const again = this.add.text(width / 2, height - 30, 'Tap to keep exploring', { fontFamily: FONT, fontSize: '16px', color: '#cccccc' })
       .setOrigin(0.5).setAlpha(0);
     this.tweens.add({ targets: again, alpha: 1, delay: 3000, duration: 600 });
     const mute = addMuteButton(this, 28, height - 28);

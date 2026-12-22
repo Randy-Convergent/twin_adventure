@@ -127,6 +127,26 @@ const DRAW: Record<string, (g: Phaser.GameObjects.Graphics) => void> = {
     g.fillStyle(0xe2574c, 1).fillPoints([[8, 25], [40, 25], [36, 45], [12, 45]].map(([x, y]) => new Phaser.Math.Vector2(x!, y!)), true);
     g.fillStyle(0xf59a8f, 1).fillRect(8, 25, 32, 4);
   },
+  old_key(g) {
+    // an old gold key with a paper tag on a string
+    g.lineStyle(9, OUTLINE, 1).strokeCircle(14, 18, 8).lineBetween(21, 23, 40, 36);
+    g.lineStyle(7, OUTLINE, 1).lineBetween(33, 32, 28, 39).lineBetween(39, 36, 34, 43);
+    g.lineStyle(5, 0xf5b82e, 1).strokeCircle(14, 18, 8).lineBetween(21, 23, 40, 36);
+    g.lineStyle(3.5, 0xf5b82e, 1).lineBetween(33, 32, 29, 38).lineBetween(39, 36, 35, 42);
+    g.lineStyle(1.5, 0xffffff, 1).lineBetween(20, 12, 30, 9);
+    g.fillStyle(OUTLINE, 1).fillRect(28, 3, 18, 13);
+    g.fillStyle(0xfff6df, 1).fillRect(30, 5, 14, 9);
+    g.lineStyle(1.5, 0x9aa0b5, 1).lineBetween(32, 8, 42, 8).lineBetween(32, 11, 39, 11);
+  },
+  old_box(g) {
+    // a wooden treasure box with a round lid, metal bands and a keyhole
+    g.fillStyle(OUTLINE, 1).fillRoundedRect(3, 8, 42, 37, { tl: 14, tr: 14, bl: 3, br: 3 });
+    g.fillStyle(0xa8703c, 1).fillRoundedRect(5, 10, 38, 14, { tl: 12, tr: 12, bl: 0, br: 0 });
+    g.fillStyle(0x8a5a32, 1).fillRect(5, 26, 38, 17);
+    g.lineStyle(1.5, 0x6b4423, 1).lineBetween(5, 34, 43, 34);
+    g.fillStyle(0xd9a93a, 1).fillRect(10, 10, 4, 33).fillRect(34, 10, 4, 33).fillRoundedRect(18, 20, 12, 14, 2);
+    g.fillStyle(OUTLINE, 1).fillCircle(24, 25, 2.5).fillRect(23, 25, 2, 6);
+  },
   sticker_book(g) {
     // an open storybook (the little library's sticker)
     g.fillStyle(0xb8443a, 1).fillRoundedRect(4, 12, 40, 26, 3);

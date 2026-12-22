@@ -325,6 +325,8 @@ Come on, {cat2}. It's a long way home. We can open the map and double-tap our ho
 Thank you, girls. You found our sleepiest cat.
 # speaker: {other}
 Can we have a snack now?
+# speaker: {leader}
+Wait. What is {pet} holding?
 -> END
 
 === goat ===

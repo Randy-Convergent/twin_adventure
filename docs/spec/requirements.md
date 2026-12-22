@@ -245,8 +245,9 @@ and side quests unlock the minigames.
 2. WHEN the twins find the pet THE system SHALL play a reunion, and the pet SHALL follow them home. (Built)
 3. THE places SHALL be map markers or props plus a tile offset, moved onto ground the twins can reach. (Built)
 4. AT the end of the opening talk THE twins SHALL choose which of the first two clues to follow first, and their friends SHALL answer to match. The choice is saved. (Built)
-5. ONCE the lost pet is home THE HUD SHALL offer a sticker book with a sticker for each friend, animal and minigame, earned by talking or playing, and a hint for each one missing. Stickers SHALL be kept on the device and in the save file. (Built)
-6. WHEN the twins come close to the second or third clue, or partway along the last walk, THE lost pet SHALL be there, do something silly and dash off before they can catch it, toward where the story goes next. (Built)
+5. ONCE the lost pet is home THE pet SHALL show the twins an old key with a riddle on it, which starts a quest by itself (in a game finished earlier too); its riddles SHALL have no arrow, only hints, and lead to a box with the sticker book. (Built)
+6. ONCE the twins have found it, or with "Unlock all games" on after the story, THE HUD SHALL offer a sticker book with a sticker for each friend, animal and minigame, earned by talking or playing, and a hint for each one missing. Stickers SHALL be kept on the device and in the save file. (Built)
+7. WHEN the twins come close to the second or third clue, or partway along the last walk, THE lost pet SHALL be there, do something silly and dash off before they can catch it, toward where the story goes next. (Built)
 
 ### R20. A living neighborhood (Partly built)
 
