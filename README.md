@@ -85,7 +85,7 @@ whose header lists every event): `dialogue-start`, `quest-updated`, `map-toggle`
 Vitest tests:
 
 - `quest.ts`: the story's state machine (parents, three clues and friends, find the pet, go home).
-- `quest-log.ts`: the quest system. Quests are data (steps with a goal, an arrow target and the event that finishes them); the log tracks each quest's state (locked, available, active, done) and saves it. `quests.ts` lists the game's quests, with the lost-pet story as the intro quest. Each minigame (library, basketball, archery, trampoline, bikes, horse riding) has a side quest that unlocks it, offered by a family member or friend once the pet is home; the HUD's goal line tracks the current quest and the pause menu's Quests page lists them, with an "Unlock all games" switch.
+- `quest-log.ts`: the quest system. Quests are data (steps with a goal, an arrow target and the event that finishes them); the log tracks each quest's state (locked, available, active, done) and saves it. `quests.ts` lists the game's quests, with the lost-pet story as the intro quest. Each minigame (library, basketball, archery, trampoline, bikes, horse riding, golf, the bird chase) has a side quest that unlocks it, offered by a family member or friend once the pet is home; the HUD's goal line tracks the current quest and the pause menu's Quests page lists them, with an "Unlock all games" switch.
 - `save.ts`: the autosave (story step, pet, where the twins stand) in localStorage, and the save file the pause menu downloads or loads (every `twin-adventure.*` key). Versioned JSON with a `savedAt` time, ready for a cloud copy later.
 - `scenarios.ts`: the lost-pet scenarios as data: which pet is lost, its three clues (icon and
   place), where it hides and which pet leads the way. Places are a map marker or a prop (`barn`,
@@ -168,6 +168,14 @@ it stops and steps over) and up to apples hanging from branches, while apples in
 munched by staying on the ground. Most apples wins; in 2P each twin rides their own horse, taking
 turns on the same trail. Over the fence, Action still talks to the horses. Rules in
 `services/horse-ride.ts`, the screen in `ui/riding-trail.ts`.
+
+**Cubby and the bird.** Action next to Cubby at her nap spot by the front door asks who to be: Cubby,
+who dreams she can fly, or the little blue bird she watches. The sky scrolls by on its own; Action,
+Space or a tap flaps. Fly between the pillow stacks and the clouds and collect stars. A bump is soft
+(a "Boing!", a short stop and a lift to the opening), landing on the grass is fine, and the bird
+always gets away. In 2P the twins take turns in the same sky, and the most stars wins. Cubby is her
+drawn sprite, unchanged, with wing pictures around it; the bird is drawn in code
+(`objects/bluebird.ts`). Rules in `services/bird-chase.ts`, the screen in `ui/bird-chase.ts`.
 
 **Trampoline.** A round trampoline stands in the next-door neighbor's backyard (the map's
 `trampoline` marker), through the gate in their side yard. Standing on the mat, a twin hops by

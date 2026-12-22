@@ -17,7 +17,9 @@ VAR friend1_name = "Ellie"
 VAR friend2_name = "Marge"
 VAR friend3_name = "Olivia"
 VAR pet = "Lilly"
-// set by a choice, for the game to act on once the talk ends (Dad's golf invite: "range" or "course")
+VAR cat2 = "Cubby"
+// set by a choice, for the game to act on once the talk ends (Dad's golf invite: "range" or
+// "course"; the bird chase: "cubby" or "bird")
 VAR outcome = ""
 
 // ---------------------------------------------------------------- the little library
@@ -270,4 +272,57 @@ Want to go golfing? Where should we go?
 + [Maybe later]
   # speaker: {parent_name}
   Okay! Just ask when you want to play.
+- -> END
+
+// ---------------------------------------------------------------- Cubby and the bird
+=== q_bird_offer ===
+# speaker: {friend2_name}
+Guess what I saw! A little blue bird visits {cat2} every day. They play chase, and the bird always wins.
+# speaker: {friend2_name}
+It dropped a blue feather down by the creek. Can you find it and show it to {cat2}?
+# speaker: {leader}
+A blue feather? Let's go look!
+-> END
+
+=== q_bird_find_feather ===
+# speaker: {other}
+Here it is! It's so soft and so blue.
+# speaker: {leader}
+Let's show it to {cat2}. She naps by our front door.
+-> END
+
+=== q_bird_show_cubby ===
+# speaker: {cat2}
+Mrrp? (Sniff, sniff. {cat2}'s tail goes swish, swish.)
+# speaker: {other}
+Look! The little blue bird came back to play!
+# speaker: {leader}
+{cat2} looks sleepy. I bet she dreams about flying. Press Action next to her to join the chase!
+-> END
+
+=== q_bird_locked ===
+{ stage == "done":
+  # speaker: {cat2}
+  Prrrrr... ({cat2} is watching for something in the sky. Maybe {friend2_name} knows what it is.)
+- else:
+  # speaker: {leader}
+  Playtime later! First we have to find {pet}.
+}
+-> END
+
+=== q_bird_invite ===
+~ outcome = ""
+# speaker: {cat2}
+Mrrow... ({cat2} dozes off. In her dream, she can fly! Who do you want to be?)
++ [Be {cat2}]
+  ~ outcome = "cubby"
+  # speaker: {leader}
+  Follow that bird! Tap or press Action to flap.
++ [Be the bird]
+  ~ outcome = "bird"
+  # speaker: {leader}
+  Tweet, tweet! Tap or press Action to flap.
++ [Just pet {cat2}]
+  # speaker: {cat2}
+  Prrrrr... ({cat2} rolls over for a belly rub.)
 - -> END

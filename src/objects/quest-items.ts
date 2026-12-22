@@ -11,7 +11,7 @@ export function itemKey(id: string): string {
 const OUTLINE = 0x1d1b2e;
 
 /**
- * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls) once, into
+ * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls, a blue feather) once, into
  * textures, so each one is an ordinary image afterwards. An item with no drawing here gets a gold
  * star, so new quest data never breaks the game.
  */
@@ -60,6 +60,14 @@ const DRAW: Record<string, (g: Phaser.GameObjects.Graphics) => void> = {
       g.lineStyle(2, OUTLINE, 1).beginPath().arc(c + dx, c + 12, 11, Math.PI, 0).closePath().strokePath();
       g.fillStyle(0xffffff, 0.8).fillRect(c + dx - 2, c + 3, 4, 8);
     }
+  },
+  feather(g) {
+    // a curved blue feather standing on its quill
+    const pts = [[14, 34], [10, 22], [16, 9], [32, 3], [36, 12], [32, 24], [22, 34]].map(([x, y]) => new Phaser.Math.Vector2(x!, y!));
+    g.fillStyle(0x4f9be8, 1).fillPoints(pts, true);
+    g.lineStyle(2, OUTLINE, 1).strokePoints(pts, true);
+    g.lineStyle(3, 0xf4f1e8, 1).lineBetween(13, 45, 18, 32).lineBetween(18, 32, 30, 10);
+    g.lineStyle(2, 0x2f6fc0, 1).lineBetween(20, 28, 13, 24).lineBetween(24, 21, 17, 14).lineBetween(22, 26, 30, 24).lineBetween(26, 18, 33, 15);
   },
   golf_ball1: golfBall,
   golf_ball2: golfBall,
