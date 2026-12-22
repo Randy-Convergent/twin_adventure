@@ -2329,3 +2329,63 @@ test('the Christmas tree is put away when its last day ends, even with the game 
   expect(await activeScenes(page)).toContain('world');
   expect(errors).toEqual([]);
 });
+
+/** Straight to a party's credits (by its preview address), and on until they can be skipped. */
+async function toCredits(page: Page, address: string) {
+  await page.clock.setSystemTime(new Date('2026-12-01T12:00:00')); // before either party's day, so the preview works
+  const phase = () => page.evaluate(() => (window as any).game.scene.getScene('party').show?.phase as string | undefined);
+  await page.goto(address);
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toEqual(['party']);
+  await expect.poll(async () => {
+    if (await phase() !== 'credits') await page.keyboard.press('e');
+    return phase();
+  }, { timeout: 40_000, intervals: [150] }).toBe('credits');
+  await expect.poll(() => page.evaluate(() => !!(window as any).game.scene.getScene('party').skipButton?.visible), { timeout: 10_000 }).toBe(true);
+  return phase;
+}
+
+test('the Skip button ends the Christmas credits, and tapping along does not', async ({ page }) => {
+  const phase = await toCredits(page, '/?christmas=now');
+  for (let i = 0; i < 5; i++) {
+    await page.mouse.click(300, 200);
+    await page.keyboard.press('e');
+  }
+  expect(await phase()).toBe('credits');
+  const at = await page.evaluate(() => { // the middle of the button, as a part of the screen
+    const g = (window as any).game;
+    const { skipButton } = g.scene.getScene('party');
+    return { x: (skipButton.x * 2) / g.scale.width, y: (skipButton.y * 2) / g.scale.height };
+  });
+  const box = (await page.locator('canvas').boundingBox())!;
+  await page.mouse.click(box.x + at.x * box.width, box.y + at.y * box.height);
+  await expect.poll(phase).toBe('end');
+});
+
+test('Escape skips the birthday credits', async ({ page }) => {
+  const phase = await toCredits(page, '/?party=now');
+  await page.keyboard.press('Escape');
+  await expect.poll(phase).toBe('end');
+});
+
+test('B on either controller skips the credits, and A only rolls them faster', async ({ page }) => {
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.fakePads = [];
+    Object.defineProperty(navigator, 'getGamepads', { value: () => w.fakePads });
+  });
+  const phase = await toCredits(page, '/?christmas=now');
+  // the second controller, holding this button (or nothing)
+  const hold = async (button?: number) => {
+    await page.evaluate((b) => {
+      const pad = (index: number, down?: number) => ({ index, connected: true, mapping: 'standard', id: `pad${index}`, axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, k) => ({ pressed: k === down, value: k === down ? 1 : 0 })) });
+      (window as any).fakePads = [pad(0), pad(1, b)];
+    }, button);
+    await page.waitForTimeout(300);
+  };
+  await hold();
+  await hold(0);
+  expect(await phase()).toBe('credits');
+  await hold();
+  await hold(1);
+  await expect.poll(phase).toBe('end');
+});
