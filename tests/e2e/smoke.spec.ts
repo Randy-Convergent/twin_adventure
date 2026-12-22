@@ -177,6 +177,34 @@ test('near misses: the lost pet sits on a clue, dashes off when the twins come c
   expect(errors).toEqual([]);
 });
 
+test('the twins choose which clue to follow first, and a reload keeps the choice', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  const choices = () => page.evaluate(() => ((window as any).game.scene.getScene('hud')?.choiceButtons?.length ?? 0) as number);
+  await expect(async () => {
+    if (!(await choices())) await page.keyboard.press('Space');
+    expect(await choices()).toBe(2);
+  }).toPass({ timeout: 20_000, intervals: [80] });
+  await page.keyboard.press('2'); // up the street
+  await talkThrough(page);
+  expect(await stage(page)).toBe('find_clue2');
+  // no near miss at the first clue, whichever one it is
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').pets.lilly.sprite.visible)).toBe(false);
+  await storyStep(page, 'clue2', false, 'ask_friend2');
+  await page.reload();
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => stage(page), { timeout: 10_000 }).toBe('ask_friend2');
+  for (const [marker, talk, next] of [
+    ['friend2', true, 'find_clue1'], ['clue1', false, 'ask_friend1'], ['friend1', true, 'find_clue3'], ['clue3', false, 'ask_friend3'],
+  ] as const) await storyStep(page, marker, talk, next);
+  expect(errors).toEqual([]);
+});
+
 test('footsteps, birds and the creek are heard outdoors, and stop on the title screen', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

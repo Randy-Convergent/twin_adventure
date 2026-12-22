@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { Quest, fillNames } from '../../src/services/quest';
+import { Quest, fillNames, introQuest, orderFor, ORDER } from '../../src/services/quest';
 
 const walkthrough = [
   { type: 'talked', who: 'parent' },
@@ -51,6 +51,39 @@ describe('lost-pet quest', () => {
     q.handle({ type: 'talked', who: 'parent' });
     expect(q.canPick('clue1')).toBe(true);
     expect(q.canPick('clue2')).toBe(false);
+  });
+
+  it('lets the twins follow the clue up the street first', () => {
+    const q = new Quest();
+    q.choose('street', { find_clue2: 'Find the muddy spot' });
+    const stages = [0, 3, 4, 1, 2, 5, 6, 7, 8].map((i) => q.handle(walkthrough[i]!));
+    expect(stages).toEqual([
+      'find_clue2', 'ask_friend2', 'find_clue1', 'ask_friend1', 'find_clue3', 'ask_friend3', 'find_pet', 'go_home', 'done',
+    ]);
+    expect(q.clues.size).toBe(3);
+    expect([...orderFor('street')].sort()).toEqual([...ORDER].sort());
+  });
+
+  it('keeps the choice in a save, and a save from before there was a choice plays on as it was', () => {
+    const q = new Quest();
+    q.choose('street');
+    q.handle(walkthrough[0]);
+    q.handle(walkthrough[3]);
+    const saved = q.log.toSave();
+    expect(saved.lost_pet).toMatchObject({ step: 'ask_friend2', route: 'street' });
+    const again = new Quest(saved, [introQuest({}, 'street')]);
+    expect(again.route).toBe('street');
+    expect([...again.clues]).toEqual(['clue2']);
+    expect(again.handle(walkthrough[4])).toBe('find_clue1');
+    const old = new Quest({ lost_pet: { state: 'active', step: 'find_clue2' } });
+    expect(old.route).toBe('field');
+    expect([...old.clues]).toEqual(['clue1']);
+  });
+
+  it('only lets them choose at the start', () => {
+    const q = new Quest('find_clue3');
+    q.choose('street');
+    expect(q.route).toBe('field');
   });
 
   it('only finishes when the pet has been found and the twins are home', () => {

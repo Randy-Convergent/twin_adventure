@@ -18,6 +18,11 @@ VAR pet = "Cubby"
 VAR guide = "Stormy"
 // which hint this is when the twins are stuck: "1" a nudge, "2" exactly where to go
 VAR hint = "1"
+// which clue the twins follow first: "field" (clue 1, near home) or "street" (clue 2). Their friends
+// answer differently, because the clue that comes next is a different one
+VAR route = "field"
+// set by the choice at the end of the opening talk, for the game to act on: "field" or "street"
+VAR outcome = ""
 
 === intro ===
 # speaker: {parent_name}
@@ -32,7 +37,19 @@ Then {cat2} can't be far. We'll find {cat2}!
 Maybe {cat2} went looking for a sunnier nap spot. Look for clues, and ask your friends.
 # speaker: {parent2_name}
 We'll stay here in case {cat2} comes back. Good luck, you two!
--> END
+# speaker: {leader}
+Where should we look first?
+-> choice
+= choice
++ [The field by our house]
+  ~ outcome = "field"
+  # speaker: {other}
+  Good idea! It's nice and sunny there.
++ [Up the street]
+  ~ outcome = "street"
+  # speaker: {other}
+  Good idea! Somebody may have seen her walk by.
+- -> END
 
 === parent ===
 { stage:
@@ -84,14 +101,23 @@ Look! {cat2}'s toy mouse! It still squeaks.
 === friend1 ===
 { stage:
 - "ask_friend1":
-  # speaker: {friend1_name}
-  Hi {leader}! Hi {other}! What's wrong?
-  # speaker: {leader}
-  {cat2} is missing! Have you seen a stripy brown cat?
-  # speaker: {friend1_name}
-  YES! A stripy cat walked by with a feather toy, really slowly.
-  # speaker: {friend1_name}
-  It kept stopping to roll around in every sunny spot!
+  { route == "street":
+    # speaker: {friend1_name}
+    {friend2_name} just called me on the walkie-talkie. {cat2} is on the run! {cat2}?!
+    # speaker: {leader}
+    We know! Did she come this way?
+    # speaker: {friend1_name}
+    YES! She was rolling a ball of yarn. She took the path by your house, up to the court!
+  - else:
+    # speaker: {friend1_name}
+    Hi {leader}! Hi {other}! What's wrong?
+    # speaker: {leader}
+    {cat2} is missing! Have you seen a stripy brown cat?
+    # speaker: {friend1_name}
+    YES! A stripy cat walked by with a feather toy, really slowly.
+    # speaker: {friend1_name}
+    It kept stopping to roll around in every sunny spot!
+  }
   -> choice
 - "done":
   { shuffle:
@@ -109,10 +135,10 @@ Look! {cat2}'s toy mouse! It still squeaks.
   -> END
 }
 = choice
-* [Thanks, {friend1_name}!]
++ [Thanks, {friend1_name}!]
   # speaker: {friend1_name}
   Good luck! Tell me when you find {cat2}!
-* [Want to help us look?]
++ [Want to help us look?]
   # speaker: {friend1_name}
   I have to stay home, but I'll keep watch from here!
 - -> END
@@ -127,12 +153,21 @@ It's {cat2}'s! {friend2_name}'s house is up the street. Let's ask her!
 === friend2 ===
 { stage:
 - "ask_friend2":
-  # speaker: {friend2_name}
-  A stripy brown cat? Yes! {cat2} was batting a ball of yarn down the sidewalk!
-  # speaker: {other}
-  {cat2} loves yarn. Even more than naps. Almost.
-  # speaker: {friend2_name}
-  Then follow the yarn!
+  { route == "street":
+    # speaker: {friend2_name}
+    A stripy brown cat? Yes! {cat2} rolled around on my driveway!
+    # speaker: {friend2_name}
+    Then she walked back to the sunny field by your house. She had her toy mouse with her.
+    # speaker: {other}
+    We walked right past her? Let's go back!
+  - else:
+    # speaker: {friend2_name}
+    A stripy brown cat? Yes! {cat2} was batting a ball of yarn down the sidewalk!
+    # speaker: {other}
+    {cat2} loves yarn. Even more than naps. Almost.
+    # speaker: {friend2_name}
+    Then follow the yarn!
+  }
 - "done":
   { shuffle:
   - {pet} is safe! Best day ever! # speaker: {friend2_name}
@@ -224,8 +259,17 @@ A ball of yarn, all unraveled!
 }
 -> END
 
-=== seen_clue2 ===
+=== seen_clue1 ===
 // Near misses (src/services/near-miss.ts): the twins see {cat2}, and she dashes off
+# speaker: {leader}
+Look! {cat2} is taking a nap with her toy mouse.
+# speaker: {cat2}
+Zzz... (SQUEAK! She rolls on the mouse, jumps up and runs away!)
+# speaker: {other}
+Wait. {cat2} can RUN?
+-> END
+
+=== seen_clue2 ===
 # speaker: {leader}
 It's {cat2}! She's asleep on her feather toy.
 # speaker: {cat2}
