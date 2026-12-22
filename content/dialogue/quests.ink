@@ -383,7 +383,7 @@ Want to go golfing? Where should we go?
 + [The golf course]
   ~ outcome = "course"
   # speaker: {parent_name}
-  Three holes, and watch out for the creek! Steer, then press once to aim and once to swing.
+  Nine holes, and watch out for the creeks! Stop whenever you like. I'll keep your scorecard.
 + [Maybe later]
   # speaker: {parent_name}
   Okay! Just ask when you want to play.
