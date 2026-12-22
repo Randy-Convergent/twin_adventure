@@ -440,6 +440,11 @@ def farm_and_props(ground, solid, above, ex, W, H, mpt):
         if ex.get("pasture_gate") is not None:
             gx, gy = tile(ex["pasture_gate"])
             gx, gy = min(max(gx, x0), x1), min(max(gy, y0), y1)
+            # hang it right beside the corner post when it is near one, not a tile or two along
+            if gx in (x0, x1):
+                gy = y0 + 1 if gy - y0 <= 3 else y1 - 1 if y1 - gy <= 3 else gy
+            else:
+                gx = x0 + 1 if gx - x0 <= 3 else x1 - 1 if x1 - gx <= 3 else gx
             if solid[gy][gx] == "wire_fence":
                 solid[gy][gx] = "farm_gate"  # see-through and walkable: drawn over the ground
         areas["pasture"] = (x0 + 1, y0 + 1, x1 - 1, y1 - 1)
