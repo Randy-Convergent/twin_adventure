@@ -72,6 +72,7 @@ in the notes).
 | Friends who join the group and follow the twins | **Open** | |
 | Other dogs in the neighborhood | **Idea** | Which dogs, and where, still to be decided. |
 | More sound effects: footsteps, doors, gates, the dog, ambient sounds | **Built** | Footsteps on grass, hard ground and dirt, the front door and the little library's door, a gate shutting, a bark for Lilly and Biscuit, birds, and the creek when it is near. Not yet: sounds for the cats, goats and horses. |
+| Music for each minigame | **Built** | Eleven looping tunes, one per game, the trampoline and the family bike ride included. The little library keeps the exploring music, so it stays calm for reading. |
 | Day and night cycle | **Idea** | |
 | Seasonal looks: holiday lights, Halloween decorations | **Idea** | The Christmas ending has its tree and a snowy scene; the neighborhood itself has no snow or lights yet. |
 

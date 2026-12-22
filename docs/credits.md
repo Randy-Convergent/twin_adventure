@@ -7,6 +7,7 @@
 - Placeholder art drawn by code (`tools/art/make_placeholder_art.py`).
 - Music and sound effects composed for this game and rendered by code
   (`tools/audio/make_audio.py`): "Neighborhood Stroll" (exploring), "Home Sweet Home"
-  (title and end), the reunion fanfare and the effects. No samples or recordings are used,
+  (title and end), the reunion fanfare, the effects, and a tune for each minigame
+  (`tools/audio/make_minigame_music.py`). No samples or recordings are used,
   so they are free to share along with the game. The tunes from outside are "Happy Birthday to
   You" and "We Wish You a Merry Christmas" (both public domain), in arrangements made for this game.

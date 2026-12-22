@@ -173,7 +173,9 @@ button.
   locally and reduces them to pixel portraits with no metadata.
 - `tools/art/make_book_pictures.py` draws the storybook pictures; `tools/library_page/build.py`
   builds the same books into a standalone page.
-- `tools/audio/make_audio.py` composes every music track and effect as notes (numpy and ffmpeg).
+- `tools/audio/make_audio.py` composes the music and effects as notes (numpy and ffmpeg), and
+  `make_minigame_music.py` a tune for each minigame. Those tunes are fetched when their game opens and
+  let go when it closes (`GAME_MUSIC` in `audio-plan.ts`), so they cost no start-up time and little memory.
   New tracks go at the end so the random seed keeps the old files identical.
 
 ## 9. Error handling

@@ -2,8 +2,9 @@ import * as Phaser from 'phaser';
 import { bus } from '../services/event-bus';
 import type { Stage } from '../services/quest';
 import {
-  AMBIENCE_LOOP, AudioSettings, FLAP_VOLUME, HOP_VOLUME, MUTE_KEY, SCENE_MUSIC, VOLUME, barkRate, boingRate, cueForArrow, cueForChase, cueForFishing, cueForGolf, cueForDialogue, cueForLava, cueForPancakes, cueForParty, cuesForDrone, cueForRide, cueForShot, cueForStage, cueForStep, jingleFor, musicFor, type AmbienceKey, type MusicKey, type SoundKey,
+  AMBIENCE_LOOP, AudioSettings, FLAP_VOLUME, GAMES, GAME_MUSIC, GamesOn, HOP_VOLUME, LOOP_START, MUTE_KEY, SCENE_MUSIC, VOLUME, WORLD_GAMES, barkRate, boingRate, cueForArrow, cueForChase, cueForFishing, cueForGolf, cueForDialogue, cueForLava, cueForPancakes, cueForParty, cuesForDrone, cueForRide, cueForShot, cueForStage, cueForStep, jingleFor, musicFor, type AmbienceKey, type GameId, type MusicKey, type SoundKey,
 } from '../services/audio-plan';
+import { Fader } from '../services/fader';
 import { scenario } from '../services/scenarios';
 import type { Surface } from '../services/footsteps';
 import type { ShotResult } from '../services/hoops';
@@ -31,6 +32,11 @@ type Track = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.
  *    all burst out at once.
  *  - Every scene emits a CREATE event after its create() runs. The director listens for it to
  *    switch tracks, so the scenes need no audio code at all.
+ *  - A minigame's tune is fetched when the game opens. The world's music pauses under it and picks
+ *    up where it left off when the game closes. If the tune can't be fetched, the world's music
+ *    simply plays on.
+ *  - Fades are stepped by the game's own STEP event (once a frame), not by a scene's tweens, so they
+ *    finish even when a scene pauses or closes (services/fader.ts).
  *  - `sound.mute` silences everything at once; the choice is saved in localStorage.
  *    The N key toggles it too (M opens the map).
  */
@@ -40,6 +46,13 @@ export class AudioDirector {
   private stage?: Stage;
   /** A party's song, while it plays. */
   private song?: Track;
+  /** The tune playing once over quiet music now, if any (a party's song or the reunion fanfare). */
+  private over?: Track;
+  /** The minigames going on, and the tune of the newest one. */
+  private readonly games = new GamesOn();
+  private tune?: { key: string; track: Track };
+  private readonly fetching = new Map<string, Promise<boolean>>();
+  private readonly fader = new Fader();
   /** The outdoor loops playing now (birds, the creek), and the steps taken so far. */
   private ambience = new Map<AmbienceKey, Track>();
   private steps = 0;
@@ -53,22 +66,41 @@ export class AudioDirector {
     this.game.sound.setMute(this.settings.muted);
     this.game.sound.setVolume(this.settings.volume); // the menu's volume: scales every sound at once
 
+    this.game.events.on(Phaser.Core.Events.STEP, (_time: number, delta: number) => this.fader.step(delta));
+
     for (const key of Object.keys(SCENE_MUSIC)) {
       const scene = this.game.scene.getScene(key);
       // asked when the scene starts, so the world plays the theme of the pet that is lost this time
       scene?.events.on(Phaser.Scenes.Events.CREATE, () => {
         const track = musicFor(key, scenario().id);
-        if (track) this.playMusic(track, scene);
+        if (track) this.playMusic(track);
       });
     }
 
     // birds sing for as long as the world is on; the creek joins in when the twins come near it
     const world = this.game.scene.getScene('world');
-    world?.events.on(Phaser.Scenes.Events.CREATE, () => this.setAmbience('amb-birds', VOLUME.birds, world));
-    world?.events.on(Phaser.Scenes.Events.SHUTDOWN, () => this.stopAmbience());
-    bus.on('creek-near', (level: number) => {
-      if (world) this.setAmbience('amb-creek', VOLUME.creek * level, world);
+    world?.events.on(Phaser.Scenes.Events.CREATE, () => this.setAmbience('amb-birds', VOLUME.birds));
+    world?.events.on(Phaser.Scenes.Events.SHUTDOWN, () => {
+      this.stopAmbience();
+      this.games.clear(); // leaving in the middle of a bike ride, say
+      void this.updateTune();
     });
+    bus.on('creek-near', (level: number) => {
+      this.setAmbience('amb-creek', VOLUME.creek * level);
+    });
+
+    // each minigame has its own tune
+    const play = (id: GameId, on: boolean) => {
+      this.games.set(id, on);
+      void this.updateTune();
+    };
+    for (const id of GAMES) {
+      if (WORLD_GAMES.includes(id)) bus.on(id, (on: boolean) => play(id, on));
+      else {
+        bus.on(`${id}-open`, () => play(id, true));
+        bus.on(`${id}-close`, () => play(id, false));
+      }
+    }
 
     bus.on('quest-updated', (stage: Stage) => {
       const cue = cueForStage(this.stage, stage);
@@ -161,7 +193,7 @@ export class AudioDirector {
       const cue = cueForParty(e, currentParty().eachSound);
       if (cue) this.sfx(cue);
       if (e.kind !== 'phase') return;
-      if (e.phase === 'song') this.song = this.overMusic(currentParty().song.key, 'party');
+      if (e.phase === 'song') this.song = this.overMusic(currentParty().song.key);
       else this.song?.stop(); // the twins skipped ahead
     });
     bus.on('book-read', () => this.sfx('sfx-goal'));
@@ -180,25 +212,101 @@ export class AudioDirector {
     return this.game.cache.audio.exists(key);
   }
 
-  private playMusic(key: MusicKey, scene: Phaser.Scene): void {
+  /** How loud the background music should be right now. */
+  private get musicLevel(): number {
+    return this.over ? VOLUME.musicDucked : VOLUME.music;
+  }
+
+  /** Fades a sound out and throws it away. */
+  private fadeAway(track: Track, ms: number, then?: () => void): void {
+    this.fader.fade(track, 0, ms, () => {
+      track.destroy();
+      then?.();
+    });
+  }
+
+  private playMusic(key: MusicKey): void {
     if (this.musicKey === key && this.music?.isPlaying) return;
     if (!this.has(key)) return;
-    const old = this.music;
-    if (old) {
-      scene.tweens.add({ targets: old, volume: 0, duration: 400, onComplete: () => old.destroy() });
-    }
+    if (this.music) this.fadeAway(this.music, 400);
     const music = this.game.sound.add(key, { loop: true, volume: 0 }) as Track;
     music.play();
-    scene.tweens.add({ targets: music, volume: VOLUME.music, duration: 800 });
+    this.fader.fade(music, this.musicLevel, 800);
     this.music = music;
     this.musicKey = key;
+  }
+
+  /** Makes the music match the minigames going on: the newest one's tune, or the world's music when there is none. */
+  private async updateTune(): Promise<void> {
+    const game = this.games.current;
+    if (game) {
+      const { key, seconds } = GAME_MUSIC[game];
+      if (this.tune?.key === key) return;
+      const ready = await this.fetchTune(key);
+      // while it was on its way the game may have closed (whatever happened then set the music right)
+      if (this.games.current !== game || this.tune?.key === key) return this.forgetTune(key);
+      if (ready) {
+        this.endTune();
+        const track = this.game.sound.add(key) as Track;
+        track.addMarker({ name: 'loop', start: LOOP_START, duration: seconds, config: { loop: true, volume: 0 } });
+        track.play('loop');
+        this.fader.fade(track, VOLUME.music, 500);
+        this.tune = { key, track };
+        const music = this.music;
+        if (music) this.fader.fade(music, 0, 400, () => music.pause());
+        return;
+      }
+    }
+    this.endTune();
+    if (!this.music) return;
+    if (this.music.isPaused) this.music.resume();
+    this.fader.fade(this.music, this.musicLevel, 1000);
+  }
+
+  private endTune(): void {
+    const old = this.tune;
+    this.tune = undefined;
+    if (old) this.fadeAway(old.track, 400, () => this.forgetTune(old.key));
+  }
+
+  /** Lets go of a tune's unpacked sound, unless it is playing (again). The file itself stays in the browser's cache. */
+  private forgetTune(key: string): void {
+    if (this.tune?.key !== key) this.game.cache.audio.remove(key);
+  }
+
+  /**
+   * Gets a minigame's tune ready to play: true when it is. Phaser's loader belongs to a scene, so this
+   * does by hand what the loader does: download the file, have the browser unpack it, and put it in the
+   * audio cache under its name.
+   */
+  private fetchTune(key: string): Promise<boolean> {
+    const { sound, cache } = this.game;
+    if (cache.audio.exists(key)) return Promise.resolve(true);
+    if (!(sound instanceof Phaser.Sound.WebAudioSoundManager)) return Promise.resolve(false);
+    let ready = this.fetching.get(key);
+    if (!ready) {
+      ready = (async () => {
+        try {
+          const file = await fetch(`assets/audio/${key}.mp3`);
+          if (!file.ok) return false;
+          cache.audio.add(key, await sound.context.decodeAudioData(await file.arrayBuffer()));
+          return true;
+        } catch {
+          return false; // offline, or not a sound file: the world's music plays on
+        } finally {
+          this.fetching.delete(key);
+        }
+      })();
+      this.fetching.set(key, ready);
+    }
+    return ready;
   }
 
   /**
    * Fades an outdoor loop to a volume, starting it the first time it is needed. Phaser's "markers"
    * name a stretch of a sound file; playing a looping marker repeats just that stretch.
    */
-  private setAmbience(key: AmbienceKey, volume: number, scene: Phaser.Scene): void {
+  private setAmbience(key: AmbienceKey, volume: number): void {
     let loop = this.ambience.get(key);
     if (!loop) {
       if (volume === 0 || !this.has(key)) return;
@@ -207,13 +315,15 @@ export class AudioDirector {
       loop.play('loop');
       this.ambience.set(key, loop);
     }
-    scene.tweens.killTweensOf(loop);
-    scene.tweens.add({ targets: loop, volume, duration: 400 });
+    this.fader.fade(loop, volume, 400);
   }
 
   /** The world closed (the title or the ending is next): its outdoor loops stop. */
   private stopAmbience(): void {
-    for (const loop of this.ambience.values()) loop.destroy();
+    for (const loop of this.ambience.values()) {
+      this.fader.drop(loop);
+      loop.destroy();
+    }
     this.ambience.clear();
   }
 
@@ -225,28 +335,27 @@ export class AudioDirector {
 
   /** The reunion fanfare: each pet has its own. */
   private fanfare(): void {
-    this.overMusic(jingleFor(scenario().id), 'world');
+    this.overMusic(jingleFor(scenario().id));
   }
 
   /** Plays a tune once: the music dips while it plays, then comes back up when it ends or is stopped. */
-  private overMusic(key: SoundKey, sceneKey: string): Track | undefined {
+  private overMusic(key: SoundKey): Track | undefined {
     if (this.game.sound.locked || !this.has(key)) return undefined;
-    const music = this.music;
-    const scene = this.game.scene.getScene(sceneKey);
-    if (music) {
-      scene?.tweens.killTweensOf(music); // the music may still be fading in
-      music.volume = VOLUME.musicDucked;
-    }
     const tune = this.game.sound.add(key, { volume: VOLUME.jingle }) as Track;
+    this.over = tune;
+    if (this.music) {
+      this.fader.drop(this.music); // the music may still be fading in
+      this.music.volume = VOLUME.musicDucked;
+    }
     let over = false;
     const done = () => {
       if (over) return;
       over = true;
       if (this.song === tune) this.song = undefined;
       tune.destroy();
-      if (music && music === this.music && scene?.sys.isActive()) {
-        scene.tweens.add({ targets: music, volume: VOLUME.music, duration: 1500 });
-      } else if (music === this.music && music) music.volume = VOLUME.music;
+      if (this.over !== tune) return;
+      this.over = undefined;
+      if (this.music && !this.tune) this.fader.fade(this.music, VOLUME.music, 1500);
     };
     tune.once(Phaser.Sound.Events.COMPLETE, done);
     tune.once(Phaser.Sound.Events.STOP, done);

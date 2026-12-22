@@ -247,7 +247,8 @@ them, and `tools/art/make_cars.py` makes their pictures from the parked cars' dr
 `objects/outdoor-sounds.ts` reports footsteps (by the tile underfoot) and how near the creek is
 (rules in `services/footsteps.ts`), and birds loop quietly under the music. Volume and mute
 are saved in `localStorage`. All music and effects are original, rendered by
-`tools/audio/make_audio.py`.
+`tools/audio/make_audio.py`. Each minigame has its own tune (`make_minigame_music.py`), fetched when
+the game opens; the exploring music waits and then picks up where it stopped.
 
 **Offline and updates.** `vite-plugin-pwa` makes it an installable web app with a service worker.
 A new version downloads in the background but only takes over on the title screen or the ending,
@@ -295,7 +296,8 @@ rembg.
   - It writes `public/assets/portraits/<id>.png` with no metadata.
   - Per-portrait options (tint, recolor, rotate, squash) live in the private `portraits.json`.
   - It skips portraits that drawn art replaced unless you pass `--force`.
-- **Audio:** `python3 tools/audio/make_audio.py` (needs numpy and ffmpeg).
+- **Audio:** `python3 tools/audio/make_audio.py`, and `python3 tools/audio/make_minigame_music.py`
+  for the minigames' tunes (both need numpy and ffmpeg).
 
 ### Private material
 
