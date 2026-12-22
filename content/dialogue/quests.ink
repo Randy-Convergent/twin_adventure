@@ -231,6 +231,49 @@ Helmets on! Press Action by a bike to hop on, and again to hop off.
 }
 -> END
 
+// ---------------------------------------------------------------- fishing at the creek
+=== q_fishing_offer ===
+# speaker: {friend3_name}
+You won't believe this. I saw a fish in the creek, and he had a mustache!
+# speaker: {friend3_name}
+I left my fishing pole on the trail in the big field. Can you find it and go look for him?
+# speaker: {other}
+A fish with a mustache? I have to see this!
+-> END
+
+=== q_fishing_find_pole ===
+# speaker: {leader}
+Here's the pole! It has no hook, just a cracker on a string.
+# speaker: {other}
+Good! The fish get a snack, and then they swim home. Let's go to the creek!
+-> END
+
+=== q_fishing_to_creek ===
+# speaker: {leader}
+This is the spot! Press Action by the sign to fish.
+# speaker: {other}
+Drop the cracker in. A fish will hold on for a ride, say hi, and splash back home!
+-> END
+
+=== q_fishing_stuck ===
+{ step:
+- "find_pole":
+  { hint == "1":I left my fishing pole on the dirt trail in the big field.|Go up past the round target to the dirt trail. The pole is right on the trail.} # speaker: {friend3_name}
+- "to_creek":
+  { hint == "1":The creek runs along the big field. Listen for the water!|Find the round target, then walk to the water. Look for a sign with a fish on it.} # speaker: {parent_name}
+}
+-> END
+
+=== q_fishing_locked ===
+{ stage == "done":
+  # speaker: {leader}
+  A fishing spot! We need a pole. Maybe {friend3_name} has one?
+- else:
+  # speaker: {leader}
+  Fishing later! First we have to find {pet}.
+}
+-> END
+
 // ---------------------------------------------------------------- horse riding
 === q_horses_offer ===
 # speaker: {parent_name}
