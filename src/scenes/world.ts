@@ -37,6 +37,8 @@ import { RINGS, TARGET_REACH, atTarget } from '../services/archery';
 import { HORSE_REACH, inPasture } from '../services/horse-ride';
 import { isChaseRole } from '../services/bird-chase';
 import { inPlayground } from '../services/lava';
+import { DECK_REACH, DECK_SPOT, findSubjects, type FlightMap, type Subject } from '../services/drone';
+import { DECK, DRONE, makeDroneTextures } from '../objects/drone';
 import { BIRD_SIT, makeBluebirdTextures } from '../objects/bluebird';
 import { BOUNCE_HEIGHTS, Bounce, MAX_LEVEL, matAt, onMat, type Mat } from '../services/trampoline';
 import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
@@ -151,6 +153,11 @@ export class WorldScene extends Phaser.Scene {
   private playground?: Phaser.Geom.Rectangle;
   private slide?: Phaser.Math.Vector2;
   private lavaHint?: Phaser.GameObjects.Text;
+  /** The middle of the back deck (world pixels), the drone waiting on it, its "!", and what it can photograph. */
+  private deck?: Phaser.Math.Vector2;
+  private drone?: Phaser.GameObjects.Image;
+  private droneHint?: Phaser.GameObjects.Text;
+  private droneSubjects: Subject[] = [];
   /** Yard gates: each has a sprite and a blocking body per tile while closed. */
   private gates: { gate: Gate; parts: { sprite: Phaser.GameObjects.Sprite; body: Phaser.Physics.Arcade.StaticBody }[] }[] = [];
   /** Closed gate tiles by "x,y", so a map teleport never lands in one. */
@@ -240,6 +247,10 @@ export class WorldScene extends Phaser.Scene {
     this.playground = undefined;
     this.slide = undefined;
     this.lavaHint = undefined;
+    this.deck = undefined;
+    this.drone = undefined;
+    this.droneHint = undefined;
+    this.droneSubjects = [];
     this.neighbors = undefined;
     for (const o of map.getObjectLayer('markers')?.objects ?? []) {
       this.markers.set(o.name, new Phaser.Math.Vector2(o.x ?? 0, o.y ?? 0));
@@ -327,6 +338,7 @@ export class WorldScene extends Phaser.Scene {
 
     this.addNeighbors(map, ground, spawn);
     this.buildArcheryTarget(depth.bubble);
+    if (this.markers.has(DECK_SPOT.marker!)) this.buildDeck(place(DECK_SPOT, false), depth.bubble);
     this.buildBikes(depth.bubble);
     this.rideHint = this.herd
       ? this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
@@ -440,6 +452,11 @@ export class WorldScene extends Phaser.Scene {
     const onGolfClose = () => this.afterReading();
     const onChaseClose = () => this.afterReading();
     const onLavaClose = () => this.afterReading();
+    const onDroneView = (x: number, y: number, zoom: number) => void this.cameras.main.setZoom(zoom).centerOn(x, y);
+    const onDroneClose = () => {
+      this.landDrone();
+      this.afterReading();
+    };
     // starting over erases the save; a loaded save file restarts the scene from that save (services/save.ts)
     const onRestart = () => {
       clearSave(storage());
@@ -480,6 +497,8 @@ export class WorldScene extends Phaser.Scene {
     bus.on('golf-close', onGolfClose);
     bus.on('bird-chase-close', onChaseClose);
     bus.on('lava-close', onLavaClose);
+    bus.on('drone-view', onDroneView);
+    bus.on('drone-close', onDroneClose);
     bus.on('horse-ride-close', onRideClose);
     bus.on('swap', onSwap);
     bus.on('map-toggle', onMap);
@@ -493,6 +512,8 @@ export class WorldScene extends Phaser.Scene {
       bus.off('golf-close', onGolfClose);
       bus.off('bird-chase-close', onChaseClose);
       bus.off('lava-close', onLavaClose);
+      bus.off('drone-view', onDroneView);
+      bus.off('drone-close', onDroneClose);
       bus.off('horse-ride-close', onRideClose);
       bus.off('swap', onSwap);
       bus.off('map-toggle', onMap);
@@ -792,6 +813,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.courtHint) this.courtHint.setVisible(this.open('hoops') && this.twins.some((_, i) => this.onCourt(i)));
     if (this.archeryHint) this.archeryHint.setVisible(this.open('archery') && this.twins.some((_, i) => this.atArchery(i)));
     if (this.lavaHint) this.lavaHint.setVisible(this.open('lava') && this.twins.some((_, i) => this.atPlayground(i)));
+    if (this.droneHint) this.droneHint.setVisible(!this.talking && this.open('drone') && this.twins.some((_, i) => this.atDeck(i)));
     this.showBikeHints();
     if (this.rideHint) {
       // the "!" bobs over the horse a twin could saddle up
@@ -888,6 +910,7 @@ export class WorldScene extends Phaser.Scene {
       });
     }
     if (place === 'playground') return this.twins.some((_, i) => this.atPlayground(i));
+    if (place === 'deck') return this.twins.some((_, i) => this.atDeck(i));
     const at = this.placePoint(place);
     return !!at && this.near(at.x, at.y, REACH + 24);
   }
@@ -899,6 +922,7 @@ export class WorldScene extends Phaser.Scene {
       case 'library': return this.library?.clone();
       case 'court': return this.court ? v(this.court.hoop.x * TILE, (this.court.hoop.y + 2) * TILE) : undefined;
       case 'archery': return this.archeryTarget?.clone();
+      case 'deck': return this.deck?.clone();
       case 'trampoline': return this.trampoline ? v(this.trampoline.x, this.trampoline.y) : undefined;
       case 'bikes': {
         const b = this.bikeSprites[0];
@@ -982,6 +1006,12 @@ export class WorldScene extends Phaser.Scene {
     if (this.atArchery(i)) {
       if (this.open('archery')) this.startMinigame('archery-open', i);
       else this.talk(questKnot('archery', 'locked'));
+      return;
+    }
+    // on the back deck: send the drone up
+    if (this.atDeck(i)) {
+      if (this.open('drone')) this.flyDrone(i);
+      else this.talk(questKnot('drone', 'locked'));
       return;
     }
     const g = gateInReach(this.gates.map((e) => e.gate), s.x, s.y + h);
@@ -1106,6 +1136,15 @@ export class WorldScene extends Phaser.Scene {
     return atTarget(t.x, t.y, s.x, s.y + this.heights[i]!, TARGET_REACH);
   }
 
+  /** Whether twin i is on (or right beside) the back deck, where Action sends the drone up. */
+  private atDeck(i: number): boolean {
+    const s = this.twins[i]?.sprite;
+    const d = this.deck;
+    if (!d || !s) return false;
+    if (this.players === 1 && i !== this.leader) return false; // the follower isn't steering
+    return atTarget(d.x, d.y, s.x, s.y + this.heights[i]!, DECK_REACH);
+  }
+
   /** Whether twin i is at the playground (where Action starts floor-is-lava). */
   private atPlayground(i: number): boolean {
     const s = this.twins[i]?.sprite;
@@ -1130,10 +1169,10 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Stop the twins and ask the HUD to start a minigame (hoops, archery, the horse ride, golf, the bird
-   * chase or floor-is-lava), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
-   * who to be in the chase ('cubby' or 'bird').
+   * chase, floor-is-lava or the drone), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
+   * who to be in the chase ('cubby' or 'bird'), or the drone's map.
    */
-  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open' | 'bird-chase-open' | 'lava-open', i: number, extra?: string): void {
+  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open' | 'bird-chase-open' | 'lava-open' | 'drone-open', i: number, extra?: string | FlightMap): void {
     if (this.talking) return;
     this.talking = true;
     this.hintClock.rest();
@@ -1365,6 +1404,44 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
+   * The back deck: flat boards with a landing pad, drawn once in code (objects/drone.ts) and laid on
+   * the lawn right behind the house, with the drone waiting on the pad. The twins walk over it.
+   */
+  private buildDeck(at: Phaser.Math.Vector2, bubbleDepth: number): void {
+    makeDroneTextures(this);
+    const { x } = at;
+    const y = at.y - TILE / 2; // two tiles deep: `at` is the middle of the front one
+    // under anyone standing on it: a twin's depth is the y of their feet, and the deck's is its back edge
+    this.add.image(x, y, DECK).setDepth(y - TILE);
+    this.deck = new Phaser.Math.Vector2(x, y);
+    this.drone = this.add.image(x, y + 26, DRONE).setOrigin(0.5, 1).setDepth(y + 8);
+    this.droneHint = this.add.text(x, y - 60, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+      .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(bubbleDepth);
+    this.tweens.add({ targets: this.droneHint, y: y - 72, duration: 400, yoyo: true, repeat: -1 });
+  }
+
+  /**
+   * Send the drone up. The HUD flies it and says where it is ('drone-view'); this scene only lets go
+   * of the twins with its camera and points it there, so the view is the real neighborhood.
+   */
+  private flyDrone(i: number): void {
+    if (this.talking || !this.deck) return;
+    const b = this.physics.world.bounds;
+    this.cameras.main.stopFollow();
+    this.drone?.setVisible(false);
+    this.droneHint?.setVisible(false);
+    for (const n of this.npcs) n.bubble.setVisible(false); // no "!" in the photos
+    this.startMinigame('drone-open', i, { start: { x: this.deck.x, y: this.deck.y }, width: b.width, height: b.height, subjects: this.droneSubjects });
+  }
+
+  /** The drone is back on its pad: the camera goes back to the twins. */
+  private landDrone(): void {
+    const target = this.camTarget ?? this.twins[this.leader].sprite;
+    this.drone?.setVisible(true);
+    this.cameras.main.setZoom(1).centerOn(target.x, target.y).startFollow(target, true, 0.15, 0.15);
+  }
+
+  /**
    * The trampoline in the neighbor's backyard: a round black mat in a blue safety pad on short
    * legs, drawn once into a texture like the archery target. It lies flat on the lawn, so it
    * doesn't block walking: its depth is the mat's top edge, so a twin standing on it (feet lower
@@ -1584,6 +1661,7 @@ export class WorldScene extends Phaser.Scene {
       });
     }
     const props = propTiles(cells);
+    this.droneSubjects = findSubjects(cells, this.markers, new Map([...(this.herd ? [['pasture', this.herd.area] as const] : [])]));
     // the little free library: remember the foot of the box (the middle of its bottom edge)
     const lib = spotTile({ prop: 'library' }, markers, props);
     this.library = lib && new Phaser.Math.Vector2(lib.x * TILE + TILE / 2, lib.y * TILE);
@@ -1742,7 +1820,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking) return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.lavaHint ? [this.lavaHint] : [])]);
+    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.droneHint ? [this.droneHint] : [])]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();

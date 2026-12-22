@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { DECK_H, DECK_SPOT, DECK_W, SUBJECT_DEFS, findSubjects, reachable as canPhotograph } from '../../src/services/drone';
 import { sidewalks, startTiles } from '../../src/services/strollers';
 
 // The generated map must keep every story spot on a walkable tile that the twins can reach
@@ -37,6 +38,27 @@ describe('neighborhood map', () => {
     const ground = map.layers.find((l: { name: string }) => l.name === 'ground');
     const shown = ground.visible === false ? layer('decor') : layer('ground');
     expect(shown[y * W + x], 'mud tile at the clue').toBe(layer('ground')[y * W + x]);
+  });
+
+  it('has open lawn for the back deck, right behind the house', () => {
+    const [x, y] = [markers.home_door![0] + (DECK_SPOT.dx ?? 0), markers.home_door![1] + (DECK_SPOT.dy ?? 0)];
+    const reach = (DECK_W / 64 - 1) / 2;
+    for (let dy = 0; dy < DECK_H / 64; dy++) {
+      for (let dx = -reach; dx <= reach; dx++) expect(blocked(x + dx, y - dy), `deck at ${x + dx},${y - dy}`).toBe(false);
+    }
+    expect(TILE_NAMES[layer('solid')[(y + 1) * W + x]! - map.tilesets[0].firstgid]).toMatch(/^home_/);
+  });
+
+  it('has everything on the drone\'s list, where the drone can get it in the middle of a picture', () => {
+    const cells = ['ground', 'solid', 'above'].flatMap((l) => layer(l).flatMap((t, i) => (t ? [{ name: TILE_NAMES[t - map.tilesets[0].firstgid]!, x: cell(i)[0], y: cell(i)[1] }] : [])));
+    const objects: { name: string; type: string; x: number; y: number; width: number; height: number }[] = map.layers.find((l: { name: string }) => l.name === 'markers').objects;
+    const found = findSubjects(cells, new Map(objects.map((o) => [o.name, o])), new Map(objects.filter((o) => o.type === 'area').map((o) => [o.name, o])));
+    expect(found.map((s) => s.id)).toEqual(SUBJECT_DEFS.map((d) => d.id));
+    const size = { width: W * 64, height: H * 64 };
+    // the view from a wide desktop window and from an iPad (half of it, in world pixels)
+    for (const half of [{ x: 1600, y: 720 }, { x: 1280, y: 960 }]) {
+      for (const s of found) expect(canPhotograph(s, size, half), s.id).toBe(true);
+    }
   });
 
   it('keeps the goats and horses in a fenced pasture with a gate', () => {

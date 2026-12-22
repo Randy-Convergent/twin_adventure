@@ -23,13 +23,13 @@ import { INTRO_QUEST, introQuest } from './quest';
 import type { Scenario, Spot } from './scenarios';
 
 /** The minigames a quest can unlock. */
-export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'lava';
-export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'lava'];
+export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'lava' | 'drone';
+export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'lava', 'drone'];
 
 /** How the "Quest complete" banner names each minigame it opens. */
 export const UNLOCK_NAMES: Record<Minigame, string> = {
   library: 'The little library', hoops: 'Basketball', archery: 'Archery', trampoline: 'The trampoline', bikes: 'Bike riding', horses: 'Horse riding',
-  golf: 'Golf with Dad', bird: 'The bird chase', lava: 'The floor is lava',
+  golf: 'Golf with Dad', bird: 'The bird chase', lava: 'The floor is lava', drone: 'The drone',
 };
 
 /** Something a quest asks the twins to find: drawn in code (objects/quest-items.ts), shown only while it is wanted. */
@@ -47,7 +47,7 @@ export interface SideQuest extends QuestDef {
 
 /**
  * The minigame quests. Places a step can lead to (`reached` with `place`, and arrow targets):
- * library, court, archery, trampoline, bikes, pasture, cubby, playground, a person's id, or a quest item's id.
+ * library, court, archery, trampoline, bikes, pasture, cubby, playground, deck, a person's id, or a quest item's id.
  */
 export const SIDE_QUESTS: readonly SideQuest[] = [
   {
@@ -127,6 +127,15 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
     steps: [
       { id: 'find_watch', goal: "Find {friend1}'s stopwatch by the trampoline", target: 'stopwatch', when: { type: 'picked', item: 'stopwatch' } },
       { id: 'to_playground', goal: 'Take the stopwatch to the playground', target: 'playground', when: { type: 'reached', place: 'playground' } },
+    ],
+  },
+  {
+    // Dad wants photos of the neighborhood from the air, but the wind took his list off the deck
+    id: 'drone', title: "Dad's photo list", kind: 'side', giver: 'parent', after: [INTRO_QUEST], unlocks: 'drone',
+    items: [{ id: 'photo_list', spot: { marker: 'clue_ball', dx: -4, dy: -2 } }],
+    steps: [
+      { id: 'find_list', goal: "Find {parent_name}'s photo list", target: 'photo_list', when: { type: 'picked', item: 'photo_list' } },
+      { id: 'to_deck', goal: 'Take the list to the back deck', target: 'deck', when: { type: 'reached', place: 'deck' } },
     ],
   },
 ];

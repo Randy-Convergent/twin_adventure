@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForLava, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForLava, cuesForDrone, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -213,5 +213,17 @@ describe('floor-is-lava sounds', () => {
     expect(cueForLava({ kind: 'hot', twin: 0 })).toBe('sfx-boing');
     expect(cueForLava({ kind: 'finish', twin: 1 })).toBe('sfx-clue');
     expect(cueForLava({ kind: 'over' })).toBeNull(); // the end panel plays its own
+  });
+});
+
+describe('drone sounds', () => {
+  const subject = { id: 'barn', name: 'The barn', points: [{ x: 0, y: 0 }] };
+  it('clicks for every photo, and sparkles for one to keep', () => {
+    expect(cuesForDrone({ kind: 'photo', subject, stars: 3, result: 'new' })).toEqual(['sfx-shutter', 'sfx-clue']);
+    expect(cuesForDrone({ kind: 'photo', subject, stars: 3, result: 'better' })).toEqual(['sfx-shutter', 'sfx-clue']);
+    expect(cuesForDrone({ kind: 'photo', subject, stars: 1, result: 'same' })).toEqual(['sfx-shutter']);
+    expect(cuesForDrone({ kind: 'miss', near: false })).toEqual(['sfx-shutter']);
+    expect(cuesForDrone({ kind: 'low' })).toEqual(['sfx-tap']);
+    expect(cuesForDrone({ kind: 'home' })).toEqual([]); // the photo wall plays its own
   });
 });
