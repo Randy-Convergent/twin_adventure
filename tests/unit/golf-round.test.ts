@@ -66,7 +66,7 @@ describe('stopping a round and carrying on', () => {
       return keptRound(store, [0], HOLES);
     };
     expect(load({})?.hole).toBe(3);
-    for (const bad of [{ hole: 9 }, { hole: 5 }, { cards: [[1]] }, { players: [7] }, { order: [1] }, { ball: null }, { ball: { x: -5, y: 2 } }, { strokes: 40 }, { course: 'old' }]) {
+    for (const bad of [{ hole: 9 }, { hole: 5 }, { hole: '3' }, { cards: [[1]] }, { players: [7] }, { order: [1] }, { ball: null }, { ball: { x: -5, y: 2 } }, { strokes: 40 }, { course: 'old' }]) {
       expect(load(bad), JSON.stringify(bad)).toBeUndefined();
     }
     store.setItem(ROUNDS_KEY, 'not json');

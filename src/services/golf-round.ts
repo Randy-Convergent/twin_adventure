@@ -57,8 +57,8 @@ export function resume(r: SavedRound | undefined, holes: readonly Hole[]): Cours
 /** Whether every part of a saved round makes sense here (a file on disk can hold anything). */
 function fits(r: SavedRound, holes: readonly Hole[]): boolean {
   const whole = (n: unknown, max: number) => Number.isInteger(n) && (n as number) >= 0 && (n as number) <= max;
-  const h = holes[r.hole];
-  if (r.course !== courseId(holes) || !h) return false;
+  if (r.course !== courseId(holes) || !whole(r.hole, holes.length - 1)) return false;
+  const h = holes[r.hole]!;
   const n = Array.isArray(r.players) ? r.players.length : 0;
   if (n < 1 || n > 2 || new Set(r.players).size !== n || !r.players.every((p) => whole(p, 1))) return false;
   if (!Array.isArray(r.order) || r.order.length !== n || new Set(r.order).size !== n || !r.order.every((i) => whole(i, n - 1))) return false;
