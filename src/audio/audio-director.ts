@@ -74,6 +74,8 @@ export class AudioDirector {
       if (cue) this.sfx(cue);
     });
     bus.on('clue-collected', () => this.sfx('sfx-clue'));
+    // the lost pet was right there: a bark from the dog, a boing for a cat's jump
+    bus.on('near-miss', (kind: 'dog' | 'cat') => this.sfx(kind === 'dog' ? 'sfx-bark' : 'sfx-boing', VOLUME.sfx, 1.2));
     bus.on('leader-changed', () => this.sfx('sfx-swap'));
     bus.on('dialogue-start', (knot: string) => {
       const cue = cueForDialogue(knot);

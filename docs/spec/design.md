@@ -64,6 +64,7 @@ Vitest file in `tests/unit/`:
 | `quests.ts` | The game's quest data: the intro quest and the side quests (`SIDE_QUESTS`), `isUnlocked`, the "Unlock all games" switch, `parentGolfKnot`. |
 | `hints.ts` | When the twins are stuck: what the hint is about, how long to wait, and what counts as progress. |
 | `scenarios.ts` | The three lost-pet scenarios as data. |
+| `near-miss.ts` | Near misses in the lost-pet stories: how close the twins get, the pet's dash, and when one was walked around. |
 | `save.ts`, `storage.ts` | The autosave document, the save file, versioning and `newer` (last write wins, ready for cloud saves). |
 | `players.ts`, `input-state.ts` | 2P keys, gamepads, who steers whom, the leash. |
 | `grid.ts`, `teleport.ts`, `map-view.ts` | Walkable grid, path finding, snapping to open ground, double-tap teleport, map framing. |
