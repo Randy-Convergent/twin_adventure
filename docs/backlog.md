@@ -38,13 +38,14 @@ in the notes).
 | Laser tag | **Idea** | |
 | Play-fighting | **Idea** | Keep it gentle and silly (pillow fight, tickle tag), since there is no violence in the game. |
 | Walk Lilly on a leash | **Idea** | She stops to poop along the way, and the twins pick it up with a poop bag. |
+| Mom's pancake stack | **Done** (#86) | Talk to Mom: she cooks at a griddle outside, and a tap drops each sliding pancake onto a tower that sways and can tip into a silly pile. Reach 8 for syrup, then 10, up to 16; three misses are fine. 2P is a team on one tower. Unlock quest "A pancake breakfast" (Mom, after her bike quest): eggs by the barn, blueberries by the creek, syrup from Marge. |
 
 ## Quests and story
 
 | Idea | Status | Notes |
 |---|---|---|
 | Lost-pet intro with three scenarios (Lilly, Stormy, Cubby) | **Done** | Pet picker on the title screen. |
-| More engaging lost-pet stories: near misses, a choice of clues, and an ending that starts a new quest with a sticker book | **Built in part** | Near misses are in: the pet sits on a clue, does something silly and dashes off, and turns up again along the last walk (`sightings` in `src/services/scenarios.ts`). Next: choosing which clue to follow first, the sticker book, and the pet bringing home something that starts the next quest. |
+| More engaging lost-pet stories: near misses, a choice of clues, and an ending that starts a new quest with a sticker book | **Built in part** | Near misses are in: the pet sits on a clue, does something silly and dashes off, and turns up again along the last walk (`sightings` in `src/services/scenarios.ts`). The twins also choose which clue to follow first, and Ellie and Marge answer differently. Next: the sticker book, and the pet bringing home something that starts the next quest. |
 | Open world: the neighborhood stays open after the intro | **Done** (#65) | |
 | Every minigame locked until its quest is done, plus an "Unlock all games" switch | **Done** (#68) | |
 | Quest tracker for several quests at once | **Done** (#68) | The HUD goal line tracks one quest; the pause menu's Quests page lists them all and "Follow next quest" switches which one the goal line and arrow follow. |

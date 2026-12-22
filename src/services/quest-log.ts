@@ -57,6 +57,8 @@ export interface QuestDef {
   /** Quests that must be done before this one unlocks. */
   after?: string[];
   steps: QuestStep[];
+  /** Which order the steps are in, for a quest that can go more than one way (kept in saves). */
+  route?: string;
 }
 
 
@@ -117,6 +119,19 @@ export class QuestLog {
     this.defs.push(def);
     this.progress.set(def.id, restore(def, undefined));
     return this.unlock();
+  }
+
+  /** Swap a quest for the same quest with its steps in another order. An active quest stays on the step it is on. */
+  reroute(def: QuestDef): void {
+    const i = this.defs.findIndex((d) => d.id === def.id);
+    const p = this.progress.get(def.id);
+    if (i < 0 || !p) return;
+    if (p.state === 'active') {
+      const step = def.steps.findIndex((s) => s.id === this.defs[i]!.steps[p.step]!.id);
+      if (step < 0) return;
+      p.step = step;
+    }
+    this.defs[i] = def;
   }
 
   /** Take a quest out of the game while it runs (a party whose days are over). Its progress goes too. */
@@ -190,12 +205,12 @@ export class QuestLog {
     return next;
   }
 
-  /** Move every active quest whose current step this event finishes. Returns what changed. */
-  handle(e: QuestEvent): QuestChange[] {
+  /** Move every active quest whose current step this event finishes (or just the quest `only`). Returns what changed. */
+  handle(e: QuestEvent, only?: string): QuestChange[] {
     const changes: QuestChange[] = [];
     for (const d of this.defs) {
       const p = this.progress.get(d.id)!;
-      if (p.state !== 'active') continue;
+      if (p.state !== 'active' || (only !== undefined && d.id !== only)) continue;
       const s = d.steps[p.step]!;
       if (!matches(s.when, e)) continue;
       p.count += 1;
@@ -229,7 +244,8 @@ export class QuestLog {
     const out: Record<string, SavedQuest> = {};
     for (const d of this.defs) {
       const p = this.progress.get(d.id)!;
-      out[d.id] = p.state === 'active' ? { state: p.state, step: d.steps[p.step]!.id, count: p.count } : { state: p.state };
+      out[d.id] = p.state === 'active'
+        ? { state: p.state, step: d.steps[p.step]!.id, count: p.count, ...(d.route ? { route: d.route } : {}) } : { state: p.state };
     }
     return out;
   }

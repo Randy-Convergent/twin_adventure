@@ -16,9 +16,9 @@ import { consume, inputState } from '../services/input-state';
 import {
   KEYS, NO_INPUT, PadReader, connectedPads, keyAxes, keyButton, leash, padsForTwo, playerCount, type PlayerCount, type PlayerInput,
 } from '../services/players';
-import { CLUE_SLOTS, Quest, STAGES, type ClueSlot, type Stage } from '../services/quest';
+import { CLUE_SLOTS, INTRO_QUEST, Quest, STAGES, isRoute, type ClueSlot, type Stage } from '../services/quest';
 import {
-  UNLOCK_NAMES, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, unlockAllOn, type Minigame,
+  UNLOCK_NAMES, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, unlockAllOn, type Minigame,
 } from '../services/quests';
 import { HintClock, hintTopic } from '../services/hints';
 import type { QuestChange } from '../services/quest-log';
@@ -207,7 +207,8 @@ export class WorldScene extends Phaser.Scene {
     bus.emit('update-safe', false); // see services/update-gate.ts
     this.resume = takeResume();
     this.scenario = scenario();
-    this.quest = new Quest(this.resume?.quests ?? {}, [...allQuests(this.scenario), ...PARTIES.filter(partyOpen).map((p) => p.quest)]);
+    const route = this.resume?.quests[INTRO_QUEST]?.route;
+    this.quest = new Quest(this.resume?.quests ?? {}, [...allQuests(this.scenario, isRoute(route) ? route : undefined), ...PARTIES.filter(partyOpen).map((p) => p.quest)]);
     this.quest.log.follow(this.resume?.tracked);
     setUnlockAll(loadUnlockAll(storage()));
     this.questItemSprites.clear();
@@ -492,6 +493,7 @@ export class WorldScene extends Phaser.Scene {
     const onGolfClose = () => this.afterReading();
     const onChaseClose = () => this.afterReading();
     const onFishingClose = () => this.afterReading();
+    const onPancakesClose = () => this.afterReading();
     const onLavaClose = () => this.afterReading();
     const onDroneView = (x: number, y: number, zoom: number) => void this.cameras.main.setZoom(zoom).centerOn(x, y);
     const onDroneClose = () => {
@@ -538,6 +540,7 @@ export class WorldScene extends Phaser.Scene {
     bus.on('golf-close', onGolfClose);
     bus.on('bird-chase-close', onChaseClose);
     bus.on('fishing-close', onFishingClose);
+    bus.on('pancakes-close', onPancakesClose);
     bus.on('lava-close', onLavaClose);
     bus.on('drone-view', onDroneView);
     bus.on('drone-close', onDroneClose);
@@ -554,6 +557,7 @@ export class WorldScene extends Phaser.Scene {
       bus.off('golf-close', onGolfClose);
       bus.off('bird-chase-close', onChaseClose);
       bus.off('fishing-close', onFishingClose);
+      bus.off('pancakes-close', onPancakesClose);
       bus.off('lava-close', onLavaClose);
       bus.off('drone-view', onDroneView);
       bus.off('drone-close', onDroneClose);
@@ -946,6 +950,11 @@ export class WorldScene extends Phaser.Scene {
       const golf = parentGolfKnot(this.quest.stage, this.open('golf'), this.quest.log.state('golf'));
       if (golf) return golf;
     }
+    // and Mom asks who wants to stack pancakes once that is open; before that she reminds them what she needs
+    if (id === 'parent2') {
+      const pancakes = parent2PancakeKnot(this.quest.stage, this.open('pancakes'), this.quest.log.state('pancakes'));
+      if (pancakes) return pancakes;
+    }
     return id;
   }
 
@@ -1218,7 +1227,7 @@ export class WorldScene extends Phaser.Scene {
       (t.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
       t.animate(0, 0);
     }
-    bus.emit('dialogue-start', knot, { ...nameVars(this.leader), stage: this.quest.stage });
+    bus.emit('dialogue-start', knot, { ...nameVars(this.leader), stage: this.quest.stage, route: this.quest.route });
   }
 
   /** Stop the twins and ask the HUD to open the library's shelf. Like a conversation, it holds the game still. */
@@ -1356,10 +1365,10 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Stop the twins and ask the HUD to start a minigame (hoops, archery, the horse ride, golf, the bird
-   * chase, fishing, floor-is-lava or the drone), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
+   * chase, fishing, floor-is-lava, the drone or the pancake stack), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
    * who to be in the chase ('cubby' or 'bird'), or the drone's map.
    */
-  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open' | 'bird-chase-open' | 'fishing-open' | 'lava-open' | 'drone-open', i: number, extra?: string | FlightMap): void {
+  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open' | 'bird-chase-open' | 'fishing-open' | 'lava-open' | 'drone-open' | 'pancakes-open', i: number, extra?: string | FlightMap): void {
     if (this.talking) return;
     this.talking = true;
     this.hintClock.rest();
@@ -1720,6 +1729,11 @@ export class WorldScene extends Phaser.Scene {
       if (outcome === 'range' || outcome === 'course') this.startMinigame('golf-open', this.leader, outcome);
       return;
     }
+    if (knot === questKnot('pancakes', 'invite')) {
+      // Mom's pancake stack (or "maybe later")
+      if (outcome === 'stack') this.startMinigame('pancakes-open', this.leader);
+      return;
+    }
     if (knot === questKnot('bird', 'invite')) {
       // Cubby's bird chase: play as Cubby or as the bird (or just pet her)
       if (isChaseRole(outcome)) this.startMinigame('bird-chase-open', this.leader, outcome);
@@ -1735,10 +1749,16 @@ export class WorldScene extends Phaser.Scene {
       if (offered) {
         q.log.start(offered[1]!);
         this.questChanged([]);
-      } else if (who) this.questChanged(q.log.handle({ type: 'talked', who }));
+      } else if (who) {
+        // only the quest this talk was about: another one may be waiting to talk to the same person
+        this.questChanged(q.log.handle({ type: 'talked', who }, /^q_([^_]+)_/.exec(knot)?.[1]));
+      }
       return;
     }
-    if (knot === 'intro') q.handle({ type: 'talked', who: 'parent' });
+    if (knot === 'intro') {
+      if (isRoute(outcome)) q.choose(outcome, this.scenario.goals); // where the twins said they would look first
+      q.handle({ type: 'talked', who: 'parent' });
+    }
     else if (knot === 'parent2') q.handle({ type: 'talked', who: 'parent' });
     else if (knot === 'friend1' || knot === 'friend2' || knot === 'friend3' || knot === 'parent') q.handle({ type: 'talked', who: knot });
     else if (knot === 'reunion') {
@@ -1787,14 +1807,16 @@ export class WorldScene extends Phaser.Scene {
   // ------------------------------------------------------------------ near misses
   /** Work out where the lost pet turns up in this stage, and put it at the first place (or its hiding place). */
   private planSightings(stage: Stage): void {
-    this.sightings = this.scenario.sightings.filter((s) => s.stage === stage).flatMap((s) => {
+    // the first clue is a mystery: the pet isn't seen until the second one
+    const first = stage !== 'find_pet' && !this.quest.clues.size;
+    this.sightings = (first ? [] : this.scenario.sightings).filter((s) => s.stage === stage).flatMap((s) => {
       const at = this.spots.get(stage === 'find_pet' ? s.knot : stage.slice('find_'.length));
       return at ? [{ knot: s.knot, at, away: this.spots.get(`${s.knot}_away`) }] : [];
     });
-    const first = this.sightings[0]?.at ?? (stage === 'find_pet' ? this.spots.get('hide') : undefined);
-    if (first) {
+    const wait = this.sightings[0]?.at ?? (stage === 'find_pet' ? this.spots.get('hide') : undefined);
+    if (wait) {
       this.dash = undefined;
-      this.restLostPet(first);
+      this.restLostPet(wait);
     }
   }
 

@@ -11,7 +11,7 @@ export function itemKey(id: string): string {
 const OUTLINE = 0x1d1b2e;
 
 /**
- * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls, a blue feather, a stopwatch, a fishing pole, a photo list) once, into
+ * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls, a blue feather, a stopwatch, a fishing pole, a photo list, a basket of eggs, a bucket of blueberries) once, into
  * textures, so each one is an ordinary image afterwards. An item with no drawing here gets a gold
  * star, so new quest data never breaks the game.
  */
@@ -100,6 +100,32 @@ const DRAW: Record<string, (g: Phaser.GameObjects.Graphics) => void> = {
       g.lineStyle(2, 0x9aa0b5, 1).lineBetween(21, y + 3, 35, y + 3);
     }
     g.lineStyle(2, 0x3aa35a, 1).lineBetween(13, 24, 15, 27).lineBetween(15, 27, 20, 20);
+  },
+  eggs(g) {
+    // three eggs in a straw basket with a handle
+    g.lineStyle(6, OUTLINE, 1).beginPath().arc(c, 26, 17, Math.PI, 0).strokePath();
+    g.lineStyle(3, 0xc98f45, 1).beginPath().arc(c, 26, 17, Math.PI, 0).strokePath();
+    for (const [x, col] of [[15, 0xfff4e0], [33, 0xf0cfa4], [24, 0xffffff]] as const) {
+      g.fillStyle(OUTLINE, 1).fillEllipse(x, 23, 15, 19);
+      g.fillStyle(col, 1).fillEllipse(x, 23, 11, 15);
+    }
+    g.fillStyle(OUTLINE, 1).fillRoundedRect(4, 26, 40, 20, 7);
+    g.fillStyle(0xd9a552, 1).fillRoundedRect(6, 28, 36, 16, 5);
+    g.lineStyle(2, 0xa8742f, 1).lineBetween(7, 33, 41, 33).lineBetween(7, 39, 41, 39);
+    for (const x of [14, 22, 30, 37]) g.lineBetween(x, 29, x, 43);
+  },
+  blueberries(g) {
+    // a red bucket heaped with blueberries, and a leaf
+    g.fillStyle(OUTLINE, 1);
+    for (const [x, y] of [[13, 20], [22, 15], [31, 17], [36, 22], [18, 24], [27, 23]] as const) g.fillCircle(x, y, 7);
+    for (const [x, y] of [[13, 20], [22, 15], [31, 17], [36, 22], [18, 24], [27, 23]] as const) {
+      g.fillStyle(0x4a5fc1, 1).fillCircle(x, y, 5);
+      g.fillStyle(0xa9b8f5, 1).fillCircle(x - 1.5, y - 2, 1.5);
+    }
+    g.fillStyle(0x5bbf4a, 1).fillEllipse(28, 8, 12, 6);
+    g.fillStyle(OUTLINE, 1).fillPoints([[5, 23], [43, 23], [38, 47], [10, 47]].map(([x, y]) => new Phaser.Math.Vector2(x!, y!)), true);
+    g.fillStyle(0xe2574c, 1).fillPoints([[8, 25], [40, 25], [36, 45], [12, 45]].map(([x, y]) => new Phaser.Math.Vector2(x!, y!)), true);
+    g.fillStyle(0xf59a8f, 1).fillRect(8, 25, 32, 4);
   },
   golf_ball1: golfBall,
   golf_ball2: golfBall,

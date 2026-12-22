@@ -4,7 +4,7 @@ import { Compiler } from 'inkjs/full';
 import { INTRO_QUEST, ORDER, Quest, introQuest } from '../../src/services/quest';
 import { QuestLog } from '../../src/services/quest-log';
 import {
-  MINIGAMES, SIDE_QUESTS, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parentGolfKnot, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, unlockAllOn,
+  MINIGAMES, SIDE_QUESTS, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, unlockAllOn,
 } from '../../src/services/quests';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -26,7 +26,7 @@ describe('the quests', () => {
     q.handle({ type: 'talked', who: 'parent' });
     q.handle({ type: 'picked', item: 'clue1' });
     const saved = q.log.toSave();
-    expect(saved[INTRO_QUEST]).toEqual({ state: 'active', step: 'ask_friend1', count: 0 });
+    expect(saved[INTRO_QUEST]).toEqual({ state: 'active', step: 'ask_friend1', count: 0, route: 'field' });
     const again = new Quest(saved);
     expect(again.stage).toBe('ask_friend1');
     expect([...again.clues]).toEqual(['clue1']);
@@ -143,6 +143,29 @@ describe('minigame quests', () => {
     expect(isUnlocked('drone', (q) => l.state(q))).toBe(false);
     expect(l.handle({ type: 'reached', place: 'deck' })).toEqual([{ quest: 'drone', kind: 'done' }]);
     expect(isUnlocked('drone', (q) => l.state(q))).toBe(true);
+  });
+
+  it("plays Mom's pancake quest, after the bikes: eggs, blueberries, Marge's syrup, then back to Mom", () => {
+    const l = log({ [INTRO_QUEST]: { state: 'done' } });
+    expect(l.start('pancakes')).toBe(false);
+    l.complete('bikes');
+    expect(l.offeredBy('parent2')?.id).toBe('pancakes');
+    expect(l.start('pancakes')).toBe(true);
+    l.handle({ type: 'picked', item: 'eggs' });
+    l.handle({ type: 'picked', item: 'blueberries' });
+    expect(l.handle({ type: 'talked', who: 'parent2' })).toEqual([]); // the syrup first
+    l.handle({ type: 'talked', who: 'friend2' });
+    expect(l.step('pancakes')?.target).toBe('parent2');
+    expect(isUnlocked('pancakes', (q) => l.state(q))).toBe(false);
+    expect(l.handle({ type: 'talked', who: 'parent2' })).toEqual([{ quest: 'pancakes', kind: 'done' }]);
+    expect(isUnlocked('pancakes', (q) => l.state(q))).toBe(true);
+  });
+
+  it('two quests waiting to talk to Mom are finished by two talks, not one', () => {
+    const l = log({ [INTRO_QUEST]: { state: 'done' }, trampoline: { state: 'active', step: 'ask_mom' }, pancakes: { state: 'active', step: 'give_food' } });
+    expect(l.handle({ type: 'talked', who: 'parent2' }, 'trampoline')).toEqual([{ quest: 'trampoline', kind: 'step' }]);
+    expect(l.step('pancakes')?.id).toBe('give_food');
+    expect(l.handle({ type: 'talked', who: 'parent2' }, 'pancakes')).toEqual([{ quest: 'pancakes', kind: 'done' }]);
   });
 
   it('plays the basketball quest from the offer to the open court', () => {
@@ -281,6 +304,26 @@ describe('content/dialogue/quests.ink', () => {
     expect(parentGolfKnot('done', false, 'active')).toBe('q_golf_locked');
     expect(parentGolfKnot('done', false, 'available')).toBeUndefined();
     expect(parentGolfKnot('find_clue2', false, undefined)).toBeUndefined();
+  });
+
+  it('Mom invites the twins to stack pancakes, by the same rules as Dad and golf, and takes no for an answer', () => {
+    expect(parent2PancakeKnot('done', true, 'done')).toBe('q_pancakes_invite');
+    expect(parent2PancakeKnot('intro', true, undefined)).toBeUndefined();
+    expect(parent2PancakeKnot('go_home', true, undefined)).toBeUndefined();
+    expect(parent2PancakeKnot('done', false, 'active')).toBe('q_pancakes_locked');
+    expect(parent2PancakeKnot('done', false, 'available')).toBeUndefined();
+    const picks: string[] = [];
+    story.ResetState();
+    story.variablesState.$('stage', 'done');
+    for (const choice of [0, 0, 1]) {
+      story.ChoosePathString(questKnot('pancakes', 'invite'));
+      while (story.canContinue) story.Continue();
+      expect(story.currentChoices.map((c) => c.text)).toEqual(['Stack pancakes!', 'Maybe later']);
+      story.ChooseChoiceIndex(choice);
+      while (story.canContinue) story.Continue();
+      picks.push(story.variablesState.$('outcome') as string);
+    }
+    expect(picks).toEqual(['stack', 'stack', '']);
   });
 
   it('never calls the twins "detectives" (the parent asked for that)', () => {

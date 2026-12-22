@@ -21,7 +21,7 @@ VAR friend3_name = "Olivia"
 VAR pet = "Lilly"
 VAR cat2 = "Cubby"
 // set by a choice, for the game to act on once the talk ends (Dad's golf invite: "range" or
-// "course"; the bird chase: "cubby" or "bird")
+// "course"; the bird chase: "cubby" or "bird"; Mom's pancakes: "stack")
 VAR outcome = ""
 // for the "stuck" hints: the step the quest is on, which hint this is ("1" a nudge, "2" exactly
 // where to go), and the id of the person who has a quest to offer (parent, parent2, friend1...)
@@ -540,6 +540,88 @@ Fly over something on the list, put it in the box, and snap! The middle of the b
   A drone! We can fly it later. First we have to find {pet}.
 }
 -> END
+
+// ---------------------------------------------------------------- Mom's pancake stack
+=== q_pancakes_offer ===
+# speaker: {parent2_name}
+What a pretty day! I want to make pancakes outside. Can you help me get the food?
+# speaker: {parent2_name}
+I need three things. First, a basket of eggs. Our neighbors left it for us by the barn.
+# speaker: {parent2_name}
+Next, my blueberries. I picked a whole bucket and left it by the creek. Oops!
+# speaker: {parent2_name}
+Last, some syrup. I bet {friend2_name} has some.
+# speaker: {other}
+Pancakes! We're on it!
+-> END
+
+=== q_pancakes_find_eggs ===
+# speaker: {leader}
+Got the eggs! Walk softly, so they don't crack.
+# speaker: {other}
+Now the blueberries. {parent2_name} left them by the creek.
+-> END
+
+=== q_pancakes_find_berries ===
+# speaker: {other}
+A whole bucket of blueberries! Can I eat just one?
+# speaker: {leader}
+Just one! Now let's ask {friend2_name} for syrup.
+-> END
+
+=== q_pancakes_ask_syrup ===
+# speaker: {leader}
+Hi, {friend2_name}! Do you have any syrup? We're making pancakes!
+# speaker: {friend2_name}
+Pancakes? Like the dragon in my book! Here, take this big bottle.
+# speaker: {other}
+Thank you! We'll save you one.
+-> END
+
+=== q_pancakes_give_food ===
+# speaker: {parent2_name}
+Eggs, blueberries and syrup! You found it all!
+# speaker: {parent2_name}
+I'll cook, and you stack. Talk to me any time to play!
+# speaker: {leader}
+Let's make a tower as tall as a dragon!
+-> END
+
+=== q_pancakes_stuck ===
+{ step:
+- "find_eggs":
+  { hint == "1":The basket of eggs is by the barn, next to the goats.|Walk past the goats to the white barn. The eggs are in the grass in front of it.} # speaker: {parent2_name}
+- "find_berries":
+  { hint == "1":I left my blueberries by the creek. Look for a red bucket!|Go to the round target in the big field. Walk to the water and look for the red bucket.} # speaker: {parent2_name}
+- "ask_syrup":
+  { hint == "1":Pancakes need syrup! Did you ask {friend2_name} yet?|{friend2_name} is at her house, up the street. Press Action next to her to ask for syrup.} # speaker: {parent2_name}
+- "give_food":
+  { hint == "1":Do you have it all? {parent2_name} is ready to cook!|{parent2_name} is by our front door. Press Action next to her to give her the food.} # speaker: {parent_name}
+}
+-> END
+
+=== q_pancakes_locked ===
+{ stage == "done":
+  # speaker: {parent2_name}
+  I still need a few things. Eggs from the barn, blueberries from the creek, and syrup from {friend2_name}!
+- else:
+  # speaker: {leader}
+  Pancakes later! First we have to find {pet}.
+}
+-> END
+
+=== q_pancakes_invite ===
+~ outcome = ""
+# speaker: {parent2_name}
+The griddle is hot! Who wants to stack pancakes?
++ [Stack pancakes!]
+  ~ outcome = "stack"
+  # speaker: {parent2_name}
+  Drop each one right in the middle, or the tower will lean!
++ [Maybe later]
+  # speaker: {parent2_name}
+  Okay! Come back when you're hungry.
+- -> END
 
 // ---------------------------------------------------------------- a surprise in the backyard
 // The birthday ending (src/services/birthday.ts). Nobody gives the surprise away! The words said
