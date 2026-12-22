@@ -65,6 +65,16 @@ describe('the Christmas quest', () => {
     expect(Object.keys(questsToSave(saved, [CHRISTMAS_QUEST]))).toEqual([INTRO_QUEST, PARTY_QUEST]);
   });
 
+  it('can be taken out of a game that is still going, leaving the other quests alone', () => {
+    const l = new QuestLog([...allQuests(SCENARIOS[0]!), christmasParty.quest], { [INTRO_QUEST]: { state: 'done' } });
+    expect(l.tracked()?.id).toBe(CHRISTMAS_QUEST);
+    l.remove(CHRISTMAS_QUEST);
+    l.remove(CHRISTMAS_QUEST); // once is enough
+    expect(l.tracked()).toBeUndefined();
+    expect(l.state(INTRO_QUEST)).toBe('done');
+    expect(l.quests.map((q) => q.id)).toEqual(allQuests(SCENARIOS[0]!).map((q) => q.id));
+  });
+
   it('has its lines, each with a speaker', () => {
     const story = new Compiler(readFileSync('content/dialogue/quests.ink', 'utf8')).Compile();
     for (const knot of ['q_christmas_parent', 'q_christmas_parent2', 'q_christmas_stuck']) {

@@ -2082,3 +2082,32 @@ test('the birthday party: hidden until its day, then the backyard, the candles a
 test('the Christmas party: hidden until its day, then the tree, the lights and the credits, and back to exploring', async ({ page }) => {
   await playParty(page, 'christmas', 'content/christmas.json', 'party');
 });
+
+test('the Christmas tree is put away when its last day ends, even with the game left open', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' } } })));
+  const { closes } = JSON.parse(readFileSync('content/christmas.json', 'utf8')) as { closes: string };
+  const noon = new Date(`${closes}T12:00:00`).getTime();
+  await page.clock.setSystemTime(noon);
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  const christmas = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return { quest: w.quest.log.state('christmas') ?? 'none', tree: w.parties.some((p: any) => p.piece), saved: 'christmas' in JSON.parse(localStorage.getItem('twin-adventure.save')!).quests };
+  });
+  await expect.poll(christmas).toEqual({ quest: 'active', tree: true, saved: true });
+  await page.clock.setSystemTime(noon + 24 * 3600 * 1000);
+  await expect.poll(christmas, { timeout: 20_000 }).toEqual({ quest: 'none', tree: false, saved: false });
+  // walking over the spot is an ordinary walk now
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const { at } = w.parties.find((p: any) => p.party.id === 'christmas');
+    w.twins[w.leader].sprite.body.reset(at.x, at.y);
+  });
+  await page.waitForTimeout(1000);
+  expect(await activeScenes(page)).toContain('world');
+  expect(errors).toEqual([]);
+});

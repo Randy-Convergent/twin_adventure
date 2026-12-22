@@ -172,7 +172,7 @@ export class WorldScene extends Phaser.Scene {
   private droneHint?: Phaser.GameObjects.Text;
   private droneSubjects: Subject[] = [];
   /** Each party ending's place, and once it can be found, what stands there (the birthday table, the Christmas tree; its foot) and its "!". */
-  private parties: { party: PartyDef; at: Phaser.Math.Vector2; piece?: Phaser.Physics.Arcade.Sprite; hint?: Phaser.GameObjects.Text }[] = [];
+  private parties: { party: PartyDef; at: Phaser.Math.Vector2; piece?: Phaser.Physics.Arcade.Sprite; hint?: Phaser.GameObjects.Text; walls?: Phaser.Physics.Arcade.Collider[] }[] = [];
   /** False for a moment after the world starts, so a press left over from the end of the party doesn't start it again. */
   private partyReady = false;
   /** Yard gates: each has a sprite and a blocking body per tile while closed. */
@@ -565,7 +565,9 @@ export class WorldScene extends Phaser.Scene {
     this.refreshStage();
     // autosave every few seconds too, so where the twins stand is never far behind
     this.time.addEvent({ delay: AUTOSAVE_MS, loop: true, callback: () => {
-      // the day may have come while the game was open (an iPad app can stay open for days)
+      // a party's day may have come, or its last one gone by, while the game was open (an iPad app can stay open for days)
+      const over = this.talking ? undefined : PARTIES.find((p) => !partyOpen(p) && this.quest.log.def(p.id));
+      if (over) this.putAwayParty(over);
       const begun = PARTIES.find((p) => partyOpen(p) && !this.quest.log.def(p.id));
       if (begun) this.questChanged(this.quest.log.add(begun.quest));
       else this.save();
@@ -1260,7 +1262,7 @@ export class WorldScene extends Phaser.Scene {
       const s = this.physics.add.staticSprite(x, y, key).setOrigin(0.5, 1).setDepth(y);
       s.refreshBody(); // before the body shrinks to the foot, as for the archery target
       (s.body as Phaser.Physics.Arcade.StaticBody).setSize(foot, 40).setOffset((width - foot) / 2, height - 44);
-      for (const t of this.twins) this.physics.add.collider(t.sprite, s);
+      p.walls = this.twins.map((t) => this.physics.add.collider(t.sprite, s));
       p.piece = s;
       p.hint = this.add.text(x, y - height - 14, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
         .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(overheadDepths(this.physics.world.bounds.height).bubble);
@@ -1272,6 +1274,20 @@ export class WorldScene extends Phaser.Scene {
         });
       }
     }
+  }
+
+  /** A party's last day is over: its quest, and what stood in its place, are gone. */
+  private putAwayParty(party: PartyDef): void {
+    this.quest.log.remove(party.id);
+    const p = this.parties.find((x) => x.party === party);
+    if (p) {
+      p.walls?.forEach((w) => w.destroy());
+      if (p.hint) this.tweens.killTweensOf(p.hint);
+      p.hint?.destroy();
+      p.piece?.destroy();
+      p.walls = p.hint = p.piece = undefined;
+    }
+    this.refreshStage();
   }
 
   /** Off to the party (scenes/party.ts). It starts the world again afterwards, from the save made here. */
