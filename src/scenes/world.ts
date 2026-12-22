@@ -26,6 +26,9 @@ import type { QuestLine } from '../services/menu';
 import { itemKey, makeQuestItemTextures } from '../objects/quest-items';
 import { clearSave, takeResume, writeSave, type SaveData } from '../services/save';
 import { settings } from '../services/settings';
+import { lookOn } from '../services/looks';
+import { SNOWY_TILES, Snowfall, grassPatch, snowyTiles } from '../objects/snow';
+import { HolidayLights } from '../objects/holiday-lights';
 import { storage } from '../services/storage';
 import { HOME_SPOTS, PETS, PET_IDS, goalFor, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
 import { CLUE_DELAY, Dash, alongPath, SEEN_REACH, wentPast } from '../services/near-miss';
@@ -63,6 +66,8 @@ const GUIDE_SPEED = 230;
 const LIBRARY_REACH = REACH + 16;
 /** How often the game autosaves while playing (it also saves at every story step, the menu and app switches). */
 const AUTOSAVE_MS = 10_000;
+
+type LayerOf = Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer;
 
 interface Npc {
   id: 'parent' | 'parent2' | 'friend1' | 'friend2' | 'friend3';
@@ -116,6 +121,14 @@ export class WorldScene extends Phaser.Scene {
   private spots = new Map<string, Phaser.Math.Vector2>();
   private guide!: Phaser.GameObjects.Graphics;
   private groundStreamer?: GroundStreamer;
+  /** The seasonal looks (services/looks.ts): what is on now, falling snow, and the lights and decorations. */
+  private looks = { snow: false, lights: false };
+  private tileset!: Phaser.Tilemaps.Tileset;
+  private fencePictures: Phaser.GameObjects.Image[] = [];
+  private snowfall?: Snowfall;
+  private holiday!: HolidayLights;
+  /** The bare patches in the snow under clues and lost things: each shows while what lies on it does. */
+  private patches: { of: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image; patch: Phaser.GameObjects.Image }[] = [];
   private herd?: Herd;
   /** Neighbors who walk the sidewalks (a jogger, the mail carrier, a dog walker). */
   private neighbors?: Neighbors;
@@ -249,10 +262,15 @@ export class WorldScene extends Phaser.Scene {
     this.askedForRide = false;
     this.bikeSprites = [];
     this.bikeHints = [];
+    this.looks = { snow: false, lights: false };
+    this.fencePictures = [];
+    this.snowfall = undefined;
+    this.patches = [];
 
     // ---- map
     const map = this.make.tilemap({ key: 'map' });
     const tiles = map.addTilesetImage('neighborhood', 'tiles')!;
+    this.tileset = tiles;
     // the blocky ground layer decides where you can walk; smooth painted pictures stream in on top
     // of it around the camera (see GroundStreamer), and the decor layer (door steps, gates) above
     const ground = map.createLayer('ground', tiles, 0, 0)!.setVisible(true).setDepth(-3);
@@ -394,6 +412,7 @@ export class WorldScene extends Phaser.Scene {
       const s = this.add.sprite(p.x, p.y, 'items', c.icon).setVisible(false);
       this.tweens.add({ targets: s, scale: 1.15, duration: 500, yoyo: true, repeat: -1 });
       this.clues.set(key, s);
+      this.patches.push({ of: s, patch: grassPatch(this, p.x, p.y + 14) });
     });
 
     // ---- side quest items: each shows (bobbing) only while its quest wants it found
@@ -403,6 +422,7 @@ export class WorldScene extends Phaser.Scene {
       const sprite = this.add.image(p.x, p.y + 8, itemKey(item.id)).setOrigin(0.5, 1).setDepth(p.y).setVisible(false);
       this.tweens.add({ targets: sprite, y: p.y, duration: 500, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
       this.questItemSprites.set(item.id, { quest, sprite });
+      this.patches.push({ of: sprite, patch: grassPatch(this, p.x, p.y) });
     }
 
     // ---- pets: the lost one is hidden until the last stage; the others wait at home
@@ -424,6 +444,9 @@ export class WorldScene extends Phaser.Scene {
     this.tweens.add({ targets: this.bluebird, y: perch.y + 6, duration: 160, yoyo: true, repeat: -1, repeatDelay: 1400, ease: 'Quad.Out' });
     this.chaseHint = this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble);
+
+    this.holiday = new HolidayLights(this, solid, above, firstGid, depth.above, this.lawnTiles(ground, solid, above));
+    this.applyLooks();
 
     this.guide = this.add.graphics().setDepth(depth.guide);
     this.shadows = this.twins.map(() => this.add.ellipse(0, 0, 40, 12, 0x000000, 0.3).setVisible(false));
@@ -516,6 +539,8 @@ export class WorldScene extends Phaser.Scene {
       this.sendGoal();
       this.save();
     };
+    const onLook = () => this.applyLooks();
+    bus.on('look-changed', onLook);
     bus.on('quest-follow-next', onFollowNext);
     const onHudReady = () => {
       for (const c of this.quest.clues) bus.emit('clue-collected', c);
@@ -571,6 +596,7 @@ export class WorldScene extends Phaser.Scene {
       bus.off('load-save', onLoad);
       bus.off('save-now', onSaveNow);
       bus.off('quest-follow-next', onFollowNext);
+      bus.off('look-changed', onLook);
       bus.off('hud-ready', onHudReady);
       document.removeEventListener('visibilitychange', onHidden);
       this.scale.off('resize', onResize);
@@ -583,6 +609,7 @@ export class WorldScene extends Phaser.Scene {
     this.refreshStage();
     // autosave every few seconds too, so where the twins stand is never far behind
     this.time.addEvent({ delay: AUTOSAVE_MS, loop: true, callback: () => {
+      this.applyLooks(); // the season may have begun or ended too
       // a party's day may have come, or its last one gone by, while the game was open (an iPad app can stay open for days)
       const over = this.talking ? undefined : PARTIES.find((p) => !partyOpen(p) && this.quest.log.def(p.id));
       if (over) this.putAwayParty(over);
@@ -642,6 +669,9 @@ export class WorldScene extends Phaser.Scene {
   // ------------------------------------------------------------------ loop
   update(t: number, dtMs: number): void {
     this.groundStreamer?.update(t);
+    this.snowfall?.update(t);
+    this.holiday.update(t);
+    for (const { of, patch } of this.patches) patch.setVisible(this.looks.snow && of.visible);
     const inputs = this.readInputs();
     if (this.mapCam) this.drawMapMarks();
     if (inputs.some((p) => p.map) && !this.talking) this.toggleMap();
@@ -2136,6 +2166,50 @@ export class WorldScene extends Phaser.Scene {
     if (wasUp) this.unstick(i);
   }
 
+  // ------------------------------------------------------------------ seasonal looks
+  /**
+   * Put the snow and the Christmas lights on or take them off, as the calendar and the Settings
+   * page say (services/looks.ts). It works while the menu has this scene paused, so the change
+   * shows behind the menu.
+   */
+  private applyLooks(): void {
+    const { snow, lights } = { snow: lookOn('snow'), lights: lookOn('lights') };
+    if (snow !== this.looks.snow) {
+      const plain = this.textures.get('tiles');
+      const picture = snow ? snowyTiles(this) : plain;
+      this.tileset.setImage(picture);
+      for (const f of this.fencePictures) {
+        const { name, cutX, cutY, cutWidth, cutHeight } = f.frame;
+        if (!picture.has(name)) picture.add(name, 0, cutX, cutY, cutWidth, cutHeight);
+        f.setTexture(snow ? SNOWY_TILES : 'tiles', name);
+      }
+      this.groundStreamer?.setSnow(snow);
+      this.snowfall?.destroy();
+      this.snowfall = snow ? new Snowfall(this, overheadDepths(this.physics.world.bounds.height).above + 2) : undefined;
+      this.snowfall?.update(this.time.now);
+      if (this.snowfall) this.mapCam?.ignore(this.snowfall.picture);
+    }
+    if (snow !== this.looks.snow || lights !== this.looks.lights) this.holiday.show(lights, snow);
+    this.looks = { snow, lights };
+  }
+
+  /** Where a reindeer or a snowman may stand: grass with nothing on it, a little away from anyone and anything to find. */
+  private lawnTiles(ground: LayerOf, solid: LayerOf, above: LayerOf): (x: number, y: number) => boolean {
+    const grass = new Set(['grass', 'grass_flowers'].map((n) => tileNames.indexOf(n) + this.firstGid));
+    const keep = [
+      ...this.spots.values(), ...this.markers.values(), ...this.npcs.map((n) => n.ch.sprite), ...PET_IDS.map((id) => this.pets[id].sprite),
+      ...[...this.questItemSprites.values()].map((q) => q.sprite), ...this.parties.map((p) => p.at), ...this.bikeSprites,
+      ...(this.fishingSign ? [this.fishingSign] : []), ...(this.deck ? [this.deck] : []), ...(this.library ? [this.library] : []),
+    ].map(({ x, y }) => ({ x, y }));
+    return (x, y) => {
+      const none = (l: LayerOf) => !l.getTileAt(x, y);
+      if (!grass.has(ground.getTileAt(x, y)?.index ?? -1) || !none(solid) || !none(above)) return false;
+      // a gate in a fence is open ground with a gate standing on it
+      if (this.closedGateTiles.has(`${x},${y}`)) return false;
+      return keep.every((k) => Math.hypot(k.x - (x + 0.5) * TILE, k.y - (y + 0.5) * TILE) > TILE * 1.6);
+    };
+  }
+
   // ------------------------------------------------------------------ map popout
   /** Opens or closes the map. It doesn't open during a conversation. */
   private toggleMap(): void {
@@ -2149,7 +2223,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking) return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...this.parties.flatMap((p) => (p.hint ? [p.hint] : []))]);
+    cam.ignore([this.guide, ...this.holiday.strings, ...(this.snowfall ? [this.snowfall.picture] : []), ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...this.parties.flatMap((p) => (p.hint ? [p.hint] : []))]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();
@@ -2246,7 +2320,7 @@ export class WorldScene extends Phaser.Scene {
         if (!at) return;
         texture.add(frame, 0, at.x, at.y, TILE, TILE);
       }
-      this.add.image(t.x * TILE, t.y * TILE, 'tiles', frame).setOrigin(0, 0).setDepth(fenceDepth(t.y * TILE, TILE));
+      this.fencePictures.push(this.add.image(t.x * TILE, t.y * TILE, 'tiles', frame).setOrigin(0, 0).setDepth(fenceDepth(t.y * TILE, TILE)));
       t.setVisible(false);
     });
     for (const [boxes, jumpable] of [[low, true], [high, false]] as const) {

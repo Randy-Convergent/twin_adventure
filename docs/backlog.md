@@ -75,7 +75,8 @@ in the notes).
 | Other dogs in the neighborhood | **Idea** | Which dogs, and where, still to be decided. |
 | More sound effects: footsteps, doors, gates, the dog, ambient sounds | **Built** | Footsteps on grass, hard ground and dirt, the front door and the little library's door, a gate shutting, a bark for Lilly and Biscuit, birds, and the creek when it is near. Not yet: sounds for the cats, goats and horses. |
 | Day and night cycle | **Idea** | |
-| Seasonal looks: holiday lights, Halloween decorations | **Idea** | The Christmas ending has its tree and a snowy scene; the neighborhood itself has no snow or lights yet. |
+| A Christmas look: snow, lights and decorations | **Built** | Falling snow and snow on the ground, roofs, trees and parked cars; lights on every house and some trees, wreaths, candy canes, reindeer and snowmen. Each has its own switch in Settings and is on by itself from December 1 to January 6. Not yet: footsteps in the snow, snow on the title screen and inside the minigames. |
+| More seasonal looks: Halloween decorations | **Idea** | `src/services/looks.ts` is ready for more: a look has a name, its days and a switch. |
 
 ## Saves and multiplayer
 

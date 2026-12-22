@@ -1,5 +1,6 @@
 import * as Phaser from 'phaser';
 import { loadSettings } from '../services/settings';
+import { loadLooks } from '../services/looks';
 import { storage } from '../services/storage';
 import { preview } from '../services/party';
 import { PARTIES, setParty } from '../services/parties';
@@ -70,6 +71,7 @@ export class BootScene extends Phaser.Scene {
       this.anims.create({ key: `${cat}-sit`, frames: [0, 0, 0, 0, 1].map((frame) => ({ key: cat, frame })), frameRate: 3, repeat: -1 });
     }
     loadSettings(storage());
+    loadLooks(storage());
     new AudioDirector(this.game, new AudioSettings(storage())).start();
     const party = PARTIES.find((p) => preview(p) === 'now');
     if (party) setParty(party);

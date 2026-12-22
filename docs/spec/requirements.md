@@ -195,7 +195,7 @@ and side quests unlock the minigames.
 3. THE game SHALL play in landscape only and have no hover-only interface. (Built)
 4. THE pause menu SHALL offer Resume, Map, Quests, Controls, Settings (volume steps, mute, text speed, guide arrow), Save file, Start over and Title screen; Start over asks first. (Built)
 5. THE game SHALL never need reading under time pressure. (Built)
-6. THE Settings page SHALL offer a text speed (slow, normal, fast, all at once) and turn the yellow guide arrow on or off, both remembered between visits; walkie-talkie hints come either way. (Built)
+6. THE Settings page SHALL offer a text speed (slow, normal, fast, all at once) and turn the yellow guide arrow, the snow and the Christmas lights on or off, all remembered between visits; walkie-talkie hints come either way. (Built)
 7. Settings for easy mode and read aloud. (Planned)
 
 ### R13. Audio (Built)
@@ -252,7 +252,9 @@ and side quests unlock the minigames.
 1. THE goats and horses SHALL graze and wander inside the pasture. (Built)
 2. THE family cars SHALL be parked where they really park, drawn from in front and a little above. (Built)
 3. Cars SHALL drive the streets near the twins now and then, at most two at a time. WHEN anyone (a twin, a pet, a neighbor) or a parked bike is in the way THE car SHALL stop short of them, beep, and turn around if the way stays blocked; a car SHALL never move onto a spot where someone stands. The streets are empty during the family bike ride. (Built)
-4. A day and night cycle, and seasonal looks (holiday lights, Halloween). (Planned)
+4. A day and night cycle, and a Halloween look. (Planned)
+5. THE neighborhood SHALL have a Christmas look in two parts, snow and Christmas lights with decorations. Each SHALL be on by itself from December 1 to January 6, and the Settings page SHALL switch each on or off at any time. (Built)
+6. WHILE there is snow THE roads, sidewalks and trails SHALL stay clear, and each clue or lost thing SHALL lie on a bare patch, so they are as easy to see as on grass. (Built)
 
 ### R21. Map from public data (Built)
 
