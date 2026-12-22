@@ -23,13 +23,13 @@ import { INTRO_QUEST, introQuest } from './quest';
 import type { Scenario, Spot } from './scenarios';
 
 /** The minigames a quest can unlock. */
-export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'fishing';
-export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'fishing'];
+export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'lava' | 'fishing';
+export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'lava', 'fishing'];
 
 /** How the "Quest complete" banner names each minigame it opens. */
 export const UNLOCK_NAMES: Record<Minigame, string> = {
   library: 'The little library', hoops: 'Basketball', archery: 'Archery', trampoline: 'The trampoline', bikes: 'Bike riding', horses: 'Horse riding',
-  golf: 'Golf with Dad', bird: 'The bird chase', fishing: 'Fishing at the creek',
+  golf: 'Golf with Dad', bird: 'The bird chase', lava: 'The floor is lava', fishing: 'Fishing at the creek',
 };
 
 /** Something a quest asks the twins to find: drawn in code (objects/quest-items.ts), shown only while it is wanted. */
@@ -47,7 +47,7 @@ export interface SideQuest extends QuestDef {
 
 /**
  * The minigame quests. Places a step can lead to (`reached` with `place`, and arrow targets):
- * library, court, archery, trampoline, bikes, pasture, cubby, fishing, a person's id, or a quest item's id.
+ * library, court, archery, trampoline, bikes, pasture, cubby, playground, fishing, a person's id, or a quest item's id.
  */
 export const SIDE_QUESTS: readonly SideQuest[] = [
   {
@@ -127,6 +127,16 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
     steps: [
       { id: 'find_pole', goal: "Find {friend3}'s fishing pole on the trail", target: 'fishing_pole', when: { type: 'picked', item: 'fishing_pole' } },
       { id: 'to_creek', goal: 'Go to the fishing sign by the creek', target: 'fishing', when: { type: 'reached', place: 'fishing' } },
+    ],
+  },
+  {
+    // Floor-is-lava is a race against the clock, so it needs Ellie's stopwatch. She lost it while
+    // they were all bouncing.
+    id: 'lava', title: "Ellie's lost stopwatch", kind: 'side', giver: 'friend1', after: [INTRO_QUEST, 'trampoline'], unlocks: 'lava',
+    items: [{ id: 'stopwatch', spot: { marker: 'trampoline', dx: -4, dy: 1 } }],
+    steps: [
+      { id: 'find_watch', goal: "Find {friend1}'s stopwatch by the trampoline", target: 'stopwatch', when: { type: 'picked', item: 'stopwatch' } },
+      { id: 'to_playground', goal: 'Take the stopwatch to the playground', target: 'playground', when: { type: 'reached', place: 'playground' } },
     ],
   },
 ];

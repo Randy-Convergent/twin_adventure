@@ -10,6 +10,7 @@ import { isBasket, type ShotResult } from './hoops';
 import type { RideEvent } from './horse-ride';
 import type { ChaseEvent } from './bird-chase';
 import type { FishingEvent } from './fishing';
+import type { LavaEvent } from './lava';
 import type { Surface } from './footsteps';
 
 export const MUSIC = ['music-waltz', 'music-stroll', 'music-tiptoe', 'music-nap'] as const;
@@ -228,3 +229,15 @@ export function cueForFishing(e: FishingEvent): SoundKey | null {
 
 /** Flaps come two or three times a second, so they play softly under the other sounds. */
 export const FLAP_VOLUME = 0.25;
+
+/** The sound for something in floor-is-lava: a tick for 3, 2, 1, a boing off the lava, a sparkle at the slide. A hop is quiet (see HOP_VOLUME). */
+export function cueForLava(e: LavaEvent): SoundKey | null {
+  if (e.kind === 'count') return 'sfx-tap';
+  if (e.kind === 'go' || e.kind === 'finish') return 'sfx-clue';
+  if (e.kind === 'hop') return 'sfx-jump';
+  if (e.kind === 'hot') return 'sfx-boing';
+  return null;
+}
+
+/** Hops come fast, from two twins at once in a race, so they play softly. */
+export const HOP_VOLUME = 0.3;

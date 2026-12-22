@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForFishing, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForFishing, cueForLava, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -213,5 +213,16 @@ describe('bird chase sounds', () => {
     expect(cueForChase({ kind: 'star', item: 0 })).toBe('sfx-clue');
     expect(cueForChase({ kind: 'bump', item: 0 })).toBe('sfx-boing');
     expect(cueForChase({ kind: 'finish' })).toBeNull();
+  });
+});
+
+describe('floor-is-lava sounds', () => {
+  it('ticks for 3-2-1, whooshes for a hop, boings off the lava and sparkles at the slide', () => {
+    expect(cueForLava({ kind: 'count', n: 2 })).toBe('sfx-tap');
+    expect(cueForLava({ kind: 'go' })).toBe('sfx-clue');
+    expect(cueForLava({ kind: 'hop', twin: 0 })).toBe('sfx-jump');
+    expect(cueForLava({ kind: 'hot', twin: 0 })).toBe('sfx-boing');
+    expect(cueForLava({ kind: 'finish', twin: 1 })).toBe('sfx-clue');
+    expect(cueForLava({ kind: 'over' })).toBeNull(); // the end panel plays its own
   });
 });
