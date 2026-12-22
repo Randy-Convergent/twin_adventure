@@ -82,8 +82,8 @@ once:
   camera zoomed out over the same world). It also does the map teleport.
 - `HudScene` runs on top of it. It holds the goal line, clue slots, touch controls, the
   dialogue box and portraits, the pause menu, and the frame around the map popout.
-- `EndScene` is the ending of the lost-pet story, and `PartyScene` the birthday ending
-  ([docs/birthday-ending.md](docs/birthday-ending.md)).
+- `EndScene` is the ending of the lost-pet story, and `PartyScene` the Christmas and birthday
+  endings ([docs/party-endings.md](docs/party-endings.md)).
 
 **Scenes never call each other.** They talk through one event bus (`src/services/event-bus.ts`,
 whose header lists every event): `dialogue-start`, `quest-updated`, `map-toggle`, `map-pick`,
@@ -98,6 +98,7 @@ Vitest tests:
   `playset`, `library`) plus a tile offset; `grid.ts` moves each onto open ground the twins can
   reach, and finds the guiding pet's walk around houses. The title screen offers the next scenario
   each visit (saved in localStorage) and shows "Scenario 2 of 3: Stormy is lost".
+- `near-miss.ts`: near misses. The lost pet sits on a clue or beside the last walk (`sightings` in `scenarios.ts`), and dashes off when the twins come close.
 - `menu.ts`: menu items and volume steps.
 - `settings.ts`: the text speed and the yellow arrow setting, remembered between visits.
 - `teleport.ts`: the double-tap rule and snapping to open ground.

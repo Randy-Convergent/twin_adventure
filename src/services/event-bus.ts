@@ -5,6 +5,7 @@ import * as Phaser from 'phaser';
  * (design section 3, "Key pattern"). Event names used in the demo:
  *   quest-updated (stage)        clue-collected (item)
  *   dialogue-start (knot, vars)  dialogue-end (knot, outcome: what a choice decided, or '')
+ *   near-miss (kind: the twins spotted the lost pet, a 'dog' or 'cat', and it is about to dash off, for its sound)
  *   swap                         leader-changed (index)
  *   mute-toggle (asks the AudioDirector to flip the sound on or off)
  *   update-safe (bool: whether a new version may reload the page now)
@@ -58,7 +59,7 @@ import * as Phaser from 'phaser';
  *   quest-done (title, unlocked: a side quest finished and the minigame it opened, for the banner)
  *   quest-follow-next (the Quests page asks to follow the next active side quest)
  *   hint (knot, vars: the twins seem stuck, so the HUD shows the hint this knot says; see services/hints.ts)
- *   party (PartyEvent: a moment at the birthday party, for its sound; see services/birthday.ts)
+ *   party (PartyEvent: a moment at a party ending, for its sound; see services/party.ts)
  *   unlock-all (on: the pause menu's "Unlock all games" switch changed)
  */
 export const bus = new Phaser.Events.EventEmitter();

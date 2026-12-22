@@ -28,6 +28,7 @@ import { clearSave, takeResume, writeSave, type SaveData } from '../services/sav
 import { settings } from '../services/settings';
 import { storage } from '../services/storage';
 import { HOME_SPOTS, PETS, PET_IDS, goalFor, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
+import { CLUE_DELAY, Dash, alongPath, SEEN_REACH, wentPast } from '../services/near-miss';
 import { corners, findPath, nearestSpot, reachable, type Grid } from '../services/grid';
 import { Jump, LOW_TILES } from '../services/jump';
 import { canClose, gateInReach, groupGates, shouldClose, type Gate, type GateCell } from '../services/gates';
@@ -44,8 +45,9 @@ import { FISHING_SIGN, SIGN_H, SIGN_W, fishKey, makeFishTextures } from '../obje
 import { inPlayground } from '../services/lava';
 import { DECK_REACH, DECK_SPOT, findSubjects, type FlightMap, type Subject } from '../services/drone';
 import { DECK, DRONE, makeDroneTextures } from '../objects/drone';
-import { PARTY_QUEST, PARTY_REACH, PARTY_REST_MS, PARTY_SPOT, partyOpen, partyQuest, preview, questsToSave } from '../services/birthday';
-import { PARTY_TABLE, TABLE_H, TABLE_W, makePartyTable } from '../objects/party-table';
+import { PARTY_REACH, PARTY_REST_MS, partyOpen, preview, questsToSave, type PartyDef } from '../services/party';
+import { PARTIES, setParty } from '../services/parties';
+import { partyPiece } from '../objects/party-piece';
 import { BIRD_SIT, makeBluebirdTextures } from '../objects/bluebird';
 import { BOUNCE_HEIGHTS, Bounce, MAX_LEVEL, matAt, onMat, type Mat } from '../services/trampoline';
 import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
@@ -56,7 +58,7 @@ import { BIKE_H, makeBikeTextures } from '../objects/bike';
 /** How far ahead of the twins the guiding pet may get before it stops and waits (pixels). */
 const GUIDE_WAIT = 260;
 /** The guiding pet's walking speed (pixels per second), a little slower than the twins. */
-const GUIDE_SPEED = 200;
+const GUIDE_SPEED = 230;
 /** How close (px, from a twin's feet) to the foot of the library box to open it. */
 const LIBRARY_REACH = REACH + 16;
 /** How often the game autosaves while playing (it also saves at every story step, the menu and app switches). */
@@ -102,6 +104,11 @@ export class WorldScene extends Phaser.Scene {
   /** Corners of the guiding pet's walk to the hiding place, and the next one it heads for. */
   private guidePath: Phaser.Math.Vector2[] = [];
   private guideStep = 0;
+  /** Near misses still to come in this stage (services/near-miss.ts): the lost pet waits at the first one. */
+  private sightings: { knot: string; at: Phaser.Math.Vector2; away?: Phaser.Math.Vector2 }[] = [];
+  private sightingStage?: Stage;
+  /** The lost pet running off after a near miss: `to` is where it waits next, if anywhere. */
+  private dash?: { run: Dash; to?: Phaser.Math.Vector2 };
   private npcs: Npc[] = [];
   private clues = new Map<ClueSlot, Phaser.GameObjects.Sprite>();
   private markers = new Map<string, Phaser.Math.Vector2>();
@@ -170,10 +177,8 @@ export class WorldScene extends Phaser.Scene {
   private drone?: Phaser.GameObjects.Image;
   private droneHint?: Phaser.GameObjects.Text;
   private droneSubjects: Subject[] = [];
-  /** The birthday table in the backyard (its sprite's foot), once the party can be found, its place until then, and its "!". */
-  private partyTable?: Phaser.Physics.Arcade.Sprite;
-  private partyAt?: Phaser.Math.Vector2;
-  private partyHint?: Phaser.GameObjects.Text;
+  /** Each party ending's place, and once it can be found, what stands there (the birthday table, the Christmas tree; its foot) and its "!". */
+  private parties: { party: PartyDef; at: Phaser.Math.Vector2; piece?: Phaser.Physics.Arcade.Sprite; hint?: Phaser.GameObjects.Text; walls?: Phaser.Physics.Arcade.Collider[] }[] = [];
   /** False for a moment after the world starts, so a press left over from the end of the party doesn't start it again. */
   private partyReady = false;
   /** Yard gates: each has a sprite and a blocking body per tile while closed. */
@@ -202,7 +207,7 @@ export class WorldScene extends Phaser.Scene {
     bus.emit('update-safe', false); // see services/update-gate.ts
     this.resume = takeResume();
     this.scenario = scenario();
-    this.quest = new Quest(this.resume?.quests ?? {}, [...allQuests(this.scenario), ...(partyOpen() ? [partyQuest] : [])]);
+    this.quest = new Quest(this.resume?.quests ?? {}, [...allQuests(this.scenario), ...PARTIES.filter(partyOpen).map((p) => p.quest)]);
     this.quest.log.follow(this.resume?.tracked);
     setUnlockAll(loadUnlockAll(storage()));
     this.questItemSprites.clear();
@@ -212,6 +217,9 @@ export class WorldScene extends Phaser.Scene {
     this.petFollowing = false;
     this.guidePath = [];
     this.guideStep = 0;
+    this.sightings = [];
+    this.sightingStage = undefined;
+    this.dash = undefined;
     this.spots.clear();
     this.npcs = [];
     this.clues.clear();
@@ -271,9 +279,7 @@ export class WorldScene extends Phaser.Scene {
     this.drone = undefined;
     this.droneHint = undefined;
     this.droneSubjects = [];
-    this.partyTable = undefined;
-    this.partyAt = undefined;
-    this.partyHint = undefined;
+    this.parties = [];
     this.partyReady = false;
     this.time.delayedCall(PARTY_REST_MS, () => (this.partyReady = true));
     this.neighbors = undefined;
@@ -336,6 +342,11 @@ export class WorldScene extends Phaser.Scene {
       this.spots.set('guide_from', place(sc.guide.from, false));
       this.spots.set('guide_to', place(sc.guide.to, false));
     }
+    // near misses: those part of the way along the guide's walk are worked out when it sets off (startGuide)
+    for (const s of sc.sightings) {
+      if (s.spot) this.spots.set(s.knot, place(s.spot, true));
+      if (s.away) this.spots.set(`${s.knot}_away`, place(s.away, true));
+    }
 
     // a "!" over the library box when a twin is close enough to open it
     if (this.library) {
@@ -367,7 +378,7 @@ export class WorldScene extends Phaser.Scene {
     this.addCars(depth.bubble);
     if (this.markers.has(FISHING_SPOT.marker!)) this.buildFishingSign(place(FISHING_SPOT, true), ground, depth.bubble);
     if (this.markers.has(DECK_SPOT.marker!)) this.buildDeck(place(DECK_SPOT, false), depth.bubble);
-    if (this.markers.has(PARTY_SPOT.marker!)) this.partyAt = place(PARTY_SPOT, true);
+    for (const party of PARTIES) if (this.markers.has(party.spot.marker!)) this.parties.push({ party, at: place(party.spot, true) });
     this.buildBikes(depth.bubble);
     this.rideHint = this.herd
       ? this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
@@ -571,8 +582,11 @@ export class WorldScene extends Phaser.Scene {
     this.refreshStage();
     // autosave every few seconds too, so where the twins stand is never far behind
     this.time.addEvent({ delay: AUTOSAVE_MS, loop: true, callback: () => {
-      // the day may have come while the game was open (an iPad app can stay open for days)
-      if (partyOpen() && !this.quest.log.def(PARTY_QUEST)) this.questChanged(this.quest.log.add(partyQuest));
+      // a party's day may have come, or its last one gone by, while the game was open (an iPad app can stay open for days)
+      const over = this.talking ? undefined : PARTIES.find((p) => !partyOpen(p) && this.quest.log.def(p.id));
+      if (over) this.putAwayParty(over);
+      const begun = PARTIES.find((p) => partyOpen(p) && !this.quest.log.def(p.id));
+      if (begun) this.questChanged(this.quest.log.add(begun.quest));
       else this.save();
     } });
     // the story starts with the parent calling the twins (a saved game past that just carries on)
@@ -585,7 +599,7 @@ export class WorldScene extends Phaser.Scene {
     const s = this.twins[this.leader]?.sprite;
     writeSave(storage(), {
       scenario: this.scenario.id,
-      quests: questsToSave(this.quest.log.toSave(), preview() !== undefined),
+      quests: questsToSave(this.quest.log.toSave(), PARTIES.filter(preview).map((p) => p.id)),
       position: s && { x: Math.round(s.x), y: Math.round(s.y + this.heights[this.leader]!) },
       ...(this.quest.log.followed ? { tracked: this.quest.log.followed } : {}),
     });
@@ -666,6 +680,7 @@ export class WorldScene extends Phaser.Scene {
     this.closeGatesBehind();
     if (!this.talking) this.checkProximity();
     if (this.quest.stage === 'find_pet') this.leadTheWay(dtMs);
+    this.updateDash(dtMs);
     this.watchForStuck(dtMs);
     this.drawGuide();
   }
@@ -805,6 +820,18 @@ export class WorldScene extends Phaser.Scene {
 
   /** Walk-over events: clues, finding the lost pet, getting home. Also shows "!" over people in reach. */
   private checkProximity(): void {
+    const seen = this.sightings[0];
+    if (seen && !this.dash) {
+      if (this.near(seen.at.x, seen.at.y, SEEN_REACH)) {
+        this.nearMiss(seen.knot);
+        return;
+      }
+      const hide = this.spots.get('hide')!;
+      if (this.quest.stage === 'find_pet' && this.twins.some((t) => wentPast(t.sprite, seen.at, hide))) {
+        this.sightings = [];
+        this.dashOff();
+      }
+    }
     for (const [key, s] of this.clues) {
       if (s.visible && this.near(s.x, s.y, REACH - 16)) {
         s.setVisible(false);
@@ -815,7 +842,7 @@ export class WorldScene extends Phaser.Scene {
       }
     }
     const pet = this.pets[this.scenario.pet].sprite;
-    if (this.quest.stage === 'find_pet' && this.near(pet.x, pet.y - 24, REACH + 16)) {
+    if (this.quest.stage === 'find_pet' && !this.sightings.length && !this.dash && this.near(pet.x, pet.y - 24, REACH + 16)) {
       // the lost pet bounds out of its hiding place to the twins
       const lead = this.twins[this.leader].sprite;
       const side = pet.x <= lead.x ? -44 : 44;
@@ -842,8 +869,9 @@ export class WorldScene extends Phaser.Scene {
     for (const d of this.quest.log.quests) {
       const st = this.quest.log.step(d.id);
       const place = st?.when.type === 'reached' && typeof st.when.place === 'string' ? st.when.place : undefined;
-      if (place === PARTY_QUEST && this.arrived(place)) {
-        this.startParty(); // the party scene finishes this quest itself
+      const party = PARTIES.find((p) => p.id === place);
+      if (party && this.arrived(party.id)) {
+        this.startParty(party); // the party scene finishes this quest itself
         return;
       }
       if (place && this.arrived(place)) {
@@ -860,7 +888,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.fishingHint) this.fishingHint.setVisible(this.open('fishing') && this.twins.some((_, i) => this.atFishing(i)));
     if (this.lavaHint) this.lavaHint.setVisible(this.open('lava') && this.twins.some((_, i) => this.atPlayground(i)));
     if (this.droneHint) this.droneHint.setVisible(!this.talking && this.open('drone') && this.twins.some((_, i) => this.atDeck(i)));
-    this.partyHint?.setVisible(this.twins.some((_, i) => this.atParty(i)));
+    for (const p of this.parties) p.hint?.setVisible(this.twins.some((_, i) => this.partyNear(i) === p.party));
     this.showBikeHints();
     if (this.rideHint) {
       // the "!" bobs over the horse a twin could saddle up
@@ -911,8 +939,9 @@ export class WorldScene extends Phaser.Scene {
       const st = this.quest.log.step(d.id);
       if (sideQuest(d.id) && st?.when.type === 'talked' && st.when.who === id) return questKnot(d.id, st.id);
     }
-    // while there is a surprise in the backyard, Mom and Dad only have eyes for that
-    if ((id === 'parent' || id === 'parent2') && this.quest.log.state(PARTY_QUEST) === 'active') return questKnot(PARTY_QUEST, id);
+    // while there is a party to get to, Mom and Dad only have eyes for that
+    const party = PARTIES.find((p) => this.quest.log.state(p.id) === 'active');
+    if (party && (id === 'parent' || id === 'parent2')) return questKnot(party.id, id);
     const offer = this.quest.stage === 'done' ? this.quest.log.offeredBy(id) : undefined;
     if (offer) return questKnot(offer.id, 'offer');
     // Dad takes the twins golfing once golf is open; while they look for his golf balls he reminds them
@@ -971,6 +1000,8 @@ export class WorldScene extends Phaser.Scene {
 
   /** A place a quest names, in world pixels: a minigame spot, a quest item, a person, or a marker. */
   private placePoint(name: string): Phaser.Math.Vector2 | undefined {
+    const party = this.parties.find((p) => p.party.id === name);
+    if (party) return party.at.clone();
     const v = (x: number, y: number) => new Phaser.Math.Vector2(x, y);
     switch (name) {
       case 'library': return this.library?.clone();
@@ -978,7 +1009,6 @@ export class WorldScene extends Phaser.Scene {
       case 'archery': return this.archeryTarget?.clone();
       case 'fishing': return this.fishingSign?.clone();
       case 'deck': return this.deck?.clone();
-      case PARTY_QUEST: return this.partyAt?.clone();
       case 'trampoline': return this.trampoline ? v(this.trampoline.x, this.trampoline.y) : undefined;
       case 'bikes': {
         const b = this.bikeSprites[0];
@@ -1052,9 +1082,10 @@ export class WorldScene extends Phaser.Scene {
       this.talk(neighbor.knot);
       return;
     }
-    // at the birthday table: have the party again
-    if (this.atParty(i)) {
-      if (this.partyReady) this.startParty();
+    // at the birthday table or the Christmas tree: have the party again
+    const party = this.partyNear(i);
+    if (party) {
+      if (this.partyReady) this.startParty(party);
       return;
     }
     // on the basketball court: shoot some hoops
@@ -1246,40 +1277,56 @@ export class WorldScene extends Phaser.Scene {
     return atTarget(d.x, d.y, s.x, s.y + this.heights[i]!, DECK_REACH);
   }
 
-  /** Whether twin i is at the birthday table (where Action starts the party again). */
-  private atParty(i: number): boolean {
+  /** The party whose table or tree twin i is at, if any (Action there has it again). */
+  private partyNear(i: number): PartyDef | undefined {
     const s = this.twins[i]?.sprite;
-    const t = this.partyTable;
-    if (!t || !s) return false;
-    if (this.players === 1 && i !== this.leader) return false; // the follower isn't steering
-    return atTarget(t.x, t.y, s.x, s.y + this.heights[i]!, PARTY_REACH);
+    if (!s) return undefined;
+    if (this.players === 1 && i !== this.leader) return undefined; // the follower isn't steering
+    return this.parties.find(({ piece }) => piece && atTarget(piece.x, piece.y, s.x, s.y + this.heights[i]!, PARTY_REACH))?.party;
   }
 
-  /** The birthday table stands in the backyard from the moment its quest starts (services/birthday.ts), and stays. */
-  private showPartyTable(): void {
-    const state = this.quest.log.state(PARTY_QUEST);
-    if (this.partyTable || !this.partyAt || (state !== 'active' && state !== 'done')) return;
-    makePartyTable(this);
-    const { x } = this.partyAt;
-    const y = this.partyAt.y + TILE / 2 - 8;
-    const s = this.physics.add.staticSprite(x, y, PARTY_TABLE).setOrigin(0.5, 1).setDepth(y);
-    s.refreshBody(); // before the body shrinks to the foot, as for the archery target
-    (s.body as Phaser.Physics.Arcade.StaticBody).setSize(TABLE_W - 12, 40).setOffset(6, TABLE_H - 44);
-    for (const t of this.twins) this.physics.add.collider(t.sprite, s);
-    this.partyTable = s;
-    this.partyHint = this.add.text(x, y - TABLE_H - 14, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
-      .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(overheadDepths(this.physics.world.bounds.height).bubble);
-    this.tweens.add({ targets: this.partyHint, y: y - TABLE_H - 26, duration: 400, yoyo: true, repeat: -1 });
-    // Mom calls on the walkie-talkie
-    if (state === 'active') {
-      this.time.delayedCall(2500, () => {
-        if (!this.talking && this.quest.log.state(PARTY_QUEST) === 'active') bus.emit('hint', questKnot(PARTY_QUEST, 'stuck'), { ...nameVars(this.leader), stage: this.quest.stage, step: 'to_yard', hint: '1' });
-      });
+  /** A party's table or tree stands in its place from the moment its quest starts (services/party.ts), and stays. */
+  private showParties(): void {
+    for (const p of this.parties) {
+      const { quest, id } = p.party;
+      const state = this.quest.log.state(id);
+      if (p.piece || (state !== 'active' && state !== 'done')) continue;
+      const { key, width, height, foot } = partyPiece(this, id, state === 'done');
+      const { x } = p.at;
+      const y = p.at.y + TILE / 2 - 8;
+      const s = this.physics.add.staticSprite(x, y, key).setOrigin(0.5, 1).setDepth(y);
+      s.refreshBody(); // before the body shrinks to the foot, as for the archery target
+      (s.body as Phaser.Physics.Arcade.StaticBody).setSize(foot, 40).setOffset((width - foot) / 2, height - 44);
+      p.walls = this.twins.map((t) => this.physics.add.collider(t.sprite, s));
+      p.piece = s;
+      p.hint = this.add.text(x, y - height - 14, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+        .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(overheadDepths(this.physics.world.bounds.height).bubble);
+      this.tweens.add({ targets: p.hint, y: y - height - 26, duration: 400, yoyo: true, repeat: -1 });
+      // Mom calls on the walkie-talkie
+      if (state === 'active') {
+        this.time.delayedCall(2500, () => {
+          if (!this.talking && this.quest.log.state(id) === 'active') bus.emit('hint', questKnot(id, 'stuck'), { ...nameVars(this.leader), stage: this.quest.stage, step: quest.steps[0]!.id, hint: '1' });
+        });
+      }
     }
   }
 
+  /** A party's last day is over: its quest, and what stood in its place, are gone. */
+  private putAwayParty(party: PartyDef): void {
+    this.quest.log.remove(party.id);
+    const p = this.parties.find((x) => x.party === party);
+    if (p) {
+      p.walls?.forEach((w) => w.destroy());
+      if (p.hint) this.tweens.killTweensOf(p.hint);
+      p.hint?.destroy();
+      p.piece?.destroy();
+      p.walls = p.hint = p.piece = undefined;
+    }
+    this.refreshStage();
+  }
+
   /** Off to the party (scenes/party.ts). It starts the world again afterwards, from the save made here. */
-  private startParty(): void {
+  private startParty(party: PartyDef): void {
     if (this.talking) return;
     this.talking = true;
     if (this.mapCam) this.toggleMap();
@@ -1289,6 +1336,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.save();
     this.cameras.main.fadeOut(500);
+    setParty(party);
     this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('party'));
   }
 
@@ -1690,6 +1738,10 @@ export class WorldScene extends Phaser.Scene {
       if (isChaseRole(outcome)) this.startMinigame('bird-chase-open', this.leader, outcome);
       return;
     }
+    if (knot.startsWith('seen_')) {
+      this.dashOff(this.sightings.shift()?.away);
+      return;
+    }
     if (knot.startsWith('q_')) {
       // a side quest: an offer starts it; a "talk to" step is done once the talk is over
       const offered = /^q_(.+)_offer$/.exec(knot);
@@ -1727,20 +1779,93 @@ export class WorldScene extends Phaser.Scene {
   /** Show what the current stage needs: the sparkling clue, or the lost pet and its guide. */
   private refreshStage(): void {
     const stage: Stage = this.quest.stage;
-    for (const [key, s] of this.clues) s.setVisible(this.quest.canPick(key));
-    const lost = this.pets[this.scenario.pet].sprite;
-    if (stage === 'find_pet' && !lost.visible) {
-      lost.setVisible(true).setFrame(PETS[this.scenario.pet].restFrame);
-      this.startGuide();
+    if (this.sightingStage !== stage) {
+      this.sightingStage = stage;
+      if (stage === 'find_pet') this.startGuide();
+      this.planSightings(stage);
     }
+    this.showClues();
     for (const [id, { quest, sprite }] of this.questItemSprites) {
       const st = this.quest.log.step(quest);
       sprite.setVisible(st?.when.type === 'picked' && st.when.item === id);
     }
-    this.showPartyTable();
+    this.showParties();
     bus.emit('quest-updated', stage);
     this.sendGoal();
     this.save();
+  }
+
+  /** The clue being looked for sparkles, unless the lost pet is still sitting on it. */
+  private showClues(): void {
+    for (const [key, s] of this.clues) s.setVisible(this.quest.canPick(key) && !this.sightings.length);
+  }
+
+  // ------------------------------------------------------------------ near misses
+  /** Work out where the lost pet turns up in this stage, and put it at the first place (or its hiding place). */
+  private planSightings(stage: Stage): void {
+    this.sightings = this.scenario.sightings.filter((s) => s.stage === stage).flatMap((s) => {
+      const at = this.spots.get(stage === 'find_pet' ? s.knot : stage.slice('find_'.length));
+      return at ? [{ knot: s.knot, at, away: this.spots.get(`${s.knot}_away`) }] : [];
+    });
+    const first = this.sightings[0]?.at ?? (stage === 'find_pet' ? this.spots.get('hide') : undefined);
+    if (first) {
+      this.dash = undefined;
+      this.restLostPet(first);
+    }
+  }
+
+  /** The lost pet sits down at a place, facing the twins. */
+  private restLostPet(at: Phaser.Math.Vector2): void {
+    const look = PETS[this.scenario.pet];
+    const pet = this.pets[this.scenario.pet].sprite;
+    this.tweens.killTweensOf(pet);
+    pet.anims.stop();
+    pet.setPosition(at.x, at.y + 16).setAngle(0).setVisible(true).setFrame(look.restFrame);
+  }
+
+  /** The twins spotted the lost pet: it hops and wiggles while they say so, then it dashes off (afterDialogue). */
+  private nearMiss(knot: string): void {
+    const look = PETS[this.scenario.pet];
+    const pet = this.pets[this.scenario.pet].sprite;
+    pet.anims.play(look.restAnim);
+    this.tweens.add({ targets: pet, y: pet.y - 28, duration: 180, yoyo: true, repeat: 2, ease: 'Quad.Out' });
+    this.tweens.add({ targets: pet, angle: { from: -10, to: 10 }, duration: 140, yoyo: true, repeat: 3, onComplete: () => pet.setAngle(0) });
+    bus.emit('near-miss', look.kind);
+    this.talk(knot);
+  }
+
+  /**
+   * Off it goes, along open ground: to the next near miss or its hiding place while a pet leads the
+   * way, otherwise toward the friend to ask next, which shows the twins where to go.
+   */
+  private dashOff(away?: Phaser.Math.Vector2): void {
+    const pet = this.pets[this.scenario.pet].sprite;
+    const clue = CLUE_SLOTS.find((c) => this.quest.canPick(c));
+    const to = clue ? undefined : this.sightings[0]?.at ?? this.spots.get('hide');
+    const goal = to ?? away ?? this.markers.get(`friend${clue?.slice(-1)}`);
+    this.tweens.killTweensOf(pet);
+    pet.setAngle(0);
+    const tile = (x: number, y: number): TilePos => ({ x: Math.floor(x / TILE), y: Math.floor(y / TILE) });
+    const path = goal ? corners(findPath(this.walkGrid(), tile(pet.x, pet.y - 16), tile(goal.x, goal.y))) : [];
+    this.dash = { run: new Dash(path.map((t) => ({ x: t.x * TILE + TILE / 2, y: t.y * TILE + TILE / 2 + 16 }))), to };
+    if (clue) this.time.delayedCall(CLUE_DELAY, () => this.showClues());
+  }
+
+  /** One frame of the lost pet's dash. Once it is out of sight it skips the rest of the run. */
+  private updateDash(dtMs: number): void {
+    const d = this.dash;
+    if (!d) return;
+    const pet = this.pets[this.scenario.pet];
+    const s = pet.sprite;
+    const p = d.run.update(s, dtMs);
+    s.setPosition(p.x, p.y);
+    pet.animate(p.dx, p.dy);
+    const v = this.cameras.main.worldView;
+    const seen = Phaser.Geom.Rectangle.Overlaps(v, new Phaser.Geom.Rectangle(s.x - 48, s.y - 96, 96, 96));
+    if (seen && !d.run.done) return;
+    this.dash = undefined;
+    if (d.to) this.restLostPet(d.to);
+    else s.setVisible(false);
   }
 
   /** Tell the HUD the goal line and the quest list (names still in braces; the HUD fills them in). */
@@ -1780,7 +1905,12 @@ export class WorldScene extends Phaser.Scene {
     sprite.anims.stop();
     sprite.setPosition(from.x, from.y + 16).setVisible(true);
     const tile = (v: Phaser.Math.Vector2): TilePos => ({ x: Math.floor(v.x / TILE), y: Math.floor(v.y / TILE) });
-    const path = corners(findPath(this.walkGrid(), tile(from), tile(to)));
+    const walk = findPath(this.walkGrid(), tile(from), tile(to));
+    for (const s of this.scenario.sightings) {
+      const t = s.along === undefined ? undefined : alongPath(walk, s.along);
+      if (t) this.spots.set(s.knot, new Phaser.Math.Vector2(t.x * TILE + TILE / 2, t.y * TILE + TILE / 2));
+    }
+    const path = corners(walk);
     this.guidePath = (path.length ? path : [tile(to)]).map((t) => new Phaser.Math.Vector2(t.x * TILE + TILE / 2, t.y * TILE + TILE / 2 + 16));
     this.guideStep = 0;
   }
@@ -2013,7 +2143,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking) return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...(this.partyHint ? [this.partyHint] : [])]);
+    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...this.parties.flatMap((p) => (p.hint ? [p.hint] : []))]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();

@@ -643,6 +643,25 @@ Oh! Hi, girls! Can you go check the backyard for me? No reason!
 }
 -> END
 
+// ---------------------------------------------------------------- the big tree on the street
+// The Christmas ending (src/services/christmas.ts). The words said there are in content/christmas.json.
+=== q_christmas_parent ===
+# speaker: {parent_name}
+Brr! Did you see the big tree down the street? Everyone is going!
+-> END
+
+=== q_christmas_parent2 ===
+# speaker: {parent2_name}
+Merry Christmas, girls! Go look at the big tree. Its lights are still off!
+-> END
+
+=== q_christmas_stuck ===
+{ step:
+- "to_tree":
+  { hint == "1":There's a big Christmas tree on our street! Come see it!|Go out our front door and follow the sidewalk past the house next door. The tree is on the grass right after it.} # speaker: {parent2_name}
+}
+-> END
+
 // ---------------------------------------------------------------- no quest going
 // Said when the twins are exploring and someone has a new quest for them (giver).
 === q_explore_stuck ===

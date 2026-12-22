@@ -1,6 +1,6 @@
 """Compose and render the game's music and sound effects.
 
-Everything here is original (except the public-domain birthday tune): the tunes are written out below as notes, and the instruments are
+Everything here is original (except two public-domain tunes: the birthday song and a carol): the tunes are written out below as notes, and the instruments are
 simple synthesizers made from sine waves and noise. No samples or recordings are used, so the
 output is ours to share (see docs/credits.md). Needs numpy and ffmpeg (with libmp3lame).
 
@@ -735,7 +735,7 @@ def sfx_shutter() -> np.ndarray:
 
 
 # "Happy Birthday to You" (a public-domain tune) in this game's own arrangement, for the birthday
-# ending. The game shows the words line by line at 0, 6, 12 and 18 beats, so SONG in
+# ending. The game shows the words line by line at 0, 6, 12 and 18 beats, so `song` in
 # src/services/birthday.ts must match if the tempo changes.
 BIRTHDAY_BEAT = 0.6
 BIRTHDAY_CHORDS = [(1, "C"), (4, "G"), (7, "G"), (10, "C"), (13, "C"), (16, "F"), (19, "C"), (20, "G7"), (22, "C")]
@@ -783,6 +783,62 @@ def sfx_puff() -> np.ndarray:
     return sfx(0.4, lambda m: m.add(0, air, 0.5), 0.08)
 
 
+# "We Wish You a Merry Christmas" (a traditional, public-domain carol) in this game's own
+# arrangement, for the Christmas ending. The game shows the words line by line at 0, 6, 12, 18, 24,
+# 36 and 42 beats: `song` in src/services/christmas.ts must match if the tempo changes.
+CAROL_BEAT = 0.4
+CAROL_CHORDS = ["G", "C", "A7", "D", "B7", "Em", "D7", "G", "G", "D", "A7", "D", "G", "D", "D7", "G"]
+CAROL_MELODY = [
+    [("D4", 1)],
+    [("G4", 1), ("G4", .5), ("A4", .5), ("G4", .5), ("F#4", .5)], [("E4", 1), ("E4", 1), ("E4", 1)],
+    [("A4", 1), ("A4", .5), ("B4", .5), ("A4", .5), ("G4", .5)], [("F#4", 1), ("D4", 1), ("D4", 1)],
+    [("B4", 1), ("B4", .5), ("C5", .5), ("B4", .5), ("A4", .5)], [("G4", 1), ("E4", 1), ("D4", .5), ("D4", .5)],
+    [("E4", 1), ("A4", 1), ("F#4", 1)], [("G4", 2), ("D4", 1)],
+    [("G4", 1), ("G4", 1), ("G4", 1)], [("F#4", 2), ("F#4", 1)],
+    [("G4", 1), ("F#4", 1), ("E4", 1)], [("D4", 2), ("A4", 1)],
+    [("B4", 1), ("A4", .5), ("A4", .5), ("G4", .5), ("G4", .5)], [("D5", 1), ("D4", 1), ("D4", .5), ("D4", .5)],
+    [("E4", 1), ("A4", 1), ("F#4", 1)], [("G4", 3)],
+]
+
+
+def sleigh(gain: float = 1.0) -> np.ndarray:
+    """One shake of sleigh bells: high, slightly clashing rings over a little hiss."""
+    n = int(0.16 * SR)
+    t = np.arange(n) / SR
+    ring = sum(np.sin(2 * np.pi * f * t) for f in (4210, 5130, 6270, 7440)) / 4
+    return (ring + 0.5 * band_noise(0.16, 4000, 9000)) * np.exp(-t / 0.04) * np.minimum(1, t / 0.004) * gain
+
+
+def carol() -> np.ndarray:
+    """Music box and flute over a skipping waltz with sleigh bells, 21 seconds, plays once."""
+    beat, length = CAROL_BEAT, 21.0
+    mix = Mix(length)
+    play_melody(mix, 0.02, beat, CAROL_MELODY, music_box, 0.32, pan=0.2)
+    play_melody(mix, 0.02, beat, CAROL_MELODY, flute, 0.18, pan=-0.1)
+    for i, sym in enumerate(CAROL_CHORDS):
+        at = 0.02 + (1 + 3 * i) * beat
+        mix.add(at, pad(chord_tones(sym, 3), 3 * beat), 0.14)
+        mix.add(at, bass(chord_tones(sym, 2)[0], beat), 0.3)
+        for b in range(3):
+            mix.add(at + b * beat, sleigh(), 0.07 if b == 0 else 0.04, pan=0.3)
+            if b:
+                for f in chord_tones(sym, 4)[1:3]:
+                    mix.add(at + b * beat, marimba(f, beat * 0.6), 0.09, pan=-0.35)
+    for k, name in enumerate(["G5", "B5", "D6", "G6"]):
+        mix.add(0.02 + 47 * beat + k * 0.09, music_box(freq(name), 0.3), 0.1, pan=0.4)
+    out = reverb(mix.buf[: int(length * SR)], 1.6, 0.25)
+    fade = np.clip((length - np.arange(len(out)) / SR) / 0.8, 0, 1)
+    return finish(out * fade[:, None], 0.85)
+
+
+def sfx_bell() -> np.ndarray:
+    """A little bell for each light on the Christmas tree."""
+    def draw(m: Mix) -> None:
+        m.add(0, music_box(freq("G6"), 0.1), 0.35)
+        m.add(0.03, sleigh(), 0.12)
+    return sfx(0.5, draw, 0.08)
+
+
 if __name__ == "__main__":
     write_mp3("music-stroll", stroll())
     write_mp3("music-waltz", waltz())
@@ -812,3 +868,5 @@ if __name__ == "__main__":
     write_mp3("sfx-shutter", sfx_shutter(), mono=True, kbps=96)
     write_mp3("jingle-birthday", birthday_song())
     write_mp3("sfx-puff", sfx_puff(), mono=True, kbps=96)
+    write_mp3("jingle-christmas", carol())
+    write_mp3("sfx-bell", sfx_bell(), mono=True, kbps=96)

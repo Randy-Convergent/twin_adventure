@@ -119,6 +119,14 @@ export class QuestLog {
     return this.unlock();
   }
 
+  /** Take a quest out of the game while it runs (a party whose days are over). Its progress goes too. */
+  remove(id: string): void {
+    const i = this.defs.findIndex((d) => d.id === id);
+    if (i < 0) return;
+    this.defs.splice(i, 1);
+    this.progress.delete(id);
+  }
+
   def(id: string): QuestDef | undefined {
     return this.defs.find((d) => d.id === id);
   }

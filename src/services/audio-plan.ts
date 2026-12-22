@@ -14,11 +14,11 @@ import type { PancakeEvent } from './pancakes';
 import type { LavaEvent } from './lava';
 import type { DroneEvent } from './drone';
 import type { Surface } from './footsteps';
-import type { PartyEvent } from './birthday';
+import type { PartyEvent } from './party';
 
 export const MUSIC = ['music-waltz', 'music-stroll', 'music-tiptoe', 'music-nap'] as const;
 export const SOUNDS = ['jingle-reunion', 'jingle-stormy', 'jingle-cubby', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate', 'sfx-boing',
-  'sfx-step-grass', 'sfx-step-hard', 'sfx-step-dirt', 'sfx-gate-shut', 'sfx-door', 'sfx-bark', 'sfx-splash', 'sfx-beep', 'sfx-shutter', 'jingle-birthday', 'sfx-puff'] as const;
+  'sfx-step-grass', 'sfx-step-hard', 'sfx-step-dirt', 'sfx-gate-shut', 'sfx-door', 'sfx-bark', 'sfx-splash', 'sfx-beep', 'sfx-shutter', 'jingle-birthday', 'sfx-puff', 'jingle-christmas', 'sfx-bell'] as const;
 /** Outdoor sounds that loop quietly under the music while the twins explore. */
 export const AMBIENCE = ['amb-birds', 'amb-creek'] as const;
 export type MusicKey = (typeof MUSIC)[number];
@@ -103,7 +103,7 @@ export function cueForStep(surface: Surface, n: number): { key: SoundKey; rate: 
 /** The sound for a conversation starting, if any. Clue knots get the clue sparkle instead. */
 export function cueForDialogue(knot: string): SoundKey | null {
   if (knot === 'reunion') return 'jingle-reunion';
-  if (/^clue\d/.test(knot)) return null;
+  if (/^clue\d|^seen_/.test(knot)) return null; // (a near miss has its own sound, 'near-miss')
   if (barkRate(knot) !== null) return 'sfx-bark';
   return 'sfx-talk';
 }
@@ -264,9 +264,9 @@ export function cuesForDrone(e: DroneEvent): SoundKey[] {
   return [];
 }
 
-/** The sound for a moment at the birthday party. The song has its own cue (the audio director plays it over quiet music). */
-export function cueForParty(e: PartyEvent): SoundKey | null {
-  if (e.kind === 'blow') return 'sfx-puff';
+/** The sound for a moment at a party; `each` is that party's sound for one candle (or light). The song has its own cue (the audio director plays it over quiet music). */
+export function cueForParty(e: PartyEvent, each: SoundKey): SoundKey | null {
+  if (e.kind === 'did') return each;
   if (e.kind === 'page') return 'sfx-tap';
   if (e.kind === 'line') return null;
   if (e.phase === 'surprise' || e.phase === 'cheer' || e.phase === 'end') return 'sfx-goal';
