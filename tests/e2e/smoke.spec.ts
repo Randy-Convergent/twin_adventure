@@ -1563,3 +1563,69 @@ test('when the twins are stuck, someone calls on the walkie-talkie with a hint, 
   await expect.poll(hint).toBe('');
   expect(errors).toEqual([]);
 });
+
+test('the Settings page: text shows all at once, the yellow arrow turns off, and both are remembered', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (localStorage.getItem('twin-adventure.save')) return; // the reload below keeps its own save
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'active', step: 'ask_friend1' } } }));
+  });
+  const start = async () => {
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+    await expect.poll(() => stage(page)).toBe('ask_friend1');
+    await expect.poll(() => activeScenes(page)).toContain('hud');
+  };
+  /** Is the yellow arrow drawn this frame? (A Graphics object keeps its shapes as a list of commands.) */
+  const arrow = () => page.evaluate(() => (window as any).game.scene.getScene('world').guide.commandBuffer.length > 0);
+  const labels = () => page.evaluate(() => (window as any).game.scene.getScene('hud').menu.buttons.map((b: any) => b.box.list[1].text) as string[]);
+  /** Tap the menu button whose label starts with `label`. */
+  const tap = async (label: string) => {
+    const at = await page.evaluate((label) => {
+      const hud = (window as any).game.scene.getScene('hud');
+      const b = hud.menu.buttons.find((b: any) => b.box.list[1].text.startsWith(label));
+      // as fractions of the screen: the canvas grows to fit a 4:3 iPad, and the HUD's camera is zoomed 2x
+      return { x: (b.box.x * 2) / hud.scale.width, y: (b.box.y * 2) / hud.scale.height };
+    }, label);
+    const box = (await page.locator('canvas').boundingBox())!;
+    await page.mouse.click(box.x + box.width * at.x, box.y + box.height * at.y);
+    await page.waitForTimeout(100);
+  };
+  /** What the dialogue box shows, and the whole line. */
+  const words = () => page.evaluate(() => {
+    const h = (window as any).game.scene.getScene('hud');
+    return { shown: h.body.text as string, full: h.fullText as string };
+  });
+
+  await page.goto('/');
+  await start();
+  await expect.poll(arrow).toBe(true);
+  await page.keyboard.press('Escape');
+  await tap('Settings');
+  expect(await labels()).toEqual(['Sound: on', '−', '+', 'Text speed: normal', 'Yellow arrow: on', 'Back']);
+  await tap('Text speed');
+  expect(await labels()).toContain('Text speed: fast');
+  await tap('Text speed');
+  await tap('Yellow arrow');
+  expect(await labels()).toEqual(expect.arrayContaining(['Text speed: all at once', 'Yellow arrow: off']));
+  await tap('Back');
+  await tap('Resume');
+  await expect.poll(arrow).toBe(false);
+
+  // both choices are still there after a reload
+  await page.reload();
+  await start();
+  await page.waitForTimeout(300);
+  expect(await arrow()).toBe(false);
+  await warp(page, 'friend1');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await words()).full).not.toBe('');
+  const line = await words();
+  expect(line.shown).toBe(line.full);
+  // one press goes on to the next line: there is no typing to finish first
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await words()).full).not.toBe(line.full);
+  expect(errors).toEqual([]);
+});

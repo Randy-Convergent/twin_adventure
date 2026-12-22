@@ -8,6 +8,7 @@ import { PAD, PadReader, connectedPads, playerCount } from '../services/players'
 import { CLUE_SLOTS, STAGES, fillNames, type ClueSlot, type Stage } from '../services/quest';
 import { PETS, goalFor, scenario, scenarioById, setScenario, type PetId } from '../services/scenarios';
 import { exportFile, exportFileName, importFile, setResume } from '../services/save';
+import { TEXT_SPEEDS, loadSettings, setGuideArrow, setTextSpeed, settings } from '../services/settings';
 import { storage } from '../services/storage';
 import { downloadText, pickTextFile } from '../ui/save-file';
 import { addMuteButton } from '../audio/mute-button';
@@ -133,6 +134,8 @@ export class HudScene extends Phaser.Scene {
       },
       toggleMute: () => bus.emit('mute-toggle'),
       setVolume: (v) => bus.emit('volume-set', v),
+      setTextSpeed: (speed) => setTextSpeed(storage(), speed),
+      setGuideArrow: (on) => setGuideArrow(storage(), on), // World reads it on its next frame
       quests: () => this.questLines.map((q) => ({ ...q, title: fillNames(q.title, nameVars(this.leader)), note: fillNames(q.note, nameVars(this.leader)) })),
       unlockAll: () => unlockAllOn(),
       followNext: () => bus.emit('quest-follow-next'), // World switches and sends the new goal and list at once
@@ -151,6 +154,7 @@ export class HudScene extends Phaser.Scene {
         this.closeMenu();
         setScenario(scenarioById(save.scenario));
         setResume(save);
+        loadSettings(storage());
         bus.emit('settings-loaded'); // the file's sound settings take effect now
         bus.emit('load-save');
       }),
@@ -536,15 +540,18 @@ export class HudScene extends Phaser.Scene {
       this.speaker.setText(step.line.speaker);
       this.showFace(step.line.speaker);
       this.fullText = step.line.text;
-      this.body.setText('');
-      this.more.setVisible(false);
-      let i = 0;
       this.typing?.remove();
+      const { delay, letters } = TEXT_SPEEDS[settings().textSpeed];
+      const instant = letters >= this.fullText.length;
+      this.body.setText(instant ? this.fullText : '');
+      this.more.setVisible(instant);
+      if (instant) return;
+      let i = 0;
       this.typing = this.time.addEvent({
-        delay: 22,
-        repeat: this.fullText.length - 1,
+        delay,
+        repeat: Math.ceil(this.fullText.length / letters) - 1,
         callback: () => {
-          i++;
+          i += letters;
           this.body.setText(this.fullText.slice(0, i));
           if (i >= this.fullText.length) this.more.setVisible(true);
         },

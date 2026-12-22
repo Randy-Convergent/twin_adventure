@@ -7,8 +7,8 @@
  *
  * What people say is in the dialogue files: a knot named `stuck` in each find_<pet>.ink, with a
  * line per story stage, and `q_<quest>_stuck` in quests.ink, with a line per step of that quest.
- * Every quest needs one (a test checks it). The lines never mention the yellow arrow, because a
- * setting may turn it off one day.
+ * Every quest needs one (a test checks it). The lines never mention the yellow arrow, because the
+ * Settings page can turn it off.
  */
 import type { QuestLog } from './quest-log';
 import { INTRO_QUEST } from './save';

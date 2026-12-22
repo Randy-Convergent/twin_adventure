@@ -189,9 +189,10 @@ and side quests unlock the minigames.
 1. THE game SHALL play with keyboard, touch and standard game controllers, needing at most Action, Jump, Swap and Menu. (Built)
 2. WHEN played on a touch screen THE system SHALL let a thumb anywhere on the left half walk and show Action, Swap and Jump buttons on the right, with every touch target at least 44 points. (Built)
 3. THE game SHALL play in landscape only and have no hover-only interface. (Built)
-4. THE pause menu SHALL offer Resume, Map, Quests, Controls, Sound (volume steps and mute), Save file, Start over and Title screen; the last two ask first. (Built)
+4. THE pause menu SHALL offer Resume, Map, Quests, Controls, Settings (volume steps, mute, text speed, guide arrow), Save file, Start over and Title screen; Start over asks first. (Built)
 5. THE game SHALL never need reading under time pressure. (Built)
-6. Settings for text speed, hint arrow on or off, easy mode and read aloud. (Planned)
+6. THE Settings page SHALL offer a text speed (slow, normal, fast, all at once) and turn the yellow guide arrow on or off, both remembered between visits; walkie-talkie hints come either way. (Built)
+7. Settings for easy mode and read aloud. (Planned)
 
 ### R13. Audio (Built)
 
