@@ -47,7 +47,7 @@ We'll stay here in case {cat2} comes back. Good luck, you two!
   }
 - else:
   { shuffle:
-  - Keep looking! Follow the sparkly arrow if you get stuck. # speaker: {parent_name}
+  - Keep looking! We'll call on the walkie-talkie if you get stuck. # speaker: {parent_name}
   - {cat2} loves sunshine more than anything. Except maybe naps. # speaker: {parent_name}
   - I'll keep the porch light on for {cat2}. # speaker: {parent_name}
   }

@@ -32,7 +32,8 @@ turns sound off and on. Esc or P opens the pause menu.
 
 **iPad.** Put a thumb anywhere on the left half to walk. Action, Swap and Jump buttons are on
 the right. Tap to continue talking. The round buttons at the top right are sound, map and the menu
-(☰). A yellow arrow always points to the next place to go.
+(☰). A yellow arrow points to the next place to go
+(the Settings page can turn it off).
 
 **Stuck?** After two minutes with no progress on a quest, someone in the family or a friend calls on
 the walkie-talkie with a hint. Tap it to put it away.
@@ -51,8 +52,9 @@ leash keeps both twins on screen. Either twin can talk or pick up a clue. Swappi
 **Map and teleport.** One tap on the map puts a green ring on that spot. A quick second tap
 (a double tap) takes the twins there, landing on the nearest open ground.
 
-**Pause menu.** Resume, Map, Controls, Sound (volume steps), Start over and Title screen. The
-last two ask first.
+**Pause menu.** Resume, Map, Quests, Controls, Settings, Save file, Start over (which asks
+first) and Title screen. Settings has the sound and volume, the text speed (slow, normal, fast or
+all at once) and the yellow arrow on or off.
 
 ## Develop
 
@@ -96,6 +98,7 @@ Vitest tests:
   reach, and finds the guiding pet's walk around houses. The title screen offers the next scenario
   each visit (saved in localStorage) and shows "Scenario 2 of 3: Stormy is lost".
 - `menu.ts`: menu items and volume steps.
+- `settings.ts`: the text speed and the yellow arrow setting, remembered between visits.
 - `teleport.ts`: the double-tap rule and snapping to open ground.
 - `map-view.ts`, `jump.ts`, `update-gate.ts`, `cast.ts`, `grazing.ts` and others.
 

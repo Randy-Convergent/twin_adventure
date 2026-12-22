@@ -48,7 +48,7 @@ She can't have gone far. Look around for clues, and ask your friends.
   }
 - else:
   { shuffle:
-  - Keep looking! Follow the sparkly arrow if you get stuck. # speaker: {parent_name}
+  - Keep looking! We'll call on the walkie-talkie if you get stuck. # speaker: {parent_name}
   - {cat} always comes running for the treat bag. Shake shake shake! # speaker: {parent_name}
   - {dog} keeps sniffing {cat}'s bed. She misses her too. # speaker: {parent_name}
   }

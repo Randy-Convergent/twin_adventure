@@ -6,7 +6,7 @@ describe('pause menu', () => {
     expect(MENU_ITEMS[0]!.action).toBe('resume');
     const actions = MENU_ITEMS.map((m) => m.action);
     expect(new Set(actions).size).toBe(actions.length);
-    expect([...actions].sort()).toEqual(['controls', 'map', 'quests', 'restart', 'resume', 'save', 'sound', 'title']);
+    expect([...actions].sort()).toEqual(['controls', 'map', 'quests', 'restart', 'resume', 'save', 'settings', 'title']);
   });
 
   it('asks before throwing away the adventure, and only then', () => {
