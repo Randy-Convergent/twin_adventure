@@ -1930,6 +1930,11 @@ test('snow and Christmas lights: each has its own switch in Settings, shows behi
     await page.mouse.click(box.x + box.width * at.x, box.y + box.height * at.y);
     await page.waitForTimeout(100);
   };
+  const openSettings = async () => {
+    await page.keyboard.press('Escape');
+    await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen as boolean)).toBe(true);
+    await tap('Settings');
+  };
   const plain = { tiles: 'tiles', fences: ['tiles'], flakes: false, snowmen: false, decorations: false, patch: false };
   const snowy = { tiles: 'tiles-snow', fences: ['tiles-snow'], flakes: true, snowmen: true, decorations: false, patch: true };
 
@@ -1938,8 +1943,7 @@ test('snow and Christmas lights: each has its own switch in Settings, shows behi
   expect(await look()).toEqual(plain);
   expect(await bulbs()).toBe(0);
 
-  await page.keyboard.press('Escape');
-  await tap('Settings');
+  await openSettings();
   await tap('Snow');
   expect((await look()).tiles).toBe('tiles-snow'); // at once, behind the menu
   await tap('Back');
@@ -1951,8 +1955,7 @@ test('snow and Christmas lights: each has its own switch in Settings, shows behi
     return keys.length > 0 && keys.every((k) => k.endsWith('-snow'));
   }, { timeout: 20_000 }).toBe(true);
 
-  await page.keyboard.press('Escape');
-  await tap('Settings');
+  await openSettings();
   await tap('Christmas lights');
   expect(await bulbs()).toBeGreaterThan(50); // at once, behind the menu
   await tap('Back');
@@ -1964,13 +1967,15 @@ test('snow and Christmas lights: each has its own switch in Settings, shows behi
   await page.reload();
   await start();
   await expect.poll(look, { timeout: 10_000 }).toEqual({ ...snowy, decorations: true });
+  // (wait for each: a slow browser may take a few frames, and Escape would only close a map still open)
+  const mapOpen = () => page.evaluate(() => !!(window as any).game.scene.getScene('world').mapCam);
   await page.keyboard.press('m');
-  await page.waitForTimeout(300);
+  await expect.poll(mapOpen).toBe(true);
   await page.keyboard.press('m');
+  await expect.poll(mapOpen).toBe(false);
 
   // the snow melts and the lights stay
-  await page.keyboard.press('Escape');
-  await tap('Settings');
+  await openSettings();
   await tap('Snow');
   await tap('Back');
   await tap('Resume');
