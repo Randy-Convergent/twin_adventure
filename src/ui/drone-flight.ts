@@ -8,12 +8,12 @@ import { family, nameVars } from '../services/family';
 import { hoopsKey } from '../services/hoops';
 import { KEYS, keyAxes } from '../services/players';
 import { fillNames } from '../services/quest';
+import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
 const PANEL = 0x1d1b2e;
 const CREAM = 0xf4e9c8;
 const GOLD = 0xffd166;
-const BTN = 0x3f7ac8;
 const BTN_IDLE = 0x2a2d4a;
 const ORANGE = 0xff8a2a;
 const GREEN = 0x7ee0a1;
@@ -61,6 +61,8 @@ export class DroneFlight {
   private shutter!: Phaser.GameObjects.Container;
   private list!: Phaser.GameObjects.Container;
   private wall?: Phaser.GameObjects.Container;
+  /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
+  choices?: ChoiceButtons;
   private wait?: Phaser.Time.TimerEvent;
   /** The rest of the HUD, hidden while the drone is up (the world shows through this screen). */
   private hidden: Phaser.GameObjects.GameObject[] = [];
@@ -396,8 +398,10 @@ export class DroneFlight {
       const x = (i - (g.list.length - 1) / 2) * 121;
       wall.add(this.card(x, -14, subject));
     });
-    wall.add(this.button(-84, 102, 150, 'Fly again', () => this.press('shoot'), true));
-    wall.add(this.button(84, 102, 150, 'Done', () => this.press('quit')));
+    this.choices = new ChoiceButtons(s, wall, 102, 150, [
+      { label: 'Fly again', run: () => this.press('shoot') },
+      { label: 'Done', run: () => this.press('quit') },
+    ]);
     this.wall = wall;
     this.root!.add(wall);
   }
@@ -437,6 +441,7 @@ export class DroneFlight {
     this.root!.destroy();
     this.root = undefined;
     this.wall = undefined;
+    this.choices = undefined;
     this.rows = [];
   }
 
@@ -445,8 +450,8 @@ export class DroneFlight {
     this.prints.clear();
   }
 
-  private button(x: number, y: number, w: number, words: string, run: () => void, primary = false): Phaser.GameObjects.Container {
-    const bg = this.scene.add.rectangle(0, 0, w, BTN_H, primary ? BTN : BTN_IDLE).setStrokeStyle(3, primary ? GOLD : 0xffffff);
+  private button(x: number, y: number, w: number, words: string, run: () => void): Phaser.GameObjects.Container {
+    const bg = this.scene.add.rectangle(0, 0, w, BTN_H, BTN_IDLE).setStrokeStyle(3, 0xffffff);
     const t = this.scene.add.text(0, 0, words, { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
     const box = this.scene.add.container(x, y, [bg, t]).setSize(w, BTN_H).setInteractive({ useHandCursor: true });
     box.on('pointerdown', run);

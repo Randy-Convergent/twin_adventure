@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Compiler } from 'inkjs/full';
 import {
-  CHEER_MS, PUFF_MS, PartyShow, SETTLE, afterParty, castCredit, credits, isOpen, isPlaceholder, letterPages, named, previewFrom, questsToSave, type PartyContent,
+  CHEER_MS, PUFF_MS, PartyShow, SETTLE, SKIP_AFTER, afterParty, castCredit, credits, isOpen, isPlaceholder, letterPages, named, previewFrom, questsToSave, type PartyContent,
 } from '../../src/services/party';
 import { PARTY_QUEST, birthday, birthdayParty } from '../../src/services/birthday';
 import { family } from '../../src/services/family';
@@ -198,6 +198,23 @@ describe('the show', () => {
     s.step(SETTLE.end);
     expect(s.press()).toEqual([{ kind: 'phase', phase: 'over' }]);
     expect(s.press()).toEqual([]);
+  });
+
+  it('skips the credits when asked, once they have been up a moment, and never by an ordinary press', () => {
+    const s = at('wish', 1, 0);
+    expect(s.skipCredits()).toEqual([]); // only the credits
+    s.press(0);
+    s.press(1);
+    s.step(CHEER_MS);
+    s.step(SKIP_AFTER - 1);
+    expect(s.canSkip).toBe(false);
+    expect(s.skipCredits()).toEqual([]);
+    s.step(1);
+    expect(s.canSkip).toBe(true);
+    expect(s.press()).toEqual([]);
+    expect(s.skipCredits()).toEqual([{ kind: 'phase', phase: 'end' }]);
+    // a second press in a row neither skips "The End" nor counts the credits as done again
+    expect([...s.skipCredits(), ...s.creditsDone(), ...s.press()]).toEqual([]);
   });
 
   it('goes straight to the credits when the letter has no words yet', () => {

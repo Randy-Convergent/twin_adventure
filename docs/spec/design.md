@@ -126,6 +126,9 @@ button.
   scoring, the meter or physics) and a screen in `ui/`. Two players take turns (in floor-is-lava
   they race at the same time, a lane each; the pancake stack is one tower they build together); the most points wins, ties allowed. Every swing or shot is a press of one button, so a key, a controller button
   or a tap all work.
+- When a round ends, the screen sets its `choices` to a `ChoiceButtons` row (`ui/choice-buttons.ts`).
+  While it is set, the HUD sends keys and both controllers there: arrows, WASD, stick or d-pad pick,
+  Action chooses. A new minigame gets this by building its end panel with `ChoiceButtons`.
 
 ## 5. Dialogue (R7)
 
