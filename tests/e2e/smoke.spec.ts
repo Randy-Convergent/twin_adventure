@@ -1954,6 +1954,7 @@ test('snow and Christmas lights: each has its own switch in Settings, shows behi
   await page.keyboard.press('Escape');
   await tap('Settings');
   await tap('Christmas lights');
+  expect(await bulbs()).toBeGreaterThan(50); // at once, behind the menu
   await tap('Back');
   await tap('Resume');
   await expect.poll(look).toEqual({ ...snowy, decorations: true });

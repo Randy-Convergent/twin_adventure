@@ -211,6 +211,7 @@ export class HolidayLights {
     this.on = lights;
     this.hungAt = undefined;
     if (!lights) this.takeDown();
+    this.update(this.scene.time.now); // now, not on the next frame: the menu may have World paused
   }
 
   private takeDown(): void {
