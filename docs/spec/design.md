@@ -69,7 +69,7 @@ Vitest file in `tests/unit/`:
 | `players.ts`, `input-state.ts` | 2P keys, gamepads, who steers whom, the leash. |
 | `grid.ts`, `teleport.ts`, `map-view.ts` | Walkable grid, path finding, snapping to open ground, double-tap teleport, map framing. |
 | `fences.ts`, `gates.ts`, `depth.ts`, `facing.ts`, `jump.ts` | Fence collision strips, gate rules, draw order, facing, hops. |
-| `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `bird-chase.ts`, `lava.ts`, `fishing.ts`, `drone.ts` | One file per minigame or activity. |
+| `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `golf-view.ts` (which part of a hole is in view), `bird-chase.ts`, `lava.ts`, `fishing.ts`, `drone.ts` | One file per minigame or activity. |
 | `party.ts`, `parties.ts` | The party endings: their days, words and previews, and the order of a party. |
 | `birthday.ts`, `christmas.ts` | One party each: its quest, place, song and lines. |
 | `strollers.ts`, `grazing.ts` | Walking neighbors and grazing animals. |
