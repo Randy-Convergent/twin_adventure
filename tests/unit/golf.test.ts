@@ -109,6 +109,9 @@ describe('where to aim', () => {
     expect(distance(tee.rest, BEND.route![0]!)).toBeLessThan(2);
     const from = { x: 50, y: 85 };
     expect(distance(hit(TEST, from, UP, powerTo(TEST, from, TEST.pin)).rest, TEST.pin)).toBeLessThan(1);
+    // a ball that has to come down in the long grass rolls less than on the green: the mark knows
+    const creek = HOLES[0]!;
+    expect(distance(hit(creek, creek.tee, UP, powerTo(creek, creek.tee, creek.pin)).rest, creek.pin)).toBeLessThan(2);
     const putt = { x: 50, y: 30 };
     expect(hit(TEST, putt, UP, powerTo(TEST, putt, TEST.pin)).holed).toBe(true);
     expect(powerTo(BEND, { x: 40, y: 290 }, { x: 40, y: 0 })).toBe(1); // out of reach: all of it

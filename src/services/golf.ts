@@ -191,15 +191,26 @@ export function targetFor(hole: Hole, ball: Point): Point {
   return hole.route?.find((p) => distance(p, hole.pin) < left - SPOT_PASSED && distance(p, ball) > SPOT_PASSED) ?? hole.pin;
 }
 
-/** The power (0..1) that stops a ball hit from `from` at `to`, for the mark on the power meter; 1 if it is out of reach. */
+/**
+ * The power (0..1) that stops a ball hit from `from` nearest to `to`, for the mark on the power meter.
+ * How far a ball rolls depends on the ground it comes down on, so this tries every power (hit) and
+ * keeps the best dry one. 1 if `to` is out of reach.
+ */
 export function powerTo(hole: Hole, from: Point, to: Point): number {
-  const lie = lieAt(hole, from);
-  const club = clubFor(lie, distance(from, hole.pin));
+  const club = clubFor(lieAt(hole, from), distance(from, hole.pin));
   const d = distance(from, to);
   if (club.id === 'putter') return Math.min(1, (d + PUTT_PAST) / club.max);
-  const full = club.max * LIE_POWER[lie] * (1 + club.roll * LIE_ROLL[lieAt(hole, to)]);
-  return Math.min(1, d / full);
+  const angle = angleTo(from, to);
+  let best = 1;
+  let off = Infinity;
+  for (let i = 1; i <= POWER_STEPS; i++) {
+    const s = hit(hole, from, angle, i / POWER_STEPS);
+    const miss = s.penalty ? Infinity : distance(s.rest, to);
+    if (miss < off) [best, off] = [i / POWER_STEPS, miss];
+  }
+  return best;
 }
+const POWER_STEPS = 200;
 
 // ---------------------------------------------------------------- a shot
 /** The meter's mark for a putt is this far (yards) past the cup: a putt that is short never drops. */
