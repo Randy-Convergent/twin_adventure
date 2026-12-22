@@ -23,13 +23,13 @@ import { INTRO_QUEST, introQuest } from './quest';
 import type { Scenario, Spot } from './scenarios';
 
 /** The minigames a quest can unlock. */
-export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'lava' | 'drone';
-export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'lava', 'drone'];
+export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'lava' | 'fishing' | 'drone';
+export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'lava', 'fishing', 'drone'];
 
 /** How the "Quest complete" banner names each minigame it opens. */
 export const UNLOCK_NAMES: Record<Minigame, string> = {
   library: 'The little library', hoops: 'Basketball', archery: 'Archery', trampoline: 'The trampoline', bikes: 'Bike riding', horses: 'Horse riding',
-  golf: 'Golf with Dad', bird: 'The bird chase', lava: 'The floor is lava', drone: 'The drone',
+  golf: 'Golf with Dad', bird: 'The bird chase', lava: 'The floor is lava', fishing: 'Fishing at the creek', drone: 'The drone',
 };
 
 /** Something a quest asks the twins to find: drawn in code (objects/quest-items.ts), shown only while it is wanted. */
@@ -47,7 +47,7 @@ export interface SideQuest extends QuestDef {
 
 /**
  * The minigame quests. Places a step can lead to (`reached` with `place`, and arrow targets):
- * library, court, archery, trampoline, bikes, pasture, cubby, playground, deck, a person's id, or a quest item's id.
+ * library, court, archery, trampoline, bikes, pasture, cubby, playground, fishing, deck, a person's id, or a quest item's id.
  */
 export const SIDE_QUESTS: readonly SideQuest[] = [
   {
@@ -117,6 +117,16 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
     steps: [
       { id: 'find_feather', goal: 'Find the blue feather by the creek', target: 'feather', when: { type: 'picked', item: 'feather' } },
       { id: 'show_cubby', goal: 'Show the feather to {cat2}', target: 'cubby', when: { type: 'reached', place: 'cubby' } },
+    ],
+  },
+  {
+    // Olivia saw a fish with a mustache. Her pole is on the trail in the big field, and the fishing
+    // sign is where the field meets the creek (FISHING_SPOT in fishing.ts).
+    id: 'fishing', title: 'The fish with a mustache', kind: 'side', giver: 'friend3', after: [INTRO_QUEST, 'hoops'], unlocks: 'fishing',
+    items: [{ id: 'fishing_pole', spot: { marker: 'archery', dx: -6, dy: -10 } }],
+    steps: [
+      { id: 'find_pole', goal: "Find {friend3}'s fishing pole on the trail", target: 'fishing_pole', when: { type: 'picked', item: 'fishing_pole' } },
+      { id: 'to_creek', goal: 'Go to the fishing sign by the creek', target: 'fishing', when: { type: 'reached', place: 'fishing' } },
     ],
   },
   {

@@ -109,6 +109,7 @@ AWS (no account needed). The home is the building nearest the center of `area.js
 | `sfx-gate-shut.mp3`, `sfx-door.mp3` | a gate closing (and the little library's door), the front door when the pet is home (and the little library opening) |
 | `sfx-step-grass.mp3`, `sfx-step-hard.mp3`, `sfx-step-dirt.mp3` | each footstep, by what is underfoot |
 | `sfx-bark.mp3` | talking to a dog (Lilly, or Biscuit a little higher) |
+| `sfx-splash.mp3` | the cracker or a fish going into the creek, in the fishing game |
 | `sfx-shutter.mp3` | taking a photo with the drone |
 | `amb-birds.mp3`, `amb-creek.mp3` | quiet loops under the music while exploring: birds everywhere, the creek when it is near. Only the stretch set in `AMBIENCE_LOOP` repeats, so a replacement needs those lengths or a new value there |
 

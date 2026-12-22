@@ -64,7 +64,7 @@ World.
   gets away; unlock quest (#76). — _R8.4_
 - [x] 2. Drone from the back deck: photo hunt from high over the game's own map; unlock quest
   (Dad's photo list) (#PRNUM). — _R8.4_
-- [ ] 3. Fishing at the creek, catch-and-release; unlock quest. — _R8.6_
+- [x] 3. Fishing at the creek, catch-and-release; unlock quest (#78). — _R8.4_
 - [ ] 4. Inside the family's house (first interior), with a surprise visitor. On hold until the
   parent's reference pictures arrive. — _R3.7_
 - [x] 5. A hint from a friendly character when the twins are stuck. — _R6.7_

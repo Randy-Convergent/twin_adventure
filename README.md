@@ -88,7 +88,7 @@ whose header lists every event): `dialogue-start`, `quest-updated`, `map-toggle`
 Vitest tests:
 
 - `quest.ts`: the story's state machine (parents, three clues and friends, find the pet, go home).
-- `quest-log.ts`: the quest system. Quests are data (steps with a goal, an arrow target and the event that finishes them); the log tracks each quest's state (locked, available, active, done) and saves it. `quests.ts` lists the game's quests, with the lost-pet story as the intro quest. Each minigame (library, basketball, archery, trampoline, bikes, horse riding, golf, the bird chase, floor-is-lava, the drone) has a side quest that unlocks it, offered by a family member or friend once the pet is home; the HUD's goal line tracks the current quest and the pause menu's Quests page lists them, with an "Unlock all games" switch.
+- `quest-log.ts`: the quest system. Quests are data (steps with a goal, an arrow target and the event that finishes them); the log tracks each quest's state (locked, available, active, done) and saves it. `quests.ts` lists the game's quests, with the lost-pet story as the intro quest. Each minigame (library, basketball, archery, trampoline, bikes, horse riding, golf, the bird chase, floor-is-lava, fishing, the drone) has a side quest that unlocks it, offered by a family member or friend once the pet is home; the HUD's goal line tracks the current quest and the pause menu's Quests page lists them, with an "Unlock all games" switch.
 - `save.ts`: the autosave (story step, pet, where the twins stand) in localStorage, and the save file the pause menu downloads or loads (every `twin-adventure.*` key). Versioned JSON with a `savedAt` time, ready for a cloud copy later.
 - `scenarios.ts`: the lost-pet scenarios as data: which pet is lost, its three clues (icon and
   place), where it hides and which pet leads the way. Places are a map marker or a prop (`barn`,
@@ -179,6 +179,14 @@ Space or a tap flaps. Fly between the pillow stacks and the clouds and collect s
 always gets away. In 2P the twins take turns in the same sky, and the most stars wins. Cubby is her
 drawn sprite, unchanged, with wing pictures around it; the bird is drawn in code
 (`objects/bluebird.ts`). Rules in `services/bird-chase.ts`, the screen in `ui/bird-chase.ts`.
+
+**Fishing at the creek.** Action at the wooden fish sign on the creek bank, past the archery target.
+One button: drop a cracker (there is no hook), press again to pull it up early, and the first fish it
+touches holds on, comes up, says something silly and splashes back. Five casts a turn; deeper fish are
+worth more stars, so wait for a gap in the ones above. In 2P the twins take turns in the same creek, and
+the most stars wins. The ten kinds of fish go in a fish book, saved on the device
+(`twin-adventure.fish-book`). The fish and the sign are drawn in code (`objects/silly-fish.ts`). Rules in
+`services/fishing.ts`, the screen in `ui/fishing-creek.ts`.
 
 **The floor is lava.** Action at the playground starts a hopping race against Ellie's stopwatch: from the
 picnic table to the slide without touching the ground. Tables and posts are safe, bark chips sink

@@ -44,7 +44,7 @@ Phaser runs **scenes**, each with its own objects and update loop; several run a
 | `BootScene` | Loads every asset: spritesheets, the tilemap, audio, portraits. |
 | `TitleScene` | The cast with names, the pet picker, 1P/2P switch, Continue. |
 | `WorldScene` | The tilemap, characters, physics, the story and quests, gates, bikes, the family ride, walking neighbors, grazing animals, the map popout (a second camera zoomed out over the same world) and teleport. |
-| `HudScene` | Runs on top: goal line and arrow, clue slots, touch controls, dialogue box and portraits, pause menu, map frame, and every minigame screen (library shelf, basketball, archery, horse ride, golf, bird chase, floor-is-lava, drone). |
+| `HudScene` | Runs on top: goal line and arrow, clue slots, touch controls, dialogue box and portraits, pause menu, map frame, and every minigame screen (library shelf, basketball, archery, horse ride, golf, bird chase, floor-is-lava, fishing, drone). |
 | `EndScene` | The ending of the intro quest. |
 
 **Scenes never call each other** (a standing rule). They talk through one event bus
@@ -67,14 +67,14 @@ Vitest file in `tests/unit/`:
 | `players.ts`, `input-state.ts` | 2P keys, gamepads, who steers whom, the leash. |
 | `grid.ts`, `teleport.ts`, `map-view.ts` | Walkable grid, path finding, snapping to open ground, double-tap teleport, map framing. |
 | `fences.ts`, `gates.ts`, `depth.ts`, `facing.ts`, `jump.ts` | Fence collision strips, gate rules, draw order, facing, hops. |
-| `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `bird-chase.ts`, `lava.ts`, `drone.ts` | One file per minigame or activity. |
+| `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `bird-chase.ts`, `lava.ts`, `fishing.ts`, `drone.ts` | One file per minigame or activity. |
 | `strollers.ts`, `grazing.ts` | Walking neighbors and grazing animals. |
 | `menu.ts`, `audio-plan.ts`, `footsteps.ts`, `update-gate.ts`, `cast.ts`, `family.ts`, `painted-ground.ts` | Menu items and volume, which sound for which event, footfalls and surfaces, when an update may take over, cast order, names, ground chunks. |
 
 `src/ui/` holds the HUD widgets (pause menu, library shelf, basketball court, archery range,
-riding trail, golf course, bird chase, floor-is-lava, drone flight, map and menu buttons, save file), `src/objects/` reusable game objects
-(character animation, follower trail, ground streamer, grazing herd, walking neighbors, bike
-and bluebird pictures), `src/dialogue/` the Ink runner and line tags, `src/audio/` the audio director and mute
+riding trail, golf course, bird chase, floor-is-lava, fishing creek, drone flight, map and menu buttons, save file), `src/objects/` reusable game objects
+(character animation, follower trail, ground streamer, grazing herd, walking neighbors, bike,
+bluebird and silly fish pictures), `src/dialogue/` the Ink runner and line tags, `src/audio/` the audio director and mute
 button.
 
 ## 3. World and movement
@@ -211,7 +211,7 @@ Short notes so the next builder starts in the right direction. Details are in
   family member (saves, newest `savedAt` wins) and WebSocket Hibernation rooms for two devices.
   Identity from Cloudflare Access. This breaks the "no network calls" rule, so it needs the
   parent's okay when it is built.
-- **New minigames** (fishing, street
+- **New minigames** (street
   crossing, laser tag, play-fighting): each follows section 4, with a rules file, a screen, an
   unlock quest and tests.
 - **Real aerials for the drone** (an idea; the drone flies over the game's own map today):

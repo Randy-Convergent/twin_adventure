@@ -21,6 +21,7 @@ import { ArcheryRange } from '../ui/archery-range';
 import { RidingTrail } from '../ui/riding-trail';
 import { GolfCourse, type GolfMode } from '../ui/golf-course';
 import { BirdChase } from '../ui/bird-chase';
+import { FishingCreek } from '../ui/fishing-creek';
 import { LavaHop } from '../ui/lava-hop';
 import { DroneFlight } from '../ui/drone-flight';
 import type { FlightMap } from '../services/drone';
@@ -38,8 +39,8 @@ import { useUiCamera, viewSize } from '../ui/view';
  * Runs on top of the World scene: goal line, clue slots, touch controls and the dialogue box.
  * It talks to World only through the event bus and the shared input state.
  */
-/** A minigame the HUD can open: basketball, archery, the horse ride, golf, the bird chase, floor-is-lava or the drone. */
-type Minigame = HoopsCourt | ArcheryRange | RidingTrail | GolfCourse | BirdChase | LavaHop | DroneFlight;
+/** A minigame the HUD can open: basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava or the drone. */
+type Minigame = HoopsCourt | ArcheryRange | RidingTrail | GolfCourse | BirdChase | FishingCreek | LavaHop | DroneFlight;
 
 export class HudScene extends Phaser.Scene {
   private dialogue = new DialogueService();
@@ -77,6 +78,7 @@ export class HudScene extends Phaser.Scene {
   private ride!: RidingTrail;
   private golf!: GolfCourse;
   private chase!: BirdChase;
+  private fishing!: FishingCreek;
   private lava!: LavaHop;
   private drone!: DroneFlight;
   private gameOpenedFrame = -1;
@@ -191,6 +193,11 @@ export class HudScene extends Phaser.Scene {
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('bird-chase-close');
     });
+    this.fishing = new FishingCreek(this, () => {
+      this.menuClosedFrame = this.game.loop.frame;
+      this.setTouchVisible(!this.inDialogue && !this.mapOpen);
+      bus.emit('fishing-close');
+    });
     this.lava = new LavaHop(this, () => {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
@@ -252,6 +259,8 @@ export class HudScene extends Phaser.Scene {
     bus.on('golf-open', onGolf);
     const onChase = (twin: number, role?: string) => this.openGame(this.chase, 'bird-chase-close', twin, undefined, undefined, isChaseRole(role) ? role : undefined);
     bus.on('bird-chase-open', onChase);
+    const onFishing = (twin: number) => this.openGame(this.fishing, 'fishing-close', twin);
+    bus.on('fishing-open', onFishing);
     const onLava = (twin: number) => this.openGame(this.lava, 'lava-close', twin);
     bus.on('lava-open', onLava);
     const onDrone = (twin: number, map: FlightMap) => this.openGame(this.drone, 'drone-close', twin, undefined, undefined, undefined, map);
@@ -272,6 +281,7 @@ export class HudScene extends Phaser.Scene {
       bus.off('horse-ride-open', onRide);
       bus.off('golf-open', onGolf);
       bus.off('bird-chase-open', onChase);
+      bus.off('fishing-open', onFishing);
       bus.off('lava-open', onLava);
       bus.off('drone-open', onDrone);
       bus.off('quest-updated', onQuest);
@@ -335,13 +345,13 @@ export class HudScene extends Phaser.Scene {
     this.setTouchVisible(false);
   }
 
-  /** The minigame that is open (basketball, archery, the horse ride, golf, the bird chase, floor-is-lava or the drone), if any. */
+  /** The minigame that is open (basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava or the drone), if any. */
   private get minigame(): Minigame | undefined {
-    return [this.hoops, this.archery, this.ride, this.golf, this.chase, this.lava, this.drone].find((g) => g?.isOpen);
+    return [this.hoops, this.archery, this.ride, this.golf, this.chase, this.fishing, this.lava, this.drone].find((g) => g?.isOpen);
   }
 
   /**
-   * Start a minigame (World asked: a twin pressed Action on the court, at the archery target or at a horse).
+   * Start a minigame (World asked: a twin pressed Action on the court, at the archery target, at a horse and so on).
    * With two players both twins shoot, taking turns. If something else is open, World is told the
    * game closed again (`closed`), so the twins can walk.
    */
@@ -386,6 +396,7 @@ export class HudScene extends Phaser.Scene {
     this.ride.tick(delta);
     this.golf.tick(delta);
     this.chase.tick(delta);
+    this.fishing.tick(delta);
     this.lava.tick(delta);
     this.drone.tick(delta);
     const pads = connectedPads(navigator.getGamepads?.() ?? []);

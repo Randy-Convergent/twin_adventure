@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
+import { FISHING_SPOT } from '../../src/services/fishing';
 import { DECK_H, DECK_SPOT, DECK_W, SUBJECT_DEFS, findSubjects, reachable as canPhotograph } from '../../src/services/drone';
 import { sidewalks, startTiles } from '../../src/services/strollers';
 
@@ -31,6 +32,14 @@ describe('neighborhood map', () => {
   it('has every story marker', () => {
     for (const m of ['spawn', 'home_door', 'parent', 'parent2', 'clue_tag', 'friend1', 'clue_prints', 'friend2',
       'clue_ball', 'friend3', 'stormy', 'cubby', 'lilly_spot', 'archery', 'trampoline']) expect(markers[m], m).toBeDefined();
+  });
+
+  it('has the creek right beside the fishing sign, and open bank to stand on', () => {
+    const [mx, my] = markers[FISHING_SPOT.marker!]!;
+    const [x, y] = [mx + FISHING_SPOT.dx!, my + FISHING_SPOT.dy!];
+    expect(blocked(x, y), 'the sign stands on open ground').toBe(false);
+    expect([1, 2].some((dx) => layer('ground')[y * W + x + dx] === gid('water')), 'water within two tiles').toBe(true);
+    expect(blocked(x - 1, y) && blocked(x, y + 1), 'room to stand').toBe(false);
   });
 
   it('shows the muddy clue spot even when the tile ground is hidden under painted ground', () => {

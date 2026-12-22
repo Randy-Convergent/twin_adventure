@@ -693,6 +693,19 @@ def amb_creek() -> np.ndarray:
     return with_tail(buf, 0.8)
 
 
+def sfx_splash() -> np.ndarray:
+    """Something small plops into the creek: a round 'bloop', a spray of water and two drips."""
+    spray = band_noise(0.5, 700, 3800) * np.exp(-np.arange(int(0.5 * SR)) / (0.11 * SR))
+    spray[: int(0.01 * SR)] *= np.linspace(0, 1, int(0.01 * SR))
+
+    def draw(m: Mix) -> None:
+        m.add(0, chirp([(0, 420), (0.4, 260), (1, 720)], 0.14), 0.5)
+        m.add(0.03, spray, 0.4)
+        m.add(0.26, chirp([(0, 700), (1, 1150)], 0.06), 0.22)
+        m.add(0.38, chirp([(0, 900), (1, 1400)], 0.05), 0.14)
+    return sfx(0.7, draw, 0.12)
+
+
 def sfx_shutter() -> np.ndarray:
     """A camera's shutter: two quick clicks, the second a little lower, over a tiny whirr."""
     def click(freq: float) -> np.ndarray:
@@ -731,4 +744,5 @@ if __name__ == "__main__":
     write_mp3("sfx-bark", sfx_bark(), mono=True, kbps=96)
     write_mp3("amb-birds", amb_birds(), mono=True, kbps=64)
     write_mp3("amb-creek", amb_creek(), mono=True, kbps=64)
+    write_mp3("sfx-splash", sfx_splash(), mono=True, kbps=96)
     write_mp3("sfx-shutter", sfx_shutter(), mono=True, kbps=96)
