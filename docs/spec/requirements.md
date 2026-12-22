@@ -210,6 +210,7 @@ and side quests unlock the minigames.
 2. WHEN the intro quest ends THE system SHALL show an ending screen that invites more exploring. (Built)
 3. THE game SHALL install to the iPad Home Screen with its own icon and open full screen. (Built)
 4. FROM the birthday on, WHEN the lost pet is home THE system SHALL lead the twins to a surprise party in the backyard, with a song, candles to blow out, the parent's letter, and credits that list the twins as stars. Before that day nothing in the game SHALL give it away. (Built; the parent's words go in `content/birthday.json`)
+5. FROM December 24 through January 6, WHEN the lost pet is home THE system SHALL lead the twins to a big Christmas tree on their street, with a carol, lights each twin turns on, the parent's card, and the credits. After that THE tree SHALL be put away. It SHALL NOT give away the birthday party. (Built; the parent's words go in `content/christmas.json`)
 
 ### R15. Platform, offline and updates (Built)
 
@@ -242,6 +243,7 @@ and side quests unlock the minigames.
 1. THE game SHALL offer three lost-pet scenarios (Lilly, Stormy, Cubby) as data: which pet is lost, three clues with icons and places, the hiding spot and which pet leads the way. (Built)
 2. WHEN the twins find the pet THE system SHALL play a reunion, and the pet SHALL follow them home. (Built)
 3. THE places SHALL be map markers or props plus a tile offset, moved onto ground the twins can reach. (Built)
+4. WHEN the twins come close to the second or third clue, or partway along the last walk, THE lost pet SHALL be there, do something silly and dash off before they can catch it, toward where the story goes next. (Built)
 
 ### R20. A living neighborhood (Partly built)
 

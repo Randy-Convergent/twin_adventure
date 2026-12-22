@@ -1,7 +1,11 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import { addMuteButton } from '../audio/mute-button';
-import { afterParty, birthday, credits, isPlaceholder, letterPages, named, PartyShow, preview, SONG, type PartyEvent, type Phase } from '../services/birthday';
+import { afterParty, credits, isPlaceholder, letterPages, named, PartyShow, preview, type PartyDef, type PartyEvent, type Phase } from '../services/party';
+import { currentParty } from '../services/parties';
+import { birthdayLook } from '../objects/birthday-look';
+import { christmasLook } from '../objects/christmas-look';
+import { PARTY_COLORS, type PartyLook, type PartyProps } from '../objects/party-look';
 import { bus } from '../services/event-bus';
 import { faceFor, family } from '../services/family';
 import { KEYS, PAD, PadReader, connectedPads, keyButton, padsForTwo, playerCount } from '../services/players';
@@ -11,16 +15,13 @@ import { useUiCamera, viewSize } from '../ui/view';
 const PANEL = 0x1d1b2e;
 const CREAM = 0xf4e9c8;
 const GOLD = '#ffd166';
-/** Pink for the first twin and mint for the second, like their bike helmets. */
-const CAKES = [{ icing: 0xf7a8c4, cake: 0xe9789f }, { icing: 0xa9e5cb, cake: 0x66bd9b }] as const;
-const CONFETTI = [0xffd166, 0xf7a8c4, 0xa9e5cb, 0x8fc7ff, 0xc9a6ff, 0xffffff];
-/** Where each twin and her cake are, from the middle of the screen. */
-const TWIN_X = 46;
+/** What each party looks like, by its id. */
+const LOOKS: Record<string, PartyLook> = { party: birthdayLook, christmas: christmasLook };
 /** How fast the credits roll (points a second), and how much faster while a finger or key is held. */
 const ROLL = 34;
 const ROLL_FAST = 5;
 
-/** Who stands where around the table (points from the middle). Another guest is one more line here. */
+/** Who stands where around the middle (points from the middle). Another guest is one more line here. */
 const GUESTS = [
   { who: family.friend2, x: -262 },
   { who: family.friend1, x: -204 },
@@ -35,9 +36,10 @@ const PETS = [
 ] as const;
 
 /**
- * The birthday ending: a surprise party in the backyard, then a letter and the credits. The order
- * of things and what a press does are in services/birthday.ts, and every word is in
- * content/birthday.json.
+ * A party ending: everyone together, a song, something for the twins to do, then a letter and the
+ * credits. Which party it is comes from services/parties.ts, the order of things and what a press
+ * does from services/party.ts, every word from the party's file in content/, and the scenery from
+ * its look (objects/birthday-look.ts, objects/christmas-look.ts).
  *
  * Phaser ideas used here:
  *  - It is a scene of its own, like EndScene: World stops while it runs, and starts again from its
@@ -49,13 +51,15 @@ const PETS = [
  *  - The credits are one tall Container moved up a little every frame.
  */
 export class PartyScene extends Phaser.Scene {
+  private party!: PartyDef;
+  private look!: PartyLook;
+  private props!: PartyProps;
   private show!: PartyShow;
   private previewing = false;
   private pages: string[] = [];
   private pads = [new PadReader(), new PadReader()];
   /** Fingers and keys down now: holding one rolls the credits faster. */
   private held = new Set<string>();
-  private flames: Phaser.GameObjects.Ellipse[][] = [];
   private twins: Phaser.GameObjects.Sprite[] = [];
   private people: Phaser.GameObjects.Sprite[] = [];
   private confetti!: Phaser.GameObjects.Particles.ParticleEmitter;
@@ -72,20 +76,21 @@ export class PartyScene extends Phaser.Scene {
   create(): void {
     bus.emit('update-safe', false); // a new version must not reload the page in the middle of the party
     useUiCamera(this);
-    this.previewing = preview() !== undefined;
-    this.pages = letterPages(this.previewing);
-    this.show = new PartyShow(birthday.candles, this.pages.length);
+    this.party = currentParty();
+    this.look = LOOKS[this.party.id]!;
+    this.previewing = preview(this.party) !== undefined;
+    this.pages = letterPages(this.previewing, this.party.content);
+    this.show = new PartyShow(this.party.each, this.pages.length, this.party.song);
     this.pads = [new PadReader(), new PadReader()];
     this.held.clear();
-    this.flames = [];
     this.twins = [];
     this.people = [];
     this.overlay = undefined;
     this.roll = undefined;
 
-    this.drawYard();
+    this.look.scenery(this, this.floor);
     this.drawPeople();
-    this.drawTable();
+    this.props = this.look.props(this, this.floor, this.party.each);
     this.drawConfetti();
     const { width, height } = viewSize(this);
     const text = (y: number, size: number, color: string) => this.add.text(width / 2, y, '', {
@@ -101,7 +106,7 @@ export class PartyScene extends Phaser.Scene {
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.includes(mute)) return;
       this.held.add(`finger${p.id}`);
-      this.press(p.x < this.scale.width / 2 ? 0 : 1); // a tap is for the cake on that side
+      this.press(p.x < this.scale.width / 2 ? 0 : 1); // a tap is for the twin on that side
     });
     const lift = (p: Phaser.Input.Pointer) => this.held.delete(`finger${p.id}`);
     this.input.on('pointerup', lift);
@@ -165,7 +170,7 @@ export class PartyScene extends Phaser.Scene {
       bus.emit('party', e);
       if (e.kind === 'phase') this.enter(e.phase);
       else if (e.kind === 'line') this.sing(e.line);
-      else if (e.kind === 'blow') this.blowOut(e.twin, e.candle);
+      else if (e.kind === 'did') this.props.did(e.twin, e.n);
       else this.drawLetter(e.page);
     }
   }
@@ -175,25 +180,27 @@ export class PartyScene extends Phaser.Scene {
       this.words.setText(words);
       this.prompt.setText(prompt);
     };
+    const { says, content } = this.party;
     switch (phase) {
       case 'surprise':
-        this.banner.setText('SURPRISE!').setScale(0.2);
+        this.banner.setText(says.hello).setScale(0.2);
         this.tweens.add({ targets: this.banner, scale: 1.3, duration: 600, ease: 'Back.Out' });
-        say('', 'Tap to start the party');
+        say('', says.begin);
         this.burst(60);
         this.hop(this.people, 2);
         break;
       case 'song':
         this.tweens.killTweensOf(this.banner);
-        this.banner.setScale(1).setText(named(birthday.banner));
+        this.banner.setScale(1).setText(named(content.banner));
         say('', '');
         this.sing(0);
         break;
       case 'wish':
-        say('Make a wish!', playerCount() === 2 ? 'Press your button to blow out your candles' : 'Tap to blow out the candles');
+        say(says.wish, playerCount() === 2 ? says.tapTwo : says.tap);
         break;
       case 'cheer':
-        say('Hooray!', '');
+        say(says.cheer, '');
+        this.props.cheer?.();
         this.burst(120);
         this.hop([...this.people, ...this.twins], 5);
         break;
@@ -214,23 +221,14 @@ export class PartyScene extends Phaser.Scene {
   }
 
   private sing(line: number): void {
-    this.words.setText(`♪ ${named(SONG[line]!.text)} ♪`).setScale(0.9);
+    this.words.setText(`♪ ${named(this.party.song.lines[line]!.text)} ♪`).setScale(0.9);
     this.tweens.add({ targets: this.words, scale: 1, duration: 250, ease: 'Back.Out' });
     this.hop(this.people.filter((_, i) => i % 2 === line % 2), 1);
   }
 
-  private blowOut(twin: number, candle: number): void {
-    const f = this.flames[twin]?.[candle];
-    if (!f) return;
-    this.tweens.killTweensOf(f);
-    f.setVisible(false);
-    const smoke = this.add.circle(f.x, f.y, 3, 0xffffff, 0.6).setDepth(12);
-    this.tweens.add({ targets: smoke, y: f.y - 26, x: f.x + 6, scale: 2, alpha: 0, duration: 700, onComplete: () => smoke.destroy() });
-  }
-
   /** Back to the neighborhood, with the party quest done (or to the title, when a preview came straight here). */
   private leave(): void {
-    const save = afterParty(latestSave());
+    const save = afterParty(latestSave(), this.party.id);
     this.cameras.main.fadeOut(700);
     this.cameras.main.once('camerafadeoutcomplete', () => {
       if (save) setResume(save);
@@ -258,45 +256,6 @@ export class PartyScene extends Phaser.Scene {
     return viewSize(this).height * 0.62;
   }
 
-  private drawYard(): void {
-    const { width, height } = viewSize(this);
-    const g = this.add.graphics();
-    const horizon = this.floor - 62;
-    // an evening sky, a few stars
-    g.fillGradientStyle(0x2b2a5c, 0x2b2a5c, 0xf29e7a, 0xf29e7a, 1).fillRect(0, 0, width, horizon);
-    g.fillStyle(0xffffff, 0.8);
-    for (let i = 0; i < 26; i++) g.fillRect((i * 97 + 31) % width, (i * 41 + 13) % (horizon * 0.5), 1.5, 1.5);
-    // the cedar fence and the lawn
-    for (let x = 0; x < width; x += 14) {
-      g.fillStyle((x / 14) % 2 ? 0xa8683f : 0xb5744a, 1).fillRect(x, horizon - 34, 13, 48);
-      g.fillStyle(0x8a5230, 1).fillRect(x + 13, horizon - 34, 1, 48);
-    }
-    g.fillStyle(0x8a5230, 1).fillRect(0, horizon - 28, width, 3).fillRect(0, horizon + 2, width, 3);
-    g.fillGradientStyle(0x4f9450, 0x4f9450, 0x3c7a45, 0x3c7a45, 1).fillRect(0, horizon + 12, width, height - horizon);
-    // string lights along the top of the yard
-    const dip = (x: number) => 104 + 20 * Math.sin(((x % 160) / 160) * Math.PI);
-    g.lineStyle(1.5, PANEL, 1).beginPath().moveTo(0, dip(0));
-    for (let x = 4; x <= width; x += 4) g.lineTo(x, dip(x));
-    g.strokePath();
-    for (let x = 14, i = 0; x < width; x += 22, i++) {
-      const c = CONFETTI[i % 5]!;
-      const glow = this.add.circle(x, dip(x) + 6, 8, c, 0.3);
-      this.add.circle(x, dip(x) + 6, 3.5, c);
-      this.tweens.add({ targets: glow, alpha: 0.4, scale: 0.7, duration: 900, delay: (i % 4) * 220, yoyo: true, repeat: -1 });
-    }
-    // balloons tied to the table's ends
-    [-1, 1].forEach((side) => [0, 1, 2].forEach((i) => {
-      const x = width / 2 + side * (104 + i * 13);
-      const y = this.floor - 82 - (i % 2) * 20;
-      const b = this.add.container(0, 0, [
-        this.add.graphics().lineStyle(1, 0xffffff, 0.7).lineBetween(x, y + 14, width / 2 + side * 98, this.floor + 14),
-        this.add.ellipse(x, y, 22, 27, CONFETTI[(i + (side > 0 ? 3 : 0)) % 5]!).setStrokeStyle(1.5, PANEL),
-        this.add.ellipse(x - 4, y - 6, 5, 8, 0xffffff, 0.6),
-      ]);
-      this.tweens.add({ targets: b, y: -4, duration: 1300 + i * 200, yoyo: true, repeat: -1, ease: 'Sine.InOut' });
-    }));
-  }
-
   private drawPeople(): void {
     const mid = viewSize(this).width / 2;
     const stand = (sprite: string, x: number, y: number, scale: number) => {
@@ -304,38 +263,9 @@ export class PartyScene extends Phaser.Scene {
       return this.add.sprite(mid + x, y, sprite, 0).setOrigin(0.5, 1).setScale(scale).setData('y', y);
     };
     this.people = GUESTS.map((g) => stand(g.who.sprite, g.x, this.floor + 16, 1));
-    // the twins stand behind the table, each at her own cake
-    // (set back a little, so their faces show over the candles)
-    this.twins = family.twins.map((t, i) => stand(t.sprite, i ? TWIN_X : -TWIN_X, this.floor - 8, 1.05));
+    const { x, dy } = this.look.twins;
+    this.twins = family.twins.map((t, i) => stand(t.sprite, i ? x : -x, this.floor + dy, 1.05));
     for (const p of PETS) stand(p.sprite, p.x, this.floor + 52, p.scale).play(p.anim).setDepth(6);
-  }
-
-  private drawTable(): void {
-    const mid = viewSize(this).width / 2;
-    const top = this.floor + 2;
-    const g = this.add.graphics().setDepth(5);
-    g.fillStyle(0x000000, 0.2).fillEllipse(mid, top + 50, 220, 14);
-    g.fillStyle(0xffffff, 1).fillRoundedRect(mid - 100, top, 200, 14, 4);
-    g.fillStyle(0x8fc7ff, 1).fillRect(mid - 98, top + 12, 196, 36);
-    g.fillStyle(0xffffff, 1);
-    for (let x = -98; x < 98; x += 14) g.fillTriangle(mid + x, top + 12, mid + x + 14, top + 12, mid + x + 7, top + 22);
-    this.flames = CAKES.map((c, i) => {
-      const x = mid + (i ? TWIN_X : -TWIN_X);
-      const w = 76;
-      g.fillStyle(CREAM, 1).fillEllipse(x, top + 6, w + 12, 9);
-      g.fillStyle(c.cake, 1).fillRoundedRect(x - w / 2, top - 20, w, 26, 4);
-      g.fillStyle(c.icing, 1).fillRoundedRect(x - w / 2, top - 24, w, 12, 5);
-      for (let k = 0; k < 6; k++) g.fillCircle(x - w / 2 + 8 + k * 12, top - 12, 4);
-      const n = birthday.candles;
-      const gap = Math.min(10, (w - 12) / Math.max(1, n - 1));
-      return Array.from({ length: n }, (_, k) => {
-        const cx = x + (k - (n - 1) / 2) * gap;
-        g.fillStyle(CONFETTI[k % 5]!, 1).fillRect(cx - 1.5, top - 35, 3, 12);
-        const f = this.add.ellipse(cx, top - 39, 4.5, 8, 0xffc640).setStrokeStyle(1, 0xff8a3c).setDepth(11);
-        this.tweens.add({ targets: f, scaleY: 0.75, scaleX: 1.15, duration: 180 + (k % 3) * 50, yoyo: true, repeat: -1 });
-        return f;
-      });
-    });
   }
 
   private drawConfetti(): void {
@@ -346,7 +276,7 @@ export class PartyScene extends Phaser.Scene {
     }
     this.confetti = this.add.particles(0, 0, 'confetti', {
       emitting: false, lifespan: 3600, speedX: { min: -150, max: 150 }, speedY: { min: -60, max: 90 }, gravityY: 70,
-      rotate: { start: 0, end: 540 }, tint: CONFETTI, alpha: { start: 1, end: 0.2 },
+      rotate: { start: 0, end: 540 }, tint: PARTY_COLORS, alpha: { start: 1, end: 0.2 },
     }).setDepth(15);
   }
 
@@ -368,11 +298,11 @@ export class PartyScene extends Phaser.Scene {
     const layer = this.layer(PANEL, 0.6);
     const add = (...o: Phaser.GameObjects.GameObject[]) => layer.add(o);
     add(this.add.rectangle(width / 2, height / 2, w, h, 0xfffaf0).setStrokeStyle(4, 0xd9a441));
-    const portrait = `portrait-${faceFor(named(birthday.letter.from))?.portrait}`;
+    const portrait = `portrait-${faceFor(named(this.party.content.letter.from))?.portrait}`;
     const face = this.textures.exists(portrait);
     if (face) add(this.add.rectangle(left + 62, top + 66, 90, 90, 0xf2dfb4).setStrokeStyle(2, 0xd9a441), this.add.image(left + 62, top + 66, portrait).setDisplaySize(86, 86));
     const x = left + (face ? 122 : 24);
-    add(this.add.text(x, top + 20, named(birthday.letter.title), { fontFamily: FONT, fontSize: '20px', color: '#a8641c', fontStyle: 'bold' }));
+    add(this.add.text(x, top + 20, named(this.party.content.letter.title), { fontFamily: FONT, fontSize: '20px', color: '#a8641c', fontStyle: 'bold' }));
     const words = this.pages[page]!;
     const body = this.add.text(x, top + 54, words, {
       fontFamily: FONT, fontSize: '19px', color: isPlaceholder(words) ? '#c0392b' : '#33304a', lineSpacing: 5, wordWrap: { width: left + w - 24 - x },
@@ -402,7 +332,7 @@ export class PartyScene extends Phaser.Scene {
       y += t.height + gap;
     };
     line(family.title, 38, GOLD, 40);
-    for (const [i, c] of credits(this.previewing).entries()) {
+    for (const [i, c] of credits(this.previewing, this.party.content).entries()) {
       line(c.heading, i ? 18 : 24, '#8fc7ff', 10);
       if (c.cast.length) {
         const size = i ? 84 : 128; // the stars of the show get the biggest pictures
@@ -429,8 +359,8 @@ export class PartyScene extends Phaser.Scene {
   private drawEnd(): void {
     this.overlay?.destroy();
     this.overlay = undefined;
-    this.banner.setText(named(birthday.theEnd));
-    this.words.setText(named(birthday.keepPlaying));
+    this.banner.setText(named(this.party.content.theEnd));
+    this.words.setText(named(this.party.content.keepPlaying));
     this.prompt.setText('Tap to keep exploring');
     this.burst(90);
     this.hop([...this.people, ...this.twins], 3);
