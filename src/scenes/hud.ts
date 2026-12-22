@@ -24,6 +24,7 @@ import { GolfCourse, type GolfMode } from '../ui/golf-course';
 import { BirdChase } from '../ui/bird-chase';
 import { FishingCreek } from '../ui/fishing-creek';
 import { LavaHop } from '../ui/lava-hop';
+import { PancakeStack } from '../ui/pancake-stack';
 import { DroneFlight } from '../ui/drone-flight';
 import type { FlightMap } from '../services/drone';
 import { isChaseRole, type ChaseRole } from '../services/bird-chase';
@@ -40,8 +41,8 @@ import { useUiCamera, viewSize } from '../ui/view';
  * Runs on top of the World scene: goal line, clue slots, touch controls and the dialogue box.
  * It talks to World only through the event bus and the shared input state.
  */
-/** A minigame the HUD can open: basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava or the drone. */
-type Minigame = HoopsCourt | ArcheryRange | RidingTrail | GolfCourse | BirdChase | FishingCreek | LavaHop | DroneFlight;
+/** A minigame the HUD can open: basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone or the pancake stack. */
+type Minigame = HoopsCourt | ArcheryRange | RidingTrail | GolfCourse | BirdChase | FishingCreek | LavaHop | DroneFlight | PancakeStack;
 
 export class HudScene extends Phaser.Scene {
   private dialogue = new DialogueService();
@@ -82,6 +83,7 @@ export class HudScene extends Phaser.Scene {
   private fishing!: FishingCreek;
   private lava!: LavaHop;
   private drone!: DroneFlight;
+  private pancakes!: PancakeStack;
   private gameOpenedFrame = -1;
   /** Frame, title and dimmed edges around the map popout (the World scene draws the map). */
   private mapOverlay!: Phaser.GameObjects.Container;
@@ -212,6 +214,11 @@ export class HudScene extends Phaser.Scene {
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('drone-close');
     });
+    this.pancakes = new PancakeStack(this, () => {
+      this.menuClosedFrame = this.game.loop.frame;
+      this.setTouchVisible(!this.inDialogue && !this.mapOpen);
+      bus.emit('pancakes-close');
+    });
     this.menuButton = addMenuButton(this, 0, 0, () => {
       if (this.library.isOpen || this.minigame) return; // they have their own Close and Done buttons
       if (this.menu.isOpen) this.closeMenu();
@@ -269,6 +276,8 @@ export class HudScene extends Phaser.Scene {
     bus.on('lava-open', onLava);
     const onDrone = (twin: number, map: FlightMap) => this.openGame(this.drone, 'drone-close', twin, undefined, undefined, undefined, map);
     bus.on('drone-open', onDrone);
+    const onPancakes = (twin: number) => this.openGame(this.pancakes, 'pancakes-close', twin);
+    bus.on('pancakes-open', onPancakes);
     bus.on('quest-updated', onQuest);
     bus.on('quest-goal', onGoal);
     bus.on('hint', onHint);
@@ -288,6 +297,7 @@ export class HudScene extends Phaser.Scene {
       bus.off('fishing-open', onFishing);
       bus.off('lava-open', onLava);
       bus.off('drone-open', onDrone);
+      bus.off('pancakes-open', onPancakes);
       bus.off('quest-updated', onQuest);
       bus.off('quest-goal', onGoal);
       bus.off('hint', onHint);
@@ -349,9 +359,9 @@ export class HudScene extends Phaser.Scene {
     this.setTouchVisible(false);
   }
 
-  /** The minigame that is open (basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava or the drone), if any. */
+  /** The minigame that is open (basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone or the pancake stack), if any. */
   private get minigame(): Minigame | undefined {
-    return [this.hoops, this.archery, this.ride, this.golf, this.chase, this.fishing, this.lava, this.drone].find((g) => g?.isOpen);
+    return [this.hoops, this.archery, this.ride, this.golf, this.chase, this.fishing, this.lava, this.drone, this.pancakes].find((g) => g?.isOpen);
   }
 
   /**
@@ -371,6 +381,8 @@ export class HudScene extends Phaser.Scene {
     else if (mini === this.golf) this.golf.open(order, golf);
     else if (mini === this.chase) this.chase.open(order, role);
     else if (mini === this.drone) this.drone.open(order, flight!);
+    // (Lilly sits by the table, unless she is the pet the twins are still looking for)
+    else if (mini === this.pancakes) this.pancakes.open(order, scenario().pet !== 'lilly' || this.stage === 'done');
     else if (!(mini instanceof DroneFlight)) mini.open(order);
     this.setTouchVisible(false);
   }
@@ -403,6 +415,7 @@ export class HudScene extends Phaser.Scene {
     this.fishing.tick(delta);
     this.lava.tick(delta);
     this.drone.tick(delta);
+    this.pancakes.tick(delta);
     const pads = connectedPads(navigator.getGamepads?.() ?? []);
     let steer = 0;
     this.pads.forEach((r, i) => {

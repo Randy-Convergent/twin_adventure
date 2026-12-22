@@ -78,6 +78,7 @@ World.
 - [x] 10. Settings: text speed, hint arrow on or off. — _R12.6_
 - [ ] 11. iPad soak test (two hours of play, background and resume, controllers) and a privacy
   audit of `dist/` before the birthday release. — _R5, R15_
+- [x] 12. Mom's pancake stack; unlock quest (#86). — _R8.4_
 
 ## Later (after the birthday)
 
