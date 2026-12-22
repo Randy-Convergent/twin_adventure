@@ -43,7 +43,7 @@ in the notes).
 | Idea | Status | Notes |
 |---|---|---|
 | Lost-pet intro with three scenarios (Lilly, Stormy, Cubby) | **Done** | Pet picker on the title screen. |
-| More engaging lost-pet stories: near misses, a choice of clues, and an ending that starts a new quest with a sticker book | **Built in part** | Near misses are in: the pet sits on a clue, does something silly and dashes off, and turns up again along the last walk (`sightings` in `src/services/scenarios.ts`). Next: choosing which clue to follow first, the sticker book, and the pet bringing home something that starts the next quest. |
+| More engaging lost-pet stories: near misses, a choice of clues, and an ending that starts a new quest with a sticker book | **Built in part** | Near misses are in: the pet sits on a clue, does something silly and dashes off, and turns up again along the last walk (`sightings` in `src/services/scenarios.ts`). The twins also choose which clue to follow first, and Ellie and Marge answer differently. Next: the sticker book, and the pet bringing home something that starts the next quest. |
 | Open world: the neighborhood stays open after the intro | **Done** (#65) | |
 | Every minigame locked until its quest is done, plus an "Unlock all games" switch | **Done** (#68) | |
 | Quest tracker for several quests at once | **Done** (#68) | The HUD goal line tracks one quest; the pause menu's Quests page lists them all and "Follow next quest" switches which one the goal line and arrow follow. |

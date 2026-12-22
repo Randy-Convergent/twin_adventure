@@ -60,10 +60,28 @@ for (const sc of SCENARIOS) {
 
     it('gives every line a known speaker, at every stage', () => {
       for (const k of [...KNOTS, ...seenKnots(sc), ...homePets]) {
-        for (const stage of STAGES) {
-          for (const l of play(story, k, { stage })) expect(NAMES, `${k} (${stage}): ${l.text}`).toContain(l.speaker);
+        for (const [stage, route] of STAGES.flatMap((s) => [[s, 'field'], [s, 'street']] as const)) {
+          for (const l of play(story, k, { stage, route })) expect(NAMES, `${k} (${stage}): ${l.text}`).toContain(l.speaker);
         }
       }
+    });
+
+    it('lets the twins choose which clue to follow first, and the friends then send them on to the right place', () => {
+      const s = compiler.Compile();
+      for (const [i, route] of ['field', 'street'].entries()) {
+        s.ChoosePathString('intro');
+        while (s.canContinue) s.Continue();
+        expect(s.currentChoices).toHaveLength(2);
+        s.ChooseChoiceIndex(i);
+        while (s.canContinue) s.Continue();
+        expect(s.variablesState.$('outcome')).toBe(route);
+      }
+      const say = (friend: string, route: string) => play(s, friend, { stage: `ask_${friend}`, route }).map((l) => l.text).join(' ');
+      // up the street first: Marge sends them back home, and Ellie, who heard from her, on to the third clue
+      expect(say('friend2', 'street')).toMatch(/your house/);
+      expect(say('friend1', 'street')).toMatch(/walkie-talkie.*(court|goat)/);
+      expect(say('friend2', 'field')).not.toBe(say('friend2', 'street'));
+      expect(say('friend1', 'field')).not.toBe(say('friend1', 'street'));
     });
 
     it('friends give their clue only when it is their turn', () => {

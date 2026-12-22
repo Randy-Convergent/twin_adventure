@@ -57,6 +57,8 @@ export interface QuestDef {
   /** Quests that must be done before this one unlocks. */
   after?: string[];
   steps: QuestStep[];
+  /** Which order the steps are in, for a quest that can go more than one way (kept in saves). */
+  route?: string;
 }
 
 
@@ -117,6 +119,19 @@ export class QuestLog {
     this.defs.push(def);
     this.progress.set(def.id, restore(def, undefined));
     return this.unlock();
+  }
+
+  /** Swap a quest for the same quest with its steps in another order. An active quest stays on the step it is on. */
+  reroute(def: QuestDef): void {
+    const i = this.defs.findIndex((d) => d.id === def.id);
+    const p = this.progress.get(def.id);
+    if (i < 0 || !p) return;
+    if (p.state === 'active') {
+      const step = def.steps.findIndex((s) => s.id === this.defs[i]!.steps[p.step]!.id);
+      if (step < 0) return;
+      p.step = step;
+    }
+    this.defs[i] = def;
   }
 
   def(id: string): QuestDef | undefined {
@@ -221,7 +236,8 @@ export class QuestLog {
     const out: Record<string, SavedQuest> = {};
     for (const d of this.defs) {
       const p = this.progress.get(d.id)!;
-      out[d.id] = p.state === 'active' ? { state: p.state, step: d.steps[p.step]!.id, count: p.count } : { state: p.state };
+      out[d.id] = p.state === 'active'
+        ? { state: p.state, step: d.steps[p.step]!.id, count: p.count, ...(d.route ? { route: d.route } : {}) } : { state: p.state };
     }
     return out;
   }

@@ -29,6 +29,8 @@ export interface SavedQuest {
   state: QuestState;
   step?: string;
   count?: number;
+  /** The order the twins chose for a quest whose steps can go more than one way (the lost-pet story). */
+  route?: string;
 }
 
 export interface SaveData {
@@ -104,6 +106,7 @@ export function parseSave(text: string): SaveData | null {
     const s: SavedQuest = { state: q.state as QuestState };
     if (typeof q.step === 'string') s.step = q.step;
     if (typeof q.count === 'number' && Number.isFinite(q.count)) s.count = q.count;
+    if (typeof q.route === 'string') s.route = q.route;
     quests[id] = s;
   }
   const out: SaveData = { version: SAVE_VERSION, scenario: v.scenario, quests };

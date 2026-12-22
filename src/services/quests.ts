@@ -19,7 +19,7 @@
  * Plain TypeScript: tested in tests/unit/quests.test.ts.
  */
 import type { QuestDef } from './quest-log';
-import { INTRO_QUEST, introQuest } from './quest';
+import { INTRO_QUEST, introQuest, type Route } from './quest';
 import type { Scenario, Spot } from './scenarios';
 
 /** The minigames a quest can unlock. */
@@ -152,8 +152,8 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
 ];
 
 /** Every quest, for this scenario: the intro first. */
-export function allQuests(s: Scenario): QuestDef[] {
-  return [introQuest(s.goals), ...SIDE_QUESTS];
+export function allQuests(s: Scenario, route?: Route): QuestDef[] {
+  return [introQuest(s.goals, route), ...SIDE_QUESTS];
 }
 
 /** The quest that unlocks a minigame. */
