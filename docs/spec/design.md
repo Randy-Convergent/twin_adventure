@@ -44,7 +44,7 @@ Phaser runs **scenes**, each with its own objects and update loop; several run a
 | `BootScene` | Loads every asset: spritesheets, the tilemap, audio, portraits. |
 | `TitleScene` | The cast with names, the pet picker, 1P/2P switch, Continue. |
 | `WorldScene` | The tilemap, characters, physics, the story and quests, gates, bikes, the family ride, walking neighbors, grazing animals, the map popout (a second camera zoomed out over the same world) and teleport. |
-| `HudScene` | Runs on top: goal line and arrow, clue slots, touch controls, dialogue box and portraits, pause menu, map frame, and every minigame screen (library shelf, basketball, archery, horse ride, golf, bird chase, floor-is-lava, fishing, drone). |
+| `HudScene` | Runs on top: goal line and arrow, clue slots, touch controls, dialogue box and portraits, pause menu, map frame, and every minigame screen (library shelf, basketball, archery, horse ride, golf, bird chase, floor-is-lava, fishing, drone, pancake stack). |
 | `EndScene` | The ending of the intro quest. |
 | `PartyScene` | The birthday ending: party, letter, credits ([birthday-ending.md](../birthday-ending.md)). World stops for it and starts again from its save. |
 
@@ -68,16 +68,16 @@ Vitest file in `tests/unit/`:
 | `players.ts`, `input-state.ts` | 2P keys, gamepads, who steers whom, the leash. |
 | `grid.ts`, `teleport.ts`, `map-view.ts` | Walkable grid, path finding, snapping to open ground, double-tap teleport, map framing. |
 | `fences.ts`, `gates.ts`, `depth.ts`, `facing.ts`, `jump.ts` | Fence collision strips, gate rules, draw order, facing, hops. |
-| `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `bird-chase.ts`, `lava.ts`, `fishing.ts`, `drone.ts` | One file per minigame or activity. |
+| `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `bird-chase.ts`, `lava.ts`, `fishing.ts`, `drone.ts`, `pancakes.ts` | One file per minigame or activity. |
 | `birthday.ts` | The birthday ending: its day, its quest, its words, the order of the party. |
 | `strollers.ts`, `grazing.ts` | Walking neighbors and grazing animals. |
 | `streets.ts`, `traffic.ts` | The drives cars can take, found from the map's road tiles, and the cars on them: driving, stopping for people, beeping, turning around. |
 | `menu.ts`, `settings.ts`, `audio-plan.ts`, `footsteps.ts`, `update-gate.ts`, `cast.ts`, `family.ts`, `painted-ground.ts` | Menu items and volume, text speed and the arrow setting, which sound for which event, footfalls and surfaces, when an update may take over, cast order, names, ground chunks. |
 
 `src/ui/` holds the HUD widgets (pause menu, library shelf, basketball court, archery range,
-riding trail, golf course, bird chase, floor-is-lava, fishing creek, drone flight, map and menu buttons, save file), `src/objects/` reusable game objects
+riding trail, golf course, bird chase, floor-is-lava, fishing creek, drone flight, pancake stack, map and menu buttons, save file), `src/objects/` reusable game objects
 (character animation, follower trail, ground streamer, grazing herd, walking neighbors, driving cars, bike,
-bluebird and silly fish pictures), `src/dialogue/` the Ink runner and line tags, `src/audio/` the audio director and mute
+bluebird, silly fish and pancake pictures), `src/dialogue/` the Ink runner and line tags, `src/audio/` the audio director and mute
 button.
 
 ## 3. World and movement
@@ -122,7 +122,7 @@ button.
   kept as textures only until the game closes.
 - Minigames run in the HUD scene over a paused world. Each has a rules file in `services/` (turns,
   scoring, the meter or physics) and a screen in `ui/`. Two players take turns (in floor-is-lava
-  they race at the same time, a lane each); the most points wins, ties allowed. Every swing or shot is a press of one button, so a key, a controller button
+  they race at the same time, a lane each; the pancake stack is one tower they build together); the most points wins, ties allowed. Every swing or shot is a press of one button, so a key, a controller button
   or a tap all work.
 
 ## 5. Dialogue (R7)

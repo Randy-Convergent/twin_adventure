@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForFishing, cueForLava, cuesForDrone, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForFishing, cueForLava, cueForPancakes, cuesForDrone, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -204,6 +204,16 @@ describe('fishing sounds', () => {
     expect(cueForFishing({ kind: 'splash', fish: 'cat' })).toBe('sfx-splash');
     expect(cueForFishing({ kind: 'empty' })).toBe('sfx-tap');
     expect(cueForFishing({ kind: 'finish' })).toBeNull();
+  });
+});
+
+describe('pancake sounds', () => {
+  it('taps for a landing, sparkles for a perfect one, boings for a flop or a tumbling tower', () => {
+    expect(cueForPancakes({ kind: 'land', perfect: false })).toBe('sfx-tap');
+    expect(cueForPancakes({ kind: 'land', perfect: true })).toBe('sfx-clue');
+    expect(cueForPancakes({ kind: 'flop', dir: 1, pancake: { x: 60, kind: 'plain' } })).toBe('sfx-boing');
+    expect(cueForPancakes({ kind: 'topple', dir: -1 })).toBe('sfx-boing');
+    expect(cueForPancakes({ kind: 'goal' })).toBeNull(); // the round's end has its own sound
   });
 });
 
