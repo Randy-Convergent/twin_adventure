@@ -123,6 +123,26 @@ describe('neighborhood map', () => {
     expect(gates).toBeGreaterThan(0);
   });
 
+  it('hangs the gate to the field at the fence corner by the home, not behind the little library', () => {
+    const solid = layer('solid');
+    const farm = gid('farm_gate');
+    const library = solid.indexOf(gid('library_1_0'));
+    const [lx, ly] = [library % W, Math.floor(library / W)];
+    const near = solid.flatMap((g, i) => (g === farm && Math.abs((i % W) - lx) < 6 && Math.abs(Math.floor(i / W) - ly) < 6 ? [i] : []));
+    for (const i of near) expect(i % W, 'a gate straight up or down from the library').not.toBe(lx);
+    // the gate you walk up through: fence joined to both sides of it, a corner post on the field side
+    const name = (i: number) => TILE_NAMES[solid[i]! - map.tilesets[0].firstgid] ?? '';
+    const across = near.filter((i) => /^wire_fence_j/.test(name(i - 1)) && /^wire_fence_j/.test(name(i + 1)));
+    expect(across, 'gate between two corner posts').toHaveLength(1);
+    const g = across[0]!;
+    for (const i of [g, g - W, g + W]) expect(blocked(i % W, Math.floor(i / W)), 'open ground through the gate').toBe(false);
+    // the yard's fence runs on up from there with no other gap beside the house
+    for (let i = g + 1 - W; i > g + 1 - 5 * W; i -= W) expect(name(i)).toBe('wire_fence_v');
+    // both sides can be reached from the front door
+    const seen = reachable(() => false);
+    expect(seen.has(g - W) && seen.has(g + W)).toBe(true);
+  });
+
   it('runs the electric pasture fence from beside the home out to the tree line', () => {
     // The wire fence beside the house keeps going straight back past the yard, all the way to the
     // trees by the creek (the satellite view): one long run of wire fence posts.

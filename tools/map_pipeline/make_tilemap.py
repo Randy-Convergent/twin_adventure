@@ -458,6 +458,7 @@ def farm_and_props(ground, solid, above, ex, W, H, mpt):
             if solid[y][x] in (None, "fence", "bush", *TREE_TOPS):
                 clear(x, y)
                 solid[y][x] = "wire_fence"
+    gate_to_corner(ground, solid, W, H)
     for name, pts_ in (("hydrant", ex.get("hydrants", [])), ("street_sign", ex.get("street_signs", []))):
         for p in pts_:
             x, y = tile(p)
@@ -481,6 +482,29 @@ def farm_and_props(ground, solid, above, ex, W, H, mpt):
                     if above[y][x] in TREE_TOPS.values():
                         above[y][x] = None
     return areas
+
+
+def gate_to_corner(ground, solid, W, H, reach=4):
+    """Hang the farm gate in the yard's side fence at the corner of the field fence instead.
+
+    fence_backyards leaves that gate at the front end of the side fence, where it opens onto the
+    house wall with a gap beside it. Here the side fence carries on to the row of the field fence,
+    turns the corner, and meets it; the gate hangs in that short run, right beside the field fence's
+    corner post, and is the way through to the field.
+    """
+    for y in range(1, H - 1):
+        for x in range(W):
+            if solid[y][x] != "farm_gate" or solid[y - 1][x] != "wire_fence":
+                continue  # only a gate at the front end of a run going up the screen
+            corner = next((c for c in range(x - 2, max(x - reach, 0) - 1, -1) if solid[y + 1][c] == "wire_fence"), None)
+            run = [(c, y + 1) for c in range(corner + 1, x + 1)] if corner is not None else []
+            if not run or any(solid[r][c] or ground[r][c] not in ("grass", "grass_flowers", "field", "park", "trail")
+                              for c, r in run):
+                continue
+            solid[y][x] = "wire_fence"
+            for c, r in run:
+                solid[r][c] = "wire_fence"
+            solid[y + 1][corner + 1] = "farm_gate"
 
 
 # inside a car picture (pixels): the side-on car's wheels touch the ground at this row, and the

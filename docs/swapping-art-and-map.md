@@ -159,6 +159,9 @@ quiet, check its volume and that it isn't in silent mode.
   `wire_fences`, `props` (top-left corner of each picture), `house_designs` (a house drawn from its
   own photos, like Ellie's), `hydrants`, `street_signs` and `fire_lanes` (red curbs, painted with the
   ground). Points are in meters from the home, like the rest of that file.
+- The farm gate in the home's side fence is moved by the builder itself (`gate_to_corner`): it hangs
+  right beside the corner post of the field fence, and the side fence is carried on to meet it. These
+  farm gates always stand open, so they have no open and close or sound.
 
 ## The little playground
 
