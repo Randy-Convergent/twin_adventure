@@ -125,7 +125,7 @@ and side quests unlock the minigames.
 4. THE system SHALL show the tracked quest's goal on the HUD and a yellow arrow toward its target. (Built)
 5. WHERE more than one side quest is active THE pause menu's Quests page SHALL list them and offer "Follow next quest", which switches the goal line and arrow. (Built)
 6. WHEN a quest is finished THE system SHALL cheer and name the minigame it unlocked. (Built)
-7. IF the player has not made progress for a while THEN a friendly character SHALL offer a hint. (Planned)
+7. IF the player has not made progress for a while THEN a friendly character SHALL offer a hint on the walkie-talkie without stopping the game: a nudge after two minutes, then a clear hint a minute and a half later, then one every five minutes. (Built)
 8. THE system SHALL grow more storylines after the side quests (for example chapters, a birthday ending). (Planned)
 
 ### R7. Dialogue (Built)

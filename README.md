@@ -34,6 +34,9 @@ turns sound off and on. Esc or P opens the pause menu.
 the right. Tap to continue talking. The round buttons at the top right are sound, map and the menu
 (☰). A yellow arrow always points to the next place to go.
 
+**Stuck?** After two minutes with no progress on a quest, someone in the family or a friend calls on
+the walkie-talkie with a hint. Tap it to put it away.
+
 **Two players (same screen).** On the title screen, tap the "1 player" button (or press 2) to
 switch to 2 players; the choice is remembered on the device. Amelia is player 1 and Madison is
 player 2. On a keyboard, player 1 uses WASD, E for Action and Space to jump; player 2 uses the

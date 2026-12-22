@@ -217,6 +217,19 @@ describe('a round', () => {
     expect(roundMessage(g, NAMES)).toBe('Madison got to the slide first! Great race!');
   });
 
+  it('landing on the slide as the time runs out still beats a twin who is one hop away', () => {
+    const cols = [[spot('table', 1)], ...Array.from({ length: 40 }, () => [spot('post', 1)]), [spot('slide', 1)]];
+    const g = started([0, 1], cols);
+    Object.assign(g.runner(0)!, { col: 40, spot: cols[40]![0] });
+    Object.assign(g.runner(1)!, { col: 40, spot: cols[40]![0] });
+    g.now = TIME_START - HOP_MS + 1; // the hop lands in the very last step
+    g.hop(1, 0);
+    g.step(HOP_MS + 40);
+    expect(g.phase).toBe('over');
+    expect(g.runner(1)!.finishedAt).toBeGreaterThan(TIME_START);
+    expect(g.leaders).toEqual([1]);
+  });
+
   it('a dead heat is a tie, and when nobody makes it the farthest is in front', () => {
     const cols = [[spot('table', 1)], [spot('post', 1)], [spot('slide', 1)]];
     const tie = started([0, 1], cols);

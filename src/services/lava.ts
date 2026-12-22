@@ -327,7 +327,8 @@ export class LavaGame {
 
   /** The twins in front: first to the slide, or else the farthest along. Both, when it's a tie. */
   get leaders(): number[] {
-    const score = (r: Runner) => (r.finishedAt !== undefined ? HOPS + 1 + (this.timeLimit - r.finishedAt) : r.col);
+    // (anyone at the slide is ahead of anyone who isn't, even when they landed on the last tick)
+    const score = (r: Runner) => (r.finishedAt !== undefined ? 1_000_000 - r.finishedAt : r.col);
     const best = Math.max(...this.runners.map(score));
     return this.runners.filter((r) => score(r) === best).map((r) => r.twin);
   }

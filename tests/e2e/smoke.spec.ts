@@ -1515,6 +1515,55 @@ test("Marge's feather quest opens the bird chase: fly as Cubby, bump a pillow so
   expect(errors).toEqual([]);
 });
 
+test('when the twins are stuck, someone calls on the walkie-talkie with a hint, and the game goes on', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'active', step: 'ask_friend1' } } }));
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('ask_friend1');
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  /** What the hint card says, or '' while there is none. */
+  const hint = () => page.evaluate(() => {
+    const card = (window as any).game.scene.getScene('hud').hint.card;
+    return card ? card.list.filter((o: any) => o.type === 'Text').map((o: any) => o.text).join(': ') as string : '';
+  });
+  const talking = () => page.evaluate(() => (window as any).game.scene.getScene('world').talking as boolean);
+  /** Pretend this much time has gone by with no progress. */
+  const wait = (ms: number) => page.evaluate((ms) => { (window as any).game.scene.getScene('world').hintClock.waited += ms; }, ms);
+
+  await page.waitForTimeout(500);
+  expect(await hint()).toBe('');
+  await wait(120_000);
+  await expect.poll(hint).toMatch(/^Mom on the walkie-talkie: Ellie sees everything/);
+  expect(await talking()).toBe(false); // nobody has to stop for it
+
+  // the second hint says what to do
+  await wait(90_000);
+  await expect.poll(hint).toMatch(/Press|press Action/);
+
+  // a conversation takes the hint away
+  await warp(page, 'friend1');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(talking).toBe(true);
+  expect(await hint()).toBe('');
+  await talkThrough(page);
+  await expect.poll(() => stage(page)).toBe('find_clue2');
+
+  // the next step has its own hint, and a tap puts it away
+  await wait(120_000);
+  await expect.poll(hint).toMatch(/^Ellie on the walkie-talkie/);
+  await page.waitForTimeout(500);
+  const box = (await page.locator('canvas').boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * (97 / 360));
+  await expect.poll(hint).toBe('');
+  expect(errors).toEqual([]);
+});
+
 test("Ellie's stopwatch quest opens floor-is-lava: hop, get hot feet, reach the slide, play the next round", async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -1577,6 +1626,11 @@ test("Ellie's stopwatch quest opens floor-is-lava: hop, get hot feet, reach the 
   await page.keyboard.press('e');
   await expect.poll(async () => (await lava()).open).toBe(true);
   expect(await lava()).toMatchObject({ phase: 'ready', level: 1, lanes: 1 });
+  // the course is random: put posts first, so the first hop can't land on a sunken tire
+  await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').lava.game;
+    for (const s of g.course[1]) s.kind = 'post';
+  });
   await expect.poll(async () => (await lava()).phase, { timeout: 15_000 }).toBe('playing');
   await page.keyboard.press('ArrowRight');
   await expect.poll(async () => (await lava()).col).toBeGreaterThan(0);
