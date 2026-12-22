@@ -65,6 +65,7 @@ Vitest file in `tests/unit/`:
 | `hints.ts` | When the twins are stuck: what the hint is about, how long to wait, and what counts as progress. |
 | `scenarios.ts` | The three lost-pet scenarios as data. |
 | `near-miss.ts` | Near misses in the lost-pet stories: how close the twins get, the pet's dash, and when one was walked around. |
+| `stickers.ts` | The sticker book: which stickers there are (made from the quest data, so a new minigame gets one), how each is earned, hints for missing ones, and keeping them. |
 | `save.ts`, `storage.ts` | The autosave document, the save file, versioning and `newer` (last write wins, ready for cloud saves). |
 | `players.ts`, `input-state.ts` | 2P keys, gamepads, who steers whom, the leash. |
 | `grid.ts`, `teleport.ts`, `map-view.ts` | Walkable grid, path finding, snapping to open ground, double-tap teleport, map framing. |

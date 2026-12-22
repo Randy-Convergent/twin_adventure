@@ -26,6 +26,7 @@ import type { QuestLine } from '../services/menu';
 import { itemKey, makeQuestItemTextures } from '../objects/quest-items';
 import { clearSave, takeResume, writeSave, type SaveData } from '../services/save';
 import { settings } from '../services/settings';
+import { STICKERS, gameSticker, loadStickers, stickerBook, stickersForQuests, stickersForTalk } from '../services/stickers';
 import { storage } from '../services/storage';
 import { HOME_SPOTS, PETS, PET_IDS, goalFor, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
 import { CLUE_DELAY, Dash, alongPath, SEEN_REACH, wentPast } from '../services/near-miss';
@@ -63,6 +64,12 @@ const GUIDE_SPEED = 230;
 const LIBRARY_REACH = REACH + 16;
 /** How often the game autosaves while playing (it also saves at every story step, the menu and app switches). */
 const AUTOSAVE_MS = 10_000;
+
+/** The minigame each "open" event starts. */
+const GAME_OF = {
+  'hoops-open': 'hoops', 'archery-open': 'archery', 'horse-ride-open': 'horses', 'golf-open': 'golf', 'bird-chase-open': 'bird',
+  'fishing-open': 'fishing', 'lava-open': 'lava', 'drone-open': 'drone', 'pancakes-open': 'pancakes',
+} as const satisfies Record<string, Minigame>;
 
 interface Npc {
   id: 'parent' | 'parent2' | 'friend1' | 'friend2' | 'friend3';
@@ -210,6 +217,7 @@ export class WorldScene extends Phaser.Scene {
     const route = this.resume?.quests[INTRO_QUEST]?.route;
     this.quest = new Quest(this.resume?.quests ?? {}, [...allQuests(this.scenario, isRoute(route) ? route : undefined), ...PARTIES.filter(partyOpen).map((p) => p.quest)]);
     this.quest.log.follow(this.resume?.tracked);
+    loadStickers(storage()).earn(this.questStickers());
     setUnlockAll(loadUnlockAll(storage()));
     this.questItemSprites.clear();
     this.talkingTo = undefined;
@@ -907,6 +915,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Cubby's lines, or her bird chase once it is open. */
   private talkToCubby(): void {
+    this.earnStickers(['cubby']);
     this.talk(cubbyKnot(this.quest.stage, this.open('bird'), this.scenario.pet === 'cubby'));
   }
 
@@ -1213,6 +1222,7 @@ export class WorldScene extends Phaser.Scene {
 
   private talk(knot: string, npc?: Npc): void {
     if (this.talking) return;
+    this.earnStickers(stickersForTalk(npc?.id ?? knot));
     this.talking = true;
     this.talkingTo = npc?.id;
     if (this.mapCam) this.toggleMap(); // a conversation always closes the map
@@ -1235,6 +1245,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.talking) return;
     this.talking = true;
     this.hintClock.rest();
+    this.earnStickers([gameSticker('library')]);
     if (this.mapCam) this.toggleMap();
     for (const t of this.players === 2 ? this.twins : [this.twins[this.leader]]) {
       (t.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
@@ -1368,7 +1379,7 @@ export class WorldScene extends Phaser.Scene {
    * chase, fishing, floor-is-lava, the drone or the pancake stack), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
    * who to be in the chase ('cubby' or 'bird'), or the drone's map.
    */
-  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open' | 'bird-chase-open' | 'fishing-open' | 'lava-open' | 'drone-open' | 'pancakes-open', i: number, extra?: string | FlightMap): void {
+  private startMinigame(event: keyof typeof GAME_OF, i: number, extra?: string | FlightMap): void {
     if (this.talking) return;
     this.talking = true;
     this.hintClock.rest();
@@ -1377,7 +1388,19 @@ export class WorldScene extends Phaser.Scene {
       (t.sprite.body as Phaser.Physics.Arcade.Body | null)?.setVelocity(0, 0);
       t.animate(0, 0);
     }
+    this.earnStickers([gameSticker(GAME_OF[event])]);
     bus.emit(event, i, extra);
+  }
+
+  /** New stickers for the book. Once the pet is home (and the book can be opened), a little note says so. */
+  private earnStickers(ids: readonly string[]): void {
+    const fresh = stickerBook().earn(ids);
+    if (fresh.length && this.quest.stage === 'done') bus.emit('sticker', STICKERS.filter((s) => fresh.includes(s.id)).map((s) => s.name));
+  }
+
+  /** The stickers the quests done so far have earned (services/stickers.ts). */
+  private questStickers(): string[] {
+    return stickersForQuests(this.quest.stage === 'done', this.scenario.pet, (q) => this.quest.log.state(q));
   }
 
   // ------------------------------------------------------------------ bikes
@@ -1436,6 +1459,7 @@ export class WorldScene extends Phaser.Scene {
     }
     this.updateBikes();
     if (changes.length) bus.emit('bike', this.bikes.riding(i));
+    if (this.bikes.riding(i)) this.earnStickers([gameSticker('bikes')]);
     if (!this.bikes.riding(i)) this.askedForRide = false; // off the bike: next time on, they can ask again
     // everyone off their bikes in the middle of the family ride: Mom and Dad go home instead of
     // waiting out on the street for riders who aren't coming
@@ -1783,6 +1807,7 @@ export class WorldScene extends Phaser.Scene {
   /** Show what the current stage needs: the sparkling clue, or the lost pet and its guide. */
   private refreshStage(): void {
     const stage: Stage = this.quest.stage;
+    this.earnStickers(this.questStickers());
     if (this.sightingStage !== stage) {
       this.sightingStage = stage;
       if (stage === 'find_pet') this.startGuide();
@@ -2064,7 +2089,10 @@ export class WorldScene extends Phaser.Scene {
     const bounce = this.bounces[i]!;
     if (bounce.airborne || this.onTrampoline(i)) {
       const level = bounce.press(this.onTrampoline(i));
-      if (level) bus.emit('bounced', level);
+      if (level) {
+        bus.emit('bounced', level);
+        this.earnStickers([gameSticker('trampoline')]);
+      }
       return;
     }
     if (this.jumps[i]!.start()) bus.emit('jumped');
