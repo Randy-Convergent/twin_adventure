@@ -16,7 +16,7 @@ import type { Surface } from './footsteps';
 
 export const MUSIC = ['music-waltz', 'music-stroll', 'music-tiptoe', 'music-nap'] as const;
 export const SOUNDS = ['jingle-reunion', 'jingle-stormy', 'jingle-cubby', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate', 'sfx-boing',
-  'sfx-step-grass', 'sfx-step-hard', 'sfx-step-dirt', 'sfx-gate-shut', 'sfx-door', 'sfx-bark', 'sfx-splash', 'sfx-shutter'] as const;
+  'sfx-step-grass', 'sfx-step-hard', 'sfx-step-dirt', 'sfx-gate-shut', 'sfx-door', 'sfx-bark', 'sfx-splash', 'sfx-beep', 'sfx-shutter'] as const;
 /** Outdoor sounds that loop quietly under the music while the twins explore. */
 export const AMBIENCE = ['amb-birds', 'amb-creek'] as const;
 export type MusicKey = (typeof MUSIC)[number];
@@ -65,6 +65,8 @@ export const VOLUME = {
   musicDucked: 0.08,
   sfx: 0.7,
   jingle: 0.9,
+  /** a car's beep is polite, not loud */
+  beep: 0.4,
   /** footsteps come four a second, so they stay well under everything else */
   step: 0.22,
   birds: 0.14,

@@ -45,6 +45,7 @@ import * as Phaser from 'phaser';
  *   drone (DroneEvent: takeoff, a photo, a miss, a low battery or flying home, for its sound)   drone-over (the photo wall shows)
  *   bounced (level: a big bounce took off on the trampoline, 1 to 4, for its boing)
  *   bike (riding: a twin hopped on a bike, or off it)
+ *   car-beep (a car waiting for someone in the road gives a friendly beep, for its sound)
  *   family-ride (on: Mom and Dad set off on the family bike ride, or it ended)
  *   hud-ready (the HUD has started: World answers with quest-updated and clue-collected, for a saved game)
  *   save-now (write the autosave now, e.g. before the pause menu downloads a save file)

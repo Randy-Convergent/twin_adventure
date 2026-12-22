@@ -6,6 +6,8 @@ import { CAT, Character, DOG, PERSON } from '../objects/character';
 import { Trail } from '../objects/trail';
 import { Herd } from '../objects/herd';
 import { Neighbors } from '../objects/neighbors';
+import { Cars, streetMap } from '../objects/cars';
+import { TRAFFIC_KEY } from '../services/traffic';
 import { OutdoorSounds } from '../objects/outdoor-sounds';
 import { startTiles, type PathMap } from '../services/strollers';
 import { bus } from '../services/event-bus';
@@ -108,6 +110,8 @@ export class WorldScene extends Phaser.Scene {
   private herd?: Herd;
   /** Neighbors who walk the sidewalks (a jogger, the mail carrier, a dog walker). */
   private neighbors?: Neighbors;
+  /** Cars that drive by on the streets (services/traffic.ts). */
+  private cars?: Cars;
   /** Footsteps and the creek (it only tells the audio director about them). */
   private outdoors?: OutdoorSounds;
   private talking = false;
@@ -260,6 +264,7 @@ export class WorldScene extends Phaser.Scene {
     this.droneHint = undefined;
     this.droneSubjects = [];
     this.neighbors = undefined;
+    this.cars = undefined;
     for (const o of map.getObjectLayer('markers')?.objects ?? []) {
       this.markers.set(o.name, new Phaser.Math.Vector2(o.x ?? 0, o.y ?? 0));
       if (o.type === 'area' && o.name === 'playground') this.playground = new Phaser.Geom.Rectangle(o.x, o.y, o.width, o.height);
@@ -346,6 +351,7 @@ export class WorldScene extends Phaser.Scene {
 
     this.addNeighbors(map, ground, spawn);
     this.buildArcheryTarget(depth.bubble);
+    this.addCars(depth.bubble);
     if (this.markers.has(FISHING_SPOT.marker!)) this.buildFishingSign(place(FISHING_SPOT, true), ground, depth.bubble);
     if (this.markers.has(DECK_SPOT.marker!)) this.buildDeck(place(DECK_SPOT, false), depth.bubble);
     this.buildBikes(depth.bubble);
@@ -627,6 +633,8 @@ export class WorldScene extends Phaser.Scene {
     for (const id of PET_IDS) this.pets[id].sprite.setDepth(this.pets[id].sprite.y);
     this.herd?.update(dtMs);
     this.neighbors?.update(dtMs, this.takenTiles());
+    const { x, y, width: w, height: h } = this.cameras.main.worldView;
+    if (w) this.cars?.update(dtMs, { x, y, w, h }, this.everyone(), this.talking || !!this.mapCam, !this.ride);
     // the twins being steered make footsteps; one player's follower walks quietly behind
     this.outdoors?.update(dtMs, this.twins.map(({ sprite }, i) => ({
       x: sprite.x,
@@ -1096,6 +1104,31 @@ export class WorldScene extends Phaser.Scene {
     };
     const home = { x: Math.floor(spawn.x / TILE), y: Math.floor(spawn.y / TILE) };
     this.neighbors = new Neighbors(this, path, startTiles(path, home, 3));
+  }
+
+  /** Cars that drive by now and then, on the ground layer's road tiles that nothing stands on. */
+  private addCars(bubbleDepth: number): void {
+    // the e2e tests keep the streets empty where a passing car could get in the way
+    if (storage()?.getItem(TRAFFIC_KEY) === 'off') return;
+    const walk = this.walkGrid();
+    this.cars = new Cars(this, streetMap(walk.width, walk.height, (tx, ty) => this.isRoad(tx, ty), (tx, ty) => !walk.open(tx, ty)), this.twins.map((t) => t.sprite), bubbleDepth);
+  }
+
+  /** Is this tile street? */
+  private isRoad(tx: number, ty: number): boolean {
+    const name = tileNames[(this.blockers[0]?.getTileAt(tx, ty)?.index ?? 0) - this.firstGid];
+    return name === 'road' || name === 'road_line';
+  }
+
+  /** Where everyone stands (their feet), and the parked bikes: cars stop for all of them. */
+  private everyone(): { x: number; y: number }[] {
+    const pets = PET_IDS.map((id) => this.pets[id].sprite).filter((p) => p.visible);
+    return [
+      ...this.twins.map((t, i) => ({ x: t.sprite.x, y: t.sprite.y + this.heights[i]! })),
+      ...[...this.npcs.map((n) => n.ch.sprite), ...pets].map((s) => ({ x: s.x, y: s.y })),
+      ...(this.neighbors?.tiles() ?? []).map((t) => ({ x: (t.x + 0.5) * TILE, y: (t.y + 1) * TILE - 8 })),
+      ...this.bikePositions().filter((_, b) => this.bikes.riders[b] === undefined),
+    ];
   }
 
   /** Tiles where a twin, a parent or a friend stands, which the walking neighbors keep off. */

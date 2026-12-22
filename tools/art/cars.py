@@ -1,9 +1,11 @@
-"""Parked cars, drawn at full 64-px tile detail in the game's 3/4 top-down view.
+"""The neighborhood's cars, parked and driving, drawn at full 64-px tile detail in the game's 3/4 top-down view.
 
 Two views:
 - front: parked nose toward the viewer (driveways, the church lot). From above and in front we see the
   roof, the sloping windshield, the hood, then the front face: lights, grille and bumper.
 - side: parked along a curb, nose to the left. We see the side profile, plus a strip of the roof top.
+
+- back: driving away from the viewer, the same tilt as the front: roof, back window, trunk, tail lights.
 
 Three shapes: a sedan (the generic neighbors' cars), a hatchback (Dad's dark gray GTI) and an SUV with a
 roof rack (Mom's silver Durango). No plates and no badges with text.
@@ -79,7 +81,7 @@ SIDE = {
 }
 
 
-def _wheel(d, cx, cy, r, rim, caliper=None):
+def _wheel(d, cx, cy, r, rim, caliper=None, spin=0):
     d.ellipse([cx - r, cy - r, cx + r, cy + r], fill=TIRE, outline=(12, 12, 14))
     d.ellipse([cx - r + 3, cy - r + 3, cx + r - 3, cy + r - 3], fill=(44, 44, 50))  # sidewall
     rr = r - 6
@@ -87,7 +89,7 @@ def _wheel(d, cx, cy, r, rim, caliper=None):
     if caliper:  # a red brake caliper peeking through the spokes (GTI)
         d.pieslice([cx - rr + 2, cy - rr + 2, cx + rr - 2, cy + rr - 2], 300, 350, fill=caliper)
     for k in range(5):  # five spokes
-        a = math.radians(k * 72 - 90)
+        a = math.radians(k * 72 - 90 - spin)
         d.line([(cx + 3 * math.cos(a), cy + 3 * math.sin(a)), (cx + (rr - 1) * math.cos(a), cy + (rr - 1) * math.sin(a))],
                fill=shade(rim, 1.15), width=3)
         b = a + math.radians(36)
@@ -97,8 +99,8 @@ def _wheel(d, cx, cy, r, rim, caliper=None):
     d.arc([cx - r + 1, cy - r + 1, cx + r - 1, cy + r - 1], 200, 290, fill=(70, 70, 78))  # light on the tire's top
 
 
-def side_view(paint, shape="sedan", rim=(176, 182, 190), caliper=None, accent=None) -> Image.Image:
-    """192 x 128: a car seen from the side, nose to the left, wheels on the curb line."""
+def side_view(paint, shape="sedan", rim=(176, 182, 190), caliper=None, accent=None, spin=0) -> Image.Image:
+    """192 x 128: a car seen from the side, nose to the left, wheels on the curb line (and turned by spin degrees)."""
     s = SIDE[shape]
     img = Image.new("RGBA", (192, 128), (0, 0, 0, 0))
     d = ImageDraw.Draw(img)
@@ -172,7 +174,7 @@ def side_view(paint, shape="sedan", rim=(176, 182, 190), caliper=None, accent=No
     d.line([(8, 102), (20, 104)], fill=TRIM, width=3)
     d.line([(174, 104), (184, 102)], fill=TRIM, width=3)
     for cx in s["wheels"]:
-        _wheel(d, cx, cy, r, rim, caliper)
+        _wheel(d, cx, cy, r, rim, caliper, spin)
     return img
 
 
@@ -194,11 +196,14 @@ def _mirrored(right):
     return [(64 + x, y) for x, y in right] + [(63 - x, y) for x, y in reversed(right)]
 
 
-def front_view(paint, shape="sedan") -> Image.Image:
+def front_view(paint, shape="sedan", back=False) -> Image.Image:
     """128 x 128: a car parked nose toward the viewer, seen from in front and a little above, the same
     tilt as the side view. From the ground up: the front face, the hood sloping back, the windshield
     leaning in, and the roof on top. The cabin tapers toward the roof, and nothing shows behind the
-    roof: from this angle it hides the back window and the trunk."""
+    roof: from this angle it hides the back window and the trunk.
+
+    With back=True the car drives away from the viewer instead: the same body, with the back window
+    where the windshield was, the trunk lid for the hood, and tail lights (sedans only)."""
     suv = shape == "suv"
     s = FRONT[shape]
     half, belt, roof = s["half"], s["belt"], s["roof"]
@@ -230,7 +235,8 @@ def front_view(paint, shape="sedan") -> Image.Image:
     sd.polygon([(47, hood_y), (61, brow_y), (64, brow_y), (50, hood_y)], fill=50)
     img.paste(Image.new("RGBA", img.size, (230, 240, 250, 255)), (0, 0), Image.composite(st, Image.new("L", img.size, 0), wm))
     d = ImageDraw.Draw(img)
-    d.rectangle([60, brow_y + 3, 67, brow_y + 5], fill=TRIM)  # rear-view mirror
+    if not back:
+        d.rectangle([60, brow_y + 3, 67, brow_y + 5], fill=TRIM)  # rear-view mirror
     for sgn in (-1, 1):  # A pillars in the body color, leaning in from the hood to the roof
         mid = 64 if sgn > 0 else 63
         d.polygon([(mid + sgn * (roof - 4), brow_y), (mid + sgn * roof, brow_y), (mid + sgn * (belt - 2), hood_y),
@@ -254,6 +260,8 @@ def front_view(paint, shape="sedan") -> Image.Image:
     _gradient_fill(img, hood, mix(paint, lt, 0.35), lt, hood_y, face_y)
     d = ImageDraw.Draw(img)
     d.line([(64 - belt + 8, hood_y + 1), (63 + belt - 8, hood_y + 1)], fill=TRIM)  # the cowl under the glass
+    if back:
+        return _tail(img, paint, s, lt, dk)
     d.line([(36, hood_y - 1), (57, hood_y - 4)], fill=TRIM, width=2)  # wipers
     d.line([(68, hood_y - 1), (89, hood_y - 4)], fill=TRIM, width=2)
     for sgn in (-1, 1):  # hood creases, spreading toward the viewer
@@ -305,6 +313,34 @@ def front_view(paint, shape="sedan") -> Image.Image:
     return img
 
 
+def _tail(img, paint, s, lt, dk) -> Image.Image:
+    """The rest of a sedan driving away: the trunk lid's edges, then the back with its lights and bumper."""
+    half, belt = s["half"], s["belt"]
+    face_y, hood_y, face_bot = GROUND - s["face"], GROUND - s["hood"], GROUND - 12
+    d = ImageDraw.Draw(img)
+    for sgn in (-1, 1):
+        mid = 64 if sgn > 0 else 63
+        d.line([(mid + sgn * (belt - 10), hood_y + 3), (mid + sgn * (half - 9), face_y - 1)], fill=shade(paint, 0.8))  # the lid's seam
+        x = mid + sgn * (half - 3)  # mirrors, farther up the car than they are from in front
+        d.polygon([(x, hood_y - 15), (x + sgn * 6, hood_y - 16), (x + sgn * 7, hood_y - 10), (x, hood_y - 9)], fill=paint, outline=OUTLINE)
+    _gradient_fill(img, _mirrored([(half, face_y), (half, face_bot - 4), (half - 4, face_bot)]), paint, dk, face_y, face_bot)
+    d = ImageDraw.Draw(img)
+    d.line([(64 - half + 1, face_y + 1), (62 + half, face_y + 1)], fill=lt)
+    for sgn in (-1, 1):  # wide tail lights around the corners, with a pale reversing light inside
+        d.polygon([(64 + sgn * (half - 1), face_y + 3), (64 + sgn * 23, face_y + 4), (64 + sgn * 25, face_y + 12),
+                   (64 + sgn * (half - 2), face_y + 13)], fill=TAIL, outline=OUTLINE)
+        d.line([(64 + sgn * (half - 5), face_y + 6), (64 + sgn * 34, face_y + 6)], fill=(240, 120, 120), width=2)
+        d.rectangle(sorted_box(64 + sgn * 31, face_y + 6, 64 + sgn * 27, face_y + 10), fill=LAMP)
+    d.rounded_rectangle([64 - 17, face_y + 5, 64 + 17, face_y + 14], 2, fill=shade(paint, 0.55), outline=OUTLINE)  # where a plate would go: left blank
+    d.ellipse([61, face_y - 5, 67, face_y], fill=(200, 204, 210), outline=OUTLINE)  # a small round emblem on the lid
+    by = face_bot - 5
+    d.line([(64 - half + 3, by - 4), (64 + half - 4, by - 4)], fill=shade(paint, 0.5))
+    d.rounded_rectangle([64 - 30, by, 64 + 30, by + 4], 2, fill=TRIM)
+    d.rounded_rectangle([64 + 14, by + 2, 64 + 26, by + 6], 2, fill=(150, 154, 160), outline=OUTLINE)  # tailpipe
+    d.line([(64 - half + 4, face_bot), (64 + half - 4, face_bot)], fill=TRIM, width=2)
+    return img
+
+
 def sorted_box(x0, y0, x1, y1):
     return [min(x0, x1), min(y0, y1), max(x0, x1), max(y0, y1)]
 
@@ -318,3 +354,18 @@ def durango() -> Image.Image:
 def gti() -> Image.Image:
     """Dad's dark gray hatchback, side on: silver rims, red brake calipers and the red stripe at the nose."""
     return side_view((66, 70, 78), "hatch", rim=(184, 190, 198), caliper=(210, 40, 40), accent=(210, 40, 40))
+
+
+# ---------------------------------------------------------------- cars that drive the streets
+WHEEL_TURNS = (0, 24, 48)  # three pictures of the wheels: five spokes look the same again after 72 degrees
+
+
+def driving_sheet(paints) -> Image.Image:
+    """One row per color of 192 x 128 frames: side view (nose left) with the wheels at three angles, front, back."""
+    sheet = Image.new("RGBA", (192 * 5, 128 * len(paints)), (0, 0, 0, 0))
+    for r, paint in enumerate(paints):
+        for c, spin in enumerate(WHEEL_TURNS):
+            sheet.paste(side_view(paint, spin=spin), (c * 192, r * 128))
+        for c, back in ((3, False), (4, True)):
+            sheet.paste(front_view(paint, back=back), (c * 192 + 32, r * 128))
+    return sheet
