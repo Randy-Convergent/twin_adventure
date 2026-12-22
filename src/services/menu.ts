@@ -4,7 +4,7 @@
  */
 
 /** What each button on the pause menu does. */
-export type MenuAction = 'resume' | 'map' | 'quests' | 'controls' | 'sound' | 'save' | 'restart' | 'title';
+export type MenuAction = 'resume' | 'map' | 'quests' | 'controls' | 'settings' | 'save' | 'restart' | 'title';
 
 /** The main page, in reading order (two columns on screen). */
 export const MENU_ITEMS: readonly { action: MenuAction; label: string }[] = [
@@ -12,7 +12,7 @@ export const MENU_ITEMS: readonly { action: MenuAction; label: string }[] = [
   { action: 'map', label: 'Map' },
   { action: 'quests', label: 'Quests' },
   { action: 'controls', label: 'Controls' },
-  { action: 'sound', label: 'Sound' },
+  { action: 'settings', label: 'Settings' },
   { action: 'save', label: 'Save file' },
   { action: 'restart', label: 'Start over' },
   { action: 'title', label: 'Title screen' },
@@ -60,7 +60,7 @@ export function questLineText(q: QuestLine): string {
   return `! ${q.title}: ${q.note}`;
 }
 
-/** Volume levels the Sound page steps through (0 is silent, 1 is full). */
+/** Volume levels the Settings page steps through (0 is silent, 1 is full). */
 export const VOLUME_STEPS: readonly number[] = [0, 0.25, 0.5, 0.75, 1];
 
 /** The next volume step up (dir 1) or down (dir -1) from v, staying within 0..1. */

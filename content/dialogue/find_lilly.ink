@@ -55,7 +55,7 @@ We'll stay here in case she comes back. Good luck, you two!
   }
 - else:
   { shuffle:
-  - Keep looking! Follow the sparkly arrow if you get stuck. # speaker: {parent_name}
+  - Keep looking! We'll call on the walkie-talkie if you get stuck. # speaker: {parent_name}
   - {dog} loves squirrels. And tennis balls. And squirrels. # speaker: {parent_name}
   - I'll keep the porch light on for her. # speaker: {parent_name}
   }
