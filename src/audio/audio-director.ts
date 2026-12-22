@@ -101,6 +101,7 @@ export class AudioDirector {
     });
     bus.on('quest-done', () => this.sfx('sfx-goal')); // a side quest finished: its minigame is open
     bus.on('jumped', () => this.sfx('sfx-jump'));
+    bus.on('car-beep', () => this.sfx('sfx-beep', VOLUME.beep));
     bus.on('bike', () => this.sfx('sfx-tap'));
     bus.on('gate-moved', (open: boolean) => this.sfx(open ? 'sfx-gate' : 'sfx-gate-shut'));
     bus.on('bounced', (level: number) => this.sfx('sfx-boing', VOLUME.sfx, boingRate(level)));

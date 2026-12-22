@@ -246,7 +246,7 @@ and side quests unlock the minigames.
 
 1. THE goats and horses SHALL graze and wander inside the pasture. (Built)
 2. THE family cars SHALL be parked where they really park, drawn from in front and a little above. (Built)
-3. Cars that drive the streets. (Planned)
+3. Cars SHALL drive the streets near the twins now and then, at most two at a time. WHEN anyone (a twin, a pet, a neighbor) or a parked bike is in the way THE car SHALL stop short of them, beep, and turn around if the way stays blocked; a car SHALL never move onto a spot where someone stands. The streets are empty during the family bike ride. (Built)
 4. A day and night cycle, and seasonal looks (holiday lights, Halloween). (Planned)
 
 ### R21. Map from public data (Built)

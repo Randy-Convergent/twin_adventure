@@ -63,7 +63,7 @@ in the notes).
 | Idea | Status | Notes |
 |---|---|---|
 | Neighbors who walk around | **Done** (#56) | A jogger, the mail carrier and a dog walker with Biscuit. They are drawn in code and could be redrawn to match the family's art. |
-| Moving cars on the streets | **Open** | |
+| Moving cars on the streets | **Built** | Now and then a car drives by, sometimes two. They stop for anyone in the road, beep, and turn around if nobody moves, so they never hit anyone. How often they come and how fast they go are at the top of `src/services/traffic.ts`. |
 | Friends who join the group and follow the twins | **Open** | |
 | Other dogs in the neighborhood | **Idea** | Which dogs, and where, still to be decided. |
 | More sound effects: footsteps, doors, gates, the dog, ambient sounds | **Built** | Footsteps on grass, hard ground and dirt, the front door and the little library's door, a gate shutting, a bark for Lilly and Biscuit, birds, and the creek when it is near. Not yet: sounds for the cats, goats and horses. |

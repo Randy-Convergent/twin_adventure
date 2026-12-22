@@ -25,6 +25,8 @@ const activeScenes = (p: Page) => p.evaluate(() => (window as any).game.scene.ge
 // menu's "Unlock all games" switch (its saved setting) so they can go straight to the game.
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('twin-adventure.unlock-all', '1'));
+  // and no cars drive by, so none can stop in a test's way (the test about cars turns them on again)
+  await page.addInitScript(() => localStorage.setItem('twin-adventure.traffic', 'off'));
 });
 
 async function talkThrough(p: Page) {
@@ -1082,6 +1084,62 @@ test('neighbors walk the sidewalks, and one stops to chat when a twin talks to t
     const now = (await walkers())[1]!;
     return Math.hypot(now.x - stopped.x, now.y - stopped.y);
   }, { timeout: 15_000 }).toBeGreaterThan(32);
+  expect(errors).toEqual([]);
+});
+
+test('cars drive by, stop for a twin in the road, are solid, and drive on when the way is clear', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => localStorage.removeItem('twin-adventure.traffic'));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  // stand in the middle of the narrow street south of home and send a car
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const at = { x: 100.5 * 64, y: 130 * 64 };
+    for (const t of w.twins) t.sprite.body.reset(at.x, at.y);
+    w.trail.reset(at);
+    w.cars.traffic.clear();
+    w.cars.traffic.next = 1000;
+  });
+  const car = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const c = w.cars.traffic.cars[0];
+    const b = w.twins[w.leader].sprite.body;
+    return c && { id: c.id, x: c.pose.x, y: c.pose.y, speed: c.speed, waited: c.waited, twin: { x: b.center.x, y: b.center.y } };
+  }) as Promise<{ id: number; x: number; y: number; speed: number; waited: number; twin: { x: number; y: number } } | undefined>;
+  // it comes, stops short of her and waits
+  await expect.poll(async () => (await car())?.waited ?? 0, { timeout: 30_000 }).toBeGreaterThan(500);
+  const waiting = (await car())!;
+  expect(waiting.speed).toBe(0);
+  expect(Math.abs(waiting.y - waiting.twin.y)).toBeGreaterThan(80);
+  await page.screenshot({ path: 'test-results/car-waits.png' });
+  // she walks right up to it and bumps into it, like a parked car
+  await page.keyboard.down(waiting.y < waiting.twin.y ? 'ArrowUp' : 'ArrowDown');
+  await page.waitForTimeout(900);
+  const bumped = (await car())!;
+  expect(bumped.id).toBe(waiting.id);
+  expect(bumped.y).toBe(waiting.y);
+  expect(Math.abs(bumped.y - bumped.twin.y)).toBeGreaterThanOrEqual(35);
+  expect(Math.abs(bumped.y - bumped.twin.y)).toBeLessThan(60);
+  await page.keyboard.up(waiting.y < waiting.twin.y ? 'ArrowUp' : 'ArrowDown');
+  // once she is on the grass, it drives on
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const at = { x: 104 * 64, y: 130 * 64 };
+    for (const t of w.twins) t.sprite.body.reset(at.x, at.y);
+    w.trail.reset(at);
+  });
+  await expect.poll(async () => {
+    const c = await car();
+    return !c || c.id !== waiting.id || Math.abs(c.y - waiting.y) > 200;
+  }, { timeout: 15_000 }).toBe(true);
   expect(errors).toEqual([]);
 });
 

@@ -4,6 +4,7 @@ import { storage } from '../services/storage';
 import { family, portraitKeys } from '../services/family';
 import { CAT, DOG, PERSON, makeAnims } from '../objects/character';
 import { NEIGHBOR_DOG, WALKERS } from '../objects/neighbors';
+import { CARS } from '../objects/cars';
 import { ANIMALS, makeAnimalAnims } from '../objects/herd';
 import { useUiCamera, viewSize } from '../ui/view';
 import { AudioDirector } from '../audio/audio-director';
@@ -33,6 +34,7 @@ export class BootScene extends Phaser.Scene {
     }
     // the made-up neighbors who walk the sidewalks (objects/neighbors.ts) and the dog walker's dog
     for (const { key } of WALKERS) this.load.spritesheet(key, `sprites/${key}.png`, { frameWidth: 64, frameHeight: 96 });
+    this.load.spritesheet(CARS.key, 'sprites/cars.png', { frameWidth: CARS.frameWidth, frameHeight: CARS.frameHeight }); // cars that drive by
     this.load.spritesheet(NEIGHBOR_DOG, `sprites/${NEIGHBOR_DOG}.png`, { frameWidth: 64, frameHeight: 64 });
     this.load.spritesheet('lilly', 'sprites/lilly.png', { frameWidth: 64, frameHeight: 64 });
     for (const cat of ['stormy', 'cubby']) this.load.spritesheet(cat, `sprites/${cat}.png`, { frameWidth: 64, frameHeight: 64 });
