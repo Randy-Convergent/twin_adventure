@@ -23,6 +23,7 @@ import type { QuestChange } from '../services/quest-log';
 import type { QuestLine } from '../services/menu';
 import { itemKey, makeQuestItemTextures } from '../objects/quest-items';
 import { clearSave, takeResume, writeSave, type SaveData } from '../services/save';
+import { settings } from '../services/settings';
 import { storage } from '../services/storage';
 import { HOME_SPOTS, PETS, PET_IDS, goalFor, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
 import { corners, findPath, nearestSpot, reachable, type Grid } from '../services/grid';
@@ -2140,7 +2141,7 @@ export class WorldScene extends Phaser.Scene {
   private drawGuide(): void {
     const g = this.guide;
     g.clear();
-    if (this.talking) return;
+    if (this.talking || !settings().guideArrow) return; // the Settings page can turn it off
     const target = this.targetPoint();
     if (!target) return;
     const s = this.twins[this.leader].sprite;

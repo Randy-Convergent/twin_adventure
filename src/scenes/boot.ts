@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { loadSettings } from '../services/settings';
 import { storage } from '../services/storage';
 import { family, portraitKeys } from '../services/family';
 import { CAT, DOG, PERSON, makeAnims } from '../objects/character';
@@ -64,6 +65,7 @@ export class BootScene extends Phaser.Scene {
     for (const cat of ['stormy', 'cubby']) {
       this.anims.create({ key: `${cat}-sit`, frames: [0, 0, 0, 0, 1].map((frame) => ({ key: cat, frame })), frameRate: 3, repeat: -1 });
     }
+    loadSettings(storage());
     new AudioDirector(this.game, new AudioSettings(storage())).start();
     this.scene.start('title');
   }

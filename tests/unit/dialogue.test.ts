@@ -110,6 +110,10 @@ for (const sc of SCENARIOS) {
       }
     });
 
+    it('never counts on the guide arrow, which the Settings page can turn off', () => {
+      expect(src.toLowerCase()).not.toContain('arrow');
+    });
+
     it('never calls the twins "detectives" (the parent asked for that)', () => {
       expect(src.toLowerCase()).not.toContain('detective');
     });

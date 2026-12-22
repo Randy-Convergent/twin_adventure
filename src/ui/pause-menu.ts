@@ -3,11 +3,12 @@ import { FONT } from '../config';
 import { CONTROLS, MENU_ITEMS, needsConfirm, questLineText, stepVolume, volumeBars, type MenuAction, type QuestLine } from '../services/menu';
 import { viewSize } from './view';
 import { INTRO_QUEST } from '../services/save';
+import { TEXT_SPEEDS, nextTextSpeed, settings, type TextSpeed } from '../services/settings';
 
 /** What the menu asks its scene to do. The scene turns these into event-bus messages. */
 export interface PauseMenuHandlers {
-  /** A main-page action other than the pages the menu shows itself (controls, sound). */
-  act(action: Exclude<MenuAction, 'quests' | 'controls' | 'sound' | 'save'>): void;
+  /** A main-page action other than the pages the menu shows itself (controls, settings). */
+  act(action: Exclude<MenuAction, 'quests' | 'controls' | 'settings' | 'save'>): void;
   /** The quests to list (names already filled in), and the "Unlock all games" switch. */
   quests(): QuestLine[];
   unlockAll(): boolean;
@@ -16,6 +17,9 @@ export interface PauseMenuHandlers {
   followNext(): void;
   toggleMute(): void;
   setVolume(v: number): void;
+  /** How fast the words in the dialogue box appear, and whether the yellow arrow points the way. */
+  setTextSpeed(speed: TextSpeed): void;
+  setGuideArrow(on: boolean): void;
   /** Download everything the game keeps as a save file. */
   exportSave(): void;
   /** Ask for a save file and load it; `failed` runs if the file isn't a save file. */
@@ -34,7 +38,7 @@ type Button = { box: Phaser.GameObjects.Container; bg: Phaser.GameObjects.Rectan
 
 /**
  * The pause menu: a dark panel over the game with big buttons (tap them, or use the arrow keys and
- * Enter). Pages: the main list, Controls, Sound (on/off and volume), Save file (download or load
+ * Enter). Pages: the main list, Controls, Settings (sound, text speed, the yellow arrow), Save file (download or load
  * one), and "Are you sure?" before starting over.
  *
  * Phaser idea: everything sits in one Container at a high depth, drawn by the HUD scene (which keeps
@@ -45,7 +49,7 @@ export class PauseMenu {
   private root?: Phaser.GameObjects.Container;
   private buttons: Button[] = [];
   private selected = 0;
-  private page: 'main' | 'quests' | 'controls' | 'sound' | 'save' | 'confirm' = 'main';
+  private page: 'main' | 'quests' | 'controls' | 'settings' | 'save' | 'confirm' = 'main';
 
   constructor(
     private readonly scene: Phaser.Scene,
@@ -104,7 +108,7 @@ export class PauseMenu {
 
   private choose(action: MenuAction): void {
     if (action === 'controls') return this.showControls();
-    if (action === 'sound') return this.showSound();
+    if (action === 'settings') return this.showSettings();
     if (action === 'save') return this.showSave();
     if (action === 'quests') return this.showQuests();
     if (needsConfirm(action)) return this.showConfirm(action as 'restart');
@@ -124,28 +128,29 @@ export class PauseMenu {
     this.highlight(0);
   }
 
-  private showSound(): void {
-    this.reset('sound', 'Sound');
+  private showSettings(): void {
+    this.reset('settings', 'Settings');
     const { width } = viewSize(this.scene);
     const sound = this.scene.sound;
-    const label = () => `Sound: ${sound.mute ? 'off' : 'on'}`;
-    const onOff = this.button(width / 2, 116, 240, label(), () => {
-      this.handlers.toggleMute();
-      (onOff.box.list[1] as Phaser.GameObjects.Text).setText(label());
-    });
-    const bars = this.scene.add.text(width / 2, 176, volumeBars(sound.volume), {
+    // sound on or off, and the volume, on one row
+    this.toggle(width / 2 - 120, 118, 200, () => `Sound: ${sound.mute ? 'off' : 'on'}`, () => this.handlers.toggleMute());
+    this.add(this.scene.add.text(width / 2 + 108, 100, 'Volume', { fontFamily: FONT, fontSize: '13px', color: '#ffffff' }).setOrigin(0.5));
+    const bars = this.scene.add.text(width / 2 + 108, 122, volumeBars(sound.volume), {
       fontFamily: FONT, fontSize: '22px', color: '#ffd166',
     }).setOrigin(0.5);
     this.add(bars);
-    this.add(this.scene.add.text(width / 2, 152, 'Volume', { fontFamily: FONT, fontSize: '13px', color: '#ffffff' }).setOrigin(0.5));
     const change = (dir: 1 | -1) => {
       const v = stepVolume(sound.volume, dir);
       this.handlers.setVolume(v);
       bars.setText(volumeBars(v));
     };
-    this.button(width / 2 - 110, 176, 64, '−', () => change(-1));
-    this.button(width / 2 + 110, 176, 64, '+', () => change(1));
-    this.button(width / 2, 240, 180, 'Back', () => this.showMain());
+    this.button(width / 2 + 20, 118, 48, '−', () => change(-1));
+    this.button(width / 2 + 196, 118, 48, '+', () => change(1));
+    this.toggle(width / 2, 174, 300, () => `Text speed: ${TEXT_SPEEDS[settings().textSpeed].label}`,
+      () => this.handlers.setTextSpeed(nextTextSpeed(settings().textSpeed)));
+    this.toggle(width / 2, 230, 300, () => `Yellow arrow: ${settings().guideArrow ? 'on' : 'off'}`,
+      () => this.handlers.setGuideArrow(!settings().guideArrow));
+    this.button(width / 2, 286, 180, 'Back', () => this.showMain());
     this.highlight(0);
   }
 
@@ -170,10 +175,8 @@ export class PauseMenu {
         this.showQuests();
       });
     }
-    const toggle = this.button(following ? width / 2 + 112 : width / 2, 248, following ? 210 : 260, label(), () => {
-      this.handlers.setUnlockAll(!this.handlers.unlockAll());
-      (toggle.box.list[1] as Phaser.GameObjects.Text).setText(label());
-    });
+    this.toggle(following ? width / 2 + 112 : width / 2, 248, following ? 210 : 260, label,
+      () => this.handlers.setUnlockAll(!this.handlers.unlockAll()));
     this.button(width / 2, 298, 180, 'Back', () => this.showMain());
     this.highlight(0);
   }
@@ -239,6 +242,15 @@ export class PauseMenu {
     });
     this.buttons.push(b);
     this.add(box);
+    return b;
+  }
+
+  /** A button that changes a setting and then shows its new value in its own label. */
+  private toggle(x: number, y: number, w: number, label: () => string, change: () => void): Button {
+    const b = this.button(x, y, w, label(), () => {
+      change();
+      (b.box.list[1] as Phaser.GameObjects.Text).setText(label());
+    });
     return b;
   }
 

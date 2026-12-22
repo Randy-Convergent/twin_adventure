@@ -69,7 +69,7 @@ Vitest file in `tests/unit/`:
 | `fences.ts`, `gates.ts`, `depth.ts`, `facing.ts`, `jump.ts` | Fence collision strips, gate rules, draw order, facing, hops. |
 | `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `bird-chase.ts`, `lava.ts`, `fishing.ts`, `drone.ts` | One file per minigame or activity. |
 | `strollers.ts`, `grazing.ts` | Walking neighbors and grazing animals. |
-| `menu.ts`, `audio-plan.ts`, `footsteps.ts`, `update-gate.ts`, `cast.ts`, `family.ts`, `painted-ground.ts` | Menu items and volume, which sound for which event, footfalls and surfaces, when an update may take over, cast order, names, ground chunks. |
+| `menu.ts`, `settings.ts`, `audio-plan.ts`, `footsteps.ts`, `update-gate.ts`, `cast.ts`, `family.ts`, `painted-ground.ts` | Menu items and volume, text speed and the arrow setting, which sound for which event, footfalls and surfaces, when an update may take over, cast order, names, ground chunks. |
 
 `src/ui/` holds the HUD widgets (pause menu, library shelf, basketball court, archery range,
 riding trail, golf course, bird chase, floor-is-lava, fishing creek, drone flight, map and menu buttons, save file), `src/objects/` reusable game objects
@@ -108,8 +108,8 @@ button.
   Talking, minigames, the map, bouncing and the family ride don't count, and getting ten tiles
   closer to the goal starts the wait again. When a hint is due World sends `hint`, and the HUD shows
   one line from the `stuck` knot (story) or `q_<quest>_stuck` (side quests) on a card
-  (`ui/hint-card.ts`) that never stops the game. The lines don't mention the arrow, so a setting
-  can turn the arrow off.
+  (`ui/hint-card.ts`) that never stops the game. The lines don't mention the arrow, because
+  the Settings page can turn it off (`settings.ts`); the hints still come.
 - **The minigame rule** (the parent's): every new minigame ships with a quest in `SIDE_QUESTS`
   with `unlocks: '<minigame>'`, its knots in `content/dialogue/quests.ink`, and a gate in World
   (`this.open('<minigame>')`). A locked spot plays `q_<quest>_locked`. "Unlock all games" opens
@@ -136,7 +136,7 @@ button.
 - **Save** (`localStorage` key `twin-adventure.save`): `{ version, scenario, quests: { [id]: {
   state, step?, count? } }, position, savedAt }`. The intro quest's id is `lost_pet` and its steps
   are the story stages. Other keys: `twin-adventure.books-read`, `twin-adventure.unlock-all`,
-  sound settings, the 1P/2P choice, the next scenario. The save file is all `twin-adventure.*`
+  sound settings, `twin-adventure.text-speed`, `twin-adventure.guide-arrow`, the 1P/2P choice, the next scenario. The save file is all `twin-adventure.*`
   keys as one JSON document.
 - **Scenario:** pet, clues (icon and place), hiding place, which pet guides, music and jingle.
 - **Book** (`content/books.json`): title, cover, pages; a page is a string or `{ text, picture }`.

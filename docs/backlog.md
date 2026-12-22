@@ -84,7 +84,8 @@ in the notes).
 
 | Idea | Status | Notes |
 |---|---|---|
-| Volume control | **Done** (#19) | Volume steps in the pause menu. |
+| Volume control | **Done** (#19) | Volume steps in the pause menu (now on its Settings page). |
+| Settings for text speed and the yellow arrow | **Done** (#79) | The pause menu's Settings page: text slow, normal, fast or all at once, and the arrow on or off. Both are remembered. The walkie-talkie hints still come with the arrow off. |
 | Drawn character art that looks like the real people | **Done** (#27) | Image-model drawings, used as they are. |
 | Ellie's sprite and portrait, updated from new pictures | **On hold** | Waiting on the parent's new pictures of Ellie, which stay out of the repo. Then redo her drawn sheet and portrait and import them with `tools/art/import_sheets.py`. |
 | Handoff docs for a new developer account | **Done** (#26 and this spec) | The private bundle is handed over separately, never in the repo. |
