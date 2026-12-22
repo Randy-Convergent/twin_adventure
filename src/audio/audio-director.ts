@@ -61,6 +61,7 @@ export class AudioDirector {
       if (cue === 'jingle-reunion') this.fanfare();
       else if (cue) this.sfx(cue);
     });
+    bus.on('hint', () => this.sfx('sfx-talk')); // someone calls on the walkie-talkie
     bus.on('mute-toggle', () => this.toggleMute());
     // a loaded save file brings its own sound settings
     bus.on('settings-loaded', () => {

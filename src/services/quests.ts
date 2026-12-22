@@ -87,7 +87,7 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
   },
   {
     id: 'horses', title: 'An apple for the horses', kind: 'side', giver: 'parent', after: [INTRO_QUEST, 'archery'], unlocks: 'horses',
-    items: [{ id: 'apple', spot: { marker: 'pasture', dx: -2, dy: 2 } }],
+    items: [{ id: 'apple', spot: { marker: 'pasture', dx: 1, dy: -3 } }],
     steps: [
       { id: 'find_apple', goal: 'Find an apple for the horses', target: 'apple', when: { type: 'picked', item: 'apple' } },
       { id: 'to_pasture', goal: 'Take the apple to the horses', target: 'pasture', when: { type: 'reached', place: 'pasture' } },

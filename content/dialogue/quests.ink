@@ -6,6 +6,8 @@
 //   q_<quest>_<step>   said when that step is done (talking to someone, picking something up,
 //                      or getting somewhere)
 //   q_<quest>_locked   a hint, when the twins try the minigame before its quest is done
+//   q_<quest>_stuck    a hint on the walkie-talkie when the twins are stuck, one line per step
+//                      (src/services/hints.ts)
 // The game sets the variables below before every conversation, as in the find_<pet>.ink files.
 
 VAR stage = "intro"
@@ -19,6 +21,11 @@ VAR friend3_name = "Olivia"
 VAR pet = "Lilly"
 // set by a choice, for the game to act on once the talk ends (Dad's golf invite: "range" or "course")
 VAR outcome = ""
+// for the "stuck" hints: the step the quest is on, which hint this is ("1" a nudge, "2" exactly
+// where to go), and the id of the person who has a quest to offer (parent, parent2, friend1...)
+VAR step = ""
+VAR hint = "1"
+VAR giver = ""
 
 // ---------------------------------------------------------------- the little library
 === q_library_offer ===
@@ -35,6 +42,13 @@ Sure! We'll take it there.
 There! {friend2_name}'s book is back on the shelf.
 # speaker: {other}
 Look at all these books! Let's pick one to read.
+-> END
+
+=== q_library_stuck ===
+{ step:
+- "return_book":
+  { hint == "1":Did you put my book back yet? The box looks like a tiny house!|The little library box is right next to your house. Walk up to it with my book.} # speaker: {friend2_name}
+}
 -> END
 
 === q_library_locked ===
@@ -71,6 +85,15 @@ My ball! Thank you, thank you!
 The court is all yours. Stand on it and press Action to shoot. Bet you can't beat me!
 -> END
 
+=== q_hoops_stuck ===
+{ step:
+- "find_ball":
+  { hint == "1":My ball rolled toward the playground. That's far down the street!|Open the map and double-tap the playground to zip there. Then look behind the slide.} # speaker: {friend3_name}
+- "give_ball":
+  { hint == "1":Did you find the ball? {friend3_name} will be so happy!|Take the path by our house up to the court. Press Action by {friend3_name} to give it back.} # speaker: {parent2_name}
+}
+-> END
+
 === q_hoops_locked ===
 { stage == "done":
   # speaker: {leader}
@@ -105,6 +128,15 @@ The arrows are here! Stand by the target and press Action to shoot.
 Aim for the middle!
 -> END
 
+=== q_archery_stuck ===
+{ step:
+- "find_arrows":
+  { hint == "1":I left the arrows by the barn. It's next to the goats.|Walk past the goats to the white barn. The arrows are on the ground, left of it.} # speaker: {parent_name}
+- "to_target":
+  { hint == "1":The target is in the big field, past the court.|Go to the basketball court and keep going up. Walk right up to the round target.} # speaker: {parent_name}
+}
+-> END
+
 === q_archery_locked ===
 { stage == "done":
   # speaker: {leader}
@@ -137,6 +169,15 @@ Yay! Let's go!
 Here it is! Hop on and press Jump. Press it again at the bottom to go higher!
 -> END
 
+=== q_trampoline_stuck ===
+{ step:
+- "ask_mom":
+  { hint == "1":Did you ask your mom about the trampoline yet?|Your mom is by your front door. Press Action next to her to ask.} # speaker: {friend1_name}
+- "go_bounce":
+  { hint == "1":The trampoline is in our neighbors' backyard, right next door.|Go behind the house next door. Open the gate and walk onto the big blue circle!} # speaker: {parent2_name}
+}
+-> END
+
 === q_trampoline_locked ===
 { stage == "done":
   # speaker: {leader}
@@ -152,7 +193,7 @@ Here it is! Hop on and press Jump. Press it again at the bottom to go higher!
 # speaker: {parent2_name}
 Want to go for a bike ride? Helmets first, girls!
 # speaker: {parent2_name}
-I think you left them in the backyard. Find them, then hop on your bikes.
+I think you left them in the field by our house. Find them, then hop on your bikes.
 # speaker: {leader}
 Okay!
 -> END
@@ -167,6 +208,15 @@ Click! Now let's go to our bikes.
 === q_bikes_to_bikes ===
 # speaker: {leader}
 Helmets on! Press Action by a bike to hop on, and again to hop off.
+-> END
+
+=== q_bikes_stuck ===
+{ step:
+- "find_helmets":
+  { hint == "1":I think you left your helmets in the field next to our house.|Go through the gate by the little library box. The helmets are in the field!} # speaker: {parent2_name}
+- "to_bikes":
+  { hint == "1":Your bikes are parked at our house.|Look next to our garage. Walk right up to your bikes.} # speaker: {parent_name}
+}
 -> END
 
 === q_bikes_locked ===
@@ -199,6 +249,15 @@ A big red apple! The horses will love it.
 Crunch, crunch! The horses love their apple.
 # speaker: {leader}
 Now they know us. Go in through the gate, stand by a horse and press Action to ride!
+-> END
+
+=== q_horses_stuck ===
+{ step:
+- "find_apple":
+  { hint == "1":Horses love apples! Look near their field.|Go through the gate behind our house. The apple is in the grass above the horse fence.} # speaker: {parent_name}
+- "to_pasture":
+  { hint == "1":The horses are hungry! Bring them the apple.|Walk up to the fence by the horses and goats. They will come see you!} # speaker: {parent_name}
+}
 -> END
 
 === q_horses_locked ===
@@ -245,6 +304,19 @@ My lucky golf balls! Thank you, golfers.
 Grab your clubs. Talk to me any time and we'll go to the driving range or play the course!
 -> END
 
+=== q_golf_stuck ===
+{ step:
+- "find_ball1":
+  { hint == "1":One golf ball didn't go far. Look near home!|Look in the grass by the little library box. The ball is small and white.} # speaker: {parent_name}
+- "find_ball2":
+  { hint == "1":I hit one ball into the big field. Wow, it went far!|Go to the archery target in the big field. The ball is in the grass near it.} # speaker: {parent_name}
+- "find_ball3":
+  { hint == "1":The last ball bounced all the way to the playground!|Open the map and double-tap the woods left of the playground. The ball is in the grass.} # speaker: {parent_name}
+- "give_balls":
+  { hint == "1":You found them all! {parent_name} will be so happy.|{parent_name} is in front of our house. Press Action next to him to give them back.} # speaker: {parent2_name}
+}
+-> END
+
 === q_golf_locked ===
 { stage == "done":
   # speaker: {parent_name}
@@ -271,3 +343,15 @@ Want to go golfing? Where should we go?
   # speaker: {parent_name}
   Okay! Just ask when you want to play.
 - -> END
+
+// ---------------------------------------------------------------- no quest going
+// Said when the twins are exploring and someone has a new quest for them (giver).
+=== q_explore_stuck ===
+{ giver:
+- "parent": {parent_name} has something fun for you to do. Come home and talk to him! # speaker: {parent2_name}
+- "parent2": {parent2_name} has an idea for you two. Come home and talk to her! # speaker: {parent_name}
+- "friend1": {friend1_name} has big news! Visit her across the street. # speaker: {parent2_name}
+- "friend2": {friend2_name} needs a little help. She's at her house, up the street. # speaker: {parent2_name}
+- "friend3": {friend3_name} needs your help! She's at the basketball court. # speaker: {parent2_name}
+}
+-> END

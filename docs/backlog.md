@@ -13,6 +13,7 @@ detail from the family before it can be built).
 |---|---|---|
 | Front-facing cars: the roof's perspective still looks off | **Done** (#72) | Redrawn from in front and a little above, the same tilt as the side-facing cars: the roof is on top, the windshield leans in, and the back window and trunk are hidden behind it (`front_view` in `tools/art/cars.py`, test in `tests/unit/cars.test.ts`). |
 | Dad still talks about the lost pet after every game is unlocked | **Done** (#69, #70) | With "Unlock all games" on, Dad invites the twins golfing even during the intro quest, except at its very start and when the pet comes home, where the story needs him (`parentGolfKnot`). Once the pet is home, Mom and Dad have new lines (#70). Rechecked in the running game in a desktop browser on December 22; still to recheck on the iPad. |
+| The horses' apple lay behind the barn roof, almost out of sight | **Done** (#74) | It now lies in the open grass above the pasture fence, and a test checks that no quest item is under a roof or treetop. Mom also said the bike helmets were in the backyard; she now says the field by the house, where they are. |
 
 ## Minigames and activities
 
@@ -43,7 +44,7 @@ detail from the family before it can be built).
 | Open world: the neighborhood stays open after the intro | **Done** (#65) | |
 | Every minigame locked until its quest is done, plus an "Unlock all games" switch | **Done** (#68) | |
 | Quest tracker for several quests at once | **Done** (#68) | The HUD goal line tracks one quest; the pause menu's Quests page lists them all and "Follow next quest" switches which one the goal line and arrow follow. |
-| A hint from a friendly character when the twins are stuck | **Open** | |
+| A hint from a friendly character when the twins are stuck | **Done** (#74) | After two minutes with no progress on a quest, someone calls on the walkie-talkie: a nudge first, then exactly where to go. It never stops the game. The waits are at the top of `src/services/hints.ts`. |
 | More storylines after the side quests, and a personal birthday ending | **Open** | Keep the ending a surprise for the twins. |
 
 ## Places
