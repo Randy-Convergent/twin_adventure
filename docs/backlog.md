@@ -30,7 +30,7 @@ in the notes).
 | Drone from the back deck | **Open** | Launch a drone from the back deck for a neighborhood photo hunt from above (snap a list of things). Start with only the high view from public-domain USDA NAIP aerial photos (kept out of the public repo); a low swoop into the painted map can come later. Unlock quest idea: Dad's photo list. |
 | Fishing at the creek | **Open** | Gentle and silly; catch-and-release. Needs its own unlock quest. |
 | Creek activities: swimming, floating on an inner tube | **Idea** | |
-| Floor-is-lava at the playground | **Open** | Hop between the slide, posts, bark chips and picnic table before the timer runs out; 2P race. Needs its own unlock quest. |
+| Floor-is-lava at the playground | **Done** (#PRNUM) | Hop from the picnic table to the slide over posts, sinking bark chips and bobbing tires before the stopwatch runs out; each round won gives a little less time. 2P race at the same time, a lane each. Hot feet only bounce back. Unlock quest "Ellie's lost stopwatch" (Ellie, after the trampoline). |
 | Street crossing at a main intersection | **Idea** | A dodge-the-traffic game with original art and levels, with a look-both-ways safety twist. Needs its own unlock quest. |
 | Laser tag | **Idea** | |
 | Play-fighting | **Idea** | Keep it gentle and silly (pillow fight, tickle tag), since there is no violence in the game. |

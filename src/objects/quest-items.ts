@@ -11,7 +11,7 @@ export function itemKey(id: string): string {
 const OUTLINE = 0x1d1b2e;
 
 /**
- * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls, a blue feather) once, into
+ * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls, a blue feather, a stopwatch) once, into
  * textures, so each one is an ordinary image afterwards. An item with no drawing here gets a gold
  * star, so new quest data never breaks the game.
  */
@@ -68,6 +68,16 @@ const DRAW: Record<string, (g: Phaser.GameObjects.Graphics) => void> = {
     g.lineStyle(2, OUTLINE, 1).strokePoints(pts, true);
     g.lineStyle(3, 0xf4f1e8, 1).lineBetween(13, 45, 18, 32).lineBetween(18, 32, 30, 10);
     g.lineStyle(2, 0x2f6fc0, 1).lineBetween(20, 28, 13, 24).lineBetween(24, 21, 17, 14).lineBetween(22, 26, 30, 24).lineBetween(26, 18, 33, 15);
+  },
+  stopwatch(g) {
+    // a gold stopwatch: the button and ring on top, a white face with ticks and two hands
+    g.fillStyle(OUTLINE, 1).fillRect(19, 2, 10, 12).fillCircle(24, 28, 19);
+    g.fillStyle(0xf5b82e, 1).fillRect(21, 4, 6, 9).fillCircle(24, 28, 17);
+    g.fillStyle(0xffffff, 1).fillCircle(24, 28, 12);
+    g.lineStyle(2, 0x9aa0b5, 1);
+    for (const [x, y] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) g.lineBetween(24 + x * 8, 28 + y * 8, 24 + x * 11, 28 + y * 11);
+    g.lineStyle(3, OUTLINE, 1).lineBetween(24, 28, 24, 20);
+    g.lineStyle(3, 0xe2342b, 1).lineBetween(24, 28, 30, 31);
   },
   golf_ball1: golfBall,
   golf_ball2: golfBall,

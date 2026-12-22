@@ -326,3 +326,39 @@ Mrrow... ({cat2} dozes off. In her dream, she can fly! Who do you want to be?)
   # speaker: {cat2}
   Prrrrr... ({cat2} rolls over for a belly rub.)
 - -> END
+
+// ---------------------------------------------------------------- the floor is lava
+=== q_lava_offer ===
+# speaker: {friend1_name}
+I have the best game for the playground! It's called The Floor Is Lava.
+# speaker: {friend1_name}
+We need my stopwatch to play. I think it fell out of my pocket when we were bouncing.
+# speaker: {leader}
+We'll look by the trampoline!
+-> END
+
+=== q_lava_find_watch ===
+# speaker: {other}
+Tick, tick, tick! Here it is, in the grass.
+# speaker: {leader}
+Let's take it to the playground. It's far down the street, so we can use the map!
+-> END
+
+=== q_lava_to_playground ===
+# speaker: {leader}
+Ready? The floor is lava! Don't touch the ground!
+# speaker: {other}
+Bark chips sink, and tires go up and down. Posts and tables are safe.
+# speaker: {leader}
+Press Action here to play. Race you to the slide!
+-> END
+
+=== q_lava_locked ===
+{ stage == "done":
+  # speaker: {leader}
+  This would be a great place for a hopping game. Maybe {friend1_name} knows one!
+- else:
+  # speaker: {leader}
+  Playtime later! First we have to find {pet}.
+}
+-> END

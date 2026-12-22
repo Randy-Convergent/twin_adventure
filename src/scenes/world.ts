@@ -35,6 +35,7 @@ import { courtArea, onCourt, type CourtArea } from '../services/hoops';
 import { RINGS, TARGET_REACH, atTarget } from '../services/archery';
 import { HORSE_REACH, inPasture } from '../services/horse-ride';
 import { isChaseRole } from '../services/bird-chase';
+import { inPlayground } from '../services/lava';
 import { BIRD_SIT, makeBluebirdTextures } from '../objects/bluebird';
 import { BOUNCE_HEIGHTS, Bounce, MAX_LEVEL, matAt, onMat, type Mat } from '../services/trampoline';
 import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
@@ -145,6 +146,10 @@ export class WorldScene extends Phaser.Scene {
   /** The little blue bird that visits Cubby at home, and the "!" over Cubby once the bird chase is open. */
   private bluebird?: Phaser.GameObjects.Image;
   private chaseHint?: Phaser.GameObjects.Text;
+  /** The playground's box on the map, and the "!" over its slide once floor-is-lava is open. */
+  private playground?: Phaser.Geom.Rectangle;
+  private slide?: Phaser.Math.Vector2;
+  private lavaHint?: Phaser.GameObjects.Text;
   /** Yard gates: each has a sprite and a blocking body per tile while closed. */
   private gates: { gate: Gate; parts: { sprite: Phaser.GameObjects.Sprite; body: Phaser.Physics.Arcade.StaticBody }[] }[] = [];
   /** Closed gate tiles by "x,y", so a map teleport never lands in one. */
@@ -228,9 +233,13 @@ export class WorldScene extends Phaser.Scene {
     this.mapPick = undefined;
     this.teleporting = false;
     this.herd = undefined;
+    this.playground = undefined;
+    this.slide = undefined;
+    this.lavaHint = undefined;
     this.neighbors = undefined;
     for (const o of map.getObjectLayer('markers')?.objects ?? []) {
       this.markers.set(o.name, new Phaser.Math.Vector2(o.x ?? 0, o.y ?? 0));
+      if (o.type === 'area' && o.name === 'playground') this.playground = new Phaser.Geom.Rectangle(o.x, o.y, o.width, o.height);
       if (o.type === 'area' && o.name === 'pasture') {
         // goats and horses graze in the fenced pasture by the dead end
         const count = (k: string): number => Number((o.properties as { name: string; value: unknown }[] | undefined)?.find((p) => p.name === k)?.value ?? 0);
@@ -302,6 +311,14 @@ export class WorldScene extends Phaser.Scene {
       this.courtHint = this.add.text(x, y - 20, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
         .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble);
       this.tweens.add({ targets: this.courtHint, y: y - 32, duration: 400, yoyo: true, repeat: -1 });
+    }
+
+    // and one over the playground's slide
+    const slide = this.slide as Phaser.Math.Vector2 | undefined;
+    if (slide) {
+      this.lavaHint = this.add.text(slide.x, slide.y - 180, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+        .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble);
+      this.tweens.add({ targets: this.lavaHint, y: slide.y - 192, duration: 400, yoyo: true, repeat: -1 });
     }
 
     this.addNeighbors(map, ground, spawn);
@@ -418,6 +435,7 @@ export class WorldScene extends Phaser.Scene {
     const onRideClose = () => this.afterReading();
     const onGolfClose = () => this.afterReading();
     const onChaseClose = () => this.afterReading();
+    const onLavaClose = () => this.afterReading();
     // starting over erases the save; a loaded save file restarts the scene from that save (services/save.ts)
     const onRestart = () => {
       clearSave(storage());
@@ -457,6 +475,7 @@ export class WorldScene extends Phaser.Scene {
     bus.on('archery-close', onArcheryClose);
     bus.on('golf-close', onGolfClose);
     bus.on('bird-chase-close', onChaseClose);
+    bus.on('lava-close', onLavaClose);
     bus.on('horse-ride-close', onRideClose);
     bus.on('swap', onSwap);
     bus.on('map-toggle', onMap);
@@ -469,6 +488,7 @@ export class WorldScene extends Phaser.Scene {
       bus.off('archery-close', onArcheryClose);
       bus.off('golf-close', onGolfClose);
       bus.off('bird-chase-close', onChaseClose);
+      bus.off('lava-close', onLavaClose);
       bus.off('horse-ride-close', onRideClose);
       bus.off('swap', onSwap);
       bus.off('map-toggle', onMap);
@@ -753,6 +773,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.library && this.libraryHint) this.libraryHint.setVisible(this.open('library') && this.near(this.library.x, this.library.y, LIBRARY_REACH));
     if (this.courtHint) this.courtHint.setVisible(this.open('hoops') && this.twins.some((_, i) => this.onCourt(i)));
     if (this.archeryHint) this.archeryHint.setVisible(this.open('archery') && this.twins.some((_, i) => this.atArchery(i)));
+    if (this.lavaHint) this.lavaHint.setVisible(this.open('lava') && this.twins.some((_, i) => this.atPlayground(i)));
     this.showBikeHints();
     if (this.rideHint) {
       // the "!" bobs over the horse a twin could saddle up
@@ -848,6 +869,7 @@ export class WorldScene extends Phaser.Scene {
         return s.x > h.x - m && s.x < h.x + h.width + m && s.y > h.y - m && s.y < h.y + h.height + m;
       });
     }
+    if (place === 'playground') return this.twins.some((_, i) => this.atPlayground(i));
     const at = this.placePoint(place);
     return !!at && this.near(at.x, at.y, REACH + 24);
   }
@@ -864,6 +886,8 @@ export class WorldScene extends Phaser.Scene {
         const b = this.bikeSprites[0];
         return b ? v(b.x, b.y) : undefined;
       }
+      case 'playground': // the bark chips in front of the slide (the marker is the area's corner)
+        return this.slide ? v(this.slide.x, this.slide.y + TILE) : this.markers.get('playground');
       case 'pasture': {
         const h = this.herd?.area;
         return h ? v(h.x + h.width / 2, h.y + h.height / 2) : this.markers.get('pasture');
@@ -979,6 +1003,12 @@ export class WorldScene extends Phaser.Scene {
       else this.talk(questKnot('bikes', 'locked'));
       return;
     }
+    // at the playground: the floor is lava! (after the bikes, so a bike parked here can be ridden again)
+    if (this.atPlayground(i)) {
+      if (this.open('lava')) this.startMinigame('lava-open', i);
+      else this.talk(questKnot('lava', 'locked'));
+      return;
+    }
     // on the trampoline before it is open: a hint (Jump there is only a small hop until then)
     if (!this.open('trampoline') && this.trampoline && onMat(this.trampoline, s.x, s.y + h - 10)) this.talk(questKnot('trampoline', 'locked'));
   }
@@ -1057,6 +1087,14 @@ export class WorldScene extends Phaser.Scene {
     return atTarget(t.x, t.y, s.x, s.y + this.heights[i]!, TARGET_REACH);
   }
 
+  /** Whether twin i is at the playground (where Action starts floor-is-lava). */
+  private atPlayground(i: number): boolean {
+    const s = this.twins[i]?.sprite;
+    if (!this.playground || !s) return false;
+    if (this.players === 1 && i !== this.leader) return false; // the follower isn't steering
+    return inPlayground(this.playground, s.x, s.y + this.heights[i]!);
+  }
+
   /**
    * The horse twin i could saddle up: they are inside the pasture (through the gate) and close to
    * one. Over the fence the twins talk to the horses instead.
@@ -1072,11 +1110,11 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * Stop the twins and ask the HUD to start a minigame (hoops, archery, the horse ride, golf or the bird
-   * chase), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
+   * Stop the twins and ask the HUD to start a minigame (hoops, archery, the horse ride, golf, the bird
+   * chase or floor-is-lava), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
    * who to be in the chase ('cubby' or 'bird').
    */
-  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open' | 'bird-chase-open', i: number, extra?: string): void {
+  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open' | 'bird-chase-open' | 'lava-open', i: number, extra?: string): void {
     if (this.talking) return;
     this.talking = true;
     if (this.mapCam) this.toggleMap();
@@ -1531,6 +1569,9 @@ export class WorldScene extends Phaser.Scene {
     this.library = lib && new Phaser.Math.Vector2(lib.x * TILE + TILE / 2, lib.y * TILE);
     // the basketball court: its picture tiles are court_<row>_<col>
     this.court = courtArea(props.get('court'));
+    // the playground's slide: the middle of the playset's foot
+    const slide = spotTile({ prop: 'playset' }, markers, props);
+    this.slide = slide && new Phaser.Math.Vector2(slide.x * TILE + TILE / 2, slide.y * TILE);
     // clues stay off gate tiles too (they are walkable, but a gate swings there)
     const clearGrid: Grid = { ...walk, open: (x, y) => walk.open(x, y) && !this.closedGateTiles.has(`${x},${y}`) };
     const ok = reachable(walk, toTile(spawn));
@@ -1681,7 +1722,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking) return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : [])]);
+    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.lavaHint ? [this.lavaHint] : [])]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();
