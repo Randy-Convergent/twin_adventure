@@ -23,13 +23,13 @@ import { INTRO_QUEST, introQuest } from './quest';
 import type { Scenario, Spot } from './scenarios';
 
 /** The minigames a quest can unlock. */
-export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird';
-export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird'];
+export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'lava';
+export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'lava'];
 
 /** How the "Quest complete" banner names each minigame it opens. */
 export const UNLOCK_NAMES: Record<Minigame, string> = {
   library: 'The little library', hoops: 'Basketball', archery: 'Archery', trampoline: 'The trampoline', bikes: 'Bike riding', horses: 'Horse riding',
-  golf: 'Golf with Dad', bird: 'The bird chase',
+  golf: 'Golf with Dad', bird: 'The bird chase', lava: 'The floor is lava',
 };
 
 /** Something a quest asks the twins to find: drawn in code (objects/quest-items.ts), shown only while it is wanted. */
@@ -47,7 +47,7 @@ export interface SideQuest extends QuestDef {
 
 /**
  * The minigame quests. Places a step can lead to (`reached` with `place`, and arrow targets):
- * library, court, archery, trampoline, bikes, pasture, cubby, a person's id, or a quest item's id.
+ * library, court, archery, trampoline, bikes, pasture, cubby, playground, a person's id, or a quest item's id.
  */
 export const SIDE_QUESTS: readonly SideQuest[] = [
   {
@@ -117,6 +117,16 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
     steps: [
       { id: 'find_feather', goal: 'Find the blue feather by the creek', target: 'feather', when: { type: 'picked', item: 'feather' } },
       { id: 'show_cubby', goal: 'Show the feather to {cat2}', target: 'cubby', when: { type: 'reached', place: 'cubby' } },
+    ],
+  },
+  {
+    // Floor-is-lava is a race against the clock, so it needs Ellie's stopwatch. She lost it while
+    // they were all bouncing.
+    id: 'lava', title: "Ellie's lost stopwatch", kind: 'side', giver: 'friend1', after: [INTRO_QUEST, 'trampoline'], unlocks: 'lava',
+    items: [{ id: 'stopwatch', spot: { marker: 'trampoline', dx: -4, dy: 1 } }],
+    steps: [
+      { id: 'find_watch', goal: "Find {friend1}'s stopwatch by the trampoline", target: 'stopwatch', when: { type: 'picked', item: 'stopwatch' } },
+      { id: 'to_playground', goal: 'Take the stopwatch to the playground', target: 'playground', when: { type: 'reached', place: 'playground' } },
     ],
   },
 ];

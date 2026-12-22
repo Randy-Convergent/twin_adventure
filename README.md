@@ -90,7 +90,7 @@ whose header lists every event): `dialogue-start`, `quest-updated`, `map-toggle`
 Vitest tests:
 
 - `quest.ts`: the story's state machine (parents, three clues and friends, find the pet, go home).
-- `quest-log.ts`: the quest system. Quests are data (steps with a goal, an arrow target and the event that finishes them); the log tracks each quest's state (locked, available, active, done) and saves it. `quests.ts` lists the game's quests, with the lost-pet story as the intro quest. Each minigame (library, basketball, archery, trampoline, bikes, horse riding, golf, the bird chase) has a side quest that unlocks it, offered by a family member or friend once the pet is home; the HUD's goal line tracks the current quest and the pause menu's Quests page lists them, with an "Unlock all games" switch.
+- `quest-log.ts`: the quest system. Quests are data (steps with a goal, an arrow target and the event that finishes them); the log tracks each quest's state (locked, available, active, done) and saves it. `quests.ts` lists the game's quests, with the lost-pet story as the intro quest. Each minigame (library, basketball, archery, trampoline, bikes, horse riding, golf, the bird chase, floor-is-lava) has a side quest that unlocks it, offered by a family member or friend once the pet is home; the HUD's goal line tracks the current quest and the pause menu's Quests page lists them, with an "Unlock all games" switch.
 - `save.ts`: the autosave (story step, pet, where the twins stand) in localStorage, and the save file the pause menu downloads or loads (every `twin-adventure.*` key). Versioned JSON with a `savedAt` time, ready for a cloud copy later.
 - `scenarios.ts`: the lost-pet scenarios as data: which pet is lost, its three clues (icon and
   place), where it hides and which pet leads the way. Places are a map marker or a prop (`barn`,
@@ -182,6 +182,14 @@ Space or a tap flaps. Fly between the pillow stacks and the clouds and collect s
 always gets away. In 2P the twins take turns in the same sky, and the most stars wins. Cubby is her
 drawn sprite, unchanged, with wing pictures around it; the bird is drawn in code
 (`objects/bluebird.ts`). Rules in `services/bird-chase.ts`, the screen in `ui/bird-chase.ts`.
+
+**The floor is lava.** Action at the playground starts a hopping race against Ellie's stopwatch: from the
+picnic table to the slide without touching the ground. Tables and posts are safe, bark chips sink
+under whoever waits on them, and tires bob up and down. Right (or Action) hops on, Up and Down pick
+another row, or tap near a spot. Hot feet only bounce back to the last table or post, and when the
+time is up the lava cools down. After a round someone finishes, the next one gives a little less
+time. In 2P both twins race at once, each in their own lane on the same course; on one iPad each
+twin taps in their own lane. Rules in `services/lava.ts`, the screen in `ui/lava-hop.ts`.
 
 **Trampoline.** A round trampoline stands in the next-door neighbor's backyard (the map's
 `trampoline` marker), through the gate in their side yard. Standing on the mat, a twin hops by

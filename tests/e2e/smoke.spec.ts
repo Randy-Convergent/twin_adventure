@@ -1629,3 +1629,105 @@ test('the Settings page: text shows all at once, the yellow arrow turns off, and
   await expect.poll(async () => (await words()).full).not.toBe(line.full);
   expect(errors).toEqual([]);
 });
+
+test("Ellie's stopwatch quest opens floor-is-lava: hop, get hot feet, reach the slide, play the next round", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // the switch off, and a save where the story and Ellie's trampoline quest are done
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.unlock-all', '0');
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('twin-adventure.save', JSON.stringify({
+        version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, trampoline: { state: 'done' } },
+      }));
+    }
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('done');
+  const quest = () => page.evaluate(() => {
+    const q = (window as any).game.scene.getScene('world').quests;
+    return { state: q.state('lava'), step: q.step('lava')?.id };
+  });
+  const knot = () => page.evaluate(() => (window as any).game.scene.getScene('hud').knot as string);
+  const lava = () => page.evaluate(() => {
+    const l = (window as any).game.scene.getScene('hud').lava;
+    const g = l.game;
+    const r = g?.runners[0];
+    return { open: l.isOpen as boolean, phase: g?.phase as string, level: g?.level as number, lanes: g?.runners.length as number, col: r?.col as number, splashes: r?.splashes as number };
+  });
+  /** Stand in front of the slide (the area's marker is its corner). */
+  const toPlayground = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const p = w.placePoint('playground');
+    w.twins[w.leader].sprite.body.reset(p.x, p.y + 20);
+  });
+
+  // before the quest the playground only gives a hint
+  await toPlayground();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(knot).toBe('q_lava_locked');
+  await talkThrough(page);
+
+  await warp(page, 'friend1');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(knot).toBe('q_lava_offer');
+  await talkThrough(page);
+  await expect.poll(quest).toEqual({ state: 'active', step: 'find_watch' });
+  await warp(page, 'stopwatch');
+  await expect.poll(quest, { timeout: 5_000 }).toEqual({ state: 'active', step: 'to_playground' });
+  await talkThrough(page);
+  await toPlayground();
+  await expect.poll(quest, { timeout: 5_000 }).toEqual({ state: 'done', step: undefined });
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  // Action starts the game: 3, 2, 1, then one press is one hop
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/lava-playground.png' });
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await lava()).open).toBe(true);
+  expect(await lava()).toMatchObject({ phase: 'ready', level: 1, lanes: 1 });
+  // the course is random: put posts first, so the first hop can't land on a sunken tire
+  await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').lava.game;
+    for (const s of g.course[1]) s.kind = 'post';
+  });
+  await expect.poll(async () => (await lava()).phase, { timeout: 15_000 }).toBe('playing');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(async () => (await lava()).col).toBeGreaterThan(0);
+
+  // a pile of bark chips sinks under whoever waits on it: hot feet, and back to a safe spot
+  await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').lava.game;
+    const col = g.course.findIndex((c: any[]) => c.some((s) => s.kind === 'bark'));
+    Object.assign(g.runners[0], { col, spot: g.course[col].find((s: any) => s.kind === 'bark'), stoodMs: 2000, hop: undefined, hot: undefined });
+  });
+  await expect.poll(async () => (await lava()).splashes, { timeout: 8_000 }).toBeGreaterThan(0);
+
+  // skip ahead to the last hop: a tap anywhere on the lava hops to the slide
+  await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').lava.game;
+    Object.assign(g.runners[0], { col: 23, spot: { kind: 'post', row: 1, phase: 0 }, stoodMs: 0, hop: undefined, hot: undefined });
+  });
+  await page.waitForTimeout(200);
+  const box = (await page.locator('canvas').boundingBox())!;
+  await page.mouse.click(box.x + box.width * 0.6, box.y + box.height * 0.6);
+  await expect.poll(async () => (await lava()).phase, { timeout: 8_000 }).toBe('over');
+  await expect.poll(() => page.evaluate(() => !!(window as any).game.scene.getScene('hud').lava.endPanel), { timeout: 8_000 }).toBe(true);
+  await page.screenshot({ path: 'test-results/lava-over.png' });
+  await expect(async () => {
+    await page.keyboard.press('Space');
+    expect(await lava()).toMatchObject({ level: 2, phase: 'ready' });
+  }).toPass({ timeout: 10_000 });
+
+  await page.keyboard.press('Escape'); // Done: back to the game, without opening the pause menu
+  await expect.poll(async () => (await lava()).open).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+  expect(errors).toEqual([]);
+});

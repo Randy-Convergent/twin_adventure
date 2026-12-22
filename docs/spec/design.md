@@ -44,7 +44,7 @@ Phaser runs **scenes**, each with its own objects and update loop; several run a
 | `BootScene` | Loads every asset: spritesheets, the tilemap, audio, portraits. |
 | `TitleScene` | The cast with names, the pet picker, 1P/2P switch, Continue. |
 | `WorldScene` | The tilemap, characters, physics, the story and quests, gates, bikes, the family ride, walking neighbors, grazing animals, the map popout (a second camera zoomed out over the same world) and teleport. |
-| `HudScene` | Runs on top: goal line and arrow, clue slots, touch controls, dialogue box and portraits, pause menu, map frame, and every minigame screen (library shelf, basketball, archery, horse ride, golf, bird chase). |
+| `HudScene` | Runs on top: goal line and arrow, clue slots, touch controls, dialogue box and portraits, pause menu, map frame, and every minigame screen (library shelf, basketball, archery, horse ride, golf, bird chase, floor-is-lava). |
 | `EndScene` | The ending of the intro quest. |
 
 **Scenes never call each other** (a standing rule). They talk through one event bus
@@ -67,12 +67,12 @@ Vitest file in `tests/unit/`:
 | `players.ts`, `input-state.ts` | 2P keys, gamepads, who steers whom, the leash. |
 | `grid.ts`, `teleport.ts`, `map-view.ts` | Walkable grid, path finding, snapping to open ground, double-tap teleport, map framing. |
 | `fences.ts`, `gates.ts`, `depth.ts`, `facing.ts`, `jump.ts` | Fence collision strips, gate rules, draw order, facing, hops. |
-| `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `bird-chase.ts` | One file per minigame or activity. |
+| `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `bird-chase.ts`, `lava.ts` | One file per minigame or activity. |
 | `strollers.ts`, `grazing.ts` | Walking neighbors and grazing animals. |
 | `menu.ts`, `settings.ts`, `audio-plan.ts`, `footsteps.ts`, `update-gate.ts`, `cast.ts`, `family.ts`, `painted-ground.ts` | Menu items and volume, text speed and the arrow setting, which sound for which event, footfalls and surfaces, when an update may take over, cast order, names, ground chunks. |
 
 `src/ui/` holds the HUD widgets (pause menu, library shelf, basketball court, archery range,
-riding trail, golf course, bird chase, map and menu buttons, save file), `src/objects/` reusable game objects
+riding trail, golf course, bird chase, floor-is-lava, map and menu buttons, save file), `src/objects/` reusable game objects
 (character animation, follower trail, ground streamer, grazing herd, walking neighbors, bike
 and bluebird pictures), `src/dialogue/` the Ink runner and line tags, `src/audio/` the audio director and mute
 button.
@@ -115,8 +115,8 @@ button.
   (`this.open('<minigame>')`). A locked spot plays `q_<quest>_locked`. "Unlock all games" opens
   everything.
 - Minigames run in the HUD scene over a paused world. Each has a rules file in `services/` (turns,
-  scoring, the meter or physics) and a screen in `ui/`. Two players take turns; the most points
-  wins, ties allowed. Every swing or shot is a press of one button, so a key, a controller button
+  scoring, the meter or physics) and a screen in `ui/`. Two players take turns (in floor-is-lava
+  they race at the same time, a lane each); the most points wins, ties allowed. Every swing or shot is a press of one button, so a key, a controller button
   or a tap all work.
 
 ## 5. Dialogue (R7)
@@ -208,7 +208,7 @@ Short notes so the next builder starts in the right direction. Details are in
   family member (saves, newest `savedAt` wins) and WebSocket Hibernation rooms for two devices.
   Identity from Cloudflare Access. This breaks the "no network calls" rule, so it needs the
   parent's okay when it is built.
-- **New minigames** (drone photo hunt, fishing, floor-is-lava, street
+- **New minigames** (drone photo hunt, fishing, street
   crossing, laser tag, play-fighting): each follows section 4, with a rules file, a screen, an
   unlock quest and tests.
 - **Drone view:** public-domain USDA NAIP aerials for the high view, kept out of the public repo
