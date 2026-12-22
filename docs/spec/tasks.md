@@ -53,6 +53,8 @@
   cars (#72). — _R20.2_
 - [ ] B2. Recheck on the iPad that Dad no longer talks about the lost pet once games are unlocked
   (fixed in #69 and #70; rechecked in a desktop browser on December 22). Close in the backlog if it holds. — _R7.5, R8.3_
+- [x] B3. The buttons at the end of a minigame can be picked with the direction keys and
+  controllers, by either player (#PRNUM). — _R8.1_
 
 ## Next (birthday scope)
 

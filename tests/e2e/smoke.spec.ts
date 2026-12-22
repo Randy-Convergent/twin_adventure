@@ -37,6 +37,17 @@ async function talkThrough(p: Page) {
   }
 }
 
+/** Which button is picked on a minigame's end panel (`game` is its name in the HUD scene), or undefined while there is no panel. */
+const picked = (p: Page, game: string) => p.evaluate((g) => (window as any).game.scene.getScene('hud')[g].choices?.picked as number | undefined, game);
+
+/** Waits for a minigame's end panel, and for the moment it ignores keys (the twins may still be tapping) to pass. */
+async function endButtons(p: Page, game: string) {
+  await expect.poll(() => p.evaluate((g) => {
+    const c = (window as any).game.scene.getScene('hud')[g].choices;
+    return c ? c.choice.age as number : 0;
+  }, game), { timeout: 10_000 }).toBeGreaterThan(700);
+}
+
 /** One step of the lost-pet story, talking until the stage has moved on and everyone is quiet (a clue may have a near miss first). */
 async function storyStep(p: Page, marker: string, talk: boolean, next: string) {
   await warp(p, marker);
@@ -854,6 +865,106 @@ test('the basketball court: Action on the court starts the game, a shot flies, a
   expect(errors).toEqual([]);
 });
 
+// every minigame with an end panel, in two halves to keep each test short (the drone's photo wall is in its own test)
+for (const games of [
+  [['hoops', 'hoops-close'], ['archery', 'archery-close'], ['ride', 'horse-ride-close'], ['golf', 'golf-close']],
+  [['chase', 'bird-chase-close'], ['fishing', 'fishing-close'], ['lava', 'lava-close'], ['pancakes', 'pancakes-close']],
+] as [string, string][][]) {
+test(`when a minigame ends, either player picks "Play again" or "Done" with keys or a controller: ${games.map(([g]) => g).join(', ')}`, async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.pad = (pressed: number[] = [], x = 0) => ({
+      connected: true, axes: [x, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i), value: 0 })),
+    });
+    w.fakePads = [w.pad(), w.pad()];
+    Object.defineProperty(navigator, 'getGamepads', { value: () => w.fakePads });
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.keyboard.press('2');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(500);
+  await expect(async () => {
+    await page.keyboard.press('Space');
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  }).toPass({ timeout: 25_000, intervals: [80] });
+
+  /** Hold a controller (0 or 1) this way for a few frames. */
+  const pad = async (n: number, pressed: number[], x = 0) => {
+    await page.evaluate(([n, pressed, x]) => { (window as any).fakePads[n as number] = (window as any).pad(pressed, x); }, [n, pressed, x] as const);
+    await page.waitForTimeout(100);
+  };
+  const isOpen = (game: string) => page.evaluate((g) => (window as any).game.scene.getScene('hud')[g].isOpen as boolean, game);
+  /** Open a minigame and skip to its end panel. */
+  const finish = async (game: string, closed: string) => {
+    await page.evaluate(([g, closed]) => {
+      const hud = (window as any).game.scene.getScene('hud');
+      if (!hud[g!].isOpen) hud.openGame(hud[g!], closed, 0);
+      (hud[g!].game ?? hud[g!].course).phase = 'over';
+      hud[g!].showEnd();
+    }, [game, closed]);
+  };
+
+  for (const [game, closed] of games) {
+    const at = (n: number | undefined) => expect.poll(() => picked(page, game), { message: game }).toBe(n);
+    await finish(game, closed);
+    // presses left over from the game pick nothing
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Space');
+    await at(0);
+    await endButtons(page, game);
+    const last = game === 'chase' ? 2 : 1;
+    for (let i = 0; i < last; i++) await page.keyboard.press('d'); // player 1's half of the keyboard
+    await at(last);
+    await page.screenshot({ path: `test-results/end-${game}.png` });
+    for (let i = 0; i < last; i++) await page.keyboard.press('ArrowLeft'); // player 2's
+    await at(0);
+    for (const n of [0, 1]) {
+      await pad(n, [], 0.9); // the stick, held over: one step
+      await at(1);
+      await pad(n, []);
+      await pad(n, [14]); // the d-pad
+      await at(0);
+      await pad(n, []);
+    }
+
+    // the first button plays again, and the panel is gone
+    await page.keyboard.press('Enter');
+    await at(undefined);
+    expect(await isOpen(game), game).toBe(true);
+
+    // and the last one is Done, with player 2's controller
+    await finish(game, closed);
+    await endButtons(page, game);
+    for (let i = 0; i < last; i++) {
+      await pad(1, [15]);
+      await pad(1, []);
+    }
+    await at(last);
+    await pad(1, [0]);
+    await expect.poll(() => isOpen(game), { message: game }).toBe(false);
+    await pad(1, []);
+  }
+
+  // a stick still held over from the game does nothing until it is let go
+  await pad(0, [], 1);
+  await finish(...games[0]!);
+  await endButtons(page, games[0]![0]);
+  await page.waitForTimeout(200);
+  expect(await picked(page, games[0]![0])).toBe(0);
+  await pad(0, []);
+  await pad(0, [], 1);
+  expect(await picked(page, games[0]![0])).toBe(1);
+  await pad(0, []);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => isOpen(games[0]![0])).toBe(false);
+  expect(errors).toEqual([]);
+});
+}
+
 test('archery in the field: Action at the target starts the game, an arrow sticks, and Done hands the game back', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -1620,7 +1731,9 @@ test("Marge's feather quest opens the bird chase: fly as Cubby, bump a pillow so
   await expect.poll(async () => (await chase()).phase, { timeout: 8_000 }).toBe('over');
   await page.waitForTimeout(200);
   await page.screenshot({ path: 'test-results/bird-over.png' });
-  await page.keyboard.press('ArrowRight');
+  await endButtons(page, 'chase');
+  await page.keyboard.press('ArrowRight'); // from "Fly again" to "Be the bird"
+  await page.keyboard.press('Space');
   await expect.poll(chase).toMatchObject({ role: 'bird', phase: 'flying' });
   await expect.poll(async () => (await chase()).x).toBeGreaterThan(250);
   await page.screenshot({ path: 'test-results/bird-as-bird.png' });
@@ -1932,6 +2045,7 @@ test("Olivia's fishing quest opens the creek: drop a cracker, meet a silly fish,
   await expect.poll(async () => (await fishing()).phase, { timeout: 8_000 }).toBe('over');
   await page.waitForTimeout(300);
   await page.screenshot({ path: 'test-results/fishing-over.png' });
+  await endButtons(page, 'fishing');
   await page.keyboard.press('Space'); // fish again
   await expect.poll(fishing).toMatchObject({ phase: 'ready', casts: 5, met: 0 });
 
@@ -2044,6 +2158,7 @@ test("Mom's pancake quest: eggs, blueberries, Marge's syrup, then stack a tower,
   expect(await page.evaluate(() => localStorage.getItem('twin-adventure.pancakes'))).toBe('8');
 
   // stack again: a taller goal, and this tower leans until it tips over
+  await endButtons(page, 'pancakes');
   await page.keyboard.press('Space');
   await expect.poll(pancakes).toMatchObject({ phase: 'sliding', tall: 0, goal: 10 });
   // the panel is gone (a round's end once made two of them, and one stayed)
@@ -2062,6 +2177,7 @@ test("Mom's pancake quest: eggs, blueberries, Marge's syrup, then stack a tower,
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/pancakes-topple.png' });
   await expect.poll(async () => (await pancakes()).phase, { timeout: 8_000 }).toBe('over');
+  await endButtons(page, 'pancakes');
   await page.keyboard.press('Space');
   await expect.poll(pancakes).toMatchObject({ phase: 'sliding', tall: 0, goal: 10, result: undefined });
   await page.keyboard.press('Space'); // the button drops a real one
@@ -2171,6 +2287,11 @@ test("Dad's photo list quest opens the drone: fly, snap real photos, see them on
   await expect.poll(async () => (await drone()).wall, { timeout: 10_000 }).toBe(true);
   expect(await photoKeys()).toBe(5);
   await page.screenshot({ path: 'test-results/drone-wall.png' });
+  await endButtons(page, 'drone');
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(() => picked(page, 'drone')).toBe(1);
+  await page.keyboard.press('a');
+  await expect.poll(() => picked(page, 'drone')).toBe(0);
 
   await expect(async () => {
     await page.keyboard.press('Space');

@@ -297,6 +297,5 @@ export type ChaseInput = 'shoot' | 'switch' | 'quit';
 /** Keyboard keys (KeyboardEvent.key): the other minigames' keys, W or Up to flap too, and Left or Right to switch. */
 export function chaseKey(key: string): ChaseInput | undefined {
   if (['ArrowUp', 'w', 'W'].includes(key)) return 'shoot';
-  if (['ArrowLeft', 'ArrowRight'].includes(key)) return 'switch';
   return hoopsKey(key);
 }

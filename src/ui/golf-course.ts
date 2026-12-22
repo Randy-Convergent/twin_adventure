@@ -9,6 +9,7 @@ import {
 import { HOLES } from '../services/golf-holes';
 import { frameFor } from '../services/golf-view';
 import { paintHole } from './golf-ground';
+import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
 /** Which golf Dad takes the twins to. */
@@ -95,6 +96,8 @@ export class GolfCourse {
   private swingLabel!: Phaser.GameObjects.Text;
   private steer: Phaser.GameObjects.Container[] = [];
   private endPanel?: Phaser.GameObjects.Container;
+  /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
+  choices?: ChoiceButtons;
   private flight?: Phaser.Tweens.Tween;
 
   constructor(
@@ -142,6 +145,7 @@ export class GolfCourse {
     this.root = undefined;
     for (const key of [GROUND_KEY, MAP_KEY]) if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
     this.endPanel = undefined;
+    this.choices = undefined;
     this.course = this.range = undefined;
     this.turning = 0;
     this.onClose();
@@ -296,6 +300,7 @@ export class GolfCourse {
     (this.course ?? this.range)!.again();
     this.endPanel?.destroy();
     this.endPanel = undefined;
+    this.choices = undefined;
     this.marks.removeAll(true);
     this.startSwing();
   }
@@ -320,8 +325,10 @@ export class GolfCourse {
       fontFamily: FONT, fontSize: '17px', color: '#ffd166', fontStyle: 'bold', align: 'center', wordWrap: { width: 330 },
     }).setOrigin(0.5).setStroke('#000000', 3));
     panel.add(s.add.text(0, -6, scores.join('   ·   '), { fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center' }).setOrigin(0.5));
-    panel.add(this.button(-80, 40, 140, 'Play again', () => this.press('shoot'), true));
-    panel.add(this.button(80, 40, 140, 'Done', () => this.press('quit')));
+    this.choices = new ChoiceButtons(s, panel, 40, 140, [
+      { label: 'Play again', run: () => this.press('shoot') },
+      { label: 'Done', run: () => this.press('quit') },
+    ]);
     this.endPanel = panel;
     this.root!.add(panel);
   }

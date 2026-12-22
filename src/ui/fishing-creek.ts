@@ -9,6 +9,7 @@ import {
 } from '../services/fishing';
 import { hoopsKey, type HoopsInput } from '../services/hoops';
 import { storage } from '../services/storage';
+import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
 const SKY = 0xbfe6f7;
@@ -80,6 +81,8 @@ export class FishingCreek {
   private dropButton!: Phaser.GameObjects.Container;
   private dropLabel!: Phaser.GameObjects.Text;
   private endPanel?: Phaser.GameObjects.Container;
+  /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
+  choices?: ChoiceButtons;
   private wait?: Phaser.Time.TimerEvent;
 
   constructor(
@@ -113,6 +116,7 @@ export class FishingCreek {
     this.root.destroy();
     this.root = undefined;
     this.endPanel = undefined;
+    this.choices = undefined;
     this.buddy = undefined;
     this.fishPics = [];
     this.game = undefined;
@@ -290,6 +294,7 @@ export class FishingCreek {
     this.game!.again(newSeed());
     this.endPanel?.destroy();
     this.endPanel = undefined;
+    this.choices = undefined;
     this.startTurn();
   }
 
@@ -321,8 +326,10 @@ export class FishingCreek {
       if (!this.book.has(f.id)) pic.setTint(0x000000).setAlpha(0.45);
       panel.add(pic);
     });
-    panel.add(this.button(-72, 78, 130, 'Fish again', () => this.press('shoot'), true).box);
-    panel.add(this.button(72, 78, 130, 'Done', () => this.press('quit')).box);
+    this.choices = new ChoiceButtons(s, panel, 78, 130, [
+      { label: 'Fish again', run: () => this.press('shoot') },
+      { label: 'Done', run: () => this.press('quit') },
+    ]);
     this.endPanel = panel;
     this.add(panel);
     this.drawBoard();
