@@ -12,6 +12,9 @@
  */
 import type { Hole } from './golf';
 
+/** What the game calls the course. */
+export const COURSE_NAME = 'Wildwood';
+
 export const HOLES: readonly Hole[] = [
   {
     // known: par 5, tee shot downhill, bends right about 220 yards out, creek just short of the
@@ -24,7 +27,7 @@ export const HOLES: readonly Hole[] = [
     tee: { x: 50, y: 463 },
     pin: { x: 210, y: 30 },
     route: [{ x: 50, y: 258 }, { x: 160, y: 98 }],
-    tip: 'Hit down the hill to the gold ring. Then the hole bends right, and a creek guards the green!',
+    tip: 'Downhill to the gold ring, then bend right. A creek guards the green!',
     areas: [
       { lie: 'trees', path: [{ x: 6, y: 470 }, { x: 6, y: 235 }, { x: 60, y: 130 }, { x: 150, y: 10 }], r: 13 },
       { lie: 'trees', path: [{ x: 135, y: 460 }, { x: 130, y: 260 }, { x: 250, y: 105 }], r: 16 },
@@ -48,7 +51,7 @@ export const HOLES: readonly Hole[] = [
     pin: { x: 141, y: 35 },
     route: [{ x: 45, y: 74 }],
     hill: 'up',
-    tip: 'A sharp turn right at the old dead pine, then up the hill. Or be brave and fly over the pond!',
+    tip: 'Turn right at the old dead pine, then uphill. Or be brave and fly over the pond!',
     deadPine: { x: 72, y: 92 },
     areas: [
       { lie: 'trees', path: [{ x: 5, y: 225 }, { x: 5, y: 70 }, { x: 45, y: 14 }, { x: 105, y: 4 }], r: 11 },
@@ -70,7 +73,7 @@ export const HOLES: readonly Hole[] = [
     tee: { x: 55, y: 141 },
     pin: { x: 55, y: 23 },
     hill: 'down',
-    tip: 'All the way down the hill to the biggest green. It is downhill, so swing a little softer.',
+    tip: 'Down the hill to the biggest green. Swing a little softer.',
     areas: [
       { lie: 'trees', path: [{ x: 4, y: 156 }, { x: 4, y: 0 }], r: 14 },
       { lie: 'trees', path: [{ x: 106, y: 156 }, { x: 106, y: 0 }], r: 14 },
@@ -90,7 +93,7 @@ export const HOLES: readonly Hole[] = [
     tee: { x: 150, y: 473 },
     pin: { x: 60, y: 30 },
     route: [{ x: 150, y: 270 }, { x: 83, y: 90 }],
-    tip: 'A long one! The creek runs beside you, then cuts across. Three good swings get you there.',
+    tip: 'The creek runs beside you, then cuts across. Three good swings!',
     areas: [
       { lie: 'trees', path: [{ x: 208, y: 480 }, { x: 208, y: 250 }, { x: 180, y: 130 }, { x: 125, y: 5 }], r: 12 },
       { lie: 'trees', path: [{ x: 25, y: 480 }, { x: 35, y: 290 }], r: 45 },
@@ -113,7 +116,7 @@ export const HOLES: readonly Hole[] = [
     pin: { x: 72, y: 22 },
     route: [{ x: 74, y: 92 }],
     hill: 'up',
-    tip: 'Water on the left, woods on the right, and sand in front of the green. Up the middle!',
+    tip: 'Water on the left, woods on the right, sand in front. Up the middle!',
     areas: [
       { lie: 'trees', path: [{ x: 132, y: 268 }, { x: 126, y: 130 }, { x: 132, y: 0 }], r: 20 },
       { lie: 'fairway', path: [{ x: 70, y: 215 }, { x: 74, y: 78 }], r: 18 },
@@ -135,7 +138,7 @@ export const HOLES: readonly Hole[] = [
     tee: { x: 44, y: 131 },
     pin: { x: 52, y: 18.3 },
     hill: 'down',
-    tip: 'See the big tree by the green? Stay left of it, and not too hard: there is no room behind!',
+    tip: 'Stay left of the big tree, and not too hard. There is no room behind!',
     areas: [
       { lie: 'trees', path: [{ x: 3, y: 146 }, { x: 3, y: 0 }], r: 13 },
       { lie: 'trees', path: [{ x: 90, y: 146 }, { x: 84, y: 70 }], r: 9 },
@@ -156,7 +159,7 @@ export const HOLES: readonly Hole[] = [
     tee: { x: 60, y: 425 },
     pin: { x: 144, y: 25 },
     route: [{ x: 60, y: 260 }, { x: 113, y: 110 }],
-    tip: 'Two creeks to cross! Stop at the gold ring before the first one, then fly over it.',
+    tip: 'Two creeks! Stop at the gold ring, then fly over the first one.',
     areas: [
       { lie: 'trees', path: [{ x: 5, y: 440 }, { x: 5, y: 240 }, { x: 60, y: 90 }, { x: 85, y: 5 }], r: 13 },
       { lie: 'trees', path: [{ x: 185, y: 440 }, { x: 185, y: 240 }], r: 30 },
@@ -179,7 +182,7 @@ export const HOLES: readonly Hole[] = [
     tee: { x: 50, y: 142 },
     pin: { x: 50, y: 22 },
     hill: 'up',
-    tip: 'Straight up the hill and over the creek. It is steep, so give it some extra oomph!',
+    tip: 'Straight uphill and over the creek. Give it some extra oomph!',
     areas: [
       { lie: 'trees', path: [{ x: 3, y: 158 }, { x: 3, y: 0 }], r: 14 },
       { lie: 'trees', path: [{ x: 97, y: 158 }, { x: 97, y: 0 }], r: 14 },

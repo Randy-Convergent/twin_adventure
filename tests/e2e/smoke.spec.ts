@@ -1510,6 +1510,8 @@ test('golf with Dad: the range and the course open, a swing is two presses, and 
   await start('course');
   await expect.poll(async () => (await golf()).open).toBe(true);
   expect(await golf()).toMatchObject({ open: true, phase: 'aim', strokes: 0 });
+  // the sign at the first tee: the course's name under its logo
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').golf.ground.list.map((o: any) => o.text ?? o.texture?.key))).toEqual(expect.arrayContaining(['Wildwood', 'golf-badge-48']));
   await page.waitForTimeout(300);
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
   await page.keyboard.down('ArrowRight');
