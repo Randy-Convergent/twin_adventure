@@ -1,0 +1,26 @@
+{
+  "$comment": "The birthday ending: every personal word is in this file. This repo can be read by anyone, so leave out anything private. A line that starts with TODO is a placeholder: it shows in a preview (?party in the address) and is left out of the real party. {twin1}, {twin2}, {parent_name}, {parent2_name}, {friend1}, {friend2}, {friend3}, {dog}, {cat} and {cat2} become the names in family.json. How it all works: docs/birthday-ending.md.",
+  "opens": "2027-03-21",
+  "candles": 10,
+  "banner": "Happy Birthday, {twin1} and {twin2}!",
+  "letter": {
+    "from": "{parent_name}",
+    "title": "A letter from {parent_name}",
+    "pages": [
+      "TODO: {parent_name}'s message goes here. Each line in this list is one page of the letter.",
+      "TODO: A second page, if you want one. Up to about 40 words fit on a page."
+    ]
+  },
+  "credits": [
+    { "heading": "Starring", "cast": ["twin1", "twin2"] },
+    { "heading": "With", "cast": ["parent2", "parent"] },
+    { "heading": "Friends", "cast": ["friend1", "friend2", "friend3"] },
+    { "heading": "Pets", "cast": ["dog", "cat", "cat2"] },
+    { "heading": "{twin1} helped make it", "lines": ["TODO: What {twin1} added: ideas, drawings, testing"] },
+    { "heading": "{twin2} helped make it", "lines": ["TODO: What {twin2} added: ideas, drawings, testing"] },
+    { "heading": "Made by", "lines": ["{parent_name}"] },
+    { "heading": "Made with", "lines": ["Phaser, Ink and Tiled", "Map data © OpenStreetMap contributors"] }
+  ],
+  "theEnd": "The End",
+  "keepPlaying": "The whole neighborhood is still yours to explore!"
+}

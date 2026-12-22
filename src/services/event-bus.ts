@@ -55,6 +55,7 @@ import * as Phaser from 'phaser';
  *   quest-done (title, unlocked: a side quest finished and the minigame it opened, for the banner)
  *   quest-follow-next (the Quests page asks to follow the next active side quest)
  *   hint (knot, vars: the twins seem stuck, so the HUD shows the hint this knot says; see services/hints.ts)
+ *   party (PartyEvent: a moment at the birthday party, for its sound; see services/birthday.ts)
  *   unlock-all (on: the pause menu's "Unlock all games" switch changed)
  */
 export const bus = new Phaser.Events.EventEmitter();

@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { bus } from '../services/event-bus';
 import type { Stage } from '../services/quest';
 import {
-  AMBIENCE_LOOP, AudioSettings, FLAP_VOLUME, HOP_VOLUME, MUTE_KEY, SCENE_MUSIC, VOLUME, barkRate, boingRate, cueForArrow, cueForChase, cueForFishing, cueForGolf, cueForDialogue, cueForLava, cuesForDrone, cueForRide, cueForShot, cueForStage, cueForStep, jingleFor, musicFor, type AmbienceKey, type MusicKey, type SoundKey,
+  AMBIENCE_LOOP, AudioSettings, FLAP_VOLUME, HOP_VOLUME, MUTE_KEY, SCENE_MUSIC, VOLUME, barkRate, boingRate, cueForArrow, cueForChase, cueForFishing, cueForGolf, cueForDialogue, cueForLava, cueForParty, cuesForDrone, cueForRide, cueForShot, cueForStage, cueForStep, jingleFor, musicFor, type AmbienceKey, type MusicKey, type SoundKey,
 } from '../services/audio-plan';
 import { scenario } from '../services/scenarios';
 import type { Surface } from '../services/footsteps';
@@ -11,6 +11,7 @@ import type { RideEvent } from '../services/horse-ride';
 import type { ChaseEvent } from '../services/bird-chase';
 import type { FishingEvent } from '../services/fishing';
 import type { LavaEvent } from '../services/lava';
+import type { PartyEvent } from '../services/birthday';
 import type { DroneEvent } from '../services/drone';
 
 type Track = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
@@ -35,6 +36,8 @@ export class AudioDirector {
   private music?: Track;
   private musicKey?: MusicKey;
   private stage?: Stage;
+  /** The birthday song, while it plays. */
+  private song?: Track;
   /** The outdoor loops playing now (birds, the creek), and the steps taken so far. */
   private ambience = new Map<AmbienceKey, Track>();
   private steps = 0;
@@ -145,6 +148,13 @@ export class AudioDirector {
       if (cue) this.sfx(cue);
     });
     bus.on('golf-over', () => this.sfx('sfx-goal'));
+    bus.on('party', (e: PartyEvent) => {
+      const cue = cueForParty(e);
+      if (cue) this.sfx(cue);
+      if (e.kind !== 'phase') return;
+      if (e.phase === 'song') this.song = this.overMusic('jingle-birthday', 'party');
+      else this.song?.stop(); // the twins skipped ahead
+    });
     bus.on('book-read', () => this.sfx('sfx-goal'));
     window.addEventListener('keydown', (e) => {
       if (e.key === MUTE_KEY || e.key === MUTE_KEY.toUpperCase()) this.toggleMute();
@@ -204,20 +214,34 @@ export class AudioDirector {
     this.game.sound.play(key, { volume, rate });
   }
 
-  /** The reunion fanfare (each pet has its own): the music dips while it plays, then comes back up. */
+  /** The reunion fanfare: each pet has its own. */
   private fanfare(): void {
-    const key = jingleFor(scenario().id);
-    if (this.game.sound.locked || !this.has(key)) return;
+    this.overMusic(jingleFor(scenario().id), 'world');
+  }
+
+  /** Plays a tune once: the music dips while it plays, then comes back up when it ends or is stopped. */
+  private overMusic(key: SoundKey, sceneKey: string): Track | undefined {
+    if (this.game.sound.locked || !this.has(key)) return undefined;
     const music = this.music;
-    const scene = this.game.scene.getScene('world');
-    if (music) music.volume = VOLUME.musicDucked;
-    const jingle = this.game.sound.add(key, { volume: VOLUME.jingle }) as Track;
-    jingle.once(Phaser.Sound.Events.COMPLETE, () => {
-      jingle.destroy();
+    const scene = this.game.scene.getScene(sceneKey);
+    if (music) {
+      scene?.tweens.killTweensOf(music); // the music may still be fading in
+      music.volume = VOLUME.musicDucked;
+    }
+    const tune = this.game.sound.add(key, { volume: VOLUME.jingle }) as Track;
+    let over = false;
+    const done = () => {
+      if (over) return;
+      over = true;
+      if (this.song === tune) this.song = undefined;
+      tune.destroy();
       if (music && music === this.music && scene?.sys.isActive()) {
         scene.tweens.add({ targets: music, volume: VOLUME.music, duration: 1500 });
       } else if (music === this.music && music) music.volume = VOLUME.music;
-    });
-    jingle.play();
+    };
+    tune.once(Phaser.Sound.Events.COMPLETE, done);
+    tune.once(Phaser.Sound.Events.STOP, done);
+    tune.play();
+    return tune;
   }
 }

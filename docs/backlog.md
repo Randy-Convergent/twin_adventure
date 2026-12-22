@@ -47,7 +47,8 @@ in the notes).
 | Every minigame locked until its quest is done, plus an "Unlock all games" switch | **Done** (#68) | |
 | Quest tracker for several quests at once | **Done** (#68) | The HUD goal line tracks one quest; the pause menu's Quests page lists them all and "Follow next quest" switches which one the goal line and arrow follow. |
 | A hint from a friendly character when the twins are stuck | **Done** (#74) | After two minutes with no progress on a quest, someone calls on the walkie-talkie: a nudge first, then exactly where to go. It never stops the game. The waits are at the top of `src/services/hints.ts`. |
-| More storylines after the side quests, and a personal birthday ending | **Open** | Keep the ending a surprise for the twins. |
+| A personal birthday ending, with credits | **Built, needs words** | A surprise party in the backyard: a song, candles, a letter and the credits. Hidden until its day. Still to write in `content/birthday.json`: the letter and what each twin added. How to preview it: [birthday-ending.md](birthday-ending.md). Keep it a surprise for the twins. |
+| More storylines after the side quests | **Open** | |
 
 ## Places
 

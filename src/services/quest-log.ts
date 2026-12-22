@@ -90,7 +90,7 @@ export function matches(m: EventMatch, e: QuestEvent): boolean {
 }
 
 export class QuestLog {
-  private readonly defs: readonly QuestDef[];
+  private readonly defs: QuestDef[];
   private readonly progress = new Map<string, QuestProgress>();
   /** The side quest the player chose to follow (pause menu, Quests page), if any. */
   private pinned?: string;
@@ -102,13 +102,21 @@ export class QuestLog {
       if (d.steps.length === 0) throw new Error(`quest ${d.id} has no steps`);
       ids.add(d.id);
     }
-    this.defs = defs;
+    this.defs = [...defs];
     for (const d of defs) this.progress.set(d.id, restore(d, saved[d.id]));
     this.unlock();
   }
 
   get quests(): readonly QuestDef[] {
     return this.defs;
+  }
+
+  /** Bring in one more quest while the game runs. If it is already unlocked and has no giver, it starts. */
+  add(def: QuestDef): QuestChange[] {
+    if (this.def(def.id)) return [];
+    this.defs.push(def);
+    this.progress.set(def.id, restore(def, undefined));
+    return this.unlock();
   }
 
   def(id: string): QuestDef | undefined {

@@ -2,6 +2,7 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FISHING_SPOT } from '../../src/services/fishing';
 import { DECK_H, DECK_SPOT, DECK_W, SUBJECT_DEFS, findSubjects, reachable as canPhotograph } from '../../src/services/drone';
+import { PARTY_SPOT } from '../../src/services/birthday';
 import { sidewalks, startTiles } from '../../src/services/strollers';
 
 // The generated map must keep every story spot on a walkable tile that the twins can reach
@@ -56,6 +57,20 @@ describe('neighborhood map', () => {
       for (let dx = -reach; dx <= reach; dx++) expect(blocked(x + dx, y - dy), `deck at ${x + dx},${y - dy}`).toBe(false);
     }
     expect(TILE_NAMES[layer('solid')[(y + 1) * W + x]! - map.tilesets[0].firstgid]).toMatch(/^home_/);
+  });
+
+  it('has open lawn for the birthday table, clear of the back deck and the yard gate, where the twins can walk up to it', () => {
+    const [x, y] = [markers.home_door![0] + (PARTY_SPOT.dx ?? 0), markers.home_door![1] + (PARTY_SPOT.dy ?? 0)];
+    const gates = new Set([gid('gate'), gid('gate_v')]);
+    // the table is a little under three tiles wide
+    for (let dx = -1; dx <= 1; dx++) {
+      expect(blocked(x + dx, y), `table at ${x + dx},${y}`).toBe(false);
+      expect(blocked(x + dx, y + 1), `in front of it at ${x + dx},${y + 1}`).toBe(false);
+      expect(gates.has(layer('decor')[(y - 1) * W + x + dx]!), 'a gate behind the table').toBe(false);
+    }
+    const deckBack = markers.home_door![1] + (DECK_SPOT.dy ?? 0) - (DECK_H / 64 - 1);
+    expect(y + 1).toBeLessThan(deckBack);
+    expect(reachable().has((y + 1) * W + x)).toBe(true);
   });
 
   it('has everything on the drone\'s list, where the drone can get it in the middle of a picture', () => {

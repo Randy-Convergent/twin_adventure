@@ -1,6 +1,6 @@
 """Compose and render the game's music and sound effects.
 
-Everything here is original: the tunes are written out below as notes, and the instruments are
+Everything here is original (except the public-domain birthday tune): the tunes are written out below as notes, and the instruments are
 simple synthesizers made from sine waves and noise. No samples or recordings are used, so the
 output is ours to share (see docs/credits.md). Needs numpy and ffmpeg (with libmp3lame).
 
@@ -734,6 +734,55 @@ def sfx_shutter() -> np.ndarray:
     return sfx(0.3, draw, 0.05)
 
 
+# "Happy Birthday to You" (a public-domain tune) in this game's own arrangement, for the birthday
+# ending. The game shows the words line by line at 0, 6, 12 and 18 beats, so SONG in
+# src/services/birthday.ts must match if the tempo changes.
+BIRTHDAY_BEAT = 0.6
+BIRTHDAY_CHORDS = [(1, "C"), (4, "G"), (7, "G"), (10, "C"), (13, "C"), (16, "F"), (19, "C"), (20, "G7"), (22, "C")]
+BIRTHDAY_MELODY = [
+    [("G4", .75), ("G4", .25)],
+    [("A4", 1), ("G4", 1), ("C5", 1)],
+    [("B4", 2), ("G4", .75), ("G4", .25)],
+    [("A4", 1), ("G4", 1), ("D5", 1)],
+    [("C5", 2), ("G4", .75), ("G4", .25)],
+    [("G5", 1), ("E5", 1), ("C5", 1)],
+    [("B4", 1), ("A4", 1), ("F5", .75), ("F5", .25)],
+    [("E5", 1), ("C5", 1), ("D5", 1)],
+    [("C5", 3)],
+]
+
+
+def birthday_song() -> np.ndarray:
+    """Music box and flute over a soft waltz, 15 seconds, plays once."""
+    beat, length = BIRTHDAY_BEAT, 15.0
+    mix = Mix(length)
+    play_melody(mix, 0.02, beat, BIRTHDAY_MELODY, music_box, 0.32, pan=0.2)
+    play_melody(mix, 0.02, beat, BIRTHDAY_MELODY, flute, 0.16, pan=-0.1)
+    for i, (at, sym) in enumerate(BIRTHDAY_CHORDS):
+        until = BIRTHDAY_CHORDS[i + 1][0] if i + 1 < len(BIRTHDAY_CHORDS) else 25
+        mix.add(0.02 + at * beat, pad(chord_tones(sym, 3), (until - at) * beat), 0.14)
+        for b in range(at, until):
+            on_one = (b - 1) % 3 == 0
+            if on_one or b == at:
+                mix.add(0.02 + b * beat, bass(chord_tones(sym, 2)[0], beat), 0.3)
+            else:
+                for f in chord_tones(sym, 4)[1:3]:
+                    mix.add(0.02 + b * beat, marimba(f, beat * 0.6), 0.09, pan=-0.35)
+    for k, name in enumerate(["C6", "E6", "G6", "C7"]):
+        mix.add(0.02 + 22 * beat + k * 0.09, music_box(freq(name), 0.3), 0.08, pan=0.4)
+    out = reverb(mix.buf[: int(length * SR)], 1.6, 0.25)
+    fade = np.clip((length - np.arange(len(out)) / SR) / 0.8, 0, 1)
+    return finish(out * fade[:, None], 0.85)
+
+
+def sfx_puff() -> np.ndarray:
+    """A little puff of breath on a candle."""
+    n = int(0.28 * SR)
+    t = np.arange(n) / SR
+    air = band_noise(0.28, 300, 2200) * np.minimum(1, t / 0.04) * np.exp(-t / 0.08)
+    return sfx(0.4, lambda m: m.add(0, air, 0.5), 0.08)
+
+
 if __name__ == "__main__":
     write_mp3("music-stroll", stroll())
     write_mp3("music-waltz", waltz())
@@ -761,3 +810,5 @@ if __name__ == "__main__":
     write_mp3("sfx-splash", sfx_splash(), mono=True, kbps=96)
     write_mp3("sfx-beep", sfx_beep(), mono=True, kbps=96)
     write_mp3("sfx-shutter", sfx_shutter(), mono=True, kbps=96)
+    write_mp3("jingle-birthday", birthday_song())
+    write_mp3("sfx-puff", sfx_puff(), mono=True, kbps=96)

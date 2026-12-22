@@ -541,6 +541,26 @@ Fly over something on the list, put it in the box, and snap! The middle of the b
 }
 -> END
 
+// ---------------------------------------------------------------- a surprise in the backyard
+// The birthday ending (src/services/birthday.ts). Nobody gives the surprise away! The words said
+// at the party are in content/birthday.json.
+=== q_party_parent ===
+# speaker: {parent_name}
+Who, me? I'm not hiding anything! Maybe go look in the backyard.
+-> END
+
+=== q_party_parent2 ===
+# speaker: {parent2_name}
+Oh! Hi, girls! Can you go check the backyard for me? No reason!
+-> END
+
+=== q_party_stuck ===
+{ step:
+- "to_yard":
+  { hint == "1":Can you two come to the backyard? There's something you need to see!|Walk up the path next to our garage. Then open the big wooden gate to the backyard!} # speaker: {parent2_name}
+}
+-> END
+
 // ---------------------------------------------------------------- no quest going
 // Said when the twins are exploring and someone has a new quest for them (giver).
 === q_explore_stuck ===

@@ -44,6 +44,8 @@ import { FISHING_SIGN, SIGN_H, SIGN_W, fishKey, makeFishTextures } from '../obje
 import { inPlayground } from '../services/lava';
 import { DECK_REACH, DECK_SPOT, findSubjects, type FlightMap, type Subject } from '../services/drone';
 import { DECK, DRONE, makeDroneTextures } from '../objects/drone';
+import { PARTY_QUEST, PARTY_REACH, PARTY_SPOT, partyOpen, partyQuest, preview, questsToSave } from '../services/birthday';
+import { PARTY_TABLE, TABLE_H, TABLE_W, makePartyTable } from '../objects/party-table';
 import { BIRD_SIT, makeBluebirdTextures } from '../objects/bluebird';
 import { BOUNCE_HEIGHTS, Bounce, MAX_LEVEL, matAt, onMat, type Mat } from '../services/trampoline';
 import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
@@ -168,6 +170,10 @@ export class WorldScene extends Phaser.Scene {
   private drone?: Phaser.GameObjects.Image;
   private droneHint?: Phaser.GameObjects.Text;
   private droneSubjects: Subject[] = [];
+  /** The birthday table in the backyard (its sprite's foot), once the party can be found, its place until then, and its "!". */
+  private partyTable?: Phaser.Physics.Arcade.Sprite;
+  private partyAt?: Phaser.Math.Vector2;
+  private partyHint?: Phaser.GameObjects.Text;
   /** Yard gates: each has a sprite and a blocking body per tile while closed. */
   private gates: { gate: Gate; parts: { sprite: Phaser.GameObjects.Sprite; body: Phaser.Physics.Arcade.StaticBody }[] }[] = [];
   /** Closed gate tiles by "x,y", so a map teleport never lands in one. */
@@ -194,7 +200,7 @@ export class WorldScene extends Phaser.Scene {
     bus.emit('update-safe', false); // see services/update-gate.ts
     this.resume = takeResume();
     this.scenario = scenario();
-    this.quest = new Quest(this.resume?.quests ?? {}, allQuests(this.scenario));
+    this.quest = new Quest(this.resume?.quests ?? {}, [...allQuests(this.scenario), ...(partyOpen() ? [partyQuest] : [])]);
     this.quest.log.follow(this.resume?.tracked);
     setUnlockAll(loadUnlockAll(storage()));
     this.questItemSprites.clear();
@@ -263,6 +269,9 @@ export class WorldScene extends Phaser.Scene {
     this.drone = undefined;
     this.droneHint = undefined;
     this.droneSubjects = [];
+    this.partyTable = undefined;
+    this.partyAt = undefined;
+    this.partyHint = undefined;
     this.neighbors = undefined;
     this.cars = undefined;
     for (const o of map.getObjectLayer('markers')?.objects ?? []) {
@@ -354,6 +363,7 @@ export class WorldScene extends Phaser.Scene {
     this.addCars(depth.bubble);
     if (this.markers.has(FISHING_SPOT.marker!)) this.buildFishingSign(place(FISHING_SPOT, true), ground, depth.bubble);
     if (this.markers.has(DECK_SPOT.marker!)) this.buildDeck(place(DECK_SPOT, false), depth.bubble);
+    if (this.markers.has(PARTY_SPOT.marker!)) this.partyAt = place(PARTY_SPOT, true);
     this.buildBikes(depth.bubble);
     this.rideHint = this.herd
       ? this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
@@ -553,7 +563,11 @@ export class WorldScene extends Phaser.Scene {
     this.scene.launch('hud');
     this.refreshStage();
     // autosave every few seconds too, so where the twins stand is never far behind
-    this.time.addEvent({ delay: AUTOSAVE_MS, loop: true, callback: () => this.save() });
+    this.time.addEvent({ delay: AUTOSAVE_MS, loop: true, callback: () => {
+      // the day may have come while the game was open (an iPad app can stay open for days)
+      if (partyOpen() && !this.quest.log.def(PARTY_QUEST)) this.questChanged(this.quest.log.add(partyQuest));
+      else this.save();
+    } });
     // the story starts with the parent calling the twins (a saved game past that just carries on)
     if (this.quest.stage === 'intro') this.time.delayedCall(600, () => this.talk('intro', this.npcs[0]));
   }
@@ -564,7 +578,7 @@ export class WorldScene extends Phaser.Scene {
     const s = this.twins[this.leader]?.sprite;
     writeSave(storage(), {
       scenario: this.scenario.id,
-      quests: this.quest.log.toSave(),
+      quests: questsToSave(this.quest.log.toSave(), preview() !== undefined),
       position: s && { x: Math.round(s.x), y: Math.round(s.y + this.heights[this.leader]!) },
       ...(this.quest.log.followed ? { tracked: this.quest.log.followed } : {}),
     });
@@ -821,6 +835,10 @@ export class WorldScene extends Phaser.Scene {
     for (const d of this.quest.log.quests) {
       const st = this.quest.log.step(d.id);
       const place = st?.when.type === 'reached' && typeof st.when.place === 'string' ? st.when.place : undefined;
+      if (place === PARTY_QUEST && this.arrived(place)) {
+        this.startParty(); // the party scene finishes this quest itself
+        return;
+      }
       if (place && this.arrived(place)) {
         this.questEvent({ type: 'reached', place: place! }, d.id);
         return;
@@ -835,6 +853,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.fishingHint) this.fishingHint.setVisible(this.open('fishing') && this.twins.some((_, i) => this.atFishing(i)));
     if (this.lavaHint) this.lavaHint.setVisible(this.open('lava') && this.twins.some((_, i) => this.atPlayground(i)));
     if (this.droneHint) this.droneHint.setVisible(!this.talking && this.open('drone') && this.twins.some((_, i) => this.atDeck(i)));
+    this.partyHint?.setVisible(this.twins.some((_, i) => this.atParty(i)));
     this.showBikeHints();
     if (this.rideHint) {
       // the "!" bobs over the horse a twin could saddle up
@@ -885,6 +904,8 @@ export class WorldScene extends Phaser.Scene {
       const st = this.quest.log.step(d.id);
       if (sideQuest(d.id) && st?.when.type === 'talked' && st.when.who === id) return questKnot(d.id, st.id);
     }
+    // while there is a surprise in the backyard, Mom and Dad only have eyes for that
+    if ((id === 'parent' || id === 'parent2') && this.quest.log.state(PARTY_QUEST) === 'active') return questKnot(PARTY_QUEST, id);
     const offer = this.quest.stage === 'done' ? this.quest.log.offeredBy(id) : undefined;
     if (offer) return questKnot(offer.id, 'offer');
     // Dad takes the twins golfing once golf is open; while they look for his golf balls he reminds them
@@ -945,6 +966,7 @@ export class WorldScene extends Phaser.Scene {
       case 'archery': return this.archeryTarget?.clone();
       case 'fishing': return this.fishingSign?.clone();
       case 'deck': return this.deck?.clone();
+      case PARTY_QUEST: return this.partyAt?.clone();
       case 'trampoline': return this.trampoline ? v(this.trampoline.x, this.trampoline.y) : undefined;
       case 'bikes': {
         const b = this.bikeSprites[0];
@@ -1016,6 +1038,11 @@ export class WorldScene extends Phaser.Scene {
       this.neighbors!.greet(neighbor.index, s.x, s.y + h);
       this.twins[i]!.faceToward(neighbor.x, neighbor.y);
       this.talk(neighbor.knot);
+      return;
+    }
+    // at the birthday table: have the party again
+    if (this.atParty(i)) {
+      this.startParty();
       return;
     }
     // on the basketball court: shoot some hoops
@@ -1205,6 +1232,52 @@ export class WorldScene extends Phaser.Scene {
     if (!d || !s) return false;
     if (this.players === 1 && i !== this.leader) return false; // the follower isn't steering
     return atTarget(d.x, d.y, s.x, s.y + this.heights[i]!, DECK_REACH);
+  }
+
+  /** Whether twin i is at the birthday table (where Action starts the party again). */
+  private atParty(i: number): boolean {
+    const s = this.twins[i]?.sprite;
+    const t = this.partyTable;
+    if (!t || !s) return false;
+    if (this.players === 1 && i !== this.leader) return false; // the follower isn't steering
+    return atTarget(t.x, t.y, s.x, s.y + this.heights[i]!, PARTY_REACH);
+  }
+
+  /** The birthday table stands in the backyard from the moment its quest starts (services/birthday.ts), and stays. */
+  private showPartyTable(): void {
+    const state = this.quest.log.state(PARTY_QUEST);
+    if (this.partyTable || !this.partyAt || (state !== 'active' && state !== 'done')) return;
+    makePartyTable(this);
+    const { x } = this.partyAt;
+    const y = this.partyAt.y + TILE / 2 - 8;
+    const s = this.physics.add.staticSprite(x, y, PARTY_TABLE).setOrigin(0.5, 1).setDepth(y);
+    s.refreshBody(); // before the body shrinks to the foot, as for the archery target
+    (s.body as Phaser.Physics.Arcade.StaticBody).setSize(TABLE_W - 12, 40).setOffset(6, TABLE_H - 44);
+    for (const t of this.twins) this.physics.add.collider(t.sprite, s);
+    this.partyTable = s;
+    this.partyHint = this.add.text(x, y - TABLE_H - 14, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+      .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(overheadDepths(this.physics.world.bounds.height).bubble);
+    this.tweens.add({ targets: this.partyHint, y: y - TABLE_H - 26, duration: 400, yoyo: true, repeat: -1 });
+    // Mom calls on the walkie-talkie
+    if (state === 'active') {
+      this.time.delayedCall(2500, () => {
+        if (!this.talking && this.quest.log.state(PARTY_QUEST) === 'active') bus.emit('hint', questKnot(PARTY_QUEST, 'stuck'), { ...nameVars(this.leader), stage: this.quest.stage, step: 'to_yard', hint: '1' });
+      });
+    }
+  }
+
+  /** Off to the party (scenes/party.ts). It starts the world again afterwards, from the save made here. */
+  private startParty(): void {
+    if (this.talking) return;
+    this.talking = true;
+    if (this.mapCam) this.toggleMap();
+    for (const t of this.twins) {
+      (t.sprite.body as Phaser.Physics.Arcade.Body | null)?.setVelocity(0, 0);
+      t.animate(0, 0);
+    }
+    this.save();
+    this.cameras.main.fadeOut(500);
+    this.cameras.main.once('camerafadeoutcomplete', () => this.scene.start('party'));
   }
 
   /** Whether twin i is at the playground (where Action starts floor-is-lava). */
@@ -1644,6 +1717,7 @@ export class WorldScene extends Phaser.Scene {
       const st = this.quest.log.step(quest);
       sprite.setVisible(st?.when.type === 'picked' && st.when.item === id);
     }
+    this.showPartyTable();
     bus.emit('quest-updated', stage);
     this.sendGoal();
     this.save();
@@ -1919,7 +1993,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking) return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.droneHint ? [this.droneHint] : [])]);
+    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...(this.partyHint ? [this.partyHint] : [])]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();
