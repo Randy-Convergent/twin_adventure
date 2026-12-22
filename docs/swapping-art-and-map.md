@@ -105,7 +105,11 @@ AWS (no account needed). The home is the building nearest the center of `area.js
 | `music-waltz.mp3` | title and end screens (loops) |
 | `music-stroll.mp3`, `music-tiptoe.mp3`, `music-nap.mp3` | while exploring (loops): Lilly's, Stormy's and Cubby's scenario |
 | `jingle-reunion.mp3`, `jingle-stormy.mp3`, `jingle-cubby.mp3` | once, when the twins find Lilly, Stormy or Cubby (the music dips under it) |
-| `sfx-clue.mp3`, `sfx-talk.mp3`, `sfx-goal.mp3`, `sfx-swap.mp3`, `sfx-tap.mp3`, `sfx-jump.mp3`, `sfx-gate.mp3` | clue found, someone talks, new goal, swap twins, buttons and map, jump, a gate opening or closing |
+| `sfx-clue.mp3`, `sfx-talk.mp3`, `sfx-goal.mp3`, `sfx-swap.mp3`, `sfx-tap.mp3`, `sfx-jump.mp3`, `sfx-gate.mp3` | clue found, someone talks, new goal, swap twins, buttons and map, jump, a gate opening |
+| `sfx-gate-shut.mp3`, `sfx-door.mp3` | a gate closing (and the little library's door), the front door when the pet is home (and the little library opening) |
+| `sfx-step-grass.mp3`, `sfx-step-hard.mp3`, `sfx-step-dirt.mp3` | each footstep, by what is underfoot |
+| `sfx-bark.mp3` | talking to a dog (Lilly, or Biscuit a little higher) |
+| `amb-birds.mp3`, `amb-creek.mp3` | quiet loops under the music while exploring: birds everywhere, the creek when it is near. Only the stretch set in `AMBIENCE_LOOP` repeats, so a replacement needs those lengths or a new value there |
 
 All of it is original and made by `python3 tools/audio/make_audio.py` (numpy and ffmpeg). The
 tunes are written as notes near the bottom of that script, so they are easy to change. To use

@@ -188,7 +188,9 @@ Action next to one stops them for a friendly chat (knots `jogger`, `mail_carrier
 the same in every scenario). They have no physics body, so they can never trap the twins. Rules in
 `services/strollers.ts`, drawing in `objects/neighbors.ts`.
 
-**Audio.** `AudioDirector` plays music and effects in response to bus events. Volume and mute
+**Audio.** `AudioDirector` plays music and effects in response to bus events. While exploring,
+`objects/outdoor-sounds.ts` reports footsteps (by the tile underfoot) and how near the creek is
+(rules in `services/footsteps.ts`), and birds loop quietly under the music. Volume and mute
 are saved in `localStorage`. All music and effects are original, rendered by
 `tools/audio/make_audio.py`.
 
@@ -291,8 +293,7 @@ See [docs/parent-setup.md](docs/parent-setup.md).
 - Places to visit: inside the family's house (with a surprise visitor), friends' houses when
   invited, a grocery store with shopping (needs money and an inventory), and the school by
   school bus.
-- A livelier neighborhood: moving cars, more neighbors out walking, friends who join the group, and
-  more sound effects (footsteps, doors, gates, the dog, ambience).
+- A livelier neighborhood: moving cars, more neighbors out walking, and friends who join the group.
 - Settings: a day/night cycle, and seasonal looks (holiday lights, Halloween).
 - Multi-device multiplayer, which needs a server.
 
