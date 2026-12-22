@@ -126,7 +126,7 @@ and side quests unlock the minigames.
 5. WHERE more than one side quest is active THE pause menu's Quests page SHALL list them and offer "Follow next quest", which switches the goal line and arrow. (Built)
 6. WHEN a quest is finished THE system SHALL cheer and name the minigame it unlocked. (Built)
 7. IF the player has not made progress for a while THEN a friendly character SHALL offer a hint on the walkie-talkie without stopping the game: a nudge after two minutes, then a clear hint a minute and a half later, then one every five minutes. (Built)
-8. THE system SHALL grow more storylines after the side quests (for example chapters, a birthday ending). (Planned)
+8. THE system SHALL grow more storylines after the side quests (for example chapters). (Planned; the birthday ending is built, see R14)
 
 ### R7. Dialogue (Built)
 
@@ -209,7 +209,7 @@ and side quests unlock the minigames.
 1. WHEN the game opens THE title screen SHALL show the cast with names and a pet picker (the next scenario each visit, or chosen). (Built)
 2. WHEN the intro quest ends THE system SHALL show an ending screen that invites more exploring. (Built)
 3. THE game SHALL install to the iPad Home Screen with its own icon and open full screen. (Built)
-4. A personal birthday ending with the parent's message, and credits that list the twins as stars. (Planned, kept a surprise)
+4. FROM the birthday on, WHEN the lost pet is home THE system SHALL lead the twins to a surprise party in the backyard, with a song, candles to blow out, the parent's letter, and credits that list the twins as stars. Before that day nothing in the game SHALL give it away. (Built; the parent's words go in `content/birthday.json`)
 
 ### R15. Platform, offline and updates (Built)
 
@@ -235,7 +235,7 @@ and side quests unlock the minigames.
 ### R18. The twins as co-creators (Planned)
 
 1. THE twins' drawings SHALL be usable as game art, and their ideas SHALL go in the backlog marked birthday, later or no.
-2. THE credits SHALL list each twin's contributions.
+2. THE credits SHALL list each twin's contributions. (The sections are there, waiting for the words)
 
 ### R19. The lost-pet intro (Built)
 

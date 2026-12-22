@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { expect, test, type Page } from '@playwright/test';
 
 /** Plays "Find Lilly" from the title screen to the end screen, warping between markers. */
@@ -1996,5 +1997,75 @@ test("Dad's photo list quest opens the drone: fly, snap real photos, see them on
     const w = (window as any).game.scene.getScene('world');
     return Math.abs(w.cameras.main.midPoint.x - w.twins[w.leader].sprite.x);
   })).toBeLessThan(40);
+  expect(errors).toEqual([]);
+});
+
+test('the birthday party: hidden until its day, then the backyard, the candles and the credits, and back to exploring', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // a saved game with the lost pet already home
+  await page.addInitScript(() => {
+    if (!localStorage.getItem('twin-adventure.save')) {
+      localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' } } }));
+    }
+  });
+  const party = () => page.evaluate(() => (window as any).game.scene.getScene('world').quest?.log.state('party') as string | undefined);
+  const table = () => page.evaluate(() => !!(window as any).game.scene.getScene('world').partyTable);
+  const start = async () => {
+    await page.goto('/');
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+    await expect.poll(() => stage(page)).toBe('done');
+    await expect.poll(() => activeScenes(page)).toContain('hud');
+  };
+  const { opens } = JSON.parse(readFileSync('content/birthday.json', 'utf8')) as { opens: string };
+  const noon = new Date(`${opens}T12:00:00`).getTime();
+
+  // the day before, there is no sign of it
+  await page.clock.setSystemTime(noon - 24 * 3600 * 1000);
+  await start();
+  expect(await party()).toBeUndefined();
+  expect(await table()).toBe(false);
+
+  // on the day the quest starts by itself, and getting to the backyard starts the party
+  await page.clock.setSystemTime(noon);
+  await start();
+  expect(await party()).toBe('active');
+  expect(await table()).toBe(true);
+  await warp(page, 'party');
+  await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toEqual(['party']);
+  const phase = () => page.evaluate(() => (window as any).game.scene.getScene('party').phase as string);
+  const pressUntil = (want: string) => expect.poll(async () => {
+    if (await phase() !== want) await page.keyboard.press('e');
+    return phase();
+  }, { timeout: 25_000, intervals: [150] }).toBe(want);
+  await pressUntil('song');
+  await pressUntil('wish');
+  await pressUntil('cheer');
+  await pressUntil('credits');
+  await page.evaluate(() => { // the credits take a minute to roll: skip to the last of them
+    const { roll } = (window as any).game.scene.getScene('party');
+    roll.box.y = roll.end + 1;
+  });
+  await expect.poll(phase, { timeout: 10_000 }).toBe('end');
+  await expect.poll(async () => {
+    await page.keyboard.press('e');
+    return activeScenes(page);
+  }, { timeout: 15_000, intervals: [300] }).toContain('world');
+
+  // back in the neighborhood with the quest done; Action at the table starts the party again
+  await expect.poll(party).toBe('done');
+  // a press left over from "The End" doesn't start it all over again, though the twins stand by the table
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('e');
+    await page.waitForTimeout(100);
+  }
+  await page.waitForTimeout(800); // (the fade to the party takes half a second)
+  expect(await activeScenes(page)).toContain('world');
+  await warp(page, 'party');
+  await expect.poll(async () => {
+    await page.keyboard.press('e');
+    return activeScenes(page);
+  }, { timeout: 10_000, intervals: [300] }).toEqual(['party']);
   expect(errors).toEqual([]);
 });

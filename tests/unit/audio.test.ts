@@ -17,7 +17,7 @@ class MemoryStore implements KeyValueStore {
 
 describe('audio plan', () => {
   it('has a music track for every scene that shows', () => {
-    expect(Object.keys(SCENE_MUSIC).sort()).toEqual(['end', 'title', 'world']);
+    expect(Object.keys(SCENE_MUSIC).sort()).toEqual(['end', 'party', 'title', 'world']);
   });
 
   it('gives each lost pet its own exploring theme and reunion cue', () => {

@@ -46,6 +46,7 @@ Phaser runs **scenes**, each with its own objects and update loop; several run a
 | `WorldScene` | The tilemap, characters, physics, the story and quests, gates, bikes, the family ride, walking neighbors, grazing animals, the map popout (a second camera zoomed out over the same world) and teleport. |
 | `HudScene` | Runs on top: goal line and arrow, clue slots, touch controls, dialogue box and portraits, pause menu, map frame, and every minigame screen (library shelf, basketball, archery, horse ride, golf, bird chase, floor-is-lava, fishing, drone). |
 | `EndScene` | The ending of the intro quest. |
+| `PartyScene` | The birthday ending: party, letter, credits ([birthday-ending.md](../birthday-ending.md)). World stops for it and starts again from its save. |
 
 **Scenes never call each other** (a standing rule). They talk through one event bus
 (`src/services/event-bus.ts`, whose header lists every event and its arguments), for example
@@ -68,6 +69,7 @@ Vitest file in `tests/unit/`:
 | `grid.ts`, `teleport.ts`, `map-view.ts` | Walkable grid, path finding, snapping to open ground, double-tap teleport, map framing. |
 | `fences.ts`, `gates.ts`, `depth.ts`, `facing.ts`, `jump.ts` | Fence collision strips, gate rules, draw order, facing, hops. |
 | `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `bird-chase.ts`, `lava.ts`, `fishing.ts`, `drone.ts` | One file per minigame or activity. |
+| `birthday.ts` | The birthday ending: its day, its quest, its words, the order of the party. |
 | `strollers.ts`, `grazing.ts` | Walking neighbors and grazing animals. |
 | `streets.ts`, `traffic.ts` | The drives cars can take, found from the map's road tiles, and the cars on them: driving, stopping for people, beeping, turning around. |
 | `menu.ts`, `settings.ts`, `audio-plan.ts`, `footsteps.ts`, `update-gate.ts`, `cast.ts`, `family.ts`, `painted-ground.ts` | Menu items and volume, text speed and the arrow setting, which sound for which event, footfalls and surfaces, when an update may take over, cast order, names, ground chunks. |

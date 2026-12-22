@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { loadSettings } from '../services/settings';
 import { storage } from '../services/storage';
+import { preview } from '../services/birthday';
 import { family, portraitKeys } from '../services/family';
 import { CAT, DOG, PERSON, makeAnims } from '../objects/character';
 import { NEIGHBOR_DOG, WALKERS } from '../objects/neighbors';
@@ -69,7 +70,7 @@ export class BootScene extends Phaser.Scene {
     }
     loadSettings(storage());
     new AudioDirector(this.game, new AudioSettings(storage())).start();
-    this.scene.start('title');
+    this.scene.start(preview() === 'now' ? 'party' : 'title');
   }
 }
 

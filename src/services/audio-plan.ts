@@ -13,10 +13,11 @@ import type { FishingEvent } from './fishing';
 import type { LavaEvent } from './lava';
 import type { DroneEvent } from './drone';
 import type { Surface } from './footsteps';
+import type { PartyEvent } from './birthday';
 
 export const MUSIC = ['music-waltz', 'music-stroll', 'music-tiptoe', 'music-nap'] as const;
 export const SOUNDS = ['jingle-reunion', 'jingle-stormy', 'jingle-cubby', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate', 'sfx-boing',
-  'sfx-step-grass', 'sfx-step-hard', 'sfx-step-dirt', 'sfx-gate-shut', 'sfx-door', 'sfx-bark', 'sfx-splash', 'sfx-beep', 'sfx-shutter'] as const;
+  'sfx-step-grass', 'sfx-step-hard', 'sfx-step-dirt', 'sfx-gate-shut', 'sfx-door', 'sfx-bark', 'sfx-splash', 'sfx-beep', 'sfx-shutter', 'jingle-birthday', 'sfx-puff'] as const;
 /** Outdoor sounds that loop quietly under the music while the twins explore. */
 export const AMBIENCE = ['amb-birds', 'amb-creek'] as const;
 export type MusicKey = (typeof MUSIC)[number];
@@ -38,6 +39,7 @@ export const SCENE_MUSIC: Record<string, MusicKey> = {
   title: 'music-waltz',
   world: 'music-stroll',
   end: 'music-waltz',
+  party: 'music-waltz',
 };
 
 /** Each lost pet's exploring theme and reunion cue (Lilly: "Neighborhood Stroll"). */
@@ -252,4 +254,13 @@ export function cuesForDrone(e: DroneEvent): SoundKey[] {
   if (e.kind === 'miss') return ['sfx-shutter'];
   if (e.kind === 'low') return ['sfx-tap'];
   return [];
+}
+
+/** The sound for a moment at the birthday party. The song has its own cue (the audio director plays it over quiet music). */
+export function cueForParty(e: PartyEvent): SoundKey | null {
+  if (e.kind === 'blow') return 'sfx-puff';
+  if (e.kind === 'page') return 'sfx-tap';
+  if (e.kind === 'line') return null;
+  if (e.phase === 'surprise' || e.phase === 'cheer' || e.phase === 'end') return 'sfx-goal';
+  return e.phase === 'letter' ? 'sfx-tap' : null;
 }

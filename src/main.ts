@@ -6,6 +6,7 @@ import { TitleScene } from './scenes/title';
 import { WorldScene } from './scenes/world';
 import { HudScene } from './scenes/hud';
 import { EndScene } from './scenes/end';
+import { PartyScene } from './scenes/party';
 import { bus } from './services/event-bus';
 import { createUpdateGate } from './services/update-gate';
 
@@ -33,7 +34,7 @@ const game = new Phaser.Game({
   },
   input: { activePointers: 3 },
   physics: { default: 'arcade', arcade: { debug: false } },
-  scene: [BootScene, TitleScene, WorldScene, HudScene, EndScene],
+  scene: [BootScene, TitleScene, WorldScene, HudScene, EndScene, PartyScene],
 });
 
 // Exposed for the Playwright smoke test and for poking around in the browser console.
