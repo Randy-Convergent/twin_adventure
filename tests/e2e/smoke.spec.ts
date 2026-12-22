@@ -37,6 +37,21 @@ async function talkThrough(p: Page) {
   }
 }
 
+/** One step of the lost-pet story, talking until the stage has moved on and everyone is quiet (a clue may have a near miss first). */
+async function storyStep(p: Page, marker: string, talk: boolean, next: string) {
+  await warp(p, marker);
+  await p.waitForTimeout(300);
+  if (talk) await p.keyboard.press('e');
+  await expect(async () => {
+    await p.keyboard.press('Space');
+    const now = await p.evaluate(() => {
+      const w = (window as any).game.scene.getScene('world');
+      return { stage: w.stage as string, talking: w.talking as boolean };
+    });
+    expect(now, `after ${marker}`).toEqual({ stage: next, talking: false });
+  }).toPass({ timeout: 25_000, intervals: [80] });
+}
+
 test('Find Lilly can be played from start to finish', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -87,11 +102,7 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   await expect.poll(cameras).toBe(1);
 
   for (const [marker, talk, next] of STEPS) {
-    await warp(page, marker);
-    await page.waitForTimeout(300);
-    if (talk) await page.keyboard.press('e');
-    await talkThrough(page);
-    await expect.poll(() => stage(page), { message: `after ${marker}` }).toBe(next);
+    await storyStep(page, marker, talk, next);
   }
 
   await warp(page, 'home_door');
@@ -113,6 +124,56 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
   await talkThrough(page);
+  expect(errors).toEqual([]);
+});
+
+test('near misses: the lost pet sits on a clue, dashes off when the twins come close, and turns up along the last walk', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight'); // Cubby, who turns up twice on the long walk
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  await talkThrough(page);
+  const look = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const pet = w.pets.cubby.sprite;
+    const at = (k: string) => {
+      const p = w.spots.get(k);
+      return !!p && Math.hypot(pet.x - p.x, pet.y - 16 - p.y) < 8;
+    };
+    return {
+      visible: pet.visible as boolean, talking: w.talking as boolean, clue2: w.clues.get('clue2').visible as boolean,
+      where: ['clue2', 'seen_pet1', 'seen_pet2', 'hide'].find(at) ?? '',
+    };
+  });
+  const quiet = async () => {
+    await expect(async () => {
+      await page.keyboard.press('Space');
+      expect((await look()).talking).toBe(false);
+    }).toPass({ timeout: 20_000, intervals: [80] });
+  };
+  expect((await look()).visible).toBe(false); // no sign of her at first
+  await storyStep(page, 'clue1', false, 'ask_friend1');
+  await storyStep(page, 'friend1', true, 'find_clue2');
+  // she sits on the clue, which only shows once she has run off
+  expect(await look()).toMatchObject({ visible: true, clue2: false, where: 'clue2' });
+  await storyStep(page, 'clue2', false, 'ask_friend2');
+  await expect.poll(async () => (await look()).visible).toBe(false);
+  await storyStep(page, 'friend2', true, 'find_clue3');
+  await storyStep(page, 'clue3', false, 'ask_friend3');
+  await storyStep(page, 'friend3', true, 'find_pet');
+  for (const [seen, then] of [['seen_pet1', 'seen_pet2'], ['seen_pet2', 'hide']] as const) {
+    expect((await look()).where).toBe(seen);
+    await warp(page, seen);
+    await expect.poll(async () => (await look()).talking).toBe(true);
+    await quiet();
+    expect(await stage(page)).toBe('find_pet');
+    await expect.poll(async () => (await look()).where, { timeout: 15_000 }).toBe(then);
+  }
+  await storyStep(page, 'hide', false, 'go_home');
   expect(errors).toEqual([]);
 });
 
@@ -464,11 +525,7 @@ for (const [presses, id, label] of [[1, 'stormy', 'Scenario 2 of 3: Stormy is lo
     expect(await page.evaluate(() => (window as any).game.scene.getScene('world').scenario.id)).toBe(id);
     await talkThrough(page);
     for (const [marker, talk, next] of STEPS) {
-      await warp(page, marker);
-      await page.waitForTimeout(300);
-      if (talk) await page.keyboard.press('e');
-      await talkThrough(page);
-      await expect.poll(() => stage(page), { message: `after ${marker}` }).toBe(next);
+      await storyStep(page, marker, talk, next);
     }
     await warp(page, 'home_door');
     await page.waitForTimeout(300);

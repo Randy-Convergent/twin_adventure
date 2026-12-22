@@ -23,6 +23,7 @@ function play(story: Story, knot: string, vars: Record<string, string> = {}) {
 }
 
 const KNOTS = ['intro', 'parent', 'parent2', 'friend1', 'friend2', 'friend3', 'clue1', 'clue2', 'clue3', 'reunion', 'home_end', 'bike_ride', 'bike_ride_end'];
+const seenKnots = (sc: (typeof SCENARIOS)[number]) => sc.sightings.map((s) => s.knot);
 const STAGES = ['intro', 'find_clue1', 'ask_friend1', 'find_clue2', 'ask_friend2', 'find_clue3', 'ask_friend3', 'find_pet', 'go_home', 'done'];
 const NAMES = [
   ...family.twins.map((t) => t.name), family.parent.name, family.parent2.name,
@@ -46,7 +47,7 @@ for (const sc of SCENARIOS) {
     });
 
     it('has a knot for every character, clue and pet at home the game uses', () => {
-      for (const k of [...KNOTS, ...homePets]) expect(story.KnotContainerWithName(k), k).not.toBeNull();
+      for (const k of [...KNOTS, ...seenKnots(sc), ...homePets]) expect(story.KnotContainerWithName(k), k).not.toBeNull();
     });
 
     it('starts with the parents, using the names from the game', () => {
@@ -58,7 +59,7 @@ for (const sc of SCENARIOS) {
     });
 
     it('gives every line a known speaker, at every stage', () => {
-      for (const k of [...KNOTS, ...homePets]) {
+      for (const k of [...KNOTS, ...seenKnots(sc), ...homePets]) {
         for (const stage of STAGES) {
           for (const l of play(story, k, { stage })) expect(NAMES, `${k} (${stage}): ${l.text}`).toContain(l.speaker);
         }
