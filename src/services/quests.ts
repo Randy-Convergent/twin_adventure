@@ -112,7 +112,7 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
   {
     // A little blue bird visits Cubby by the front door. Once Cubby has its feather, Action next
     // to her offers the chase (as Cubby or as the bird).
-    id: 'bird', title: 'The little blue feather', kind: 'side', giver: 'friend2', after: [INTRO_QUEST], unlocks: 'bird',
+    id: 'bird', title: 'The little blue feather', kind: 'side', giver: 'friend2', after: [INTRO_QUEST, 'library'], unlocks: 'bird',
     items: [{ id: 'feather', spot: { marker: 'lilly_spot', dx: 1, dy: 1 } }],
     steps: [
       { id: 'find_feather', goal: 'Find the blue feather by the creek', target: 'feather', when: { type: 'picked', item: 'feather' } },

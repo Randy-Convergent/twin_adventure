@@ -93,6 +93,8 @@ describe('minigame quests', () => {
 
   it("plays Marge's feather quest, after her library one: the feather, then Cubby opens the bird chase", () => {
     const l = log({ [INTRO_QUEST]: { state: 'done' } });
+    l.start('library');
+    expect(l.offeredBy('friend2')).toBeUndefined(); // one thing at a time: her book first
     l.complete('library');
     expect(l.offeredBy('friend2')?.id).toBe('bird');
     expect(l.start('bird')).toBe(true);
