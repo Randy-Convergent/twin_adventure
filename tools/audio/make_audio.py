@@ -549,6 +549,150 @@ def sfx_boing() -> np.ndarray:
     return sfx(0.6, draw, 0.1)
 
 
+# ---------------------------------------------------------------------------------- the outdoors
+def band_noise(seconds: float, low: float, high: float) -> np.ndarray:
+    """Noise with only the pitches between `low` and `high` Hz (soft edges). It is built from its
+    spectrum, so its end runs smoothly into its start and it can loop."""
+    n = int(seconds * SR)
+    f = np.fft.rfftfreq(n, 1 / SR)
+    shape = 1 / (1 + (low / np.maximum(f, 1)) ** 4) / (1 + (f / high) ** 4)
+    x = np.fft.irfft(np.fft.rfft(RNG.standard_normal(n)) * shape, n)
+    return x / np.max(np.abs(x))
+
+
+def sfx_step(surface: str) -> np.ndarray:
+    """One footstep: a swish on grass, a soft tap on hard ground, a crunch on dirt or bark chips."""
+    def draw(m: Mix) -> None:
+        if surface == "grass":
+            n = int(0.11 * SR)
+            m.add(0, band_noise(0.11, 500, 2600) * np.sin(np.pi * np.arange(n) / n) ** 1.5, 0.5)
+            m.add(0, kick(0.08) * env(int(0.08 * SR), 0.004, 0.03), 0.12)
+        elif surface == "hard":
+            # mostly middle pitches: a tablet's small speakers can't play a deep thump
+            m.add(0, kick(0.09) * env(int(0.09 * SR), 0.002, 0.03), 0.10)
+            m.add(0, tone(340, 0.06, [(1, 1.0), (2.3, 0.4)]) * env(int(0.06 * SR), 0.002, 0.014), 0.35)
+            m.add(0, band_noise(0.05, 700, 3200) * env(int(0.05 * SR), 0.001, 0.010), 0.45)
+        else:
+            for k in range(7):  # little grains shifting underfoot
+                at = 0.012 * k + RNG.uniform(0, 0.008)
+                m.add(at, band_noise(0.03, 900, 4500) * env(int(0.03 * SR), 0.001, 0.007), RNG.uniform(0.2, 0.5))
+            m.add(0, kick(0.08) * env(int(0.08 * SR), 0.003, 0.03), 0.2)
+    return sfx(0.16, draw, 0.03)
+
+
+def knock(m: Mix, at: float, gain: float, pitch: float = 1.0) -> None:
+    """Wood meeting wood: a low thump with a short clack on top."""
+    m.add(at, kick(0.16), gain * 0.4)
+    m.add(at, tone(260 * pitch, 0.14, [(1, 1.0), (1.8, 0.5), (3.1, 0.25)]) * env(int(0.14 * SR), 0.002, 0.03), gain * 0.7)
+    m.add(at, band_noise(0.04, 500, 2500) * env(int(0.04 * SR), 0.001, 0.010), gain * 0.6)
+
+
+def sfx_gate_shut() -> np.ndarray:
+    """The yard gate swings shut: a wooden knock, then the latch drops."""
+    def draw(m: Mix) -> None:
+        knock(m, 0, 0.5, 1.3)
+        m.add(0.09, marimba(freq("A5"), 0.02), 0.22)
+        m.add(0.09, noise_hit(0.03, 0.01, 5), 0.10)
+    return sfx(0.4, draw, 0.08)
+
+
+def sfx_door() -> np.ndarray:
+    """A house door: the handle clicks, the hinge sighs, and it closes with a soft thud."""
+    n = int(0.34 * SR)
+    t = np.arange(n) / SR
+    f = 250 + 90 * (t / t[-1]) + 12 * np.sin(2 * np.pi * 17 * t)
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    hinge = (np.sin(phase) + 0.4 * np.sin(2 * phase) + 0.2 * np.sin(3 * phase)) * np.sin(np.pi * t / t[-1]) ** 2
+
+    def draw(m: Mix) -> None:
+        m.add(0, marimba(freq("E5"), 0.02), 0.25)
+        m.add(0.05, marimba(freq("B4"), 0.02), 0.2)
+        m.add(0.1, hinge, 0.09)
+        knock(m, 0.55, 0.55)
+    return sfx(0.95, draw, 0.12)
+
+
+def woof(dur: float, top: float) -> np.ndarray:
+    """One bark: a buzzy voice whose pitch jumps up and falls, through a mouth that opens and shuts."""
+    n = int(dur * SR)
+    u = np.arange(n) / n
+    f = top * (0.62 + 0.38 * np.sin(np.pi * np.minimum(1, u * 1.25) ** 0.6))
+    phase = 2 * np.pi * np.cumsum(f) / SR
+    mouth = 500 + 900 * np.sin(np.pi * u) ** 0.7
+    voice = np.zeros(n)
+    for k in range(1, 13):  # each harmonic is loudest when it is near the mouth's pitch
+        voice += np.sin(k * phase) * (np.exp(-(((k * f - mouth) / 520) ** 2)) + 0.12 / k)
+    voice += 0.35 * band_noise(dur, 500, 2200)
+    return voice * env(n, 0.012, 0.12, 0.15, 0.05)
+
+
+def sfx_bark() -> np.ndarray:
+    """A happy dog: 'woof woof!'"""
+    def draw(m: Mix) -> None:
+        m.add(0, woof(0.17, 400), 0.4)
+        m.add(0.25, woof(0.2, 440), 0.45)
+    return sfx(0.65, draw, 0.12)
+
+
+# How long each ambience loops for. src/services/audio-plan.ts (AMBIENCE_LOOP) repeats exactly this
+# much of the file; the extra LOOP_TAIL covers the silence an mp3 adds at its ends.
+LOOPS = {"amb-birds": 24.0, "amb-creek": 8.0}
+LOOP_TAIL = 0.4
+
+
+def add_around(buf: np.ndarray, at: float, sig: np.ndarray, gain: float) -> None:
+    """Mix a sound into a loop; whatever runs past the end carries on at the start."""
+    np.add.at(buf, (int(at * SR) + np.arange(len(sig))) % len(buf), sig * gain)
+
+
+def with_tail(loop: np.ndarray, peak: float) -> np.ndarray:
+    return finish(np.concatenate([loop, loop[: int(LOOP_TAIL * SR)]]), peak)[:, None]
+
+
+def chirp(points: list[tuple[float, float]], dur: float) -> np.ndarray:
+    n = int(dur * SR)
+    t = np.linspace(0, 1, n)
+    f = np.interp(t, [p[0] for p in points], [p[1] for p in points])
+    return np.sin(2 * np.pi * np.cumsum(f) / SR) * np.sin(np.pi * t) ** 0.8
+
+
+def amb_birds() -> np.ndarray:
+    """A sunny yard: a few birds calling to each other, near and far, over a light breeze."""
+    seconds = LOOPS["amb-birds"]
+    buf = np.zeros(int(seconds * SR))
+    t = np.arange(len(buf)) / SR
+    buf += band_noise(seconds, 150, 700) * (0.6 + 0.4 * np.sin(2 * np.pi * 2 * t / seconds)) * 0.10
+
+    def tweets(at: float, gain: float) -> None:  # tweet-tweet-tweet
+        for k in range(4):
+            add_around(buf, at + k * 0.17, chirp([(0, 3300), (0.4, 4300), (1, 3500)], 0.10), gain)
+
+    def whistle(at: float, gain: float) -> None:  # fee-bee: one high note, one lower
+        add_around(buf, at, chirp([(0, 3500), (1, 3420)], 0.34), gain)
+        add_around(buf, at + 0.42, chirp([(0, 2950), (1, 2900)], 0.40), gain)
+
+    def trill(at: float, gain: float) -> None:
+        for k in range(9):
+            add_around(buf, at + k * 0.065, chirp([(0, 4500), (1, 3700)], 0.045), gain * (0.5 + 0.5 * np.sin(np.pi * (k + 1) / 10)))
+
+    for call, at, gain in ((whistle, 0.8, 0.5), (tweets, 3.6, 0.3), (trill, 6.1, 0.25), (whistle, 9.2, 0.25), (tweets, 11.4, 0.5),
+                           (tweets, 12.6, 0.2), (whistle, 15.5, 0.45), (trill, 18.3, 0.4), (tweets, 20.4, 0.25), (whistle, 22.9, 0.3)):
+        call(at, gain)
+    return with_tail(buf, 0.8)
+
+
+def amb_creek() -> np.ndarray:
+    """The creek: a soft rush of water with bubbles popping through it."""
+    seconds = LOOPS["amb-creek"]
+    buf = np.zeros(int(seconds * SR))
+    t = np.arange(len(buf)) / SR
+    buf += band_noise(seconds, 300, 1400) * (0.8 + 0.2 * np.sin(2 * np.pi * 3 * t / seconds)) * 0.5
+    for _ in range(int(seconds * 16)):  # a bubble is a tiny note that slides up as it pops
+        f, dur = RNG.uniform(380, 1300), RNG.uniform(0.03, 0.09)
+        add_around(buf, RNG.uniform(0, seconds), chirp([(0, f), (1, f * RNG.uniform(1.2, 1.7))], dur), RNG.uniform(0.04, 0.22))
+    return with_tail(buf, 0.8)
+
+
 if __name__ == "__main__":
     write_mp3("music-stroll", stroll())
     write_mp3("music-waltz", waltz())
@@ -566,3 +710,10 @@ if __name__ == "__main__":
     write_mp3("jingle-stormy", reunion_stormy())
     write_mp3("jingle-cubby", reunion_cubby())
     write_mp3("sfx-boing", sfx_boing(), mono=True, kbps=96)
+    for ground in ("grass", "hard", "dirt"):
+        write_mp3(f"sfx-step-{ground}", sfx_step(ground), mono=True, kbps=96)
+    write_mp3("sfx-gate-shut", sfx_gate_shut(), mono=True, kbps=96)
+    write_mp3("sfx-door", sfx_door(), mono=True, kbps=96)
+    write_mp3("sfx-bark", sfx_bark(), mono=True, kbps=96)
+    write_mp3("amb-birds", amb_birds(), mono=True, kbps=64)
+    write_mp3("amb-creek", amb_creek(), mono=True, kbps=64)

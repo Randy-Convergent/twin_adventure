@@ -65,7 +65,7 @@ in the notes).
 | Moving cars on the streets | **Open** | |
 | Friends who join the group and follow the twins | **Open** | |
 | Other dogs in the neighborhood | **Idea** | Which dogs, and where, still to be decided. |
-| More sound effects: footsteps, doors, gates, the dog, ambient sounds | **Open** | A basic set exists (clue, talk, goal, swap, jump, gate, boing). |
+| More sound effects: footsteps, doors, gates, the dog, ambient sounds | **Built** | Footsteps on grass, hard ground and dirt, the front door and the little library's door, a gate shutting, a bark for Lilly and Biscuit, birds, and the creek when it is near. Not yet: sounds for the cats, goats and horses. |
 | Day and night cycle | **Idea** | |
 | Seasonal looks: holiday lights, Halloween decorations | **Idea** | |
 

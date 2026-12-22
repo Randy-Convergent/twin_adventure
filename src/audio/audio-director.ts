@@ -2,9 +2,10 @@ import * as Phaser from 'phaser';
 import { bus } from '../services/event-bus';
 import type { Stage } from '../services/quest';
 import {
-  AudioSettings, MUTE_KEY, SCENE_MUSIC, VOLUME, boingRate, cueForArrow, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type MusicKey, type SoundKey,
+  AMBIENCE_LOOP, AudioSettings, MUTE_KEY, SCENE_MUSIC, VOLUME, barkRate, boingRate, cueForArrow, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, cueForStep, jingleFor, musicFor, type AmbienceKey, type MusicKey, type SoundKey,
 } from '../services/audio-plan';
 import { scenario } from '../services/scenarios';
+import type { Surface } from '../services/footsteps';
 import type { ShotResult } from '../services/hoops';
 import type { RideEvent } from '../services/horse-ride';
 
@@ -30,6 +31,9 @@ export class AudioDirector {
   private music?: Track;
   private musicKey?: MusicKey;
   private stage?: Stage;
+  /** The outdoor loops playing now (birds, the creek), and the steps taken so far. */
+  private ambience = new Map<AmbienceKey, Track>();
+  private steps = 0;
 
   constructor(
     private readonly game: Phaser.Game,
@@ -49,6 +53,14 @@ export class AudioDirector {
       });
     }
 
+    // birds sing for as long as the world is on; the creek joins in when the twins come near it
+    const world = this.game.scene.getScene('world');
+    world?.events.on(Phaser.Scenes.Events.CREATE, () => this.setAmbience('amb-birds', VOLUME.birds, world));
+    world?.events.on(Phaser.Scenes.Events.SHUTDOWN, () => this.stopAmbience());
+    bus.on('creek-near', (level: number) => {
+      if (world) this.setAmbience('amb-creek', VOLUME.creek * level, world);
+    });
+
     bus.on('quest-updated', (stage: Stage) => {
       const cue = cueForStage(this.stage, stage);
       this.stage = stage;
@@ -59,8 +71,19 @@ export class AudioDirector {
     bus.on('dialogue-start', (knot: string) => {
       const cue = cueForDialogue(knot);
       if (cue === 'jingle-reunion') this.fanfare();
-      else if (cue) this.sfx(cue);
+      else if (cue) this.sfx(cue, VOLUME.sfx, barkRate(knot) ?? 1);
     });
+    // the front door opens once the pet is home and everyone goes in
+    bus.on('dialogue-end', (knot: string) => {
+      if (knot === 'home_end') this.sfx('sfx-door');
+    });
+    bus.on('footstep', (surface: Surface) => {
+      const { key, rate } = cueForStep(surface, this.steps++);
+      this.sfx(key, VOLUME.step, rate);
+    });
+    // the little library's glass door: the same door, smaller, so quieter and higher
+    bus.on('library-open', () => this.sfx('sfx-door', VOLUME.sfx * 0.6, 1.5));
+    bus.on('library-close', () => this.sfx('sfx-gate-shut', VOLUME.sfx * 0.5, 1.5));
     bus.on('mute-toggle', () => this.toggleMute());
     // a loaded save file brings its own sound settings
     bus.on('settings-loaded', () => {
@@ -75,7 +98,7 @@ export class AudioDirector {
     bus.on('quest-done', () => this.sfx('sfx-goal')); // a side quest finished: its minigame is open
     bus.on('jumped', () => this.sfx('sfx-jump'));
     bus.on('bike', () => this.sfx('sfx-tap'));
-    bus.on('gate-moved', () => this.sfx('sfx-gate'));
+    bus.on('gate-moved', (open: boolean) => this.sfx(open ? 'sfx-gate' : 'sfx-gate-shut'));
     bus.on('bounced', (level: number) => this.sfx('sfx-boing', VOLUME.sfx, boingRate(level)));
     bus.on('map-changed', () => this.sfx('sfx-tap'));
     bus.on('teleported', () => this.sfx('sfx-swap'));
@@ -111,7 +134,7 @@ export class AudioDirector {
   }
 
   /** False when a file failed to load: the game carries on without that sound. */
-  private has(key: MusicKey | SoundKey): boolean {
+  private has(key: MusicKey | SoundKey | AmbienceKey): boolean {
     return this.game.cache.audio.exists(key);
   }
 
@@ -127,6 +150,29 @@ export class AudioDirector {
     scene.tweens.add({ targets: music, volume: VOLUME.music, duration: 800 });
     this.music = music;
     this.musicKey = key;
+  }
+
+  /**
+   * Fades an outdoor loop to a volume, starting it the first time it is needed. Phaser's "markers"
+   * name a stretch of a sound file; playing a looping marker repeats just that stretch.
+   */
+  private setAmbience(key: AmbienceKey, volume: number, scene: Phaser.Scene): void {
+    let loop = this.ambience.get(key);
+    if (!loop) {
+      if (volume === 0 || !this.has(key)) return;
+      loop = this.game.sound.add(key) as Track;
+      loop.addMarker({ name: 'loop', ...AMBIENCE_LOOP[key], config: { loop: true, volume: 0 } });
+      loop.play('loop');
+      this.ambience.set(key, loop);
+    }
+    scene.tweens.killTweensOf(loop);
+    scene.tweens.add({ targets: loop, volume, duration: 400 });
+  }
+
+  /** The world closed (the title or the ending is next): its outdoor loops stop. */
+  private stopAmbience(): void {
+    for (const loop of this.ambience.values()) loop.destroy();
+    this.ambience.clear();
   }
 
   /** rate above 1 plays faster and higher (the trampoline's boing rises with the bounce). */
