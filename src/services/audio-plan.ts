@@ -9,12 +9,13 @@ import type { Stage } from './quest';
 import { isBasket, type ShotResult } from './hoops';
 import type { RideEvent } from './horse-ride';
 import type { ChaseEvent } from './bird-chase';
+import type { FishingEvent } from './fishing';
 import type { LavaEvent } from './lava';
 import type { Surface } from './footsteps';
 
 export const MUSIC = ['music-waltz', 'music-stroll', 'music-tiptoe', 'music-nap'] as const;
 export const SOUNDS = ['jingle-reunion', 'jingle-stormy', 'jingle-cubby', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate', 'sfx-boing',
-  'sfx-step-grass', 'sfx-step-hard', 'sfx-step-dirt', 'sfx-gate-shut', 'sfx-door', 'sfx-bark'] as const;
+  'sfx-step-grass', 'sfx-step-hard', 'sfx-step-dirt', 'sfx-gate-shut', 'sfx-door', 'sfx-bark', 'sfx-splash'] as const;
 /** Outdoor sounds that loop quietly under the music while the twins explore. */
 export const AMBIENCE = ['amb-birds', 'amb-creek'] as const;
 export type MusicKey = (typeof MUSIC)[number];
@@ -214,6 +215,15 @@ export function cueForChase(e: ChaseEvent): SoundKey | null {
   if (e.kind === 'flap') return 'sfx-jump';
   if (e.kind === 'star') return 'sfx-clue';
   if (e.kind === 'bump') return 'sfx-boing';
+  return null;
+}
+
+/** The sound for something at the creek: a splash going in, a sparkle for a fish, a tock for a soggy cracker. */
+export function cueForFishing(e: FishingEvent): SoundKey | null {
+  if (e.kind === 'drop' || e.kind === 'splash') return 'sfx-splash';
+  if (e.kind === 'grab') return 'sfx-jump';
+  if (e.kind === 'hello') return 'sfx-clue';
+  if (e.kind === 'empty') return 'sfx-tap';
   return null;
 }
 
