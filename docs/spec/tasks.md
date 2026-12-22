@@ -61,7 +61,7 @@ with tests first, a screen, an unlock quest in `SIDE_QUESTS`, knots in `quests.i
 World.
 
 - [x] 1. Cubby and the bird: tap-to-flap side-scroller, play as Cubby or the bird, the bird always
-  gets away; unlock quest (#74). — _R8.4_
+  gets away; unlock quest (#76). — _R8.4_
 - [ ] 2. Drone from the back deck: photo hunt from a high aerial view (public-domain NAIP, kept out
   of the public repo); unlock quest (Dad's photo list). — _R8.6, R21.4_
 - [ ] 3. Fishing at the creek, catch-and-release; unlock quest. — _R8.6_
