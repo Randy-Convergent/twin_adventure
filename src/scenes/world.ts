@@ -6,6 +6,7 @@ import { CAT, Character, DOG, PERSON } from '../objects/character';
 import { Trail } from '../objects/trail';
 import { Herd } from '../objects/herd';
 import { Neighbors } from '../objects/neighbors';
+import { OutdoorSounds } from '../objects/outdoor-sounds';
 import { startTiles, type PathMap } from '../services/strollers';
 import { bus } from '../services/event-bus';
 import { family, nameVars } from '../services/family';
@@ -100,6 +101,8 @@ export class WorldScene extends Phaser.Scene {
   private herd?: Herd;
   /** Neighbors who walk the sidewalks (a jogger, the mail carrier, a dog walker). */
   private neighbors?: Neighbors;
+  /** Footsteps and the creek (it only tells the audio director about them). */
+  private outdoors?: OutdoorSounds;
   private talking = false;
   private dialogueEndFrame = -1;
   /** One or two players (chosen on the title screen). With two, each steers one twin. */
@@ -220,6 +223,7 @@ export class WorldScene extends Phaser.Scene {
     this.blockers = [ground, solid];
     // a tile's number in the map is its place in the tile list plus the tileset's first id
     const firstGid = map.tilesets[0]?.firstgid ?? 1;
+    this.outdoors = new OutdoorSounds(ground, firstGid);
     this.lowTiles = new Set(tileNames.flatMap((name, i) => (LOW_TILES.has(name) ? [i + firstGid] : [])));
     this.mapPick = undefined;
     this.teleporting = false;
@@ -566,6 +570,12 @@ export class WorldScene extends Phaser.Scene {
     for (const id of PET_IDS) this.pets[id].sprite.setDepth(this.pets[id].sprite.y);
     this.herd?.update(dtMs);
     this.neighbors?.update(dtMs, this.takenTiles());
+    // the twins being steered make footsteps; one player's follower walks quietly behind
+    this.outdoors?.update(dtMs, this.twins.map(({ sprite }, i) => ({
+      x: sprite.x,
+      y: sprite.y + this.heights[i]!,
+      walking: (this.players === 2 || i === this.leader) && !this.heights[i] && !this.bikes.riding(i),
+    })));
 
     this.closeGatesBehind();
     if (!this.talking) this.checkProximity();

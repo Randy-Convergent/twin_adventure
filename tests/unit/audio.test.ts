@@ -1,7 +1,7 @@
-import { existsSync } from 'node:fs';
+import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AUDIO_KEYS, AudioSettings, boingRate, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -59,6 +59,37 @@ describe('audio plan', () => {
     expect(cueForStage('find_clue1', 'find_clue1')).toBeNull(); // swapping twins re-sends the stage
     expect(cueForStage(undefined, 'intro')).toBeNull();
     expect(cueForStage('done', 'intro')).toBeNull(); // playing again
+  });
+});
+
+describe('outdoor sounds', () => {
+  it('barks when the twins talk to a dog, higher for the little one', () => {
+    expect(cueForDialogue('lilly')).toBe('sfx-bark');
+    expect(cueForDialogue('dog_walker')).toBe('sfx-bark');
+    expect(barkRate('dog_walker')!).toBeGreaterThan(barkRate('lilly')!);
+    expect(cueForDialogue('stormy')).toBe('sfx-talk'); // cats don't bark
+    expect(barkRate('stormy')).toBeNull();
+  });
+
+  it('has a footstep for every surface, with left and right a little different', () => {
+    for (const s of ['grass', 'hard', 'dirt'] as const) expect(AUDIO_KEYS).toContain(cueForStep(s, 0).key);
+    expect(cueForStep('grass', 0).rate).not.toBe(cueForStep('grass', 1).rate);
+    expect(cueForStep('grass', 4)).toEqual(cueForStep('grass', 0));
+  });
+
+  it('keeps footsteps and ambience under the music', () => {
+    for (const v of [VOLUME.step, VOLUME.birds, VOLUME.creek]) expect(v).toBeLessThan(VOLUME.music);
+  });
+
+  it('repeats the same stretch of each ambience file that the audio script made', () => {
+    const script = readFileSync('tools/audio/make_audio.py', 'utf8');
+    const loops = /^LOOPS = \{(.+)\}$/m.exec(script)![1]!;
+    const tail = Number(/^LOOP_TAIL = ([\d.]+)$/m.exec(script)![1]);
+    for (const key of AMBIENCE) {
+      const made = Number(new RegExp(`"${key}": ([\\d.]+)`).exec(loops)![1]);
+      expect(AMBIENCE_LOOP[key].duration, key).toBe(made);
+      expect(AMBIENCE_LOOP[key].start, key).toBeLessThan(tail);
+    }
   });
 });
 

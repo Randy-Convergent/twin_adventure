@@ -12,6 +12,8 @@ import * as Phaser from 'phaser';
  *   restart (start the adventure over)   go-title (back to the title screen)
  *   map-pick (fx, fy, go: a tap on the map popout; go = it was a double tap)   teleported
  *   jumped   gate-moved (open: a yard gate swung open, or shut)
+ *   footstep (surface: a twin's foot landed on 'grass', 'hard' or 'dirt', for its sound)
+ *   creek-near (level: how close the twins are to the creek, 0 out of earshot to 1 beside it)
  *   library-open (a twin pressed Action at the little library: the HUD shows the bookshelf)
  *   library-close (the bookshelf closed: World lets the twins walk again)
  *   book-read ({ newStar, trophy }: a book was read to the end and its prize shows, for its sound)

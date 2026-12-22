@@ -198,7 +198,7 @@ and side quests unlock the minigames.
 1. THE system SHALL play cheerful music for the title, exploring and the ending, with its own tune and reunion jingle for each lost-pet scenario. (Built)
 2. WHEN key events happen (clue, talk, goal, swap, jump, gate, minigame moments) THE system SHALL play a sound effect. (Built)
 3. ALL music and effects SHALL be original, made by `tools/audio/make_audio.py`, and credited. (Built)
-4. Footsteps, doors, a dog bark and ambient sounds. (Planned)
+4. WHILE exploring THE system SHALL play footsteps that match the ground, door and gate sounds, a dog's bark, birds, and the creek when the twins are near it, all quieter than the music. (Built)
 
 ### R14. Gift presentation (Partly built)
 

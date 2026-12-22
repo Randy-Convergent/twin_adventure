@@ -9,12 +9,17 @@ import type { Stage } from './quest';
 import { isBasket, type ShotResult } from './hoops';
 import type { RideEvent } from './horse-ride';
 import type { ChaseEvent } from './bird-chase';
+import type { Surface } from './footsteps';
 
 export const MUSIC = ['music-waltz', 'music-stroll', 'music-tiptoe', 'music-nap'] as const;
-export const SOUNDS = ['jingle-reunion', 'jingle-stormy', 'jingle-cubby', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate', 'sfx-boing'] as const;
+export const SOUNDS = ['jingle-reunion', 'jingle-stormy', 'jingle-cubby', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate', 'sfx-boing',
+  'sfx-step-grass', 'sfx-step-hard', 'sfx-step-dirt', 'sfx-gate-shut', 'sfx-door', 'sfx-bark'] as const;
+/** Outdoor sounds that loop quietly under the music while the twins explore. */
+export const AMBIENCE = ['amb-birds', 'amb-creek'] as const;
 export type MusicKey = (typeof MUSIC)[number];
 export type SoundKey = (typeof SOUNDS)[number];
-export const AUDIO_KEYS: readonly (MusicKey | SoundKey)[] = [...MUSIC, ...SOUNDS];
+export type AmbienceKey = (typeof AMBIENCE)[number];
+export const AUDIO_KEYS: readonly (MusicKey | SoundKey | AmbienceKey)[] = [...MUSIC, ...SOUNDS, ...AMBIENCE];
 
 /** Keyboard key that turns sound on and off (M opens the map). */
 export const MUTE_KEY = 'n';
@@ -57,12 +62,41 @@ export const VOLUME = {
   musicDucked: 0.08,
   sfx: 0.7,
   jingle: 0.9,
+  /** footsteps come four a second, so they stay well under everything else */
+  step: 0.22,
+  birds: 0.14,
+  /** the creek with the twins right beside it (it fades with distance) */
+  creek: 0.3,
 } as const;
+
+/**
+ * The stretch of each ambience file that repeats, in seconds (LOOPS in tools/audio/make_audio.py).
+ * An mp3 starts and ends with a sliver of silence, so repeating the whole file would leave a gap.
+ * The files run a little past the loop instead, and only this middle part is repeated.
+ */
+export const AMBIENCE_LOOP: Record<AmbienceKey, { start: number; duration: number }> = {
+  'amb-birds': { start: 0.1, duration: 24 },
+  'amb-creek': { start: 0.1, duration: 8 },
+};
+
+/** The dogs: talking to one gets a bark instead of the talk blip. The rate makes little Biscuit's bark higher. */
+const BARKS: Record<string, number> = { lilly: 1, dog_walker: 1.3 };
+
+/** How fast to play the bark for a conversation with a dog in it, or null when there is none. */
+export function barkRate(knot: string): number | null {
+  return BARKS[knot] ?? null;
+}
+
+/** A footstep's sound, and how fast to play it: `n` counts the steps, so left and right differ a little. */
+export function cueForStep(surface: Surface, n: number): { key: SoundKey; rate: number } {
+  return { key: `sfx-step-${surface}`, rate: [1, 0.9, 1.06, 0.94][n % 4]! };
+}
 
 /** The sound for a conversation starting, if any. Clue knots get the clue sparkle instead. */
 export function cueForDialogue(knot: string): SoundKey | null {
   if (knot === 'reunion') return 'jingle-reunion';
   if (/^clue\d/.test(knot)) return null;
+  if (barkRate(knot) !== null) return 'sfx-bark';
   return 'sfx-talk';
 }
 
