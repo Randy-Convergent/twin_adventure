@@ -8,6 +8,7 @@ import {
 } from '../services/scenarios';
 import { canContinue, loadSave, setResume } from '../services/save';
 import { storage } from '../services/storage';
+import { choiceKey, choicePush } from '../services/choice';
 import { PAD, PadReader, connectedPads, loadPlayerCount, savePlayerCount, setPlayerCount, type PlayerCount } from '../services/players';
 import { castLayout, castMembers } from '../services/cast';
 import { addMuteButton } from '../audio/mute-button';
@@ -122,14 +123,15 @@ export class TitleScene extends Phaser.Scene {
     this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (!over.includes(mute) && !over.some((o) => pets.includes(o))) go();
     });
-    // the arrow keys pick the pet, 2 toggles two players; any other key starts
+    // the arrow keys or WASD pick the pet, 2 toggles two players; any other key starts
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') show(stepScenario(chosen, -1));
-      else if (e.key === 'ArrowRight' || e.key === 'ArrowDown') show(stepScenario(chosen, 1));
+      const c = choiceKey(e);
+      if (c === 'prev') show(stepScenario(chosen, -1));
+      else if (c === 'next') show(stepScenario(chosen, 1));
       else if (e.key === '1' || e.key === '2') showPlayers(e.key === '2' ? 2 : 1);
       else if (e.key.toLowerCase() !== MUTE_KEY) go();
     });
-    // a controller: the d-pad picks the pet, Y switches 1 or 2 players, A or Start starts
+    // a controller: the stick or d-pad picks the pet, Y switches 1 or 2 players, A or Start starts
     this.pickPet = (by) => show(stepScenario(chosen, by));
     this.start = go;
   }
@@ -144,8 +146,7 @@ export class TitleScene extends Phaser.Scene {
     this.pads.forEach((r, i) => {
       r.read(pads[i]);
       const p = r.pressed;
-      if (p.has(PAD.left) || p.has(PAD.up)) this.pickPet(-1);
-      if (p.has(PAD.right) || p.has(PAD.down)) this.pickPet(1);
+      if (r.push) this.pickPet(choicePush(r.push) === 'prev' ? -1 : 1);
       if (p.has(PAD.y)) this.togglePlayers();
       if (p.has(PAD.a) || p.has(PAD.start)) this.start();
     });

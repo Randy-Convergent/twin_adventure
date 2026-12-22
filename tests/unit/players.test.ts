@@ -60,6 +60,31 @@ describe('game controllers', () => {
     expect(r.pressed.size).toBe(0);
   });
 
+  it('tells menus about each new push of the stick or the d-pad, once', () => {
+    const r = new PadReader();
+    const push = (p: PadState) => { r.read(p); return r.push; };
+    expect(push(pad())).toBeUndefined();
+    expect(push(pad([], [0.9, 0.1]))).toBe('right');
+    expect(push(pad([], [0.9, 0.1]))).toBeUndefined(); // held over: still the same push
+    expect(push(pad([], [0.45, 0]))).toBeUndefined();
+    expect(push(pad([], [0.6, 0]))).toBeUndefined(); // a wobble isn't a second push
+    expect(push(pad())).toBeUndefined();
+    expect(push(pad([], [-0.1, -0.8]))).toBe('up');
+    push(pad());
+    expect(push(pad([PAD.left]))).toBe('left');
+    expect(push(pad([PAD.left]))).toBeUndefined();
+    expect(push(pad([PAD.down]))).toBe('down'); // rolled over to another way without letting go
+  });
+
+  it('ignores a stick already held over when it starts reading', () => {
+    const r = new PadReader();
+    r.read(pad([], [1, 0]));
+    expect(r.push).toBeUndefined();
+    r.read(pad());
+    r.read(pad([], [1, 0]));
+    expect(r.push).toBe('right');
+  });
+
   it('ignores a button already held when it starts reading (the press that left the title screen)', () => {
     const r = new PadReader();
     expect(r.read(pad([PAD.a])).action).toBe(false);
