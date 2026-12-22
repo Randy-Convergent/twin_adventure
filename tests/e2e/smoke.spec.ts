@@ -1514,3 +1514,96 @@ test("Marge's feather quest opens the bird chase: fly as Cubby, bump a pillow so
   expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
   expect(errors).toEqual([]);
 });
+
+test("Olivia's fishing quest opens the creek: drop a cracker, meet a silly fish, and fill the fish book", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // the switch off, and a save where the story and Olivia's basketball quest are done
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.unlock-all', '0');
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('twin-adventure.save', JSON.stringify({
+        version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, hoops: { state: 'done' } },
+      }));
+    }
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('done');
+  const quest = () => page.evaluate(() => {
+    const q = (window as any).game.scene.getScene('world').quests;
+    return { state: q.state('fishing'), step: q.step('fishing')?.id };
+  });
+  const knot = () => page.evaluate(() => (window as any).game.scene.getScene('hud').knot as string);
+  const fishing = () => page.evaluate(() => {
+    const f = (window as any).game.scene.getScene('hud').fishing;
+    const g = f.game;
+    return { open: f.isOpen as boolean, phase: g?.phase as string, casts: g?.casts as number, depth: g?.depth as number, met: g?.met[0].length as number };
+  });
+  const actionAt = async (place: string) => {
+    await warp(page, place);
+    await page.waitForTimeout(300);
+    await page.keyboard.press('e');
+  };
+
+  // before the quest the sign only gives a hint
+  await actionAt('fishing');
+  await expect.poll(knot).toBe('q_fishing_locked');
+  await talkThrough(page);
+
+  await actionAt('friend3');
+  await expect.poll(knot).toBe('q_fishing_offer');
+  await talkThrough(page);
+  await expect.poll(quest).toEqual({ state: 'active', step: 'find_pole' });
+  await warp(page, 'fishing_pole');
+  await expect.poll(quest, { timeout: 5_000 }).toEqual({ state: 'active', step: 'to_creek' });
+  await page.screenshot({ path: 'test-results/fishing-pole.png' });
+  await talkThrough(page);
+  await warp(page, 'fishing');
+  await expect.poll(quest, { timeout: 5_000 }).toEqual({ state: 'done', step: undefined });
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  // now Action at the sign starts the game
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/fishing-ready.png' });
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await fishing()).open).toBe(true);
+  expect(await fishing()).toMatchObject({ phase: 'ready', casts: 5, met: 0 });
+  await page.screenshot({ path: 'test-results/fishing-start.png' });
+
+  // one slow Queen Fish, about to swim under the line (the real creek is random)
+  await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').fishing.game;
+    g.creek = g.creek.map((s: object, i: number) => (i ? { ...s, start: 0, speed: 0 } : { ...s, lane: 4, depth: 180, dir: 1, speed: 8, start: 44 + 330 - 14, kinds: ['queen'] }));
+    g.clock = 0;
+  });
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await fishing()).phase).toBe('riding');
+  await page.screenshot({ path: 'test-results/fishing-riding.png' });
+  await expect.poll(async () => (await fishing()).phase, { timeout: 5_000 }).toBe('hello');
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'test-results/fishing-hello.png' });
+  expect(await fishing()).toMatchObject({ met: 1, casts: 4 });
+  expect(await page.evaluate(() => localStorage.getItem('twin-adventure.fish-book'))).toBe('["queen"]');
+  await expect.poll(async () => (await fishing()).phase, { timeout: 5_000 }).toBe('ready'); // it lets go by itself
+
+  // the last cast comes up empty when it is pulled up early, and the round ends with the fish book
+  await page.evaluate(() => { (window as any).game.scene.getScene('hud').fishing.game.casts = 1; });
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await fishing()).phase).toBe('sinking');
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await fishing()).phase, { timeout: 8_000 }).toBe('over');
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/fishing-over.png' });
+  await page.keyboard.press('Space'); // fish again
+  await expect.poll(fishing).toMatchObject({ phase: 'ready', casts: 5, met: 0 });
+
+  await page.keyboard.press('Escape'); // Done: back to the game, without opening the pause menu
+  await expect.poll(async () => (await fishing()).open).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+  expect(errors).toEqual([]);
+});

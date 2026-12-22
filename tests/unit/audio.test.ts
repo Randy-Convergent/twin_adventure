@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForFishing, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -193,6 +193,17 @@ describe('horse ride sounds', () => {
     expect(cueForRide({ kind: 'bump', item: 0 })).toBe('sfx-tap');
     expect(cueForRide({ kind: 'jump', item: 0 })).toBeNull();
     expect(cueForRide({ kind: 'finish' })).toBeNull();
+  });
+});
+
+describe('fishing sounds', () => {
+  it('splashes going in, sparkles for a fish, and tocks for a soggy cracker', () => {
+    expect(cueForFishing({ kind: 'drop' })).toBe('sfx-splash');
+    expect(cueForFishing({ kind: 'grab', fish: 'cat' })).toBe('sfx-jump');
+    expect(cueForFishing({ kind: 'hello', fish: 'cat' })).toBe('sfx-clue');
+    expect(cueForFishing({ kind: 'splash', fish: 'cat' })).toBe('sfx-splash');
+    expect(cueForFishing({ kind: 'empty' })).toBe('sfx-tap');
+    expect(cueForFishing({ kind: 'finish' })).toBeNull();
   });
 });
 

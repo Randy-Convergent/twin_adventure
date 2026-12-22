@@ -106,6 +106,19 @@ describe('minigame quests', () => {
     expect(isUnlocked('bird', (q) => l.state(q))).toBe(true);
   });
 
+  it("plays Olivia's fishing quest, after her basketball one: the pole, then the creek", () => {
+    const l = log({ [INTRO_QUEST]: { state: 'done' } });
+    l.complete('hoops');
+    expect(l.offeredBy('friend3')?.id).toBe('fishing');
+    expect(l.start('fishing')).toBe(true);
+    expect(l.handle({ type: 'reached', place: 'fishing' })).toEqual([]); // the pole first
+    l.handle({ type: 'picked', item: 'fishing_pole' });
+    expect(l.step('fishing')?.target).toBe('fishing');
+    expect(isUnlocked('fishing', (q) => l.state(q))).toBe(false);
+    expect(l.handle({ type: 'reached', place: 'fishing' })).toEqual([{ quest: 'fishing', kind: 'done' }]);
+    expect(isUnlocked('fishing', (q) => l.state(q))).toBe(true);
+  });
+
   it('plays the basketball quest from the offer to the open court', () => {
     const l = log({ [INTRO_QUEST]: { state: 'done' } });
     expect(l.start('hoops')).toBe(true);
@@ -119,7 +132,7 @@ describe('minigame quests', () => {
 
   it('gives each quest a person who offers it, and steps that lead somewhere the game knows', () => {
     const people = ['parent', 'parent2', 'friend1', 'friend2', 'friend3'];
-    const places = ['library', 'court', 'archery', 'trampoline', 'bikes', 'pasture', 'cubby'];
+    const places = ['library', 'court', 'archery', 'trampoline', 'bikes', 'pasture', 'cubby', 'fishing'];
     const items = questItems().map((q) => q.item.id);
     expect(new Set(items).size, 'item ids are unique').toBe(items.length);
     for (const q of SIDE_QUESTS) {

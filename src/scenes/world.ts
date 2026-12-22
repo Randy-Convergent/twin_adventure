@@ -35,6 +35,8 @@ import { courtArea, onCourt, type CourtArea } from '../services/hoops';
 import { RINGS, TARGET_REACH, atTarget } from '../services/archery';
 import { HORSE_REACH, inPasture } from '../services/horse-ride';
 import { isChaseRole } from '../services/bird-chase';
+import { FISHING_REACH, FISHING_SPOT } from '../services/fishing';
+import { FISHING_SIGN, SIGN_H, SIGN_W, fishKey, makeFishTextures } from '../objects/silly-fish';
 import { BIRD_SIT, makeBluebirdTextures } from '../objects/bluebird';
 import { BOUNCE_HEIGHTS, Bounce, MAX_LEVEL, matAt, onMat, type Mat } from '../services/trampoline';
 import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
@@ -140,6 +142,9 @@ export class WorldScene extends Phaser.Scene {
   /** The foot of the archery target's stand in the big field (world pixels), if the map has one, and its "!". */
   private archeryTarget?: Phaser.Math.Vector2;
   private archeryHint?: Phaser.GameObjects.Text;
+  /** The foot of the fishing sign by the creek (world pixels), if the map has a creek, and its "!". */
+  private fishingSign?: Phaser.Math.Vector2;
+  private fishingHint?: Phaser.GameObjects.Text;
   /** The "!" over a horse when a twin inside the pasture is close enough to saddle up. */
   private rideHint?: Phaser.GameObjects.Text;
   /** The little blue bird that visits Cubby at home, and the "!" over Cubby once the bird chase is open. */
@@ -199,6 +204,8 @@ export class WorldScene extends Phaser.Scene {
     this.courtHint = undefined;
     this.archeryTarget = undefined;
     this.archeryHint = undefined;
+    this.fishingSign = undefined;
+    this.fishingHint = undefined;
     this.bikes = new Bikes();
     this.ride = undefined;
     this.askedForRide = false;
@@ -306,6 +313,7 @@ export class WorldScene extends Phaser.Scene {
 
     this.addNeighbors(map, ground, spawn);
     this.buildArcheryTarget(depth.bubble);
+    if (this.markers.has(FISHING_SPOT.marker!)) this.buildFishingSign(place(FISHING_SPOT, true), ground, depth.bubble);
     this.buildBikes(depth.bubble);
     this.rideHint = this.herd
       ? this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
@@ -418,6 +426,7 @@ export class WorldScene extends Phaser.Scene {
     const onRideClose = () => this.afterReading();
     const onGolfClose = () => this.afterReading();
     const onChaseClose = () => this.afterReading();
+    const onFishingClose = () => this.afterReading();
     // starting over erases the save; a loaded save file restarts the scene from that save (services/save.ts)
     const onRestart = () => {
       clearSave(storage());
@@ -457,6 +466,7 @@ export class WorldScene extends Phaser.Scene {
     bus.on('archery-close', onArcheryClose);
     bus.on('golf-close', onGolfClose);
     bus.on('bird-chase-close', onChaseClose);
+    bus.on('fishing-close', onFishingClose);
     bus.on('horse-ride-close', onRideClose);
     bus.on('swap', onSwap);
     bus.on('map-toggle', onMap);
@@ -469,6 +479,7 @@ export class WorldScene extends Phaser.Scene {
       bus.off('archery-close', onArcheryClose);
       bus.off('golf-close', onGolfClose);
       bus.off('bird-chase-close', onChaseClose);
+      bus.off('fishing-close', onFishingClose);
       bus.off('horse-ride-close', onRideClose);
       bus.off('swap', onSwap);
       bus.off('map-toggle', onMap);
@@ -753,6 +764,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.library && this.libraryHint) this.libraryHint.setVisible(this.open('library') && this.near(this.library.x, this.library.y, LIBRARY_REACH));
     if (this.courtHint) this.courtHint.setVisible(this.open('hoops') && this.twins.some((_, i) => this.onCourt(i)));
     if (this.archeryHint) this.archeryHint.setVisible(this.open('archery') && this.twins.some((_, i) => this.atArchery(i)));
+    if (this.fishingHint) this.fishingHint.setVisible(this.open('fishing') && this.twins.some((_, i) => this.atFishing(i)));
     this.showBikeHints();
     if (this.rideHint) {
       // the "!" bobs over the horse a twin could saddle up
@@ -859,6 +871,7 @@ export class WorldScene extends Phaser.Scene {
       case 'library': return this.library?.clone();
       case 'court': return this.court ? v(this.court.hoop.x * TILE, (this.court.hoop.y + 2) * TILE) : undefined;
       case 'archery': return this.archeryTarget?.clone();
+      case 'fishing': return this.fishingSign?.clone();
       case 'trampoline': return this.trampoline ? v(this.trampoline.x, this.trampoline.y) : undefined;
       case 'bikes': {
         const b = this.bikeSprites[0];
@@ -940,6 +953,12 @@ export class WorldScene extends Phaser.Scene {
     if (this.atArchery(i)) {
       if (this.open('archery')) this.startMinigame('archery-open', i);
       else this.talk(questKnot('archery', 'locked'));
+      return;
+    }
+    // at the fishing sign by the creek: drop a cracker in
+    if (this.atFishing(i)) {
+      if (this.open('fishing')) this.startMinigame('fishing-open', i);
+      else this.talk(questKnot('fishing', 'locked'));
       return;
     }
     const g = gateInReach(this.gates.map((e) => e.gate), s.x, s.y + h);
@@ -1057,6 +1076,15 @@ export class WorldScene extends Phaser.Scene {
     return atTarget(t.x, t.y, s.x, s.y + this.heights[i]!, TARGET_REACH);
   }
 
+  /** Whether twin i is close to the fishing sign (where Action starts the fishing game). */
+  private atFishing(i: number): boolean {
+    const s = this.twins[i]?.sprite;
+    const t = this.fishingSign;
+    if (!t || !s) return false;
+    if (this.players === 1 && i !== this.leader) return false; // the follower isn't steering
+    return atTarget(t.x, t.y, s.x, s.y + this.heights[i]!, FISHING_REACH);
+  }
+
   /**
    * The horse twin i could saddle up: they are inside the pasture (through the gate) and close to
    * one. Over the fence the twins talk to the horses instead.
@@ -1072,11 +1100,11 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * Stop the twins and ask the HUD to start a minigame (hoops, archery, the horse ride, golf or the bird
-   * chase), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
+   * Stop the twins and ask the HUD to start a minigame (hoops, archery, the horse ride, golf, the bird
+   * chase or fishing), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
    * who to be in the chase ('cubby' or 'bird').
    */
-  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open' | 'bird-chase-open', i: number, extra?: string): void {
+  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open' | 'bird-chase-open' | 'fishing-open', i: number, extra?: string): void {
     if (this.talking) return;
     this.talking = true;
     if (this.mapCam) this.toggleMap();
@@ -1304,6 +1332,43 @@ export class WorldScene extends Phaser.Scene {
     this.archeryHint = this.add.text(x, y - 120, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(bubbleDepth);
     this.tweens.add({ targets: this.archeryHint, y: y - 132, duration: 400, yoyo: true, repeat: -1 });
+  }
+
+  /**
+   * The fishing sign on the bank of the creek, with a bucket at its foot: a picture drawn in code
+   * (objects/silly-fish.ts). Like the archery target, its foot blocks walking and a "!" bobs over
+   * it. Now and then a fish jumps out of the water beside it.
+   */
+  private buildFishingSign(at: Phaser.Math.Vector2, ground: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer, bubbleDepth: number): void {
+    makeFishTextures(this);
+    const { x } = at;
+    const y = at.y + TILE / 2 - 8;
+    const s = this.physics.add.staticSprite(x, y, FISHING_SIGN).setOrigin(0.5, 1).setDepth(y);
+    s.refreshBody(); // before the body shrinks to the foot, as for the archery target
+    (s.body as Phaser.Physics.Arcade.StaticBody).setSize(64, 16).setOffset((SIGN_W - 64) / 2, SIGN_H - 16);
+    for (const t of this.twins) this.physics.add.collider(t.sprite, s);
+    this.fishingSign = new Phaser.Math.Vector2(x, y);
+    this.fishingHint = this.add.text(x, y - 116, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+      .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(bubbleDepth);
+    this.tweens.add({ targets: this.fishingHint, y: y - 128, duration: 400, yoyo: true, repeat: -1 });
+
+    // the jumping fish, over the first water with more water beyond it
+    const water = tileNames.indexOf('water') + this.firstGid;
+    const [tx, ty] = [Math.floor(at.x / TILE), Math.floor(at.y / TILE)];
+    const wet = (dx: number) => ground.getTileAt(tx + dx, ty)?.index === water;
+    const side = [1, 2, 3, -1, -2, -3].find((dx) => wet(dx) && wet(dx + Math.sign(dx)));
+    if (side === undefined) return;
+    const dir = Math.sign(side);
+    const from = (tx + side) * TILE + TILE / 2;
+    const jumper = this.add.image(from, at.y, fishKey('giggle')).setScale(0.4).setFlipX(dir < 0).setDepth(at.y).setVisible(false);
+    this.tweens.addCounter({
+      from: 0, to: 1, duration: 900, repeat: -1, repeatDelay: 4200,
+      onUpdate: (tw) => {
+        const t = tw.getValue() ?? 0;
+        jumper.setVisible(t > 0 && t < 1).setAngle(dir * (t * 120 - 60));
+        jumper.setPosition(from + dir * TILE * t, at.y + 10 - 70 * 4 * t * (1 - t));
+      },
+    });
   }
 
   /**
@@ -1681,7 +1746,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking) return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : [])]);
+    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : [])]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();
