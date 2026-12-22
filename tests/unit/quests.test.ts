@@ -119,8 +119,10 @@ describe('minigame quests', () => {
     expect(isUnlocked('lava', (q) => l.state(q))).toBe(true);
   });
 
-  it("plays Dad's photo list quest: the list, then the back deck opens the drone", () => {
+  it("plays Dad's photo list quest, after golf: the list, then the back deck opens the drone", () => {
     const l = log({ [INTRO_QUEST]: { state: 'done' } });
+    expect(l.start('drone')).toBe(false);
+    l.complete('golf');
     expect(l.start('drone')).toBe(true);
     expect(l.handle({ type: 'reached', place: 'deck' })).toEqual([]); // the list first
     l.handle({ type: 'picked', item: 'photo_list' });

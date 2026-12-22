@@ -133,6 +133,15 @@ describe('a flight', () => {
     expect(g.pointer()).toBeUndefined(); // it is right there
   });
 
+  it('points to one it can get right over, not a nearer one at the edge of the map', () => {
+    const cars: Subject = { id: 'red', name: 'A red car', points: [{ x: 6000, y: 10 }, { x: 6000, y: 6000 }] };
+    const g = new DroneGame([0], { ...map, subjects: [cars] }, HALF);
+    run(g, TAKEOFF_MS);
+    g.pos = { x: 6000, y: 1500 };
+    run(g, POINTER_MS);
+    expect(g.pointer()).toBeCloseTo(Math.PI / 2, 1);
+  });
+
   it('ends a moment after the last photo', () => {
     const g = flying();
     snapAll(g);

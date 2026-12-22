@@ -1364,13 +1364,13 @@ test('after the lost pet is home, Olivia\'s quest opens the basketball court', a
 test("Dad's lucky golf balls: find all three, bring them back, and Dad takes the twins golfing", async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  // the switch off, and a save where the story and Dad's earlier quests are done
+  // the switch off, and a save where the story and Dad's other quests are done (he offers the drone right after golf)
   await page.addInitScript(() => {
     localStorage.setItem('twin-adventure.unlock-all', '0');
     if (!sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
       localStorage.setItem('twin-adventure.save', JSON.stringify({
-        version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, archery: { state: 'done' }, horses: { state: 'done' } },
+        version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, archery: { state: 'done' }, horses: { state: 'done' }, drone: { state: 'done' } },
       }));
     }
   });
@@ -1751,7 +1751,7 @@ test("Dad's photo list quest opens the drone: fly, snap real photos, see them on
   for (let i = 0; i < 5; i++) {
     await page.evaluate((n) => {
       const g = (window as any).game.scene.getScene('hud').drone.game;
-      Object.assign(g.pos, g.list[n].points[Math.floor(g.list[n].points.length / 2)]);
+      Object.assign(g.pos, g.list[n].points.find((p: any) => g.canCenter(p)));
       Object.assign(g.vel, { x: 0, y: 0 });
     }, i);
     await page.waitForTimeout(500);

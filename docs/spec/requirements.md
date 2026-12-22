@@ -160,7 +160,7 @@ and side quests unlock the minigames.
 | Golf | from Dad's invite | "Dad's lucky golf balls" (Dad) | A driving range or a made-up three-hole course, aim then power |
 | Bird chase | Cubby, by the front door | "The little blue feather" (Marge, after the library) | Cubby dreams she can fly: tap to flap as Cubby or as the bird, collect stars; the bird always gets away |
 | The floor is lava | the playground | "Ellie's lost stopwatch" (Ellie, after the trampoline) | Hop from the picnic table to the slide before time runs out; bark chips sink and tires bob; a 2P race in two lanes |
-| Drone photo hunt | the back deck | "Dad's photo list" (Dad) | Fly high over the neighborhood, frame five things on a list and snap; 1 to 3 stars each; a photo wall at the end; in 2P one flies and one snaps |
+| Drone photo hunt | the back deck | "Dad's photo list" (Dad, after golf) | Fly high over the neighborhood, frame five things on a list and snap; 1 to 3 stars each; a photo wall at the end; in 2P one flies and one snaps |
 
 5. The turn-based "Grumpy meter" challenges with critters and bosses. (Dropped: replaced by minigames)
 6. More minigames from the backlog, each with its own unlock quest. (Planned)

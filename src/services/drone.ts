@@ -267,11 +267,19 @@ export class DroneGame {
     let d = Infinity;
     for (const s of this.list) {
       if (this.photos.has(s.id)) continue;
-      const p = nearestPoint(s, this.pos);
+      const points = s.points.filter((p) => this.canCenter(p));
+      if (!points.length) continue;
+      const p = nearestPoint({ ...s, points }, this.pos);
       const e = Math.hypot(p.x - this.pos.x, p.y - this.pos.y);
       if (e < d) [best, d] = [p, e];
     }
     return best && Math.atan2(best.y - this.pos.y, best.x - this.pos.x);
+  }
+
+  /** Can the drone get right over this place? Not at the very edge of the map, where the view stops. */
+  canCenter(p: Point): boolean {
+    const c = this.clamp(p);
+    return starsAt(p.x - c.x, p.y - c.y) === 3;
   }
 
   /** Take a picture. Undefined when the drone isn't flying, or the list is already done. */

@@ -130,8 +130,9 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
     ],
   },
   {
-    // Dad wants photos of the neighborhood from the air, but the wind took his list off the deck
-    id: 'drone', title: "Dad's photo list", kind: 'side', giver: 'parent', after: [INTRO_QUEST], unlocks: 'drone',
+    // Dad wants photos of the neighborhood from the air, but the wind took his list off the deck.
+    // It comes after golf, so its offer never covers his reminder about the golf balls.
+    id: 'drone', title: "Dad's photo list", kind: 'side', giver: 'parent', after: [INTRO_QUEST, 'golf'], unlocks: 'drone',
     items: [{ id: 'photo_list', spot: { marker: 'clue_ball', dx: -4, dy: -2 } }],
     steps: [
       { id: 'find_list', goal: "Find {parent_name}'s photo list", target: 'photo_list', when: { type: 'picked', item: 'photo_list' } },
