@@ -68,7 +68,7 @@ Vitest file in `tests/unit/`:
 | `players.ts`, `input-state.ts` | 2P keys, gamepads, who steers whom, the leash. |
 | `grid.ts`, `teleport.ts`, `map-view.ts` | Walkable grid, path finding, snapping to open ground, double-tap teleport, map framing. |
 | `fences.ts`, `gates.ts`, `depth.ts`, `facing.ts`, `jump.ts` | Fence collision strips, gate rules, draw order, facing, hops. |
-| `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `bird-chase.ts`, `lava.ts`, `fishing.ts`, `drone.ts` | One file per minigame or activity. |
+| `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `golf-view.ts` (which part of a hole is in view), `bird-chase.ts`, `lava.ts`, `fishing.ts`, `drone.ts` | One file per minigame or activity. |
 | `birthday.ts` | The birthday ending: its day, its quest, its words, the order of the party. |
 | `strollers.ts`, `grazing.ts` | Walking neighbors and grazing animals. |
 | `streets.ts`, `traffic.ts` | The drives cars can take, found from the map's road tiles, and the cars on them: driving, stopping for people, beeping, turning around. |

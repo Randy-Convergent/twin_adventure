@@ -10,9 +10,11 @@
  *    up" and everyone moves on.
  *
  * Every swing is two presses of the same button, so a keyboard, a controller and a tap all work:
- *  1. Aim. An arrow points at the flag. Left and Right turn it (keys, the d-pad, or the arrow
- *     buttons on the iPad), for going around trees or water. Press to keep the aim.
- *  2. Power. A meter fills and empties; press to swing. Full power hits the club's longest shot.
+ *  1. Aim. A dotted line points at the flag, or at the spot Dad would play to when the hole bends
+ *     (Hole.route). Left and Right turn it (keys, the d-pad, or the arrow buttons on the iPad).
+ *     Press to keep the aim.
+ *  2. Power. A meter fills and empties; press to swing. Full power hits the club's longest shot,
+ *     and a mark on the meter shows the power that reaches the spot (powerTo).
  * The club is picked for you from how far away the flag is and where the ball sits.
  *
  * Positions are in yards: x to the right, y down the screen (the tee is near the bottom of a hole,
@@ -31,8 +33,8 @@ export interface Point {
 /** What the ball can sit on. `out` is past the edge of the hole (out of bounds). */
 export type Lie = 'tee' | 'fairway' | 'rough' | 'green' | 'sand' | 'water' | 'trees' | 'out';
 
-/** A patch of ground on a hole: an oval, or a box (x, y is the middle; rx, ry half the size). */
-export interface Area {
+/** An oval, or a box, of ground on a hole (x, y is the middle; rx, ry half the size). */
+export interface Patch {
   lie: Lie;
   x: number;
   y: number;
@@ -40,6 +42,15 @@ export interface Area {
   ry: number;
   box?: boolean;
 }
+
+/** A band of ground that follows a line of points, `r` yards to each side: a creek, or a fairway that bends. */
+export interface Band {
+  lie: Lie;
+  path: Point[];
+  r: number;
+}
+
+export type Area = Patch | Band;
 
 export interface Hole {
   name: string;
@@ -51,15 +62,32 @@ export interface Hole {
   pin: Point;
   /** Drawn and checked in order: a later area covers an earlier one. Anything not covered is rough. */
   areas: Area[];
+  /** Where Dad would play to on the way, from the tee on, when straight at the flag is not the way to go. */
+  route?: Point[];
   /** What Dad says on the tee. */
   tip: string;
 }
 
 /** Whether p is inside the area. */
 export function inArea(a: Area, p: Point): boolean {
+  if ('path' in a) return distanceToPath(a.path, p) <= a.r;
   const dx = (p.x - a.x) / a.rx;
   const dy = (p.y - a.y) / a.ry;
   return a.box ? Math.abs(dx) <= 1 && Math.abs(dy) <= 1 : dx * dx + dy * dy <= 1;
+}
+
+/** How far p is from the nearest point of a line of points. */
+export function distanceToPath(path: readonly Point[], p: Point): number {
+  let best = Infinity;
+  path.forEach((a, i) => {
+    const b = path[i + 1] ?? a;
+    const dx = b.x - a.x;
+    const dy = b.y - a.y;
+    const len = dx * dx + dy * dy;
+    const t = len ? Math.max(0, Math.min(1, ((p.x - a.x) * dx + (p.y - a.y) * dy) / len)) : 0;
+    best = Math.min(best, Math.hypot(p.x - a.x - dx * t, p.y - a.y - dy * t));
+  });
+  return best;
 }
 
 /** The ground at p: the last area that covers it, rough if none, `out` past the hole's edge. */
@@ -69,7 +97,7 @@ export function lieAt(hole: Hole, p: Point): Lie {
   return 'rough';
 }
 
-/** Water and out of bounds send the ball back with a one-stroke penalty. */
+/** Water and out of bounds cost a stroke, and the ball is dropped back on dry ground (dropSpot). */
 export function isHazard(lie: Lie): boolean {
   return lie === 'water' || lie === 'out';
 }
@@ -109,8 +137,9 @@ export const PUTT_FROM = 12;
 /** The club for a ball on `lie` that is `distance` yards from the flag. */
 export function clubFor(lie: Lie, distance: number): Club {
   if (lie === 'green' || (distance <= PUTT_FROM && (lie === 'fairway' || lie === 'tee'))) return CLUBS.putter;
-  if (distance <= CLUBS.wedge.max - 5) return CLUBS.wedge;
-  if (distance <= CLUBS.iron.max - 5) return CLUBS.iron;
+  const needs = distance / LIE_POWER[lie]; // sand and long grass take some of the swing, so it may need a bigger club
+  if (needs <= CLUBS.wedge.max - 5) return CLUBS.wedge;
+  if (needs <= CLUBS.iron.max - 5) return CLUBS.iron;
   return CLUBS.driver;
 }
 
@@ -144,11 +173,37 @@ export function distance(a: Point, b: Point): number {
   return Math.hypot(b.x - a.x, b.y - a.y);
 }
 
-function along(from: Point, angle: number, d: number): Point {
+/** The point `d` yards from `from` along `angle`. */
+export function along(from: Point, angle: number, d: number): Point {
   return { x: from.x + Math.cos(angle) * d, y: from.y + Math.sin(angle) * d };
 }
 
+// ---------------------------------------------------------------- where to aim
+/** From this close (yards) the aim always starts at the flag. */
+export const FLAG_FROM = 120;
+/** A spot on the way is skipped unless playing to it gets the ball at least this much (yards) nearer the flag. */
+export const SPOT_PASSED = 30;
+
+/** Where the aim starts from `ball`: the next spot on Dad's route, or the flag once it is close or the spots are behind. */
+export function targetFor(hole: Hole, ball: Point): Point {
+  const left = distance(ball, hole.pin);
+  if (left <= FLAG_FROM) return hole.pin;
+  return hole.route?.find((p) => distance(p, hole.pin) < left - SPOT_PASSED && distance(p, ball) > SPOT_PASSED) ?? hole.pin;
+}
+
+/** The power (0..1) that stops a ball hit from `from` at `to`, for the mark on the power meter; 1 if it is out of reach. */
+export function powerTo(hole: Hole, from: Point, to: Point): number {
+  const lie = lieAt(hole, from);
+  const club = clubFor(lie, distance(from, hole.pin));
+  const d = distance(from, to);
+  if (club.id === 'putter') return Math.min(1, (d + PUTT_PAST) / club.max);
+  const full = club.max * LIE_POWER[lie] * (1 + club.roll * LIE_ROLL[lieAt(hole, to)]);
+  return Math.min(1, d / full);
+}
+
 // ---------------------------------------------------------------- a shot
+/** The meter's mark for a putt is this far (yards) past the cup: a putt that is short never drops. */
+export const PUTT_PAST = 1.5;
 /** The cup is generous (yards from its middle); real cups are much smaller. */
 export const CUP = 0.9;
 /** A putt that reaches the cup still drops if it would have rolled on no more than this (yards). */
@@ -161,14 +216,14 @@ export interface Shot {
   from: Point;
   /** Where the ball came down (for the putter, where it started rolling). */
   landed: Point;
-  /** Where it stopped (back at `from` after a splash or out of bounds). */
+  /** Where it stopped (after a splash or out of bounds, where Dad drops it: see dropSpot). */
   rest: Point;
   lie: Lie;
   /** In the cup, straight from this swing. */
   holed: boolean;
   /** Stopped close enough to tap in (counts one more stroke). */
   gimme: boolean;
-  /** Splashed or went out of bounds (counts one more stroke; the ball comes back). */
+  /** Splashed or went out of bounds (counts one more stroke; Dad drops the ball on dry ground). */
   penalty: boolean;
   /** Where the ball went into the water or out of bounds, for the splash. */
   hazardAt?: Point;
@@ -188,7 +243,7 @@ function puttDrops(from: Point, angle: number, roll: number, pin: Point): boolea
 /**
  * Hit a ball at `from` on `hole` along `angle` with `power` (0..1). The club comes from clubFor.
  * The ball flies straight along the aim (the putter rolls it), then rolls on and stops early in a
- * bunker. Landing or rolling into water or out of bounds brings it back to `from` with a penalty.
+ * bunker. A ball that lands or rolls into water or out of bounds costs a stroke and is dropped short of it.
  */
 export function hit(hole: Hole, from: Point, angle: number, power: number): Shot {
   const startLie = lieAt(hole, from);
@@ -206,7 +261,7 @@ export function hit(hole: Hole, from: Point, angle: number, power: number): Shot
   const landed = along(from, angle, carry);
   const landLie = lieAt(hole, landed);
   if (isHazard(landLie)) {
-    return { ...base, landed, rest: { ...from }, lie: startLie, holed: false, gimme: false, penalty: true, hazardAt: landed };
+    return dropped(hole, base, landed, landed);
   }
   if (distance(landed, hole.pin) <= CUP) {
     return { ...base, landed, rest: { ...hole.pin }, lie: 'green', holed: true, gimme: false, penalty: false };
@@ -219,7 +274,28 @@ export function hit(hole: Hole, from: Point, angle: number, power: number): Shot
   return finish(hole, base, landed, angle, roll);
 }
 
-/** Roll a ball from `start` for `roll` yards a yard at a time: a bunker stops it, water brings it back. */
+/** How far back from the water (yards) Dad drops a ball. */
+export const DROP_BACK = 4;
+
+/**
+ * Where a ball that went into a hazard at `at` is dropped: on the line it was hit along, a few yards
+ * short of the hazard, clear of trees and sand. So a splash costs a stroke but not the whole shot.
+ */
+export function dropSpot(hole: Hole, from: Point, at: Point): Point {
+  const angle = angleTo(from, at);
+  const good = (d: number) => ['fairway', 'rough', 'green', 'tee'].includes(lieAt(hole, along(from, angle, d)));
+  let d = distance(from, at);
+  while (d > 0 && isHazard(lieAt(hole, along(from, angle, d)))) d--; // back to the edge
+  for (d -= DROP_BACK; d > 0; d--) if (good(d)) return along(from, angle, d);
+  return { ...from };
+}
+
+function dropped(hole: Hole, base: Pick<Shot, 'club' | 'from'>, landed: Point, hazardAt: Point): Shot {
+  const rest = dropSpot(hole, base.from, hazardAt);
+  return { ...base, landed, rest, lie: lieAt(hole, rest), holed: false, gimme: false, penalty: true, hazardAt };
+}
+
+/** Roll a ball from `start` for `roll` yards a yard at a time: a bunker or a tree stops it, water costs a stroke. */
 function finish(hole: Hole, base: Pick<Shot, 'club' | 'from'>, start: Point, angle: number, roll: number): Shot {
   let at = { ...start };
   const steps = Math.ceil(Math.max(0, roll));
@@ -227,7 +303,7 @@ function finish(hole: Hole, base: Pick<Shot, 'club' | 'from'>, start: Point, ang
     const next = along(start, angle, Math.min(roll, k));
     const lie = lieAt(hole, next);
     if (isHazard(lie)) {
-      return { ...base, landed: start, rest: { ...base.from }, lie: lieAt(hole, base.from), holed: false, gimme: false, penalty: true, hazardAt: next };
+      return dropped(hole, base, start, next);
     }
     at = next;
     if (lie === 'sand' || lie === 'trees') break;
@@ -246,7 +322,7 @@ export function strokesFor(s: Shot): number {
 export function shotWords(s: Shot, hole: Hole, strokes: number): string {
   if (s.holed) return strokes === 1 ? 'Hole in one!!' : 'In the cup!';
   if (s.gimme) return 'So close! Tap it in.';
-  if (s.penalty) return lieAt(hole, s.hazardAt ?? s.from) === 'water' ? 'Splash! Dad fishes it out.' : 'Out of bounds! Try again.';
+  if (s.penalty) return lieAt(hole, s.hazardAt ?? s.from) === 'water' ? 'Splash! Dad fishes it out.' : 'Out of bounds! Drop it back in.';
   if (s.lie === 'green') return s.club === 'putter' ? 'Nice putt!' : 'On the green!';
   if (s.lie === 'sand') return 'In the sand!';
   if (s.lie === 'trees') return 'In the trees!';
@@ -327,9 +403,19 @@ export class CourseGame {
     return clubFor(this.lie, distance(this.ball, this.current.pin));
   }
 
-  /** Straight at the flag from the ball. */
+  /** The spot the aim starts at: the flag, or the next spot on the way there. */
+  get target(): Point {
+    return targetFor(this.current, this.ball);
+  }
+
+  /** Straight at the target from the ball. */
   get baseAim(): number {
-    return angleTo(this.ball, this.current.pin);
+    return angleTo(this.ball, this.target);
+  }
+
+  /** The power that reaches the target. */
+  get targetPower(): number {
+    return powerTo(this.current, this.ball, this.target);
   }
 
   /** Keep this aim and start the power meter. */
