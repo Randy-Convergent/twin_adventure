@@ -14,6 +14,7 @@ import { addMuteButton } from '../audio/mute-button';
 import { addMapButton } from '../ui/map-button';
 import { addMenuButton } from '../ui/menu-button';
 import { PauseMenu } from '../ui/pause-menu';
+import { HintCard } from '../ui/hint-card';
 import { LibraryShelf } from '../ui/library-shelf';
 import { HoopsCourt } from '../ui/hoops-court';
 import { ArcheryRange } from '../ui/archery-range';
@@ -89,6 +90,8 @@ export class HudScene extends Phaser.Scene {
   private goalText?: string;
   private questLines: QuestLine[] = [];
   private inDialogue = false;
+  /** A hint from someone on the walkie-talkie, when the twins are stuck. */
+  private hint!: HintCard;
 
   constructor() {
     super('hud');
@@ -152,6 +155,7 @@ export class HudScene extends Phaser.Scene {
         bus.emit('load-save');
       }),
     });
+    this.hint = new HintCard(this);
     this.library = new LibraryShelf(this, () => {
       this.menuClosedFrame = this.game.loop.frame; // the press that closed it does nothing else
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
@@ -209,6 +213,7 @@ export class HudScene extends Phaser.Scene {
       this.questLines = lines;
       this.updateGoal();
     };
+    const onHint = (knot: string, vars: Record<string, string>) => this.showHint(knot, vars);
     const onQuestDone = (title: string, unlocked: string) => this.questBanner(title, unlocked);
     const onClue = (key: ClueSlot) => {
       const s = this.slots[CLUE_SLOTS.indexOf(key)]!;
@@ -234,6 +239,7 @@ export class HudScene extends Phaser.Scene {
     bus.on('bird-chase-open', onChase);
     bus.on('quest-updated', onQuest);
     bus.on('quest-goal', onGoal);
+    bus.on('hint', onHint);
     bus.on('quest-done', onQuestDone);
     bus.on('clue-collected', onClue);
     bus.on('leader-changed', onLeader);
@@ -249,6 +255,7 @@ export class HudScene extends Phaser.Scene {
       bus.off('bird-chase-open', onChase);
       bus.off('quest-updated', onQuest);
       bus.off('quest-goal', onGoal);
+      bus.off('hint', onHint);
       bus.off('quest-done', onQuestDone);
       bus.off('clue-collected', onClue);
       bus.off('leader-changed', onLeader);
@@ -302,6 +309,7 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     this.libraryOpenedFrame = this.game.loop.frame;
+    this.hint.close();
     this.library.open();
     this.setTouchVisible(false);
   }
@@ -322,6 +330,7 @@ export class HudScene extends Phaser.Scene {
       return;
     }
     this.gameOpenedFrame = this.game.loop.frame;
+    this.hint.close();
     const order = shootingOrder(twin, playerCount());
     if (mini === this.ride) this.ride.open(order, horse);
     else if (mini === this.golf) this.golf.open(order, golf);
@@ -349,6 +358,7 @@ export class HudScene extends Phaser.Scene {
 
   /** Game controllers work the dialogue and the pause menu too: A or B moves on, the d-pad picks, Start pauses. */
   update(_time: number, delta: number): void {
+    if (!this.menu.isOpen) this.hint.tick(delta);
     this.hoops.tick(delta);
     this.archery.tick(delta);
     this.ride.tick(delta);
@@ -417,6 +427,15 @@ export class HudScene extends Phaser.Scene {
       : `Playing as ${family.twins[this.leader].name}`);
   }
 
+  /** Show a hint without stopping the game: the first line of its knot, on a card near the top. */
+  private showHint(knot: string, vars: Record<string, string>): void {
+    if (this.inDialogue || this.mapOpen || this.library.isOpen || this.minigame || !this.dialogue.hasKnot(knot)) return;
+    this.dialogue.setVars(vars);
+    this.dialogue.start(knot);
+    const { line } = this.dialogue.next();
+    if (line) this.hint.show(line.speaker, line.text);
+  }
+
   /** "Quest complete!" across the top for a few seconds, with the minigame it opened. */
   private questBanner(title: string, unlocked: string): void {
     const { width } = viewSize(this);
@@ -441,6 +460,7 @@ export class HudScene extends Phaser.Scene {
     this.mute.setPosition(width - 24, 62);
     this.mapButton.setPosition(width - 24, 104);
     this.menuButton.setPosition(width - 24, 146);
+    this.hint.layout();
     const bw = Math.min(width - 16, 620);
     this.box.setPosition(width / 2, height - 8);
     this.boxWidth = bw;
@@ -494,6 +514,7 @@ export class HudScene extends Phaser.Scene {
     }
     this.knot = knot;
     this.inDialogue = true;
+    this.hint.close();
     this.dialogue.setVars(vars);
     this.dialogue.start(knot);
     this.box.setVisible(true);
@@ -634,6 +655,7 @@ export class HudScene extends Phaser.Scene {
   // ------------------------------------------------------------------ map popout
   private showMapOverlay(open: boolean, view?: MapView): void {
     if (this.mapOpen && !open) this.mapClosedFrame = this.game.loop.frame;
+    if (open) this.hint.close();
     this.mapOpen = open;
     this.mapView = open ? view : undefined;
     this.mapTaps.reset();

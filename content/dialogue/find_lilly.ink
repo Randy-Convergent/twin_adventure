@@ -24,6 +24,8 @@ VAR cat = "Stormy"
 VAR cat2 = "Cubby"
 VAR pet = "Lilly"
 VAR guide = "Stormy"
+// which hint this is when the twins are stuck: "1" a nudge, "2" exactly where to go
+VAR hint = "1"
 
 === intro ===
 # speaker: {parent2_name}
@@ -377,5 +379,27 @@ Our bikes go back in the garage. Yours can stay out for more riding!
   - Oh no, {pet} is lost? Biscuit has a great nose, but she's busy sniffing a bush. Try asking your friends! # speaker: Dog walker
   - Biscuit, sit! Good girl. Want to say hi, {leader}? She gives gentle kisses. # speaker: Dog walker
   }
+}
+-> END
+
+=== stuck ===
+// A hint on the walkie-talkie when the twins are stuck (src/services/hints.ts): one line per stage
+{ stage:
+- "find_clue1":
+  { hint == "1":{dog} loves the field next to our house. She may have dropped something there!|Go through the gate by the little library box. Something shiny is in the field!} # speaker: {parent2_name}
+- "ask_friend1":
+  { hint == "1":{friend1_name} sees everything from her front yard. Go say hi!|Cross our street and take the side road. {friend1_name} is on the left. Press Action to talk.} # speaker: {parent2_name}
+- "find_clue2":
+  { hint == "1":{dog} ran up the street. Watch for muddy grass!|Go up your street to the red car. The paw prints are in the mud next to it.} # speaker: {friend1_name}
+- "ask_friend2":
+  { hint == "1":Those paw prints go to {friend2_name}'s house. Maybe she saw {dog}!|{friend2_name} is up our street, near the circle at the end. Press Action to talk.} # speaker: {parent_name}
+- "find_clue3":
+  { hint == "1":{dog} had her yellow ball! She took the path to the court.|Take the path next to your house, up to the court. Her ball is on the ground.} # speaker: {friend2_name}
+- "ask_friend3":
+  { hint == "1":{friend3_name} is playing at the court. Did she hear anything?|Take the path by our house up to the court. Press Action by {friend3_name} to talk.} # speaker: {parent2_name}
+- "find_pet":
+  { hint == "1":Stay close to {cat}! She knows where {dog} is.|{cat} stops and waits for you. Walk up to her, and she will lead you to the bushes.} # speaker: {friend3_name}
+- "go_home":
+  { hint == "1":Did you find {dog}? Bring her home!|Walk to our front door with {dog}. We can't wait to hug her!} # speaker: {parent2_name}
 }
 -> END

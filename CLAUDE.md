@@ -27,7 +27,7 @@ changes what the game does, update its status there and in the spec.
 - **Open world with quests.** The lost-pet story is the intro quest; after it the neighborhood is
   free to explore. Quests are data in `src/services/quests.ts` (run by `quest-log.ts`), with
   dialogue in `content/dialogue/quests.ink` (knots `q_<quest>_offer`, `q_<quest>_<step>`,
-  `q_<quest>_locked`).
+  `q_<quest>_locked`, `q_<quest>_stuck`).
 - **Every new minigame ships with a quest that unlocks it** (the parent's rule). Add an entry to
   `SIDE_QUESTS` with `unlocks: '<minigame>'`, its knots in `quests.ink`, and gate the minigame's
   trigger in World with `this.open('<minigame>')` (a locked minigame plays its `q_<quest>_locked`
@@ -62,9 +62,9 @@ changes what the game does, update its status there and in the spec.
 
 - `src/scenes/` Boot, Title, World (map, story, map popout, teleport), HUD (goal, clues, touch
   controls, dialogue, pause menu, map frame), End
-- `src/services/` plain-TypeScript rules: quest state machine, players (2P keys, gamepads, leash), lost-pet scenarios (data), walking grid, event bus, input state, family
+- `src/services/` plain-TypeScript rules: quest state machine, hints when stuck, players (2P keys, gamepads, leash), lost-pet scenarios (data), walking grid, event bus, input state, family
   names, cast order, menu, basketball (hoops), archery, trampoline, horse ride, teleport, map view, jump, update gate, painted ground, grazing, walking neighbors (strollers), footsteps and the creek's loudness, fence shapes, bikes, family bike ride, golf (range and course rules, the course holes), bird chase
-- `src/ui/` HUD widgets (pause menu, little library bookshelf, basketball court, archery range, riding trail, golf course, bird chase, map and menu buttons, 640 x 360 view helper)
+- `src/ui/` HUD widgets (pause menu, hint card, little library bookshelf, basketball court, archery range, riding trail, golf course, bird chase, map and menu buttons, 640 x 360 view helper)
 - `src/objects/` character animation helper, follower trail, ground streamer, grazing herd, walking neighbors, outdoor sounds, bike pictures, bluebird pictures
 - `src/dialogue/` Ink runner and line tags (`# speaker:`, `# show:`)
 - `src/audio/` audio director (music and effects from bus events) and the mute button

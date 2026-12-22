@@ -67,7 +67,7 @@ World.
 - [ ] 3. Fishing at the creek, catch-and-release; unlock quest. — _R8.6_
 - [ ] 4. Inside the family's house (first interior), with a surprise visitor. On hold until the
   parent's reference pictures arrive. — _R3.7_
-- [ ] 5. A hint from a friendly character when the twins are stuck. — _R6.7_
+- [x] 5. A hint from a friendly character when the twins are stuck. — _R6.7_
 - [x] 6. More sound effects: footsteps, doors, the dog, ambience. — _R13.4_
 - [ ] 7. Floor-is-lava at the playground; unlock quest. — _R8.6_
 - [ ] 8. Moving cars on the streets. — _R20.3_

@@ -74,6 +74,7 @@ export class AudioDirector {
       if (cue === 'jingle-reunion') this.fanfare();
       else if (cue) this.sfx(cue, VOLUME.sfx, barkRate(knot) ?? 1);
     });
+    bus.on('hint', () => this.sfx('sfx-talk')); // someone calls on the walkie-talkie
     // the front door opens once the pet is home and everyone goes in
     bus.on('dialogue-end', (knot: string) => {
       if (knot === 'home_end') this.sfx('sfx-door');
