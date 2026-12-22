@@ -18,6 +18,7 @@ import { CLUE_SLOTS, Quest, STAGES, type ClueSlot, type Stage } from '../service
 import {
   UNLOCK_NAMES, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, unlockAllOn, type Minigame,
 } from '../services/quests';
+import { HintClock, hintTopic } from '../services/hints';
 import type { QuestChange } from '../services/quest-log';
 import type { QuestLine } from '../services/menu';
 import { itemKey, makeQuestItemTextures } from '../objects/quest-items';
@@ -165,6 +166,8 @@ export class WorldScene extends Phaser.Scene {
   private ride?: { dad: RideLeader; momTrail: Trail; bikes: Phaser.GameObjects.Sprite[]; homes: Phaser.Math.Vector2[] };
   /** Whether the twins already asked Mom and Dad for a ride since they last got on their bikes. */
   private askedForRide = false;
+  /** Notices when the twins are stuck (services/hints.ts). */
+  private hintClock = new HintClock();
 
   constructor() {
     super('world');
@@ -179,6 +182,7 @@ export class WorldScene extends Phaser.Scene {
     setUnlockAll(loadUnlockAll(storage()));
     this.questItemSprites.clear();
     this.talkingTo = undefined;
+    this.hintClock = new HintClock();
     this.talking = false;
     this.petFollowing = false;
     this.guidePath = [];
@@ -591,7 +595,21 @@ export class WorldScene extends Phaser.Scene {
     this.closeGatesBehind();
     if (!this.talking) this.checkProximity();
     if (this.quest.stage === 'find_pet') this.leadTheWay(dtMs);
+    this.watchForStuck(dtMs);
     this.drawGuide();
+  }
+
+  /**
+   * No progress for a while? Ask the HUD to show a hint. Time spent talking, playing a minigame,
+   * looking at the map, bouncing or on the family bike ride doesn't count: that isn't being stuck.
+   */
+  private watchForStuck(dtMs: number): void {
+    if (this.talking || this.mapCam || this.teleporting || this.ride || this.bounces.some((b) => b.airborne)) return;
+    const topic = hintTopic(this.quest.log);
+    const goal = this.targetPoint();
+    const s = this.twins[this.leader].sprite;
+    const n = this.hintClock.update(dtMs, topic, goal && Phaser.Math.Distance.Between(s.x, s.y, goal.x, goal.y));
+    if (topic && n) bus.emit('hint', topic.knot, { ...nameVars(this.leader), stage: this.quest.stage, ...topic.vars, hint: n === 1 ? '1' : '2' });
   }
 
   /** Forgets every key held down: a key let go while the game was paused or hidden sends no keyup here. */
@@ -1051,6 +1069,7 @@ export class WorldScene extends Phaser.Scene {
   private startReading(): void {
     if (this.talking) return;
     this.talking = true;
+    this.hintClock.rest();
     if (this.mapCam) this.toggleMap();
     for (const t of this.players === 2 ? this.twins : [this.twins[this.leader]]) {
       (t.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
@@ -1107,6 +1126,7 @@ export class WorldScene extends Phaser.Scene {
   private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open' | 'bird-chase-open' | 'fishing-open', i: number, extra?: string): void {
     if (this.talking) return;
     this.talking = true;
+    this.hintClock.rest();
     if (this.mapCam) this.toggleMap();
     for (const t of this.twins) {
       (t.sprite.body as Phaser.Physics.Arcade.Body | null)?.setVelocity(0, 0);

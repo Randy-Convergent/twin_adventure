@@ -61,6 +61,7 @@ Vitest file in `tests/unit/`:
 | `quest.ts` | The lost-pet story's state machine (stages from `intro` through clues and friends to `go_home` and `done`). |
 | `quest-log.ts` | Generic quests: steps, states (locked, available, active, done), offers, tracking, "follow next", save and load. |
 | `quests.ts` | The game's quest data: the intro quest and the side quests (`SIDE_QUESTS`), `isUnlocked`, the "Unlock all games" switch, `parentGolfKnot`. |
+| `hints.ts` | When the twins are stuck: what the hint is about, how long to wait, and what counts as progress. |
 | `scenarios.ts` | The three lost-pet scenarios as data. |
 | `save.ts`, `storage.ts` | The autosave document, the save file, versioning and `newer` (last write wins, ready for cloud saves). |
 | `players.ts`, `input-state.ts` | 2P keys, gamepads, who steers whom, the leash. |
@@ -103,6 +104,12 @@ button.
   updates the HUD, cheers for finished quests and autosaves.
 - What a person says is chosen in order: a side quest step that needs them, a quest they offer,
   special lines (Dad's golf invite or reminder), then their own lines for the current story stage.
+- **Hints when stuck:** World counts the time with no progress on the followed quest (`HintClock`).
+  Talking, minigames, the map, bouncing and the family ride don't count, and getting ten tiles
+  closer to the goal starts the wait again. When a hint is due World sends `hint`, and the HUD shows
+  one line from the `stuck` knot (story) or `q_<quest>_stuck` (side quests) on a card
+  (`ui/hint-card.ts`) that never stops the game. The lines don't mention the arrow, so a setting
+  can turn the arrow off.
 - **The minigame rule** (the parent's): every new minigame ships with a quest in `SIDE_QUESTS`
   with `unlocks: '<minigame>'`, its knots in `content/dialogue/quests.ink`, and a gate in World
   (`this.open('<minigame>')`). A locked spot plays `q_<quest>_locked`. "Unlock all games" opens

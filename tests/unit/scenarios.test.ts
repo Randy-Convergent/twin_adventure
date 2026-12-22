@@ -142,4 +142,11 @@ describe('side quest items on the neighborhood map', () => {
       expect(dist(t, spotTile(item.spot, markers, props)!), `${quest}/${item.id}`).toBeLessThan(6);
     }
   });
+
+  it('no quest item hides under a roof or a treetop (the apple once lay behind the barn)', () => {
+    for (const { quest, item } of questItems()) {
+      const t = place(item.spot, true);
+      expect(layer('above')[t.y * W + t.x], `${quest}/${item.id} at ${t.x},${t.y}`).toBe(0);
+    }
+  });
 });
