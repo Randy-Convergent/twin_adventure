@@ -4,7 +4,7 @@ import { faceFor, nameVars } from '../../src/services/family';
 import { fillNames } from '../../src/services/quest';
 import { MINIGAMES, SIDE_QUESTS } from '../../src/services/quests';
 import {
-  PAGES, STICKERS, STICKERS_KEY, StickerBook, gameSticker, howToGet, stickersForQuests, stickersForTalk, type QuestNote,
+  PAGES, STICKERS, STICKERS_KEY, StickerBook, loadStickers, stickerBook, gameSticker, howToGet, stickersForQuests, stickersForTalk, type QuestNote,
 } from '../../src/services/stickers';
 
 class MemoryStore {
@@ -96,5 +96,15 @@ describe('keeping them', () => {
     const b = new StickerBook(refuses);
     expect(b.earn(['goat'])).toEqual(['goat']);
     expect(b.has('goat')).toBe(true);
+  });
+
+  it('keeps stickers a full store refused when the world starts again, but lets a loaded save replace stored ones', () => {
+    const full = { getItem: () => null, setItem: () => { throw new Error('quota'); } };
+    loadStickers(full).earn(['goat']);
+    expect(loadStickers(full).has('goat')).toBe(true);
+    const store = new MemoryStore();
+    expect(loadStickers(store).has('goat')).toBe(true); // stored now that it can be
+    store.setItem(STICKERS_KEY, '["horse"]');
+    expect([loadStickers(store).has('horse'), stickerBook().has('goat')]).toEqual([true, false]);
   });
 });

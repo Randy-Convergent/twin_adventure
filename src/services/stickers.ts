@@ -114,6 +114,8 @@ export interface StickerStore {
 /** The stickers the twins have. Kept in memory too, so a browser that refuses to store them still shows them this visit. */
 export class StickerBook {
   private readonly have = new Set<string>();
+  /** Did the last write work? If not, this copy is the only one. */
+  private saved = true;
 
   constructor(private readonly store: StickerStore | null) {
     try {
@@ -133,12 +135,19 @@ export class StickerBook {
     const fresh = ids.filter((id) => !this.have.has(id) && STICKERS.some((s) => s.id === id));
     if (!fresh.length) return [];
     for (const id of fresh) this.have.add(id);
+    this.saved = false;
     try {
       this.store?.setItem(STICKERS_KEY, JSON.stringify([...this.have]));
+      this.saved = !!this.store;
     } catch {
       // private browsing or a full store: they last until the page reloads
     }
     return fresh;
+  }
+
+  /** Stickers the browser refused to store (none if the last write worked). */
+  unsaved(): string[] {
+    return this.saved ? [] : [...this.have];
   }
 
   /** How many of a page's stickers (or of all of them) are in. */
@@ -153,10 +162,9 @@ let book: StickerBook | undefined;
 
 /** Read the stored stickers (when the world starts, so a loaded save file's stickers count). */
 export function loadStickers(store: StickerStore | null): StickerBook {
-  const kept = book;
+  const kept = book?.unsaved() ?? [];
   book = new StickerBook(store);
-  // a browser that refuses to store them: carry this visit's stickers over
-  if (!store && kept) book.earn(STICKERS.filter((s) => kept.has(s.id)).map((s) => s.id));
+  book.earn(kept); // a browser that refuses to store them: carry this visit's stickers over
   return book;
 }
 
