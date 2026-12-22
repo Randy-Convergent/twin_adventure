@@ -133,6 +133,15 @@ describe('a flight', () => {
     expect(g.pointer()).toBeUndefined(); // it is right there
   });
 
+  it('still points the way while hovering over something already photographed', () => {
+    const g = flying();
+    over(g, g.list[0]!);
+    g.snap();
+    run(g, POINTER_MS);
+    expect(g.inFinder()?.subject).toBe(g.list[0]);
+    expect(g.pointer()).toBeDefined();
+  });
+
   it('points to one it can get right over, not a nearer one at the edge of the map', () => {
     const cars: Subject = { id: 'red', name: 'A red car', points: [{ x: 6000, y: 10 }, { x: 6000, y: 6000 }] };
     const g = new DroneGame([0], { ...map, subjects: [cars] }, HALF);

@@ -262,7 +262,9 @@ export class DroneGame {
 
   /** The way to the nearest thing still to photograph (radians), once the twins have looked for a while. */
   pointer(): number | undefined {
-    if (this.phase !== 'flying' || this.sincePhoto < POINTER_MS || this.inFinder()) return undefined;
+    if (this.phase !== 'flying' || this.sincePhoto < POINTER_MS) return undefined;
+    const got = this.inFinder(); // (inFinder gives something still needed before something already photographed)
+    if (got && !this.photos.has(got.subject.id)) return undefined;
     let best: Point | undefined;
     let d = Infinity;
     for (const s of this.list) {
