@@ -243,6 +243,7 @@ and side quests unlock the minigames.
 1. THE game SHALL offer three lost-pet scenarios (Lilly, Stormy, Cubby) as data: which pet is lost, three clues with icons and places, the hiding spot and which pet leads the way. (Built)
 2. WHEN the twins find the pet THE system SHALL play a reunion, and the pet SHALL follow them home. (Built)
 3. THE places SHALL be map markers or props plus a tile offset, moved onto ground the twins can reach. (Built)
+4. WHEN the twins come close to the second or third clue, or partway along the last walk, THE lost pet SHALL be there, do something silly and dash off before they can catch it, toward where the story goes next. (Built)
 
 ### R20. A living neighborhood (Partly built)
 

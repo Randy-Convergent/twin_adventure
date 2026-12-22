@@ -49,6 +49,20 @@ export interface Clue {
   spot: Spot;
 }
 
+/**
+ * A near miss (near-miss.ts): the twins spot the lost pet and it dashes off. `knot` is what is said,
+ * in find_<id>.ink. In a clue stage the pet sits on that stage's clue and leaves it behind; while a
+ * pet leads the way (find_pet) it turns up part of the way along that walk (`along`, 0 to 1), or at `spot`.
+ */
+export interface Sighting {
+  stage: 'find_clue1' | 'find_clue2' | 'find_clue3' | 'find_pet';
+  knot: string;
+  along?: number;
+  spot?: Spot;
+  /** Where the pet runs off to from a clue, when the friend to ask next is too close by to run past. */
+  away?: Spot;
+}
+
 export interface Scenario {
   id: PetId;
   /** The lost pet. */
@@ -58,6 +72,8 @@ export interface Scenario {
   hide: Spot;
   /** A pet that walks the twins to the hiding place, from `from` to `to`. */
   guide?: { pet: PetId; from: Spot; to: Spot };
+  /** Near misses, in story order. */
+  sightings: Sighting[];
   /** Goal lines that differ from the defaults in quest.ts. {pet} and {guide} are filled in. */
   goals: Partial<Record<Stage, string>>;
 }
@@ -82,6 +98,11 @@ export const SCENARIOS: readonly Scenario[] = [
     ],
     hide: { marker: 'lilly_spot' },
     guide: { pet: 'stormy', from: { marker: 'friend3', dx: 1 }, to: { marker: 'stormy' } },
+    sightings: [
+      { stage: 'find_clue2', knot: 'seen_clue2' },
+      { stage: 'find_clue3', knot: 'seen_clue3', away: { marker: 'archery' } },
+      { stage: 'find_pet', knot: 'seen_pet1', spot: { marker: 'archery', dx: 2, dy: 1 } },
+    ],
     goals: { find_clue2: 'Find the muddy spot', find_clue3: "Look for {pet}'s ball", find_pet: 'Follow {guide}!' },
   },
   {
@@ -96,6 +117,11 @@ export const SCENARIOS: readonly Scenario[] = [
     ],
     hide: { prop: 'barn' },
     guide: { pet: 'lilly', from: { marker: 'home_door', dx: 1, dy: 2 }, to: { prop: 'barn', dx: 2 } },
+    sightings: [
+      { stage: 'find_clue2', knot: 'seen_clue2' },
+      { stage: 'find_clue3', knot: 'seen_clue3' },
+      { stage: 'find_pet', knot: 'seen_pet1', along: 0.7 },
+    ],
     goals: {
       find_clue1: 'Look for clues by the library box',
       find_clue2: 'Look for tiny paw prints',
@@ -115,6 +141,13 @@ export const SCENARIOS: readonly Scenario[] = [
     ],
     hide: { prop: 'playset' },
     guide: { pet: 'stormy', from: { marker: 'friend3', dx: 1 }, to: { prop: 'playset', dx: 2 } },
+    // the longest walk of the three stories, so Cubby turns up twice along it
+    sightings: [
+      { stage: 'find_clue2', knot: 'seen_clue2' },
+      { stage: 'find_clue3', knot: 'seen_clue3', away: { marker: 'home_door', dy: 3 } },
+      { stage: 'find_pet', knot: 'seen_pet1', along: 0.3 },
+      { stage: 'find_pet', knot: 'seen_pet2', along: 0.65 },
+    ],
     goals: {
       find_clue1: "Look for {pet}'s toy mouse",
       find_clue2: 'Look for a feather',
