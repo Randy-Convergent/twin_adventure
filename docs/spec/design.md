@@ -68,7 +68,7 @@ Vitest file in `tests/unit/`:
 | `fences.ts`, `gates.ts`, `depth.ts`, `facing.ts`, `jump.ts` | Fence collision strips, gate rules, draw order, facing, hops. |
 | `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts` | One file per minigame or activity. |
 | `strollers.ts`, `grazing.ts` | Walking neighbors and grazing animals. |
-| `menu.ts`, `audio-plan.ts`, `update-gate.ts`, `cast.ts`, `family.ts`, `painted-ground.ts` | Menu items and volume, which sound for which event, when an update may take over, cast order, names, ground chunks. |
+| `menu.ts`, `audio-plan.ts`, `footsteps.ts`, `update-gate.ts`, `cast.ts`, `family.ts`, `painted-ground.ts` | Menu items and volume, which sound for which event, footfalls and surfaces, when an update may take over, cast order, names, ground chunks. |
 
 `src/ui/` holds the HUD widgets (pause menu, library shelf, basketball court, archery range,
 riding trail, golf course, map and menu buttons, save file), `src/objects/` reusable game objects

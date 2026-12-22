@@ -113,6 +113,55 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
+test('footsteps, birds and the creek are heard outdoors, and stop on the title screen', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(true);
+  await talkThrough(page);
+  const volume = (key: string) => page.evaluate((k) => (window as any).game.sound.getAllPlaying().find((s: any) => s.key === k)?.volume ?? 0, key);
+  await expect.poll(() => volume('amb-birds')).toBeGreaterThan(0.1);
+  expect(await volume('amb-creek')).toBe(0); // home is far from the water
+
+  // walk back and forth: each footfall plays a step sound (they are short, so note them as they start)
+  await page.evaluate(() => {
+    const g = (window as any).game;
+    const play = g.sound.play.bind(g.sound);
+    (window as any).heard = [];
+    g.sound.play = (key: string, extra: unknown) => {
+      (window as any).heard.push(key);
+      return play(key, extra);
+    };
+  });
+  await expect(async () => {
+    for (const key of ['ArrowDown', 'ArrowLeft', 'ArrowRight']) {
+      await page.keyboard.down(key);
+      await page.waitForTimeout(500);
+      await page.keyboard.up(key);
+    }
+    expect(await page.evaluate(() => (window as any).heard.filter((k: string) => k.startsWith('sfx-step-')).length)).toBeGreaterThan(1);
+  }).toPass({ timeout: 20_000 });
+
+  // stand on the creek bank: the water fades in
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const bank = w.outdoors.ground.layer.data.flat().find((t: any) => w.outdoors.tileAt(t.x, t.y) === 'creek_bank' && !w.blockedTile(t.x, t.y));
+    w.twins[w.leader].sprite.body.reset(bank.x * 64 + 32, bank.y * 64 + 48);
+  });
+  await expect.poll(() => volume('amb-creek'), { timeout: 10_000 }).toBeGreaterThan(0.1);
+
+  // (the braces matter: without them Playwright would try to copy the whole scene plugin back here)
+  await page.evaluate(() => {
+    (window as any).game.scene.getScene('world').scene.start('title');
+  });
+  await expect.poll(() => activeScenes(page)).toContain('title');
+  expect(await page.evaluate(() => (window as any).game.sound.getAllPlaying().filter((s: any) => s.key.startsWith('amb-')).length)).toBe(0);
+  expect(errors).toEqual([]);
+});
+
 test('the game still starts when the sound files fail to load', async ({ page }) => {
   const errors: string[] = [];
   // browsers also report each failed decode as an unhandled promise rejection; that one is expected
