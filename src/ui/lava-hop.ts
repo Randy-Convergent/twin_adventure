@@ -4,11 +4,11 @@ import { FONT } from '../config';
 import { PERSON } from '../objects/character';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
-import { hoopsKey } from '../services/hoops';
 import {
   BARK_MS, BARK_SHAKE_MS, HOPS, HOP_MS, HOT_MS, LavaGame, ROWS, isSteady, lavaKey, result, roundMessage, stickDir, tireAt,
   type HopDir, type LavaEvent, type LavaSpot, type Runner,
 } from '../services/lava';
+import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
 const LAVA = 0xe8481c;
@@ -83,6 +83,8 @@ export class LavaHop {
   private round!: Phaser.GameObjects.Text;
   private big!: Phaser.GameObjects.Text;
   private endPanel?: Phaser.GameObjects.Container;
+  /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
+  choices?: ChoiceButtons;
   /** Which way each controller's stick was pushed last frame, so one push is one hop. */
   private sticks: (HopDir | undefined)[] = [];
   /** The clock when the end panel came up. */
@@ -118,6 +120,7 @@ export class LavaHop {
     this.root.destroy();
     this.root = undefined;
     this.endPanel = undefined;
+    this.choices = undefined;
     this.lanes = [];
     this.game = undefined;
     this.onClose();
@@ -127,11 +130,6 @@ export class LavaHop {
   key(e: KeyboardEvent): boolean {
     const g = this.game;
     if (!this.root || !g) return false;
-    // on the end panel only Space, Enter, E and / play again: the arrow keys may still be going from the race
-    if (this.endPanel && hoopsKey(e.key) === 'shoot') {
-      if (!e.repeat) this.press('shoot');
-      return true;
-    }
     const p = lavaKey(e, this.lanes.length === 2 ? 2 : 1);
     if (!p) return false;
     if (p === 'quit') this.close();
@@ -139,7 +137,7 @@ export class LavaHop {
     return true;
   }
 
-  /** A press from the screen's buttons or a controller: leave, or play again once a round is over. */
+  /** A press on the end panel's buttons, or a controller's B: leave, or play again once a round is over. */
   press(i: 'shoot' | 'quit'): void {
     if (!this.root) return;
     if (i === 'quit') this.close();
@@ -153,8 +151,7 @@ export class LavaHop {
     const dir = stickDir(x, y);
     const pushed = dir !== undefined && this.sticks[n] === undefined;
     this.sticks[n] = dir;
-    if (a && this.endPanel) this.press('shoot');
-    else if (a) this.hop(lane.twin, 0);
+    if (a) this.hop(lane.twin, 0);
     else if (pushed) this.hop(lane.twin, dir);
   }
 
@@ -332,6 +329,7 @@ export class LavaHop {
     this.stopTweens(this.endPanel!);
     this.endPanel!.destroy();
     this.endPanel = undefined;
+    this.choices = undefined;
     this.game!.again(newSeed());
     this.startRound();
   }
@@ -351,8 +349,10 @@ export class LavaHop {
     panel.add(s.add.text(0, -8, g.runners.map((r) => `${names[r.twin]}: ${result(r)}`).join('   ·   '), {
       fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center',
     }).setOrigin(0.5));
-    panel.add(this.button(-76, 42, 138, g.madeIt ? 'Next round' : 'Try again', () => this.press('shoot'), true));
-    panel.add(this.button(76, 42, 138, 'Done', () => this.press('quit')));
+    this.choices = new ChoiceButtons(s, panel, 42, 138, [
+      { label: g.madeIt ? 'Next round' : 'Try again', run: () => this.press('shoot') },
+      { label: 'Done', run: () => this.press('quit') },
+    ]);
     this.endPanel = panel;
     this.root!.add(panel);
   }

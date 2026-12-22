@@ -48,6 +48,13 @@ These work only while the party isn't open yet (or is over). The game installed 
 has no address bar, so playtesters don't come across them, and "Unlock all games" doesn't open a
 party. A preview leaves no trace of the party in the saved game.
 
+## Skipping ahead
+
+- A press moves on from the song, and from each page of the letter, once it has been up for a moment.
+- The credits scroll by themselves. Holding a finger, Action or A makes them roll faster. After a
+  moment a Skip button shows; it, Escape, or B or Start on a controller goes to the last screen.
+  An ordinary press never skips them.
+
 ## How it works
 
 - `src/services/party.ts` has the rules they share: the days, the preview, which words to show, and

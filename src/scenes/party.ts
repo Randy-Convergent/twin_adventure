@@ -67,6 +67,8 @@ export class PartyScene extends Phaser.Scene {
   private words!: Phaser.GameObjects.Text;
   private prompt!: Phaser.GameObjects.Text;
   private overlay?: Phaser.GameObjects.Container;
+  /** Shows once the credits can be skipped; its label is inside it. */
+  private skipButton?: Phaser.GameObjects.Container;
   private roll?: { box: Phaser.GameObjects.Container; end: number };
 
   constructor() {
@@ -87,6 +89,7 @@ export class PartyScene extends Phaser.Scene {
     this.people = [];
     this.overlay = undefined;
     this.roll = undefined;
+    this.skipButton = undefined;
 
     this.look.scenery(this, this.floor);
     this.drawPeople();
@@ -105,14 +108,19 @@ export class PartyScene extends Phaser.Scene {
     this.cameras.main.fadeIn(500);
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.includes(mute)) return;
+      if (this.skipButton?.visible && over.includes(this.skipButton)) {
+        this.skip();
+        return;
+      }
       this.held.add(`finger${p.id}`);
       this.press(p.x < this.scale.width / 2 ? 0 : 1); // a tap is for the twin on that side
     });
     const lift = (p: Phaser.Input.Pointer) => this.held.delete(`finger${p.id}`);
     this.input.on('pointerup', lift);
     this.input.on('pointerupoutside', lift);
-    this.input.keyboard?.addCapture('SPACE,TAB');
+    this.input.keyboard?.addCapture('SPACE,TAB,ESC');
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      if (e.code === 'Escape' && !e.repeat) this.skip();
       const pressed = (l: Parameters<typeof keyButton>[0]) => ['action', 'jump'].includes(keyButton(l, e.code) ?? '');
       const twin = playerCount() === 1 ? undefined : pressed(KEYS.p1) ? 0 : pressed(KEYS.p2) ? 1 : undefined;
       if (e.repeat || (twin === undefined && !pressed(KEYS.one))) return;
@@ -131,6 +139,7 @@ export class PartyScene extends Phaser.Scene {
   update(_time: number, delta: number): void {
     this.happened(this.show.step(delta));
     this.readPads();
+    if (this.show.canSkip) this.skipButton?.setVisible(true);
     const r = this.roll;
     if (r) {
       r.box.y -= (ROLL * (this.held.size ? ROLL_FAST : 1) * delta) / 1000;
@@ -156,12 +165,18 @@ export class PartyScene extends Phaser.Scene {
       const a = `pad${i}`;
       if (!mine[i]?.buttons[PAD.a]?.pressed) this.held.delete(a);
       if (r.pressed.has(PAD.a)) this.held.add(a);
-      if (r.pressed.has(PAD.a) || r.pressed.has(PAD.b) || r.pressed.has(PAD.start)) this.press(two ? i : undefined);
+      if (this.show.canSkip && (r.pressed.has(PAD.b) || r.pressed.has(PAD.start))) this.skip();
+      else if (r.pressed.has(PAD.a) || r.pressed.has(PAD.b) || r.pressed.has(PAD.start)) this.press(two ? i : undefined);
     });
   }
 
   private press(twin?: number): void {
     this.happened(this.show.press(twin));
+  }
+
+  /** Skip the rest of the credits. Either twin can. */
+  private skip(): void {
+    this.happened(this.show.skipCredits());
   }
 
   // ------------------------------------------------------------------ the show
@@ -350,13 +365,20 @@ export class PartyScene extends Phaser.Scene {
       y += 34;
     }
     layer.add(box);
-    layer.add(this.add.text(width - 14, height - 10, 'Hold to go faster', { fontFamily: FONT, fontSize: '12px', color: '#a9a7c4' }).setOrigin(1, 1));
+    layer.add(this.add.text(width - 14, height - 66, 'Hold to go faster', { fontFamily: FONT, fontSize: '12px', color: '#a9a7c4' }).setOrigin(1, 1));
+    this.skipButton = this.add.container(width - 58, height - 34, [
+      this.add.rectangle(0, 0, 88, 44, PANEL, 0.9).setStrokeStyle(2, CREAM),
+      this.add.text(0, 0, 'Skip', { fontFamily: FONT, fontSize: '18px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5),
+    ]).setSize(88, 44).setInteractive({ useHandCursor: true }).setVisible(false);
+    layer.add(this.skipButton);
     layer.setAlpha(0);
     this.tweens.add({ targets: layer, alpha: 1, duration: 700 });
     this.roll = { box, end: -y };
   }
 
   private drawEnd(): void {
+    this.roll = undefined;
+    this.skipButton = undefined;
     this.overlay?.destroy();
     this.overlay = undefined;
     this.banner.setText(named(this.party.content.theEnd));

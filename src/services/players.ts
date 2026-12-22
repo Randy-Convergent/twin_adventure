@@ -76,6 +76,13 @@ export const PAD = { a: 0, b: 1, x: 2, y: 3, select: 8, start: 9, up: 12, down: 
 /** Sticks rest a little off center: smaller than this counts as not pushed. */
 export const DEAD_ZONE = 0.25;
 
+/** A push of a controller's stick or d-pad, for menus and choices. */
+export type Push = 'up' | 'down' | 'left' | 'right';
+
+/** A stick counts as pushed past the first, and as let go again only under the second, so one wobbly push isn't two. */
+const PUSHED = 0.5;
+const LET_GO = 0.35;
+
 /** Turns one controller's state into a player's input, remembering the last frame to spot new presses. */
 export class PadReader {
   /** Buttons down at the last read; undefined until the first read, so a button already held then (the press
@@ -83,11 +90,13 @@ export class PadReader {
   private before?: boolean[];
   /** Buttons (PAD numbers) that went down in the last read: menus use these for the d-pad and Start. */
   pressed = new Set<number>();
+  /** The way the d-pad or the stick was just pushed. A stick held over is one push, and one already held at the first read is none. */
+  push?: Push;
+  private stickOut = true;
 
   read(pad: PadState | null | undefined): PlayerInput {
     if (!pad) {
-      this.before = undefined;
-      this.pressed = new Set();
+      this.reset();
       return NO_INPUT;
     }
     const down = (i: number) => pad.buttons[i]?.pressed ?? false;
@@ -108,8 +117,21 @@ export class PadReader {
       map: pressed(PAD.select),
     };
     this.pressed = new Set(pad.buttons.flatMap((b, i) => (b.pressed && !before[i] ? [i] : [])));
+    this.push = (['up', 'down', 'left', 'right'] as const).find((d) => this.pressed.has(PAD[d])) ?? this.stickPush(pad);
     this.before = pad.buttons.map((b) => b.pressed);
     return out;
+  }
+
+  /** The way the stick went, on the one frame it is pushed over. */
+  private stickPush(pad: PadState): Push | undefined {
+    const x = pad.axes[0] ?? 0;
+    const y = pad.axes[1] ?? 0;
+    const far = Math.max(Math.abs(x), Math.abs(y));
+    if (far < LET_GO) this.stickOut = false;
+    if (far <= PUSHED || this.stickOut) return undefined;
+    this.stickOut = true;
+    if (Math.abs(x) >= Math.abs(y)) return x < 0 ? 'left' : 'right';
+    return y < 0 ? 'up' : 'down';
   }
 
   /** Forget the last frame, so buttons held right now count as already down (not as new presses).
@@ -117,6 +139,8 @@ export class PadReader {
   reset(): void {
     this.before = undefined;
     this.pressed = new Set();
+    this.push = undefined;
+    this.stickOut = true;
   }
 }
 

@@ -6,6 +6,7 @@ import {
   HoopsGame, SHOT_WORDS, SHOTS_PER_TURN, TARGET, WINDOW, baskets, hoopsKey, isBasket, meterAt, roundMessage, type HoopsInput,
   type ShotResult,
 } from '../services/hoops';
+import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
 const ASPHALT = 0x7a7e82;
@@ -57,6 +58,8 @@ export class HoopsCourt {
   private word!: Phaser.GameObjects.Text;
   private shootButton!: Phaser.GameObjects.Container;
   private endPanel?: Phaser.GameObjects.Container;
+  /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
+  choices?: ChoiceButtons;
   private flight?: Phaser.Tweens.Tween;
 
   constructor(
@@ -88,6 +91,7 @@ export class HoopsCourt {
     this.root.destroy();
     this.root = undefined;
     this.endPanel = undefined;
+    this.choices = undefined;
     this.game = undefined;
     this.onClose();
   }
@@ -167,6 +171,7 @@ export class HoopsCourt {
     this.game!.again();
     this.endPanel?.destroy();
     this.endPanel = undefined;
+    this.choices = undefined;
     this.startShot();
   }
 
@@ -186,8 +191,10 @@ export class HoopsCourt {
     panel.add(s.add.text(0, -10, this.names.map((n, i) => `${n}: ${baskets(g.scores[i]!)}`).join('   ·   '), {
       fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center',
     }).setOrigin(0.5));
-    panel.add(this.button(-80, 40, 140, 'Play again', () => this.press('shoot'), true));
-    panel.add(this.button(80, 40, 140, 'Done', () => this.press('quit')));
+    this.choices = new ChoiceButtons(s, panel, 40, 140, [
+      { label: 'Play again', run: () => this.press('shoot') },
+      { label: 'Done', run: () => this.press('quit') },
+    ]);
     this.endPanel = panel;
     this.root!.add(panel);
   }

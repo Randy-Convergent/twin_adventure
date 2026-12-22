@@ -11,6 +11,7 @@ import { keepBest, keepRound, keptRound } from '../services/golf-round';
 import { storage } from '../services/storage';
 import { frameFor } from '../services/golf-view';
 import { paintHole } from './golf-ground';
+import { ChoiceButtons, type ChoiceButton } from './choice-buttons';
 import { viewSize } from './view';
 
 /** Which golf Dad takes the twins to. */
@@ -98,10 +99,10 @@ export class GolfCourse {
   private swingButton!: Phaser.GameObjects.Container;
   private swingLabel!: Phaser.GameObjects.Text;
   private steer: Phaser.GameObjects.Container[] = [];
-  /** The card in front of the course (carry on?, the scorecard, the end of a round) and its buttons, the first one picked to start with. */
-  private panel?: { box: Phaser.GameObjects.Container; buttons: { box: Phaser.GameObjects.Container; run: () => void }[]; picked: number };
-  /** The last frame's held steering, so a controller picks one button per push. */
-  private held = 0;
+  /** The card in front of the course: carry on?, the scorecard, or the end of a round. */
+  private panel?: Phaser.GameObjects.Container;
+  /** The card's buttons, while it is up: the HUD scene sends keys and controllers to them. */
+  choices?: ChoiceButtons;
   private flight?: Phaser.Tweens.Tween;
 
   constructor(
@@ -157,6 +158,7 @@ export class GolfCourse {
     this.root = undefined;
     for (const key of [GROUND_KEY, MAP_KEY]) if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
     this.panel = undefined;
+    this.choices = undefined;
     this.course = this.range = undefined;
     this.turning = 0;
     this.onClose();
@@ -179,21 +181,16 @@ export class GolfCourse {
 
   /** Held steering from a controller's d-pad or stick (-1, 0 or 1), every frame. */
   hold(dir: number): void {
-    const d = Math.sign(dir);
-    if (this.root && this.panel && d && d !== this.held) this.pick(d);
-    this.held = d;
-    if (this.root) this.turning = d;
+    if (this.root) this.turning = Math.sign(dir);
   }
 
-  /** A press from a key, a controller button or the screen. Shoot keeps the aim, then swings; with a card up it presses the picked button. */
+  /** A press from a key, a controller button or the screen. Shoot keeps the aim, then swings; while a card is up only quit works. */
   press(i: GolfInput): void {
     const g = this.course ?? this.range;
     if (!this.root || !g) return;
     if (i === 'quit') this.close();
-    else if (this.panel) {
-      if (i === 'shoot') this.panel.buttons[this.panel.picked]!.run();
-      else this.pick(i === 'left' ? -1 : 1);
-    } else if (i === 'left' || i === 'right') this.nudge(i === 'left' ? -1 : 1);
+    else if (this.panel) return;
+    else if (i === 'left' || i === 'right') this.nudge(i === 'left' ? -1 : 1);
     else if (g.phase === 'aim') {
       g.lockAim(this.aim);
       this.clock = 0;
@@ -336,8 +333,8 @@ export class GolfCourse {
   private askCarryOn(): void {
     const g = this.course!;
     this.openPanel(`Welcome back! You stopped on hole ${g.hole + 1}.`, [
-      ['Carry on', () => this.closePanel()],
-      ['New round', () => this.playAgain()],
+      { label: 'Carry on', run: () => this.closePanel() },
+      { label: 'New round', run: () => this.playAgain() },
     ]);
   }
 
@@ -347,8 +344,8 @@ export class GolfCourse {
     const par = HOLES[hole]!.par;
     const did = this.names.map((n, i) => `${n}: ${scoreName(g.cards[i]![hole]!, par)}`).join('   ·   ');
     this.openPanel(`Hole ${hole + 1} done!`, [
-      ['Next hole', () => this.closePanel()],
-      ['Stop for now', () => this.press('quit')],
+      { label: 'Next hole', run: () => this.closePanel() },
+      { label: 'Stop for now', run: () => this.press('quit') },
     ], `${did}\nDad keeps your scorecard, so you can stop any time.`);
   }
 
@@ -364,13 +361,13 @@ export class GolfCourse {
       if (beat.length) more = `New best round for ${beat.map((i) => this.names[i]).join(' and ')}!`;
     } else more = this.names.map((n, i) => `${n}: ${this.range!.scores[i]} pts`).join('   ·   ');
     this.openPanel(msg, [
-      ['Play again', () => this.playAgain()],
-      ['Done', () => this.press('quit')],
+      { label: 'Play again', run: () => this.playAgain() },
+      { label: 'Done', run: () => this.press('quit') },
     ], more);
   }
 
   /** A card with a heading, the scorecard (on the course), some words and two buttons. */
-  private openPanel(title: string, buttons: [string, () => void][], words = ''): void {
+  private openPanel(title: string, buttons: ChoiceButton[], words = ''): void {
     this.closePanel();
     const s = this.scene;
     const { width, height } = viewSize(s);
@@ -392,36 +389,23 @@ export class GolfCourse {
     if (words) {
       box.add(s.add.text(0, y, words, { fontFamily: FONT, fontSize: '13px', color: '#cfe8ff', align: 'center', lineSpacing: 3 }).setOrigin(0.5, 0));
     }
-    const made = buttons.map(([label, run], i) => {
-      const b = this.button((i - (buttons.length - 1) / 2) * 160, h / 2 - 34, 148, label, run);
-      box.add(b);
-      return { box: b, run };
-    });
-    this.panel = { box, buttons: made, picked: 0 };
+    this.choices = new ChoiceButtons(s, box, h / 2 - 34, 148, buttons);
+    this.panel = box;
     this.root!.add(box);
-    this.pick(0);
     this.showControls(false);
   }
 
   private closePanel(): void {
     if (!this.panel) return;
-    this.panel.box.destroy();
+    this.panel.destroy();
     this.panel = undefined;
+    this.choices = undefined;
     this.showControls(true);
   }
 
   /** The steering and swing buttons and the words under the course are put away while a card is up. */
   private showControls(on: boolean): void {
     for (const o of [this.swingButton, this.status, ...this.steer]) o.setVisible(on);
-  }
-
-  /** Move the gold outline to the next button (keys and controllers), or just draw it with 0. */
-  private pick(by: number): void {
-    const p = this.panel;
-    if (!p) return;
-    p.picked = Math.max(0, Math.min(p.buttons.length - 1, p.picked + by));
-    p.buttons.forEach((b, i) => (b.box.getAt(0) as Phaser.GameObjects.Rectangle)
-      .setFillStyle(i === p.picked ? BTN : BTN_IDLE).setStrokeStyle(3, i === p.picked ? GOLD : 0xffffff));
   }
 
   /** Hole numbers, pars and each twin's strokes, with the totals at the end. Under par is green. */

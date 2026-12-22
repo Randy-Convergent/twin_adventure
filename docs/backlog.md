@@ -15,6 +15,7 @@ in the notes).
 | Front-facing cars: the roof's perspective still looks off | **Done** (#72) | Redrawn from in front and a little above, the same tilt as the side-facing cars: the roof is on top, the windshield leans in, and the back window and trunk are hidden behind it (`front_view` in `tools/art/cars.py`, test in `tests/unit/cars.test.ts`). |
 | Dad still talks about the lost pet after every game is unlocked | **Done** (#69, #70) | With "Unlock all games" on, Dad invites the twins golfing even during the intro quest, except at its very start and when the pet comes home, where the story needs him (`parentGolfKnot`). Once the pet is home, Mom and Dad have new lines (#70). Rechecked in the running game in a desktop browser on December 22; still to recheck on the iPad. |
 | The horses' apple lay behind the barn roof, almost out of sight | **Done** (#74) | It now lies in the open grass above the pasture fence, and a test checks that no quest item is under a roof or treetop. Mom also said the bike helmets were in the backyard; she now says the field by the house, where they are. |
+| When a minigame ends, the direction buttons can't choose "Play again" or "Done" | **Done** (#94) | Every end panel now shares one row of buttons (`src/ui/choice-buttons.ts`), picked with the arrow keys, WASD, or either controller's stick or d-pad, then Action. For the first 0.7 seconds presses do nothing, so the last hop of a game doesn't pick a button. The controller stick also works in the pause menu, the library, dialogue choices and the title screen, where only the d-pad did. |
 
 ## Minigames and activities
 
@@ -26,8 +27,7 @@ in the notes).
 | Trampoline in the neighbor's backyard | **Done** (#53) | Timed jumps bounce higher. Unlock quest "Can we bounce?". |
 | Bikes, and a family bike ride | **Done** (#54, #59, #63) | Ride faster; Mom and Dad lead a ride to the roundabout and back. Unlock quest "Helmets first". |
 | Horse ride in the pasture | **Done** (#55, #57, #60) | Side-view trail, hop logs, collect apples. Unlock quest "An apple for the horses". |
-| Golf with Dad | **Done** (#64, #67, #69) | Driving range or the golf course. Unlock quest "Dad's lucky golf balls", then Dad's invite. |
-| Better golf, and nine holes modeled on Wildwood Golf Course | **Built** | The view follows the ball, a mark on the meter shows the power needed, and a splash costs a stroke but not the shot (#84). Nine holes with the front nine's real pars and forward-tee lengths, a scorecard after each hole, and a round that can be stopped and carried on. Hole 4 and the exact shapes are guesses: `src/services/golf-holes.ts` says what is known about each hole. |
+| Golf with Dad | **Done** (#64, #67, #69) | Driving range or a made-up three-hole course. Unlock quest "Dad's lucky golf balls", then Dad's invite. |
 | Cubby hunts a bird: tap-to-flap side-scroller | **Done** (#76) | Action next to Cubby at home: she dozes off and dreams she can fly. Play as Cubby or as the bird, flap between pillow stacks and clouds, and collect stars. A bump is a soft "Boing!", and the bird always gets away. Unlock quest "The little blue feather" (Marge, after her library quest). |
 | Drone from the back deck | **Done** (#81) | Action on the back deck sends the drone up over the game's own map, zoomed out. Fly over five things on a list, frame each one and snap; the closer to the middle, the more stars. The real snapshots go up on a photo wall. 2P is a team: one flies, one snaps, then they trade. Unlock quest "Dad's photo list" (Dad, after his golf quest). |
 | Real aerial photos as the drone's high view | **Idea** | The first plan was public-domain USDA NAIP photos. They would show where the family lives, and the game is built from this public repo, so they need private hosting (behind Access) first. |
@@ -52,6 +52,7 @@ in the notes).
 | A hint from a friendly character when the twins are stuck | **Done** (#74) | After two minutes with no progress on a quest, someone calls on the walkie-talkie: a nudge first, then exactly where to go. It never stops the game. The waits are at the top of `src/services/hints.ts`. |
 | A personal birthday ending, with credits | **Built, needs words** | A surprise party in the backyard: a song, candles, a letter and the credits. Hidden until its day. Still to write in `content/birthday.json`: the letter and what each twin added. How to preview it: [party-endings.md](party-endings.md). Keep it a surprise for the twins. |
 | A Christmas ending, like the birthday one | **Built, needs words** | From December 24 through January 6, once the lost pet is home: a big tree on the street, a carol, lights for the twins to turn on, and the credits. It can be played again at the tree until it is put away. Still to write in `content/christmas.json`: the card's message (skipped until then). Dates, words and preview: [party-endings.md](party-endings.md). |
+| A way to skip the credits | **Built** | A Skip button in both party endings, or Escape, or B or Start on a controller. It shows after a moment, so tapping along never skips by accident. |
 | More storylines after the side quests | **Open** | |
 
 ## Places

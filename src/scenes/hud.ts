@@ -4,6 +4,7 @@ import { DialogueService, type Step } from '../dialogue/dialogue-service';
 import { bus } from '../services/event-bus';
 import { FIELD_ANIMALS, faceFor, family, nameVars } from '../services/family';
 import { inputState } from '../services/input-state';
+import { choiceKey, choicePush } from '../services/choice';
 import { PAD, PadReader, connectedPads, padsForTwo, playerCount } from '../services/players';
 import { CLUE_SLOTS, STAGES, fillNames, type ClueSlot, type Stage } from '../services/quest';
 import { PETS, goalFor, scenario, scenarioById, setScenario, type PetId } from '../services/scenarios';
@@ -36,6 +37,8 @@ import type { MapView } from '../services/map-view';
 import { DoubleTap, popoutFraction } from '../services/teleport';
 import { useUiCamera, viewSize } from '../ui/view';
 
+/** The arrow key each push of a controller stands for in the pause menu. */
+const PUSH_KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 'ArrowRight' } as const;
 
 /**
  * Runs on top of the World scene: goal line, clue slots, touch controls and the dialogue box.
@@ -315,7 +318,8 @@ export class HudScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
       const mini = this.minigame;
       if (mini) {
-        if (this.game.loop.frame !== this.gameOpenedFrame) mini.key(e);
+        // when a round is over, its buttons ("Play again", "Done") get the keys first
+        if (this.game.loop.frame !== this.gameOpenedFrame && !mini.choices?.key(e)) mini.key(e);
         return;
       }
       if (this.library.isOpen) {
@@ -336,9 +340,9 @@ export class HudScene extends Phaser.Scene {
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
       if (!this.inDialogue || this.menu.isOpen || this.menuClosedFrame === this.game.loop.frame) return;
       if (this.choiceButtons.length) {
-        if (e.key === 'ArrowLeft' || e.key === 'ArrowUp' || e.key === 'a') this.highlight(this.selected - 1);
-        if (e.key === 'ArrowRight' || e.key === 'ArrowDown' || e.key === 'd') this.highlight(this.selected + 1);
-        if ([' ', 'Enter', 'e', 'E'].includes(e.key)) this.pickChoice(this.selected);
+        const c = e.repeat ? undefined : choiceKey(e); // (a key still held from the last line doesn't pick)
+        if (c === 'ok') this.pickChoice(this.selected);
+        else if (c) this.highlight(this.selected + (c === 'prev' ? -1 : 1));
       } else if ([' ', 'Enter', 'e', 'E'].includes(e.key)) this.advance();
       const n = Number(e.key);
       if (n >= 1 && n <= this.choiceButtons.length) this.pickChoice(n - 1);
@@ -404,7 +408,7 @@ export class HudScene extends Phaser.Scene {
 
   private pads = [new PadReader(), new PadReader()];
 
-  /** Game controllers work the dialogue and the pause menu too: A or B moves on, the d-pad picks, Start pauses. */
+  /** Game controllers work the dialogue and the pause menu too: A or B moves on, the stick or d-pad picks, Start pauses. */
   update(_time: number, delta: number): void {
     if (!this.menu.isOpen) this.hint.tick(delta);
     this.hoops.tick(delta);
@@ -416,18 +420,26 @@ export class HudScene extends Phaser.Scene {
     this.lava.tick(delta);
     this.drone.tick(delta);
     this.pancakes.tick(delta);
+    this.minigame?.choices?.tick(delta);
     const pads = connectedPads(navigator.getGamepads?.() ?? []);
     let steer = 0;
     this.pads.forEach((r, i) => {
       const { x, y } = r.read(pads[i]);
       if (Math.abs(x) > 0.5) steer = Math.sign(x);
       const p = r.pressed;
+      const choices = this.minigame?.choices;
+      if (choices) {
+        // a round is over: either controller picks a button, and B or Start still leaves
+        if (p.has(PAD.b) || p.has(PAD.start)) this.minigame!.press('quit');
+        else choices.pad(r.push, p.has(PAD.a));
+        return;
+      }
       if (this.lava.isOpen && this.game.loop.frame !== this.gameOpenedFrame) {
         // both twins hop at once here, so each controller is one twin's (a lone one in a race is player 2's)
         this.lava.pad(i, playerCount() === 2 ? padsForTwo(pads).indexOf(pads[i]) : 0, x, y, p.has(PAD.a));
       }
       if (this.drone.isOpen) this.drone.pad(i, x, y);
-      if (!p.size) return;
+      if (!p.size && !r.push) return;
       const mini = this.minigame;
       if (mini) {
         if (this.game.loop.frame === this.gameOpenedFrame) return; // A opened it: not also a shot
@@ -439,8 +451,7 @@ export class HudScene extends Phaser.Scene {
         if (this.game.loop.frame === this.libraryOpenedFrame) return; // A opened it: not also a pick
         if (p.has(PAD.b) || p.has(PAD.start)) this.library.press('back');
         else if (p.has(PAD.a)) this.library.press('ok');
-        else if (p.has(PAD.up) || p.has(PAD.left)) this.library.press('prev');
-        else if (p.has(PAD.down) || p.has(PAD.right)) this.library.press('next');
+        else if (r.push) this.library.press(choicePush(r.push) === 'prev' ? 'prev' : 'next');
         return;
       }
       if (p.has(PAD.start)) {
@@ -449,8 +460,7 @@ export class HudScene extends Phaser.Scene {
         return;
       }
       if (this.menu.isOpen) {
-        const key = p.has(PAD.up) ? 'ArrowUp' : p.has(PAD.down) ? 'ArrowDown' : p.has(PAD.left) ? 'ArrowLeft'
-          : p.has(PAD.right) ? 'ArrowRight' : p.has(PAD.a) ? 'Enter' : undefined;
+        const key = r.push ? PUSH_KEYS[r.push] : p.has(PAD.a) ? 'Enter' : undefined;
         if (key) this.menu.key({ key } as KeyboardEvent);
         else if (p.has(PAD.b)) this.menu.back();
         if (!this.menu.isOpen) this.closeMenu();
@@ -458,9 +468,8 @@ export class HudScene extends Phaser.Scene {
       }
       if (!this.inDialogue) return;
       if (this.choiceButtons.length) {
-        if (p.has(PAD.up) || p.has(PAD.left)) this.highlight(this.selected - 1);
-        if (p.has(PAD.down) || p.has(PAD.right)) this.highlight(this.selected + 1);
-        if (p.has(PAD.a)) this.pickChoice(this.selected);
+        if (r.push) this.highlight(this.selected + (choicePush(r.push) === 'prev' ? -1 : 1));
+        else if (p.has(PAD.a)) this.pickChoice(this.selected);
       } else if (p.has(PAD.a) || p.has(PAD.b)) this.advance();
     });
     // golf: a held d-pad or stick turns the aim (only while held, so the keyboard's own turning isn't cut off)
