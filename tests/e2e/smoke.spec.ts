@@ -2055,7 +2055,12 @@ test('the birthday party: hidden until its day, then the backyard, the candles a
 
   // back in the neighborhood with the quest done; Action at the table starts the party again
   await expect.poll(party).toBe('done');
-  await page.waitForTimeout(500);
+  // a press left over from "The End" doesn't start it all over again, though the twins stand by the table
+  for (let i = 0; i < 4; i++) {
+    await page.keyboard.press('e');
+    await page.waitForTimeout(100);
+  }
+  await page.waitForTimeout(800); // (the fade to the party takes half a second)
   expect(await activeScenes(page)).toContain('world');
   await warp(page, 'party');
   await expect.poll(async () => {

@@ -44,7 +44,7 @@ import { FISHING_SIGN, SIGN_H, SIGN_W, fishKey, makeFishTextures } from '../obje
 import { inPlayground } from '../services/lava';
 import { DECK_REACH, DECK_SPOT, findSubjects, type FlightMap, type Subject } from '../services/drone';
 import { DECK, DRONE, makeDroneTextures } from '../objects/drone';
-import { PARTY_QUEST, PARTY_REACH, PARTY_SPOT, partyOpen, partyQuest, preview, questsToSave } from '../services/birthday';
+import { PARTY_QUEST, PARTY_REACH, PARTY_REST_MS, PARTY_SPOT, partyOpen, partyQuest, preview, questsToSave } from '../services/birthday';
 import { PARTY_TABLE, TABLE_H, TABLE_W, makePartyTable } from '../objects/party-table';
 import { BIRD_SIT, makeBluebirdTextures } from '../objects/bluebird';
 import { BOUNCE_HEIGHTS, Bounce, MAX_LEVEL, matAt, onMat, type Mat } from '../services/trampoline';
@@ -174,6 +174,8 @@ export class WorldScene extends Phaser.Scene {
   private partyTable?: Phaser.Physics.Arcade.Sprite;
   private partyAt?: Phaser.Math.Vector2;
   private partyHint?: Phaser.GameObjects.Text;
+  /** False for a moment after the world starts, so a press left over from the end of the party doesn't start it again. */
+  private partyReady = false;
   /** Yard gates: each has a sprite and a blocking body per tile while closed. */
   private gates: { gate: Gate; parts: { sprite: Phaser.GameObjects.Sprite; body: Phaser.Physics.Arcade.StaticBody }[] }[] = [];
   /** Closed gate tiles by "x,y", so a map teleport never lands in one. */
@@ -272,6 +274,8 @@ export class WorldScene extends Phaser.Scene {
     this.partyTable = undefined;
     this.partyAt = undefined;
     this.partyHint = undefined;
+    this.partyReady = false;
+    this.time.delayedCall(PARTY_REST_MS, () => (this.partyReady = true));
     this.neighbors = undefined;
     this.cars = undefined;
     for (const o of map.getObjectLayer('markers')?.objects ?? []) {
@@ -1042,7 +1046,7 @@ export class WorldScene extends Phaser.Scene {
     }
     // at the birthday table: have the party again
     if (this.atParty(i)) {
-      this.startParty();
+      if (this.partyReady) this.startParty();
       return;
     }
     // on the basketball court: shoot some hoops

@@ -73,6 +73,8 @@ export const PARTY_QUEST = 'party';
 export const PARTY_SPOT: Spot = { marker: 'home_door', dx: -1, dy: -10 };
 /** How close (px) to the foot of the table a twin must be to press Action there. */
 export const PARTY_REACH = 96;
+/** How long (ms) after the world starts before Action at the table works: the twins come back from the party right beside it. */
+export const PARTY_REST_MS = 2500;
 
 /** It has no giver, so it starts by itself; `main` puts it first in the HUD. */
 export const partyQuest: QuestDef = {
