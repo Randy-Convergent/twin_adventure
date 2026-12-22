@@ -11,11 +11,12 @@ import type { RideEvent } from './horse-ride';
 import type { ChaseEvent } from './bird-chase';
 import type { FishingEvent } from './fishing';
 import type { LavaEvent } from './lava';
+import type { DroneEvent } from './drone';
 import type { Surface } from './footsteps';
 
 export const MUSIC = ['music-waltz', 'music-stroll', 'music-tiptoe', 'music-nap'] as const;
 export const SOUNDS = ['jingle-reunion', 'jingle-stormy', 'jingle-cubby', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate', 'sfx-boing',
-  'sfx-step-grass', 'sfx-step-hard', 'sfx-step-dirt', 'sfx-gate-shut', 'sfx-door', 'sfx-bark', 'sfx-splash', 'sfx-beep'] as const;
+  'sfx-step-grass', 'sfx-step-hard', 'sfx-step-dirt', 'sfx-gate-shut', 'sfx-door', 'sfx-bark', 'sfx-splash', 'sfx-beep', 'sfx-shutter'] as const;
 /** Outdoor sounds that loop quietly under the music while the twins explore. */
 export const AMBIENCE = ['amb-birds', 'amb-creek'] as const;
 export type MusicKey = (typeof MUSIC)[number];
@@ -243,3 +244,12 @@ export function cueForLava(e: LavaEvent): SoundKey | null {
 
 /** Hops come fast, from two twins at once in a race, so they play softly. */
 export const HOP_VOLUME = 0.3;
+
+/** The sounds for something on a drone flight, played together: the shutter for every photo, with a sparkle when it is one to keep. */
+export function cuesForDrone(e: DroneEvent): SoundKey[] {
+  if (e.kind === 'takeoff') return ['sfx-jump'];
+  if (e.kind === 'photo') return e.result === 'same' ? ['sfx-shutter'] : ['sfx-shutter', 'sfx-clue'];
+  if (e.kind === 'miss') return ['sfx-shutter'];
+  if (e.kind === 'low') return ['sfx-tap'];
+  return [];
+}

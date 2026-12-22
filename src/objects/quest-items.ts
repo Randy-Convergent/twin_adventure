@@ -11,7 +11,7 @@ export function itemKey(id: string): string {
 const OUTLINE = 0x1d1b2e;
 
 /**
- * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls, a blue feather, a stopwatch, a fishing pole) once, into
+ * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls, a blue feather, a stopwatch, a fishing pole, a photo list) once, into
  * textures, so each one is an ordinary image afterwards. An item with no drawing here gets a gold
  * star, so new quest data never breaks the game.
  */
@@ -87,6 +87,19 @@ const DRAW: Record<string, (g: Phaser.GameObjects.Graphics) => void> = {
     for (const [x, y] of [[0, -1], [1, 0], [0, 1], [-1, 0]] as const) g.lineBetween(24 + x * 8, 28 + y * 8, 24 + x * 11, 28 + y * 11);
     g.lineStyle(3, OUTLINE, 1).lineBetween(24, 28, 24, 20);
     g.lineStyle(3, 0xe2342b, 1).lineBetween(24, 28, 30, 31);
+  },
+  photo_list(g) {
+    // a sheet of paper with a folded corner: a little camera at the top, then lines with check boxes
+    g.fillStyle(OUTLINE, 1).fillRect(8, 2, 32, 44);
+    g.fillStyle(0xffffff, 1).fillRect(10, 4, 28, 40);
+    g.fillStyle(0xcfd6e4, 1).fillTriangle(29, 4, 38, 13, 29, 13);
+    g.fillStyle(0x3f7ac8, 1).fillRect(13, 8, 13, 9).fillRect(16, 6, 6, 3);
+    g.fillStyle(0xffffff, 1).fillCircle(19.5, 12.5, 3);
+    for (const y of [22, 29, 36]) {
+      g.lineStyle(1.5, OUTLINE, 1).strokeRect(13, y, 5, 5);
+      g.lineStyle(2, 0x9aa0b5, 1).lineBetween(21, y + 3, 35, y + 3);
+    }
+    g.lineStyle(2, 0x3aa35a, 1).lineBetween(13, 24, 15, 27).lineBetween(15, 27, 20, 20);
   },
   golf_ball1: golfBall,
   golf_ball2: golfBall,

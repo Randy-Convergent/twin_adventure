@@ -90,7 +90,7 @@ whose header lists every event): `dialogue-start`, `quest-updated`, `map-toggle`
 Vitest tests:
 
 - `quest.ts`: the story's state machine (parents, three clues and friends, find the pet, go home).
-- `quest-log.ts`: the quest system. Quests are data (steps with a goal, an arrow target and the event that finishes them); the log tracks each quest's state (locked, available, active, done) and saves it. `quests.ts` lists the game's quests, with the lost-pet story as the intro quest. Each minigame (library, basketball, archery, trampoline, bikes, horse riding, golf, the bird chase, floor-is-lava, fishing) has a side quest that unlocks it, offered by a family member or friend once the pet is home; the HUD's goal line tracks the current quest and the pause menu's Quests page lists them, with an "Unlock all games" switch.
+- `quest-log.ts`: the quest system. Quests are data (steps with a goal, an arrow target and the event that finishes them); the log tracks each quest's state (locked, available, active, done) and saves it. `quests.ts` lists the game's quests, with the lost-pet story as the intro quest. Each minigame (library, basketball, archery, trampoline, bikes, horse riding, golf, the bird chase, floor-is-lava, fishing, the drone) has a side quest that unlocks it, offered by a family member or friend once the pet is home; the HUD's goal line tracks the current quest and the pause menu's Quests page lists them, with an "Unlock all games" switch.
 - `save.ts`: the autosave (story step, pet, where the twins stand) in localStorage, and the save file the pause menu downloads or loads (every `twin-adventure.*` key). Versioned JSON with a `savedAt` time, ready for a cloud copy later.
 - `scenarios.ts`: the lost-pet scenarios as data: which pet is lost, its three clues (icon and
   place), where it hides and which pet leads the way. Places are a map marker or a prop (`barn`,
@@ -198,6 +198,15 @@ another row, or tap near a spot. Hot feet only bounce back to the last table or 
 time is up the lava cools down. After a round someone finishes, the next one gives a little less
 time. In 2P both twins race at once, each in their own lane on the same course; on one iPad each
 twin taps in their own lane. Rules in `services/lava.ts`, the screen in `ui/lava-hop.ts`.
+
+**The drone photo hunt.** Action on the back deck (behind the house, through the back yard gate) sends
+the drone up. The screen is the World scene itself, zoomed out: the HUD says where the drone is and
+World's camera goes there. Hold a finger where you want to fly (or use the arrow keys or a stick),
+put something from the list in the box and press Snap (or Space, or A). Closer to the middle earns
+more stars, and a better photo replaces an old one. After a while with no new photo a pointer shows
+the way. The flight ends when the list is done or the battery runs out, and the real snapshots go
+up on a photo wall. In 2P one twin flies and the other snaps, trading after each new photo. What can
+be on the list is `SUBJECT_DEFS` in `services/drone.ts`; the screen is `ui/drone-flight.ts`.
 
 **Trampoline.** A round trampoline stands in the next-door neighbor's backyard (the map's
 `trampoline` marker), through the gate in their side yard. Standing on the mat, a twin hops by

@@ -496,6 +496,51 @@ Press Action here to play. Race you to the slide!
 }
 -> END
 
+// ---------------------------------------------------------------- the drone photo hunt
+=== q_drone_offer ===
+# speaker: {parent_name}
+I got my drone working! It can take pictures of our whole neighborhood from way up high.
+# speaker: {parent_name}
+I made a list of photos to take. Then the wind blew it off the back deck and into the big field!
+# speaker: {other}
+We'll catch it! Can we fly the drone too?
+# speaker: {parent_name}
+Find my list, and you two are the pilots.
+-> END
+
+=== q_drone_find_list ===
+# speaker: {leader}
+Got it! "Our house. The creek. A red car." This will be fun!
+# speaker: {other}
+The drone is on the back deck, behind our house. Let's fly!
+-> END
+
+=== q_drone_to_deck ===
+# speaker: {leader}
+Here's the drone! Press Action on the deck to send it up.
+# speaker: {other}
+Fly over something on the list, put it in the box, and snap! The middle of the box is best.
+-> END
+
+=== q_drone_stuck ===
+{ step:
+- "find_list":
+  { hint == "1":The wind blew my photo list into the big field behind our house.|Go up past our back yard. The list is white paper in the grass, near {friend3_name}.} # speaker: {parent_name}
+- "to_deck":
+  { hint == "1":You found my list! The drone is on the back deck.|Open the gate at the top of our back yard. The deck is right behind the house.} # speaker: {parent_name}
+}
+-> END
+
+=== q_drone_locked ===
+{ stage == "done":
+  # speaker: {leader}
+  That's {parent_name}'s drone! Let's ask if we can fly it.
+- else:
+  # speaker: {leader}
+  A drone! We can fly it later. First we have to find {pet}.
+}
+-> END
+
 // ---------------------------------------------------------------- no quest going
 // Said when the twins are exploring and someone has a new quest for them (giver).
 === q_explore_stuck ===

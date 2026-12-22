@@ -161,13 +161,14 @@ and side quests unlock the minigames.
 | Bird chase | Cubby, by the front door | "The little blue feather" (Marge, after the library) | Cubby dreams she can fly: tap to flap as Cubby or as the bird, collect stars; the bird always gets away |
 | Fishing | the fish sign on the creek bank | "The fish with a mustache" (Olivia, after basketball) | Drop a cracker (no hook), bring up a silly fish, let it go; deeper fish are worth more stars; a fish book of ten kinds |
 | The floor is lava | the playground | "Ellie's lost stopwatch" (Ellie, after the trampoline) | Hop from the picnic table to the slide before time runs out; bark chips sink and tires bob; a 2P race in two lanes |
+| Drone photo hunt | the back deck | "Dad's photo list" (Dad, after golf) | Fly high over the neighborhood, frame five things on a list and snap; 1 to 3 stars each; a photo wall at the end; in 2P one flies and one snaps |
 
 5. The turn-based "Grumpy meter" challenges with critters and bosses. (Dropped: replaced by minigames)
 6. More minigames from the backlog, each with its own unlock quest. (Planned)
 
 ### R9. Items (Partly built)
 
-1. WHEN a twin walks over a quest item (a clue, a basketball, arrows, helmets, an apple, golf balls, a feather, a stopwatch, a fishing pole) THE system SHALL pick it up and move the quest on. (Built)
+1. WHEN a twin walks over a quest item (a clue, a basketball, arrows, helmets, an apple, golf balls, a feather, a stopwatch, a fishing pole, a photo list) THE system SHALL pick it up and move the quest on. (Built)
 2. THE system SHALL keep an inventory with icons, counts and descriptions, and hidden collectibles. (Planned; needed for a store with shopping)
 
 ### R10. Rewards (Partly built)
@@ -254,4 +255,4 @@ and side quests unlock the minigames.
 1. THE map pipeline SHALL build the layout from OpenStreetMap data (through the Overture Maps release), credited in `docs/credits.md`. (Built)
 2. THE raw extract and the hand-placed extras (which hold real positions) SHALL stay private; only the generated `.tmj` and painted ground pictures go in the repo. (Built)
 3. THE output SHALL be deterministic: the same inputs give the same map. (Built)
-4. Satellite and street photos SHALL be drawing references only, never embedded. Public-domain aerials (USDA NAIP) MAY be used later for the drone minigame, kept out of the public repo. (Built; NAIP Planned)
+4. Satellite and street photos SHALL be drawing references only, never embedded. Public-domain aerials (USDA NAIP) MAY be used later for the drone minigame, kept out of the public repo. (Built; the drone flies over the game's own map, NAIP is an idea)

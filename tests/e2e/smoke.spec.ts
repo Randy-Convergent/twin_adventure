@@ -1422,13 +1422,13 @@ test('after the lost pet is home, Olivia\'s quest opens the basketball court', a
 test("Dad's lucky golf balls: find all three, bring them back, and Dad takes the twins golfing", async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  // the switch off, and a save where the story and Dad's earlier quests are done
+  // the switch off, and a save where the story and Dad's other quests are done (he offers the drone right after golf)
   await page.addInitScript(() => {
     localStorage.setItem('twin-adventure.unlock-all', '0');
     if (!sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
       localStorage.setItem('twin-adventure.save', JSON.stringify({
-        version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, archery: { state: 'done' }, horses: { state: 'done' } },
+        version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, archery: { state: 'done' }, horses: { state: 'done' }, drone: { state: 'done' } },
       }));
     }
   });
@@ -1880,5 +1880,121 @@ test("Olivia's fishing quest opens the creek: drop a cracker, meet a silly fish,
   await expect.poll(async () => (await fishing()).open).toBe(false);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
   expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test("Dad's photo list quest opens the drone: fly, snap real photos, see them on the wall, fly again", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // the switch off, and a save where the story and Dad's other quests are done
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.unlock-all', '0');
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      const done = { state: 'done' };
+      localStorage.setItem('twin-adventure.save', JSON.stringify({
+        version: 1, scenario: 'lilly', quests: { lost_pet: done, archery: done, horses: done, golf: done },
+      }));
+    }
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('done');
+  const quest = () => page.evaluate(() => {
+    const q = (window as any).game.scene.getScene('world').quests;
+    return { state: q.state('drone'), step: q.step('drone')?.id };
+  });
+  const knot = () => page.evaluate(() => (window as any).game.scene.getScene('hud').knot as string);
+  const drone = () => page.evaluate(() => {
+    const d = (window as any).game.scene.getScene('hud').drone;
+    return { open: d.isOpen as boolean, phase: d.game?.phase as string, photos: d.game?.photos.size as number, prints: d.prints.size as number, wall: !!d.wall };
+  });
+  const camera = () => page.evaluate(() => {
+    const c = (window as any).game.scene.getScene('world').cameras.main;
+    return { zoom: c.zoom as number, x: c.midPoint.x as number, y: c.midPoint.y as number };
+  });
+  const toDeck = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const p = w.placePoint('deck');
+    w.twins[w.leader].sprite.body.reset(p.x + 40, p.y - 20);
+  });
+  const photoKeys = () => page.evaluate(() => (window as any).game.textures.getTextureKeys().filter((k: string) => k.startsWith('drone-photo-')).length as number);
+
+  // before the quest the drone only gives a hint
+  await toDeck();
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(knot).toBe('q_drone_locked');
+  await talkThrough(page);
+
+  await warp(page, 'parent');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await quest()).state).toBe('available');
+  await expect.poll(knot).toMatch(/^q_(drone_offer|golf_invite)$/);
+  await expect.poll(knot).toBe('q_drone_offer');
+  await talkThrough(page);
+  await expect.poll(quest).toEqual({ state: 'active', step: 'find_list' });
+  await warp(page, 'photo_list');
+  await expect.poll(quest, { timeout: 5_000 }).toEqual({ state: 'active', step: 'to_deck' });
+  await talkThrough(page);
+  await toDeck();
+  await expect.poll(quest, { timeout: 5_000 }).toEqual({ state: 'done', step: undefined });
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  // Action sends it up: the world's own camera zooms out, and the arrow keys fly it
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/drone-deck.png' });
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await drone()).open).toBe(true);
+  await expect.poll(async () => (await drone()).phase, { timeout: 15_000 }).toBe('flying');
+  await expect.poll(async () => (await camera()).zoom).toBeCloseTo(0.5, 2);
+  const before = await camera();
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(async () => (await camera()).x).toBeGreaterThan(before.x + 200);
+  await page.keyboard.up('ArrowRight');
+
+  // hold a finger (or the mouse) on the left: it flies that way
+  const x1 = (await camera()).x;
+  const box = (await page.locator('canvas').boundingBox())!;
+  await page.mouse.move(box.x + box.width * 0.35, box.y + box.height * 0.5);
+  await page.mouse.down();
+  await expect.poll(async () => (await camera()).x).toBeLessThan(x1 - 100);
+  await page.mouse.up();
+
+  // over each thing on the list, Space takes a real photo; the last one ends the flight
+  for (let i = 0; i < 5; i++) {
+    await page.evaluate((n) => {
+      const g = (window as any).game.scene.getScene('hud').drone.game;
+      Object.assign(g.pos, g.list[n].points.find((p: any) => g.canCenter(p)));
+      Object.assign(g.vel, { x: 0, y: 0 });
+    }, i);
+    await page.waitForTimeout(500);
+    if (i === 0) await page.screenshot({ path: 'test-results/drone-flying.png' });
+    await page.keyboard.press('Space');
+    await expect.poll(async () => (await drone()).photos).toBeGreaterThan(i);
+    await expect.poll(async () => (await drone()).prints).toBe((await drone()).photos);
+  }
+  await expect.poll(async () => (await drone()).wall, { timeout: 10_000 }).toBe(true);
+  expect(await photoKeys()).toBe(5);
+  await page.screenshot({ path: 'test-results/drone-wall.png' });
+
+  await expect(async () => {
+    await page.keyboard.press('Space');
+    expect(await drone()).toMatchObject({ photos: 0, wall: false });
+  }).toPass({ timeout: 10_000 });
+  expect(await photoKeys()).toBe(0); // the old photos are gone from memory
+
+  await page.keyboard.press('Escape'); // Done: back to the twins on the deck, without opening the pause menu
+  await expect.poll(async () => (await drone()).open).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+  expect((await camera()).zoom).toBe(1);
+  await expect.poll(() => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return Math.abs(w.cameras.main.midPoint.x - w.twins[w.leader].sprite.x);
+  })).toBeLessThan(40);
   expect(errors).toEqual([]);
 });
