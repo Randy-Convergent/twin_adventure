@@ -1970,6 +1970,138 @@ test("Olivia's fishing quest opens the creek: drop a cracker, meet a silly fish,
   expect(errors).toEqual([]);
 });
 
+test("Mom's pancake quest: eggs, blueberries, Marge's syrup, then stack a tower, tip one over, and stack again", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // the switch off, and a save where the story and Mom's bike quest are done
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.unlock-all', '0');
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('twin-adventure.save', JSON.stringify({
+        version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, bikes: { state: 'done' } },
+      }));
+    }
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('done');
+  const quest = () => page.evaluate(() => {
+    const q = (window as any).game.scene.getScene('world').quests;
+    return { state: q.state('pancakes'), step: q.step('pancakes')?.id };
+  });
+  const knot = () => page.evaluate(() => (window as any).game.scene.getScene('hud').knot as string);
+  const talking = () => page.evaluate(() => (window as any).game.scene.getScene('world').talking as boolean);
+  const pancakes = () => page.evaluate(() => {
+    const p = (window as any).game.scene.getScene('hud').pancakes;
+    const g = p.game;
+    return { open: p.isOpen as boolean, phase: g?.phase as string, result: g?.result as string | undefined, tall: g?.tower.length as number, goal: g?.goal as number };
+  });
+  const actionAt = async (place: string) => {
+    await warp(page, place);
+    await page.waitForTimeout(300);
+    await page.keyboard.press('e');
+  };
+
+  await actionAt('parent2');
+  await expect.poll(knot).toBe('q_pancakes_offer');
+  await talkThrough(page);
+  await expect.poll(quest).toEqual({ state: 'active', step: 'find_eggs' });
+  await actionAt('parent2'); // too early: Mom says what she still needs
+  await expect.poll(knot).toBe('q_pancakes_locked');
+  await talkThrough(page);
+  await warp(page, 'eggs');
+  await expect.poll(quest, { timeout: 5_000 }).toEqual({ state: 'active', step: 'find_berries' });
+  await talkThrough(page);
+  await warp(page, 'blueberries');
+  await expect.poll(quest, { timeout: 5_000 }).toEqual({ state: 'active', step: 'ask_syrup' });
+  await talkThrough(page);
+  await actionAt('friend2');
+  await expect.poll(knot).toBe('q_pancakes_ask_syrup');
+  await talkThrough(page);
+  await expect.poll(quest).toEqual({ state: 'active', step: 'give_food' });
+  await actionAt('parent2');
+  await expect.poll(knot).toBe('q_pancakes_give_food');
+  await talkThrough(page);
+  await expect.poll(quest).toEqual({ state: 'done', step: undefined });
+  await expect.poll(talking, { timeout: 10_000 }).toBe(false);
+
+  // now Mom asks who wants to stack: the first choice starts the game
+  await actionAt('parent2');
+  await expect.poll(knot).toBe('q_pancakes_invite');
+  await expect(async () => {
+    if (!(await pancakes()).open) await page.keyboard.press('Space');
+    expect((await pancakes()).open).toBe(true);
+  }).toPass({ timeout: 15_000 });
+  expect(await pancakes()).toMatchObject({ phase: 'sliding', tall: 0, goal: 8 });
+  await page.screenshot({ path: 'test-results/pancakes-start.png' });
+
+  // drop one with the button while the slide is held still over the plate (a real one keeps moving)
+  await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').pancakes.game;
+    g.drop();
+    g.next.x = 4;
+  });
+  await expect.poll(async () => (await pancakes()).tall).toBe(1);
+  // a tower one short of the goal, then the last one: Mom pours the syrup
+  const build = (xs: number[], last: number) => page.evaluate(([xs, last]) => {
+    const p = (window as any).game.scene.getScene('hud').pancakes;
+    const kinds = ['plain', 'blueberry', 'chocolate', 'strawberry'];
+    while (p.game.tower.length < (xs as number[]).length) {
+      const i = p.game.tower.length;
+      p.game.tower.push({ x: (xs as number[])[i], kind: kinds[i % 4] });
+      p.addToStack();
+    }
+    p.game.next.x = last;
+  }, [xs, last] as const);
+  await build([4, 0, 9, -3, 2, 8, 4], 4);
+  await page.waitForTimeout(250);
+  await page.screenshot({ path: 'test-results/pancakes-tower.png' });
+  await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').pancakes.game;
+    g.drop();
+    g.next.x = 4;
+  });
+  await expect.poll(async () => (await pancakes()).result).toBe('goal');
+  await page.waitForTimeout(1300);
+  await page.screenshot({ path: 'test-results/pancakes-syrup.png' });
+  await expect.poll(async () => (await pancakes()).phase, { timeout: 8_000 }).toBe('over');
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: 'test-results/pancakes-over.png' });
+  expect(await page.evaluate(() => localStorage.getItem('twin-adventure.pancakes'))).toBe('8');
+
+  // stack again: a taller goal, and this tower leans until it tips over
+  await page.keyboard.press('Space');
+  await expect.poll(pancakes).toMatchObject({ phase: 'sliding', tall: 0, goal: 10 });
+  // the panel is gone (a round's end once made two of them, and one stayed)
+  expect(await page.evaluate(() => {
+    const p = (window as any).game.scene.getScene('hud').pancakes;
+    const all = (o: any): any[] => [o, ...(o.list ?? []).flatMap(all)];
+    return all(p.root).filter((o) => o.text === 'Stack again').length;
+  })).toBe(0);
+  await build([0, 0, 30, 45, 56], 80);
+  await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').pancakes.game;
+    g.drop();
+    g.next.x = 80;
+  });
+  await expect.poll(async () => (await pancakes()).result).toBe('topple');
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/pancakes-topple.png' });
+  await expect.poll(async () => (await pancakes()).phase, { timeout: 8_000 }).toBe('over');
+  await page.keyboard.press('Space');
+  await expect.poll(pancakes).toMatchObject({ phase: 'sliding', tall: 0, goal: 10, result: undefined });
+  await page.keyboard.press('Space'); // the button drops a real one
+  await expect.poll(async () => (await pancakes()).phase).toBe('falling');
+
+  await page.keyboard.press('Escape'); // Done: back to the game, without opening the pause menu
+  await expect.poll(async () => (await pancakes()).open).toBe(false);
+  await expect.poll(talking).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test("Dad's photo list quest opens the drone: fly, snap real photos, see them on the wall, fly again", async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

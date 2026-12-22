@@ -10,6 +10,7 @@ import { isBasket, type ShotResult } from './hoops';
 import type { RideEvent } from './horse-ride';
 import type { ChaseEvent } from './bird-chase';
 import type { FishingEvent } from './fishing';
+import type { PancakeEvent } from './pancakes';
 import type { LavaEvent } from './lava';
 import type { DroneEvent } from './drone';
 import type { Surface } from './footsteps';
@@ -229,6 +230,13 @@ export function cueForFishing(e: FishingEvent): SoundKey | null {
   if (e.kind === 'grab') return 'sfx-jump';
   if (e.kind === 'hello') return 'sfx-clue';
   if (e.kind === 'empty') return 'sfx-tap';
+  return null;
+}
+
+/** The sound for something at the pancake table: a tap for a landing, a sparkle for a perfect one, a boing for a flop or a tumbling tower. */
+export function cueForPancakes(e: PancakeEvent): SoundKey | null {
+  if (e.kind === 'land') return e.perfect ? 'sfx-clue' : 'sfx-tap';
+  if (e.kind === 'flop' || e.kind === 'topple') return 'sfx-boing';
   return null;
 }
 

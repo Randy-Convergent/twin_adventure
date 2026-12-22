@@ -205,12 +205,12 @@ export class QuestLog {
     return next;
   }
 
-  /** Move every active quest whose current step this event finishes. Returns what changed. */
-  handle(e: QuestEvent): QuestChange[] {
+  /** Move every active quest whose current step this event finishes (or just the quest `only`). Returns what changed. */
+  handle(e: QuestEvent, only?: string): QuestChange[] {
     const changes: QuestChange[] = [];
     for (const d of this.defs) {
       const p = this.progress.get(d.id)!;
-      if (p.state !== 'active') continue;
+      if (p.state !== 'active' || (only !== undefined && d.id !== only)) continue;
       const s = d.steps[p.step]!;
       if (!matches(s.when, e)) continue;
       p.count += 1;

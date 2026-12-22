@@ -1,12 +1,14 @@
 import * as Phaser from 'phaser';
-import { FONT } from '../config';
+import { FONT, UI_ZOOM } from '../config';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
-  AIM_STEP, BALLS_PER_TURN, CLUBS, CourseGame, FLAGS, LIE_POWER, RangeGame, courseMessage, flagAt, golfKey, powerAt, rangeMessage,
-  rangeWords, scoreName, shotWords, turnAim, type Area, type GolfInput, type Hole, type Point, type RangeBall, type Shot,
+  AIM_STEP, BALLS_PER_TURN, CLUBS, CourseGame, FLAGS, LIE_POWER, RangeGame, courseMessage, distance, flagAt, golfKey, powerAt, rangeMessage,
+  rangeWords, scoreName, shotWords, turnAim, type GolfInput, type Point, type RangeBall, type Shot,
 } from '../services/golf';
 import { HOLES } from '../services/golf-holes';
+import { frameFor } from '../services/golf-view';
+import { paintHole } from './golf-ground';
 import { viewSize } from './view';
 
 /** Which golf Dad takes the twins to. */
@@ -16,9 +18,6 @@ export type GolfMode = 'range' | 'course';
 export type GolfSound = 'hit' | 'holed' | 'flag' | 'splash';
 
 const ROUGH = 0x4f8a3a;
-const COLORS: Partial<Record<Area['lie'], number>> = {
-  fairway: 0x79c25a, green: 0x9be37f, tee: 0x8fd06f, sand: 0xead7a0, water: 0x4aa3df, trees: 0x2f6b3a,
-};
 const BTN = 0x3f7ac8;
 const BTN_IDLE = 0x2a2d4a;
 const GOLD = 0xffd166;
@@ -31,6 +30,11 @@ const FACING_DOWN = 0;
 const RANGE_W = 140;
 const RANGE_H = 216;
 const MAT = { x: RANGE_W / 2, y: RANGE_H - 10 };
+/** The canvases the hole is painted on: the ground in view, and the little map of the whole hole. */
+const GROUND_KEY = 'golf-ground';
+const MAP_KEY = 'golf-map';
+/** The little map's height in points. */
+const MAP_H = 104;
 /** How fast a held Left or Right turns the aim (radians a second). */
 const TURN_SPEED = 0.9;
 
@@ -43,8 +47,11 @@ const TURN_SPEED = 0.9;
  *  - Everything sits in one Container at a high depth in the HUD scene, built when the game opens
  *    and destroyed when it closes. A full-screen interactive rectangle at the back takes taps: a tap
  *    on the course keeps the aim, the next tap swings (the Swing button does the same).
- *  - The hole is drawn once per hole with a Graphics object straight from the rules' list of ovals
- *    and boxes, so the picture always matches what the ball lands on.
+ *  - The hole is painted on a CanvasTexture (a texture you draw on with the browser's own 2D canvas,
+ *    see ui/golf-ground.ts) and shown as one Image. Before each swing it is painted again for the
+ *    part of the hole in view (services/golf-view.ts), so the view moves up a long hole shot by shot
+ *    and comes in close for a putt. A canvas also cuts off whatever is outside it, which a Graphics
+ *    object does not.
  *  - The aim line and the power marker are redrawn every frame from tick(delta). A held Left or
  *    Right (the keys, the d-pad or the on-screen arrows) turns the aim smoothly.
  *  - The ball flies with a "counter" tween (0 to 1): it moves along the ground line while it is
@@ -64,6 +71,10 @@ export class GolfCourse {
   private view!: { x: number; y: number; w: number; h: number };
   private scale = 1;
   private origin = { x: 0, y: 0 };
+  /** The ball is drawn a little bigger from close up. */
+  private ballSize = 1;
+  /** The little map of the whole hole, when only part of it is in view. */
+  private map?: { x: number; y: number; scale: number };
   private ground!: Phaser.GameObjects.Container;
   private marks!: Phaser.GameObjects.Container;
   private aimLine!: Phaser.GameObjects.Graphics;
@@ -77,6 +88,8 @@ export class GolfCourse {
   private status!: Phaser.GameObjects.Text;
   private word!: Phaser.GameObjects.Text;
   private meter!: { left: number; width: number; y: number };
+  /** Marks on the power meter: the power that reaches the target (or each flag on the range). */
+  private goals!: Phaser.GameObjects.Graphics;
   private marker!: Phaser.GameObjects.Triangle;
   private swingButton!: Phaser.GameObjects.Container;
   private swingLabel!: Phaser.GameObjects.Text;
@@ -113,7 +126,8 @@ export class GolfCourse {
     this.names = players.map((i) => family.twins[i]!.name);
     this.turning = 0;
     this.draw();
-    this.startSwing(true);
+    if (mode === 'range') this.drawRange();
+    this.startSwing();
   }
 
   close(): void {
@@ -126,6 +140,7 @@ export class GolfCourse {
     this.scene.tweens.killTweensOf([...this.ground.getAll(), ...this.marks.getAll()]);
     this.root.destroy();
     this.root = undefined;
+    for (const key of [GROUND_KEY, MAP_KEY]) if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
     this.endPanel = undefined;
     this.course = this.range = undefined;
     this.turning = 0;
@@ -191,18 +206,18 @@ export class GolfCourse {
   }
 
   // ------------------------------------------------------------------ play
-  /** Ready for the next swing: a new hole (or a new player on the range) redraws the ground first. */
-  private startSwing(redraw: boolean): void {
+  /** Ready for the next swing: on the course the view moves to where the ball is now. */
+  private startSwing(): void {
     const g = this.course ?? this.range!;
-    if (redraw) this.drawGround();
+    if (this.course) this.drawHole();
     this.aim = g.baseAim;
     this.clock = 0;
     this.marker.x = this.meter.left;
     const who = this.course ? this.course.player : this.range!.player;
     if (this.scene.textures.exists(family.twins[who]!.sprite)) this.golfer.setTexture(family.twins[who]!.sprite, FACING_DOWN);
     const at = this.ballPoint();
-    this.ball.setPosition(at.x, at.y).setScale(1).setVisible(true);
-    this.shadow.setPosition(at.x, at.y + 1).setVisible(true);
+    this.ball.setPosition(at.x, at.y).setScale(this.ballSize).setVisible(true);
+    this.shadow.setPosition(at.x, at.y + this.ballSize).setScale(this.ballSize).setVisible(true);
     this.swingLabel.setText('Aim it!');
     this.steer.forEach((b) => b.setVisible(true));
     const two = (this.course?.players ?? this.range!.players).length > 1;
@@ -211,6 +226,7 @@ export class GolfCourse {
     this.swingButton.setVisible(true);
     this.drawInfo();
     this.drawBoard();
+    this.drawGoals();
     this.drawAim();
   }
 
@@ -247,10 +263,9 @@ export class GolfCourse {
     this.scene.time.delayedCall(g.holeDone ? 1600 : 900, () => {
       if (!this.root || this.course !== g) return;
       this.word.setAlpha(0);
-      const next = g.turnEnding;
       g.landed();
       if (g.phase === 'over') this.showEnd();
-      else this.startSwing(next);
+      else this.startSwing();
     });
   }
 
@@ -267,7 +282,7 @@ export class GolfCourse {
       if (g.phase === 'over') this.showEnd();
       else {
         if (newTurn) this.marks.removeAll(true); // a clear range for the next twin
-        this.startSwing(false);
+        this.startSwing();
       }
     });
   }
@@ -282,7 +297,7 @@ export class GolfCourse {
     this.endPanel?.destroy();
     this.endPanel = undefined;
     this.marks.removeAll(true);
-    this.startSwing(true);
+    this.startSwing();
   }
 
   private showEnd(): void {
@@ -332,8 +347,8 @@ export class GolfCourse {
         const x = a.x + (b.x - a.x) * t;
         const y = a.y + (b.y - a.y) * t;
         const lift = height * 4 * t * (1 - t);
-        this.shadow.setPosition(x, y + 1);
-        this.ball.setPosition(x, y - lift).setScale(1 + lift / 30);
+        this.shadow.setPosition(x, y + this.ballSize);
+        this.ball.setPosition(x, y - lift).setScale(this.ballSize * (1 + lift / 30));
       },
       onComplete: done,
     });
@@ -353,8 +368,8 @@ export class GolfCourse {
         const t = tw.getValue() ?? 0;
         const x = a.x + (b.x - a.x) * t;
         const y = a.y + (b.y - a.y) * t;
-        this.ball.setPosition(x, y).setScale(1);
-        this.shadow.setPosition(x, y + 1);
+        this.ball.setPosition(x, y).setScale(this.ballSize);
+        this.shadow.setPosition(x, y + this.ballSize);
       },
       onComplete: done,
     });
@@ -368,15 +383,16 @@ export class GolfCourse {
     const afterAir = () => {
       if (s.penalty) {
         const at = this.toScreen(s.hazardAt ?? s.landed);
-        // roll to the water's edge, a splash, then the ball is back where it was hit from
+        // roll to the water's edge, a splash, then Dad drops the ball on dry ground
         this.roll(at, () => {
           this.splash(at);
           this.ball.setVisible(false);
           this.shadow.setVisible(false);
           this.scene.time.delayedCall(500, () => {
             if (!this.root || this.course !== game) return; // golf closed (or reopened) during the splash
-            this.ball.setPosition(from.x, from.y).setScale(1).setVisible(true);
-            this.shadow.setPosition(from.x, from.y + 1).setVisible(true);
+            const dry = this.toScreen(s.rest); // where Dad drops it
+            this.ball.setPosition(dry.x, dry.y).setScale(this.ballSize).setVisible(true);
+            this.shadow.setPosition(dry.x, dry.y + this.ballSize).setVisible(true);
             done();
           });
         });
@@ -469,7 +485,7 @@ export class GolfCourse {
     }
     this.golfer = s.add.sprite(pcx - 30, feet + 4, family.twins[0]!.sprite, FACING_DOWN).setOrigin(0.5, 1).setScale(0.6);
     this.add(this.golfer);
-    this.tip = s.add.text(px + 10, 158, '', { fontFamily: FONT, fontSize: '11px', color: '#cfe8ff', fontStyle: 'italic', wordWrap: { width: panelW - 20 } });
+    this.tip = s.add.text(px + 10, 170, '', { fontFamily: FONT, fontSize: '11px', color: '#cfe8ff', fontStyle: 'italic', wordWrap: { width: panelW - 20 } });
     this.add(this.tip);
 
     // the power meter: fills left to right, then empties
@@ -484,6 +500,8 @@ export class GolfCourse {
     }
     this.add(bar);
     this.add(s.add.text(m.left - 6, m.y, 'Pow', { fontFamily: FONT, fontSize: '11px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(1, 0.5));
+    this.goals = s.add.graphics();
+    this.add(this.goals);
     this.marker = s.add.triangle(m.left, m.y - 12, -6, -5, 6, -5, 0, 5, 0xffffff).setStrokeStyle(2, 0x000000);
     this.add(this.marker);
 
@@ -509,76 +527,88 @@ export class GolfCourse {
     this.root.bringToTop(this.status);
   }
 
-  /** The ground for the current hole (or the range), scaled to fit the left side. */
-  private drawGround(): void {
+  /** A canvas this many points big, with twice the pixels because the HUD's camera zooms in. Reused while golf is open. */
+  private canvas(key: string, w: number, h: number): Phaser.Textures.CanvasTexture {
+    const [pw, ph] = [Math.round(w * UI_ZOOM), Math.round(h * UI_ZOOM)];
+    const old = this.scene.textures.exists(key) ? (this.scene.textures.get(key) as Phaser.Textures.CanvasTexture) : undefined;
+    if (old?.width === pw && old.height === ph) return old;
+    if (old) this.scene.textures.remove(key);
+    return this.scene.textures.createCanvas(key, pw, ph)!;
+  }
+
+  /** The part of the hole this shot needs, filling the left side, and the little map of the whole hole beside it. */
+  private drawHole(): void {
     const s = this.scene;
+    const g = this.course!;
+    const hole = g.current;
     this.ground.removeAll(true);
     this.marks.removeAll(true);
     const v = this.view;
-    const hole: Hole | undefined = this.course?.current;
-    const w = hole ? hole.width : RANGE_W;
-    const h = hole ? hole.height : RANGE_H;
-    this.scale = Math.min(v.w / w, v.h / h);
-    this.origin = { x: v.x + (v.w - w * this.scale) / 2, y: v.y + (v.h - h * this.scale) / 2 };
-    const k = this.scale;
-    const o = this.origin;
-    const g = s.add.graphics();
-    g.fillStyle(ROUGH, 1).fillRect(o.x, o.y, w * k, h * k);
-    // mowing stripes across the rough
-    for (let y = 0; y < h; y += 16) g.fillStyle(0x4a8236, 1).fillRect(o.x, o.y + y * k, w * k, 8 * k);
-    if (hole) {
-      for (const a of hole.areas) this.drawArea(g, a);
-      const pin = this.toScreen(hole.pin);
-      g.fillStyle(0x1d1b2e, 1).fillCircle(pin.x, pin.y, 2);
-      g.lineStyle(1.5, 0xffffff, 1).lineBetween(pin.x, pin.y, pin.x, pin.y - 18);
-      g.fillStyle(0xe2483d, 1).fillTriangle(pin.x, pin.y - 18, pin.x + 11, pin.y - 14, pin.x, pin.y - 10);
-    } else {
-      // the range: stripes, a line every 50 yards, and the three flags on their round greens
-      for (let y = 0; y < h; y += 12) g.fillStyle(0x6db34f, 1).fillRect(o.x, o.y + y * k, w * k, 6 * k);
-      for (let yd = 50; yd <= 200; yd += 50) {
-        const y = o.y + (MAT.y - yd) * k;
-        g.lineStyle(1, 0xffffff, 0.5).lineBetween(o.x, y, o.x + w * k, y);
-        this.ground.add(s.add.text(o.x + 3, y - 1, `${yd}`, { fontFamily: FONT, fontSize: '9px', color: '#ffffff' }).setOrigin(0, 1).setAlpha(0.8));
-      }
-      FLAGS.forEach((f, i) => {
-        const c = this.toScreen(flagAt(i));
-        g.fillStyle(0x9be37f, 1).fillCircle(c.x, c.y, f.r * k);
-        g.lineStyle(1.5, f.color, 1).strokeCircle(c.x, c.y, f.r * k);
-        g.lineStyle(1.5, 0xffffff, 1).lineBetween(c.x, c.y, c.x, c.y - 16);
-        g.fillStyle(f.color, 1).fillTriangle(c.x, c.y - 16, c.x + 10, c.y - 12, c.x, c.y - 8);
-        this.ground.add(s.add.text(c.x + f.r * k + 3, c.y, `${f.points}`, {
-          fontFamily: FONT, fontSize: '10px', color: '#ffffff', fontStyle: 'bold',
-        }).setOrigin(0, 0.5).setStroke('#000000', 3));
-      });
-      const mat = this.toScreen({ x: 0, y: 0 });
-      g.fillStyle(0x3d6b35, 1).fillRect(mat.x - 9, mat.y - 6, 18, 12);
-      g.lineStyle(1, 0xd9f0c8, 1).strokeRect(mat.x - 9, mat.y - 6, 18, 12);
-    }
-    this.ground.addAt(g, 0);
+    const f = frameFor(hole, g.ball, g.target, g.club.id, g.club.max * LIE_POWER[g.lie], v.w / v.h);
+    this.scale = v.w / f.w;
+    this.origin = { x: v.x - f.x * this.scale, y: v.y - f.y * this.scale };
+    this.ballSize = Math.max(1, Math.min(2, this.scale / 4));
+    const ground = this.canvas(GROUND_KEY, v.w, v.h);
+    paintHole(ground.context, hole, f);
+    ground.refresh(); // hand the new picture to the graphics card
+    this.ground.add(s.add.image(v.x, v.y, GROUND_KEY).setOrigin(0, 0).setDisplaySize(v.w, v.h));
+    this.map = undefined;
+    if (f.h > hole.height * 0.85) return; // all of it is in view already
+    const k = MAP_H / hole.height;
+    const w = hole.width * k;
+    const map = this.canvas(MAP_KEY, w, MAP_H);
+    paintHole(map.context, hole, { x: 0, y: 0, w: hole.width, h: hole.height }, false);
+    map.refresh();
+    this.map = { x: v.x + 6, y: v.y + 6, scale: k };
+    this.ground.add(s.add.image(this.map.x, this.map.y, MAP_KEY).setOrigin(0, 0).setDisplaySize(w, MAP_H));
+    this.ground.add(s.add.rectangle(this.map.x, this.map.y, w, MAP_H).setOrigin(0, 0).setStrokeStyle(2, 0xf4e9c8));
+    this.ground.add(s.add.circle(this.map.x + g.ball.x * k, this.map.y + g.ball.y * k, 3, 0xffffff).setStrokeStyle(1.5, 0x1d1b2e));
   }
 
-  /** One patch of ground: an oval or a box; trees get little round treetops, water a shine. */
-  private drawArea(g: Phaser.GameObjects.Graphics, a: Area): void {
-    const k = this.scale;
-    const c = this.toScreen({ x: a.x, y: a.y });
-    const color = COLORS[a.lie] ?? ROUGH;
-    g.fillStyle(color, 1);
-    if (a.box) g.fillRect(c.x - a.rx * k, c.y - a.ry * k, a.rx * 2 * k, a.ry * 2 * k);
-    else g.fillEllipse(c.x, c.y, a.rx * 2 * k, a.ry * 2 * k);
-    if (a.lie === 'trees') {
-      // treetops in rows, light and dark, so it reads as a wood from above
-      const step = 7;
-      for (let y = -a.ry + step / 2; y < a.ry; y += step) {
-        for (let x = -a.rx + step / 2; x < a.rx; x += step) {
-          const jitter = ((x * 13 + y * 7) % 5) / 5;
-          g.fillStyle(jitter > 0.5 ? 0x24572e : 0x3b7d44, 1).fillCircle(c.x + (x + jitter) * k, c.y + y * k, (step / 2 + 0.6) * k);
-        }
-      }
-    } else if (a.lie === 'water') {
-      g.lineStyle(1, 0xbfe6ff, 0.7);
-      for (let y = -a.ry + 2; y < a.ry; y += 5) g.lineBetween(c.x - a.rx * k * 0.5, c.y + y * k, c.x + a.rx * k * 0.2, c.y + y * k);
-    } else if (a.lie === 'green') {
-      g.lineStyle(1, 0xc8f5b0, 0.6).strokeEllipse(c.x, c.y, a.rx * 2 * k, a.ry * 2 * k);
+  /** The driving range: stripes, a line every 50 yards, and the three flags on their round greens. */
+  private drawRange(): void {
+    const s = this.scene;
+    const v = this.view;
+    const k = (this.scale = Math.min(v.w / RANGE_W, v.h / RANGE_H));
+    const o = (this.origin = { x: v.x + (v.w - RANGE_W * k) / 2, y: v.y + (v.h - RANGE_H * k) / 2 });
+    this.ballSize = 1;
+    this.map = undefined;
+    const g = s.add.graphics();
+    this.ground.add(g);
+    g.fillStyle(ROUGH, 1).fillRect(o.x, o.y, RANGE_W * k, RANGE_H * k);
+    for (let y = 0; y < RANGE_H; y += 12) g.fillStyle(0x6db34f, 1).fillRect(o.x, o.y + y * k, RANGE_W * k, 6 * k);
+    for (let yd = 50; yd <= 200; yd += 50) {
+      const y = o.y + (MAT.y - yd) * k;
+      g.lineStyle(1, 0xffffff, 0.5).lineBetween(o.x, y, o.x + RANGE_W * k, y);
+      this.ground.add(s.add.text(o.x + 3, y - 1, `${yd}`, { fontFamily: FONT, fontSize: '9px', color: '#ffffff' }).setOrigin(0, 1).setAlpha(0.8));
+    }
+    FLAGS.forEach((f, i) => {
+      const c = this.toScreen(flagAt(i));
+      g.fillStyle(0x9be37f, 1).fillCircle(c.x, c.y, f.r * k);
+      g.lineStyle(1.5, f.color, 1).strokeCircle(c.x, c.y, f.r * k);
+      g.lineStyle(1.5, 0xffffff, 1).lineBetween(c.x, c.y, c.x, c.y - 16);
+      g.fillStyle(f.color, 1).fillTriangle(c.x, c.y - 16, c.x + 10, c.y - 12, c.x, c.y - 8);
+      this.ground.add(s.add.text(c.x + f.r * k + 3, c.y, `${f.points}`, {
+        fontFamily: FONT, fontSize: '10px', color: '#ffffff', fontStyle: 'bold',
+      }).setOrigin(0, 0.5).setStroke('#000000', 3));
+    });
+    const mat = this.toScreen({ x: 0, y: 0 });
+    g.fillStyle(0x3d6b35, 1).fillRect(mat.x - 9, mat.y - 6, 18, 12);
+    g.lineStyle(1, 0xd9f0c8, 1).strokeRect(mat.x - 9, mat.y - 6, 18, 12);
+  }
+
+  /** Little flags standing on the power meter: swing when the marker is there and the ball gets to the target. */
+  private drawGoals(): void {
+    const m = this.meter;
+    const g = this.goals.clear();
+    const goals = this.course
+      ? [{ power: this.course.targetPower, color: this.course.target === this.course.current.pin ? 0xe2483d : GOLD }]
+      : FLAGS.map((f) => ({ power: f.distance / CLUBS.driver.max, color: f.color as number }));
+    for (const { power, color } of goals) {
+      const x = m.left + power * m.width;
+      g.lineStyle(4, 0x1d1b2e, 1).lineBetween(x, m.y - 7, x, m.y + 9);
+      g.lineStyle(2.5, 0xffffff, 1).lineBetween(x, m.y - 7, x, m.y + 15);
+      g.fillStyle(color, 1).fillTriangle(x + 1, m.y + 8, x + 11, m.y + 12, x + 1, m.y + 16);
     }
   }
 
@@ -595,6 +625,11 @@ export class GolfCourse {
     a.fillStyle(0xffffff, 0.9);
     for (let d = 6; d < len; d += 6) a.fillCircle(from.x + dx * d, from.y + dy * d, 1);
     a.lineStyle(1.5, 0xffffff, 0.9).strokeCircle(from.x + dx * len, from.y + dy * len, 4);
+    if (this.course && this.course.target !== this.course.current.pin) {
+      // the spot Dad would play to
+      const spot = this.toScreen(this.course.target);
+      a.lineStyle(2.5, GOLD, 1).strokeCircle(spot.x, spot.y, 9);
+    }
     if (power !== undefined) {
       const d = len * power;
       a.fillStyle(GOLD, 1).fillCircle(from.x + dx * d, from.y + dy * d, 3.5);
@@ -606,8 +641,10 @@ export class GolfCourse {
     if (this.course) {
       const g = this.course;
       const h = g.current;
-      this.info.setText(`Hole ${g.hole + 1} of ${g.holes.length}: ${h.name}\nPar ${h.par} · Stroke ${g.strokes + 1} · ${g.club.name}`);
-      this.tip.setText(`Dad: "${h.tip}"`);
+      this.info.setText(`Hole ${g.hole + 1} of ${g.holes.length}: ${h.name}\nPar ${h.par} · Stroke ${g.strokes + 1} · ${g.club.name}\n${Math.max(1, Math.round(distance(g.ball, h.pin)))} yards to the flag`);
+      const tip = g.club.id === 'putter' ? 'Time to putt! Swing when the arrow is over the little flag.'
+        : g.lie === 'sand' ? 'Sand is soft, so give it a big swing!' : h.tip;
+      this.tip.setText(`Dad: "${tip}"`);
     } else {
       const g = this.range!;
       this.info.setText(`Ball ${BALLS_PER_TURN - g.ballsLeft + 1} of ${BALLS_PER_TURN} · Driver\nLand on a flag's green!`);
