@@ -724,7 +724,8 @@ test('the little library opens, a book can be read page by page, and it closes a
   expect(await hudTweens()).toBeGreaterThan(tweensBefore); // the confetti is falling
   await page.keyboard.press('Enter'); // back to the shelf, where the star is
   await expect.poll(view).toEqual({ kind: 'shelf' });
-  expect(await hudTweens()).toBeLessThanOrEqual(tweensBefore); // and its endless tweens were stopped
+  // and its endless tweens were stopped (Phaser drops stopped tweens from its list on the next frame, so wait for one)
+  await expect.poll(hudTweens).toBeLessThanOrEqual(tweensBefore);
   await page.keyboard.press('Escape'); // and back to the game, without opening the pause menu
   await expect.poll(libraryOpen).toBe(false);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
