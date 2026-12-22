@@ -205,7 +205,8 @@ export function powerTo(hole: Hole, from: Point, to: Point): number {
   let off = Infinity;
   for (let i = 1; i <= POWER_STEPS; i++) {
     const s = hit(hole, from, angle, i / POWER_STEPS);
-    const miss = s.penalty ? Infinity : distance(s.rest, to);
+    // a tap-in ends at the cup too, but costs a stroke more than a ball that drops
+    const miss = s.penalty ? Infinity : s.gimme ? GIMME / 2 : distance(s.rest, to);
     if (miss < off) [best, off] = [i / POWER_STEPS, miss];
   }
   return best;

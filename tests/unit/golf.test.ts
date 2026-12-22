@@ -109,6 +109,9 @@ describe('where to aim', () => {
     expect(distance(tee.rest, BEND.route![0]!)).toBeLessThan(2);
     const from = { x: 50, y: 85 };
     expect(distance(hit(TEST, from, UP, powerTo(TEST, from, TEST.pin)).rest, TEST.pin)).toBeLessThan(1);
+    // where a shot can drop, the mark is for that and not for the tap-in just short of it
+    const near = { x: 50, y: 60 };
+    expect(hit({ ...TEST, areas: TEST.areas.slice(0, 3) }, near, UP, powerTo({ ...TEST, areas: TEST.areas.slice(0, 3) }, near, TEST.pin)).holed).toBe(true);
     // a ball that has to come down in the long grass rolls less than on the green: the mark knows
     const creek = HOLES[0]!;
     expect(distance(hit(creek, creek.tee, UP, powerTo(creek, creek.tee, creek.pin)).rest, creek.pin)).toBeLessThan(2);
