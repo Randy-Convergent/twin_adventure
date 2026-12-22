@@ -113,6 +113,8 @@ AWS (no account needed). The home is the building nearest the center of `area.js
 | `sfx-shutter.mp3` | taking a photo with the drone |
 | `jingle-birthday.mp3` | the song at the birthday ending (15 s; its words are timed in `src/services/birthday.ts`) |
 | `sfx-puff.mp3` | blowing out a candle |
+| `jingle-christmas.mp3` | the carol at the Christmas ending (21 s; its words are timed in `src/services/christmas.ts`) |
+| `sfx-bell.mp3` | turning on a light on the Christmas tree |
 | `amb-birds.mp3`, `amb-creek.mp3` | quiet loops under the music while exploring: birds everywhere, the creek when it is near. Only the stretch set in `AMBIENCE_LOOP` repeats, so a replacement needs those lengths or a new value there |
 
 All of it is original and made by `python3 tools/audio/make_audio.py` (numpy and ffmpeg). The

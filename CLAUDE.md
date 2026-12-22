@@ -60,15 +60,15 @@ changes what the game does, update its status there and in the spec.
 
 ## Layout
 
-- `src/scenes/` Boot, Title, World (map, story, map popout, teleport), Party (the birthday ending), HUD (goal, clues, touch
+- `src/scenes/` Boot, Title, World (map, story, map popout, teleport), Party (the Christmas and birthday endings), HUD (goal, clues, touch
   controls, dialogue, pause menu, map frame), End
-- `src/services/` plain-TypeScript rules: quest state machine, hints when stuck, near misses with the lost pet, players (2P keys, gamepads, leash), lost-pet scenarios (data), the birthday ending, walking grid, event bus, input state, family
+- `src/services/` plain-TypeScript rules: quest state machine, hints when stuck, near misses with the lost pet, players (2P keys, gamepads, leash), lost-pet scenarios (data), the party endings (party, birthday, christmas), walking grid, event bus, input state, family
   names, cast order, menu, settings (text speed, guide arrow), basketball (hoops), archery, trampoline, horse ride, teleport, map view, jump, update gate, painted ground, grazing, walking neighbors (strollers), streets and traffic (cars that drive by), footsteps and the creek's loudness, fence shapes, bikes, family bike ride, golf (range and course rules, the course holes), bird chase, floor-is-lava, fishing, drone photo hunt
 - `src/ui/` HUD widgets (pause menu, hint card, little library bookshelf, basketball court, archery range, riding trail, golf course, bird chase, floor-is-lava, fishing creek, drone flight, map and menu buttons, 640 x 360 view helper)
-- `src/objects/` character animation helper, follower trail, ground streamer, grazing herd, walking neighbors, driving cars, outdoor sounds, bike pictures, bluebird pictures, silly fish pictures, back deck and drone pictures
+- `src/objects/` character animation helper, follower trail, ground streamer, grazing herd, walking neighbors, driving cars, outdoor sounds, bike pictures, bluebird pictures, silly fish pictures, back deck and drone pictures, party scenery, the Christmas tree
 - `src/dialogue/` Ink runner and line tags (`# speaker:`, `# show:`)
 - `src/audio/` audio director (music and effects from bus events) and the mute button
-- `content/family.json` names shown in the game; `content/birthday.json` the words of the birthday ending (see `docs/birthday-ending.md`); `content/books.json` the little library's storybooks; `content/dialogue/find_<pet>.ink` dialogue, one per scenario, and `quests.ink` for the side quests (compiled at build)
+- `content/family.json` names shown in the game; `content/birthday.json` and `content/christmas.json` the words of the party endings (see `docs/party-endings.md`); `content/books.json` the little library's storybooks; `content/dialogue/find_<pet>.ink` dialogue, one per scenario, and `quests.ink` for the side quests (compiled at build)
 - `public/assets/` maps (.tmj and painted ground pictures), tilesets, sprites, portraits, pictures,
   audio. See `docs/swapping-art-and-map.md`.
 - `tools/map_pipeline/` fetch map data and build the Tiled map; `tools/art/` the drawn art (`import_sheets.py` brings in the image-model character sheets);

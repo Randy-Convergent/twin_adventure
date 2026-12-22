@@ -809,7 +809,8 @@ test('the little library opens, a book can be read page by page, and it closes a
   expect(await hudTweens()).toBeGreaterThan(tweensBefore); // the confetti is falling
   await page.keyboard.press('Enter'); // back to the shelf, where the star is
   await expect.poll(view).toEqual({ kind: 'shelf' });
-  expect(await hudTweens()).toBeLessThanOrEqual(tweensBefore); // and its endless tweens were stopped
+  // and its endless tweens were stopped (Phaser drops stopped tweens from its list on the next frame, so wait for one)
+  await expect.poll(hudTweens).toBeLessThanOrEqual(tweensBefore);
   await page.keyboard.press('Escape'); // and back to the game, without opening the pause menu
   await expect.poll(libraryOpen).toBe(false);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
@@ -2085,7 +2086,8 @@ test("Dad's photo list quest opens the drone: fly, snap real photos, see them on
   expect(errors).toEqual([]);
 });
 
-test('the birthday party: hidden until its day, then the backyard, the candles and the credits, and back to exploring', async ({ page }) => {
+/** Plays a party ending (its id, and its file in content/): hidden until its day, then the whole show, and back to exploring. */
+async function playParty(page: Page, id: string, file: string, other: string) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // a saved game with the lost pet already home
@@ -2094,8 +2096,10 @@ test('the birthday party: hidden until its day, then the backyard, the candles a
       localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' } } }));
     }
   });
-  const party = () => page.evaluate(() => (window as any).game.scene.getScene('world').quest?.log.state('party') as string | undefined);
-  const table = () => page.evaluate(() => !!(window as any).game.scene.getScene('world').partyTable);
+  const state = (quest: string) => page.evaluate((q) => (window as any).game.scene.getScene('world').quest?.log.state(q) as string | undefined, quest);
+  const party = () => state(id);
+  // the table (or tree) of each party that stands in the neighborhood
+  const pieces = () => page.evaluate(() => (window as any).game.scene.getScene('world').parties.filter((p: any) => p.piece).map((p: any) => p.party.id) as string[]);
   const start = async () => {
     await page.goto('/');
     await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
@@ -2103,22 +2107,24 @@ test('the birthday party: hidden until its day, then the backyard, the candles a
     await expect.poll(() => stage(page)).toBe('done');
     await expect.poll(() => activeScenes(page)).toContain('hud');
   };
-  const { opens } = JSON.parse(readFileSync('content/birthday.json', 'utf8')) as { opens: string };
+  const { opens } = JSON.parse(readFileSync(file, 'utf8')) as { opens: string };
   const noon = new Date(`${opens}T12:00:00`).getTime();
 
   // the day before, there is no sign of it
   await page.clock.setSystemTime(noon - 24 * 3600 * 1000);
   await start();
   expect(await party()).toBeUndefined();
-  expect(await table()).toBe(false);
+  expect(await pieces()).toEqual([]);
 
-  // on the day the quest starts by itself, and getting to the backyard starts the party
+  // on the day the quest starts by itself, and getting to its place starts the party
   await page.clock.setSystemTime(noon);
   await start();
   expect(await party()).toBe('active');
-  expect(await table()).toBe(true);
-  await warp(page, 'party');
+  expect(await pieces()).toEqual([id]);
+  expect(await state(other)).toBeUndefined(); // and no sign of the other party
+  await warp(page, id);
   await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toEqual(['party']);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('party').party.id)).toBe(id);
   const phase = () => page.evaluate(() => (window as any).game.scene.getScene('party').phase as string);
   const pressUntil = (want: string) => expect.poll(async () => {
     if (await phase() !== want) await page.keyboard.press('e');
@@ -2138,19 +2144,56 @@ test('the birthday party: hidden until its day, then the backyard, the candles a
     return activeScenes(page);
   }, { timeout: 15_000, intervals: [300] }).toContain('world');
 
-  // back in the neighborhood with the quest done; Action at the table starts the party again
+  // back in the neighborhood with the quest done; Action there starts the party again
   await expect.poll(party).toBe('done');
-  // a press left over from "The End" doesn't start it all over again, though the twins stand by the table
+  // a press left over from "The End" doesn't start it all over again, though the twins stand right there
   for (let i = 0; i < 4; i++) {
     await page.keyboard.press('e');
     await page.waitForTimeout(100);
   }
   await page.waitForTimeout(800); // (the fade to the party takes half a second)
   expect(await activeScenes(page)).toContain('world');
-  await warp(page, 'party');
+  await warp(page, id);
   await expect.poll(async () => {
     await page.keyboard.press('e');
     return activeScenes(page);
   }, { timeout: 10_000, intervals: [300] }).toEqual(['party']);
+  expect(errors).toEqual([]);
+}
+
+test('the birthday party: hidden until its day, then the backyard, the candles and the credits, and back to exploring', async ({ page }) => {
+  await playParty(page, 'party', 'content/birthday.json', 'christmas');
+});
+
+test('the Christmas party: hidden until its day, then the tree, the lights and the credits, and back to exploring', async ({ page }) => {
+  await playParty(page, 'christmas', 'content/christmas.json', 'party');
+});
+
+test('the Christmas tree is put away when its last day ends, even with the game left open', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' } } })));
+  const { closes } = JSON.parse(readFileSync('content/christmas.json', 'utf8')) as { closes: string };
+  const noon = new Date(`${closes}T12:00:00`).getTime();
+  await page.clock.setSystemTime(noon);
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  const christmas = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return { quest: w.quest.log.state('christmas') ?? 'none', tree: w.parties.some((p: any) => p.piece), saved: 'christmas' in JSON.parse(localStorage.getItem('twin-adventure.save')!).quests };
+  });
+  await expect.poll(christmas).toEqual({ quest: 'active', tree: true, saved: true });
+  await page.clock.setSystemTime(noon + 24 * 3600 * 1000);
+  await expect.poll(christmas, { timeout: 20_000 }).toEqual({ quest: 'none', tree: false, saved: false });
+  // walking over the spot is an ordinary walk now
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const { at } = w.parties.find((p: any) => p.party.id === 'christmas');
+    w.twins[w.leader].sprite.body.reset(at.x, at.y);
+  });
+  await page.waitForTimeout(1000);
+  expect(await activeScenes(page)).toContain('world');
   expect(errors).toEqual([]);
 });

@@ -1,5 +1,5 @@
 {
-  "$comment": "The birthday ending: every personal word is in this file. This repo can be read by anyone, so leave out anything private. A line that starts with TODO is a placeholder: it shows in a preview (?party in the address) and is left out of the real party. {twin1}, {twin2}, {parent_name}, {parent2_name}, {friend1}, {friend2}, {friend3}, {dog}, {cat} and {cat2} become the names in family.json. How it all works: docs/birthday-ending.md.",
+  "$comment": "The birthday ending: every personal word is in this file. This repo can be read by anyone, so leave out anything private. A line that starts with TODO is a placeholder: it shows in a preview (?party in the address) and is left out of the real party. {twin1}, {twin2}, {parent_name}, {parent2_name}, {friend1}, {friend2}, {friend3}, {dog}, {cat} and {cat2} become the names in family.json. How it all works: docs/party-endings.md.",
   "opens": "2027-03-21",
   "candles": 10,
   "banner": "Happy Birthday, {twin1} and {twin2}!",
