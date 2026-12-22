@@ -32,6 +32,7 @@ export const HOLES: readonly Hole[] = [
     height: 280,
     tee: { x: 40, y: 266 },
     pin: { x: 122, y: 40 },
+    route: [{ x: 44, y: 95 }],
     tip: 'The fairway bends right around the big fir trees. Go up the middle, or try to fly over them!',
     areas: [
       { lie: 'trees', x: 90, y: 170, rx: 40, ry: 70, box: true },
@@ -51,6 +52,7 @@ export const HOLES: readonly Hole[] = [
     height: 300,
     tee: { x: 60, y: 286 },
     pin: { x: 58, y: 30 },
+    route: [{ x: 60, y: 120 }],
     tip: 'The creek runs all along the left, and a pond guards the green. Stay right of the water!',
     areas: [
       { lie: 'trees', x: 114, y: 150, rx: 6, ry: 150, box: true },

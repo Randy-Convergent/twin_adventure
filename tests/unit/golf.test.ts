@@ -1,8 +1,8 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AIM_MAX, BALLS_PER_TURN, CLUBS, CUP, CourseGame, FLAGS, GIMME, MAX_OVER, RangeGame, TOO_FAST, angleTo, clubFor,
-  courseMessage, distance, flagAt, golfKey, hit, lieAt, powerAt, rangeMessage, rangePoints, rangeShot, scoreName, shotWords,
-  strokesFor, turnAim, type Hole,
+  AIM_MAX, BALLS_PER_TURN, CLUBS, CUP, CourseGame, FLAGS, GIMME, MAX_OVER, RangeGame, TOO_FAST, angleTo, clubFor, distanceToPath,
+  courseMessage, distance, flagAt, golfKey, hit, lieAt, powerAt, powerTo, rangeMessage, rangePoints, rangeShot, scoreName, shotWords,
+  strokesFor, targetFor, turnAim, type Hole,
 } from '../../src/services/golf';
 import { HOLES } from '../../src/services/golf-holes';
 
@@ -84,6 +84,49 @@ describe('aim and power', () => {
   });
 });
 
+describe('where to aim', () => {
+  const BEND: Hole = { ...TEST, width: 200, height: 300, tee: { x: 40, y: 290 }, pin: { x: 160, y: 40 }, route: [{ x: 40, y: 110 }], areas: [
+    { lie: 'fairway', path: [{ x: 40, y: 280 }, { x: 40, y: 110 }, { x: 160, y: 40 }], r: 18 },
+    { lie: 'green', x: 160, y: 40, rx: 12, ry: 12 },
+  ] };
+
+  it('starts at the spot on the way, then at the flag once the spot is behind or the flag is close', () => {
+    expect(targetFor(BEND, BEND.tee)).toEqual({ x: 40, y: 110 });
+    expect(targetFor(BEND, { x: 42, y: 125 })).toEqual(BEND.pin); // nearly at the spot
+    expect(targetFor(BEND, { x: 100, y: 80 })).toEqual(BEND.pin);
+    expect(targetFor(TEST, TEST.tee)).toEqual(TEST.pin); // a straight hole has no spots
+  });
+
+  it('a fairway band covers the ground along its line, bend and all', () => {
+    expect(lieAt(BEND, { x: 40, y: 200 })).toBe('fairway');
+    expect(lieAt(BEND, { x: 100, y: 75 })).toBe('fairway');
+    expect(lieAt(BEND, { x: 100, y: 200 })).toBe('rough'); // inside the bend
+    expect(distanceToPath([{ x: 0, y: 0 }], { x: 3, y: 4 })).toBe(5);
+  });
+
+  it("the meter's mark is the power that gets there: onto the spot, onto the green, into the cup", () => {
+    const tee = hit(BEND, BEND.tee, UP, powerTo(BEND, BEND.tee, BEND.route![0]!));
+    expect(distance(tee.rest, BEND.route![0]!)).toBeLessThan(2);
+    const from = { x: 50, y: 85 };
+    expect(distance(hit(TEST, from, UP, powerTo(TEST, from, TEST.pin)).rest, TEST.pin)).toBeLessThan(1);
+    // where a shot can drop, the mark is for that and not for the tap-in just short of it
+    const near = { x: 50, y: 60 };
+    expect(hit({ ...TEST, areas: TEST.areas.slice(0, 3) }, near, UP, powerTo({ ...TEST, areas: TEST.areas.slice(0, 3) }, near, TEST.pin)).holed).toBe(true);
+    // a ball that has to come down in the long grass rolls less than on the green: the mark knows
+    const creek = HOLES[0]!;
+    expect(distance(hit(creek, creek.tee, UP, powerTo(creek, creek.tee, creek.pin)).rest, creek.pin)).toBeLessThan(2);
+    const putt = { x: 50, y: 30 };
+    expect(hit(TEST, putt, UP, powerTo(TEST, putt, TEST.pin)).holed).toBe(true);
+    expect(powerTo(BEND, { x: 40, y: 290 }, { x: 40, y: 0 })).toBe(1); // out of reach: all of it
+  });
+
+  it('takes a bigger club out of the sand and the long grass when the ground eats the swing', () => {
+    expect(clubFor('sand', 50).id).toBe('iron');
+    expect(clubFor('rough', 50).id).toBe('iron');
+    expect(clubFor('fairway', 50).id).toBe('wedge');
+  });
+});
+
 describe('a shot', () => {
   it('flies along the aim as far as the power says, and rolls on a little', () => {
     const s = hit(TEST, TEST.tee, UP, powerFor('iron', 120)); // 170 yards from the flag: driver
@@ -96,10 +139,13 @@ describe('a shot', () => {
     expect(strokesFor(t)).toBe(1);
   });
 
-  it('a ball that lands in the creek comes back with a penalty stroke', () => {
+  it('a ball that lands in the creek costs a stroke and is dropped just short of it', () => {
     const s = hit(TEST, { x: 50, y: 140 }, UP, powerFor('iron', 40)); // lands at y = 100: the creek
     expect(s.penalty).toBe(true);
-    expect(s.rest).toEqual({ x: 50, y: 140 });
+    expect(s.rest.x).toBeCloseTo(50);
+    expect(s.rest.y).toBeGreaterThan(105); // on this side of the water
+    expect(s.rest.y).toBeLessThan(113); // and most of the shot still counts
+    expect(s.lie).toBe('fairway');
     expect(s.hazardAt?.y).toBeCloseTo(100);
     expect(strokesFor(s)).toBe(2);
     expect(shotWords(s, TEST, 2)).toMatch(/Splash/);
@@ -109,6 +155,8 @@ describe('a shot', () => {
     const s = hit(TEST, { x: 50, y: 150 }, 0, 1); // straight right, 130 yards
     expect(s.penalty).toBe(true);
     expect(shotWords(s, TEST, 2)).toMatch(/Out of bounds/);
+    expect(lieAt(TEST, s.rest)).toBe('rough'); // dropped back inside, near where it went out
+    expect(s.rest.x).toBeGreaterThan(90);
   });
 
   it('a rolling ball stops in a bunker', () => {
