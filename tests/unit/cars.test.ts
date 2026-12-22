@@ -88,4 +88,24 @@ describe('parked cars', () => {
     for (let y = 80; y < gti.h; y++) for (let x = 0; x < gti.w; x++) { const [r, g, b, a] = gti.at(x, y); if (a! > 200 && r! > 180 && g! < 70 && b! < 70) red++; }
     expect(red).toBeGreaterThan(10);
   });
+
+  // Front-facing cars are seen from in front and a little above: the roof caps the picture and hides
+  // the back window and trunk, and the cabin tapers up to it from a wider body.
+  // (Blue is left out: its paint is too close to the glass to tell apart by color.)
+  it('that face the viewer have a roof on top, over a wider windshield and a wider body', () => {
+    const glassy = ([r, g, b, a]: number[]) => a! > 200 && b! > r! + 18 && b! > g! + 8 && r! > 40 && r! < 175;
+    for (const key of ['durango', ...COLORS.filter((c) => c !== 'blue').map((c) => `carf_${c}`)]) {
+      const c = car(key);
+      const width = (y: number) => { let n = 0; for (let x = 0; x < c.w; x++) if (c.at(x, y)[3]! > 200) n++; return n; };
+      const glass = (y: number) => { let n = 0; for (let x = 0; x < c.w; x++) if (glassy(c.at(x, y))) n++; return n; };
+      const rows = Array.from({ length: c.h }, (_, y) => y);
+      const top = rows.find((y) => width(y) > 0)!;
+      const windshield = rows.filter((y) => glass(y) > 40);
+      const first = windshield[0]!, last = windshield.at(-1)!;
+      expect(first - top, `${key}: roof above the glass`).toBeGreaterThanOrEqual(8);
+      expect(last - first + 1, `${key}: one windshield, no back window behind the roof`).toBe(windshield.length);
+      expect(width(first - 4), `${key}: roof narrower than the body`).toBeLessThan(width(90) * 0.82);
+      expect(glass(last - 4), `${key}: windshield widens toward the hood`).toBeGreaterThan(glass(first + 4));
+    }
+  });
 });

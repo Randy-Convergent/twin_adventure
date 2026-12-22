@@ -49,11 +49,10 @@
 
 ## Open bugs (do these first)
 
-- [ ] B1. Front-facing cars: the roof's perspective still looks off. Redraw the roof and
-  windshield in `tools/art/cars.py`, compare against the house roofs, and add a check in
-  `tests/unit/cars.test.ts`. — _R20.2_
+- [x] B1. Front-facing cars: the roof's perspective, redrawn at the same tilt as the side-facing
+  cars (#72). — _R20.2_
 - [ ] B2. Recheck on the iPad that Dad no longer talks about the lost pet once games are unlocked
-  (fixed in #69 and #70). Close in the backlog if it holds. — _R7.5, R8.3_
+  (fixed in #69 and #70; rechecked in a desktop browser on December 22). Close in the backlog if it holds. — _R7.5, R8.3_
 
 ## Next (birthday scope)
 
