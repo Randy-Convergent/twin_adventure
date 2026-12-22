@@ -82,8 +82,8 @@ once:
   camera zoomed out over the same world). It also does the map teleport.
 - `HudScene` runs on top of it. It holds the goal line, clue slots, touch controls, the
   dialogue box and portraits, the pause menu, and the frame around the map popout.
-- `EndScene` is the ending of the lost-pet story, and `PartyScene` the birthday ending
-  ([docs/birthday-ending.md](docs/birthday-ending.md)).
+- `EndScene` is the ending of the lost-pet story, and `PartyScene` the Christmas and birthday
+  endings ([docs/party-endings.md](docs/party-endings.md)).
 
 **Scenes never call each other.** They talk through one event bus (`src/services/event-bus.ts`,
 whose header lists every event): `dialogue-start`, `quest-updated`, `map-toggle`, `map-pick`,

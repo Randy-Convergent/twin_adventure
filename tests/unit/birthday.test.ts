@@ -2,9 +2,9 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { Compiler } from 'inkjs/full';
 import {
-  CHEER_MS, PARTY_QUEST, PUFF_MS, PartyShow, SETTLE, SONG, SONG_MS, afterParty, birthday, castCredit, credits, isOpen, isPlaceholder, letterPages, named,
-  partyQuest, previewFrom, questsToSave, type BirthdayContent,
-} from '../../src/services/birthday';
+  CHEER_MS, PUFF_MS, PartyShow, SETTLE, afterParty, castCredit, credits, isOpen, isPlaceholder, letterPages, named, previewFrom, questsToSave, type PartyContent,
+} from '../../src/services/party';
+import { PARTY_QUEST, birthday, birthdayParty } from '../../src/services/birthday';
 import { family } from '../../src/services/family';
 import { hintTopic } from '../../src/services/hints';
 import { INTRO_QUEST } from '../../src/services/quest';
@@ -12,7 +12,10 @@ import { QuestLog } from '../../src/services/quest-log';
 import { SIDE_QUESTS, allQuests } from '../../src/services/quests';
 import { SCENARIOS } from '../../src/services/scenarios';
 
-const OPENS = '2030-06-15';
+const OPENS = { opens: '2030-06-15' };
+const PARTY = { param: 'party', content: { ...birthday, ...OPENS } };
+const partyQuest = birthdayParty.quest;
+const { lines: SONG, ms: SONG_MS } = birthdayParty.song;
 const before = new Date(2030, 5, 14, 23, 59);
 const day = new Date(2030, 5, 15, 0, 1);
 
@@ -29,11 +32,11 @@ describe('when the party can be found', () => {
   });
 
   it('can be previewed only from the address, and only before the day', () => {
-    expect(previewFrom('', before, OPENS)).toBeUndefined();
-    expect(previewFrom('?other=1', before, OPENS)).toBeUndefined();
-    expect(previewFrom('?party', before, OPENS)).toBe('world');
-    expect(previewFrom('?party=now', before, OPENS)).toBe('now');
-    expect(previewFrom('?party=now', day, OPENS)).toBeUndefined();
+    expect(previewFrom('', before, PARTY)).toBeUndefined();
+    expect(previewFrom('?other=1', before, PARTY)).toBeUndefined();
+    expect(previewFrom('?party', before, PARTY)).toBe('world');
+    expect(previewFrom('?party=now', before, PARTY)).toBe('now');
+    expect(previewFrom('?party=now', day, PARTY)).toBeUndefined();
   });
 });
 
@@ -66,11 +69,11 @@ describe('the party quest', () => {
 
   it('is done after the party, and a preview leaves no trace in the save', () => {
     const save = { version: 1 as const, scenario: 'lilly', quests: { [INTRO_QUEST]: { state: 'done' as const }, [PARTY_QUEST]: { state: 'active' as const } } };
-    expect(afterParty(save)?.quests).toEqual({ [INTRO_QUEST]: { state: 'done' }, [PARTY_QUEST]: { state: 'done' } });
+    expect(afterParty(save, PARTY_QUEST)?.quests).toEqual({ [INTRO_QUEST]: { state: 'done' }, [PARTY_QUEST]: { state: 'done' } });
     expect(save.quests[PARTY_QUEST].state).toBe('active');
-    expect(afterParty(null)).toBeNull();
-    expect(questsToSave(save.quests, false)).toEqual(save.quests);
-    expect(Object.keys(questsToSave(save.quests, true))).toEqual([INTRO_QUEST]);
+    expect(afterParty(null, PARTY_QUEST)).toBeNull();
+    expect(questsToSave(save.quests, [])).toEqual(save.quests);
+    expect(Object.keys(questsToSave(save.quests, [PARTY_QUEST]))).toEqual([INTRO_QUEST]);
   });
 
   it('has its lines, each with a speaker', () => {
@@ -93,7 +96,7 @@ describe('the party quest', () => {
 });
 
 describe('the words in birthday.json', () => {
-  const sample: BirthdayContent = {
+  const sample: PartyContent = {
     ...birthday,
     letter: { from: 'x', title: 'x', pages: ['Hello {twin1}', 'TODO: more', ' '] },
     credits: [{ heading: '{twin2}', lines: ['TODO: ideas'] }, { heading: 'Pets', cast: ['dog', 'nobody'] }, { heading: 'Made by', lines: ['{parent_name}', 'TODO'] }],
@@ -110,13 +113,13 @@ describe('the words in birthday.json', () => {
   });
 
   it('never shows an unfinished line at the real party', () => {
-    const all = [...letterPages(false), ...credits(false).flatMap((c) => [c.heading, ...c.lines]), named(birthday.banner), named(birthday.theEnd), named(birthday.keepPlaying)];
+    const all = [...letterPages(false, birthday), ...credits(false, birthday).flatMap((c) => [c.heading, ...c.lines]), named(birthday.banner), named(birthday.theEnd), named(birthday.keepPlaying)];
     for (const l of all) expect(l).not.toMatch(/TODO|[{}]/);
   });
 
   it('knows everyone in the credits, with the twins as the stars', () => {
     for (const c of birthday.credits) for (const k of c.cast ?? []) expect(castCredit(k), k).toBeDefined();
-    expect(credits(false)[0]!.cast.map((c) => c.name)).toEqual(family.twins.map((t) => t.name));
+    expect(credits(false, birthday)[0]!.cast.map((c) => c.name)).toEqual(family.twins.map((t) => t.name));
   });
 
   it('never calls the twins "detectives" (the parent asked for that)', () => {
@@ -126,7 +129,7 @@ describe('the words in birthday.json', () => {
 
 describe('the show', () => {
   const at = (phase: 'wish', candles = 2, pages = 2) => {
-    const s = new PartyShow(candles, pages);
+    const s = new PartyShow(candles, pages, birthdayParty.song);
     s.step(SETTLE.surprise);
     s.press();
     s.step(SONG_MS);
@@ -136,7 +139,7 @@ describe('the show', () => {
   };
 
   it('waits at the surprise, ignoring a tap that comes too soon', () => {
-    const s = new PartyShow(3, 1);
+    const s = new PartyShow(3, 1, birthdayParty.song);
     expect(s.press()).toEqual([]);
     s.step(60_000);
     expect(s.phase).toBe('surprise');
@@ -144,7 +147,7 @@ describe('the show', () => {
   });
 
   it('sings each line on time, then asks for a wish', () => {
-    const s = new PartyShow(3, 1);
+    const s = new PartyShow(3, 1, birthdayParty.song);
     s.step(SETTLE.surprise);
     s.press();
     const lines: number[] = [];
@@ -158,8 +161,8 @@ describe('the show', () => {
     const s = at('wish');
     let blown = 0;
     while (s.phase === 'wish') {
-      blown += s.press().filter((e) => e.kind === 'blow').length;
-      expect(Math.abs(s.lit[0] - s.lit[1])).toBeLessThanOrEqual(1);
+      blown += s.press().filter((e) => e.kind === 'did').length;
+      expect(Math.abs(s.left[0] - s.left[1])).toBeLessThanOrEqual(1);
       s.step(PUFF_MS);
     }
     expect(blown).toBe(4);
@@ -168,13 +171,13 @@ describe('the show', () => {
 
   it('two players each blow out their own, and the first one done helps', () => {
     const s = at('wish');
-    expect(s.press(1)).toEqual([{ kind: 'blow', twin: 1, candle: 0 }]);
+    expect(s.press(1)).toEqual([{ kind: 'did', twin: 1, n: 0 }]);
     expect(s.press(1)).toEqual([]); // still puffing
-    expect(s.press(0)).toEqual([{ kind: 'blow', twin: 0, candle: 0 }]); // the other twin isn't held up
+    expect(s.press(0)).toEqual([{ kind: 'did', twin: 0, n: 0 }]); // the other twin isn't held up
     s.step(PUFF_MS);
     s.press(1);
     s.step(PUFF_MS);
-    expect(s.press(1)).toEqual([{ kind: 'blow', twin: 0, candle: 1 }, { kind: 'phase', phase: 'cheer' }]);
+    expect(s.press(1)).toEqual([{ kind: 'did', twin: 0, n: 1 }, { kind: 'phase', phase: 'cheer' }]);
   });
 
   it('turns the letter page by page, rolls the credits, and ends', () => {

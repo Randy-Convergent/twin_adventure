@@ -1,0 +1,24 @@
+{
+  "$comment": "The Christmas ending: its days and every personal word. This repo can be read by anyone, so leave out anything private. A line that starts with TODO is a placeholder: it shows in a preview (?christmas in the address) and is left out of the real party; with no finished pages the card is skipped. {twin1}, {parent_name} and the other names work as in birthday.json. How it all works: docs/party-endings.md.",
+  "opens": "2026-12-24",
+  "closes": "2027-01-06",
+  "lights": 8,
+  "banner": "Merry Christmas, {twin1} and {twin2}!",
+  "letter": {
+    "from": "{parent_name}",
+    "title": "A Christmas card from {parent_name}",
+    "pages": [
+      "TODO: {parent_name}'s Christmas message goes here. Each line in this list is one page, up to about 40 words."
+    ]
+  },
+  "credits": [
+    { "heading": "Starring", "cast": ["twin1", "twin2"] },
+    { "heading": "With", "cast": ["parent2", "parent"] },
+    { "heading": "Friends", "cast": ["friend1", "friend2", "friend3"] },
+    { "heading": "Pets", "cast": ["dog", "cat", "cat2"] },
+    { "heading": "Made by", "lines": ["{parent_name}"] },
+    { "heading": "Made with", "lines": ["Phaser, Ink and Tiled", "Map data © OpenStreetMap contributors"] }
+  ],
+  "theEnd": "Merry Christmas!",
+  "keepPlaying": "There is still so much to explore!"
+}
