@@ -19,12 +19,14 @@ const quick = (g: FishingGame) => g.phase === 'ready';
 
 /** Would a cracker dropped now, and left to sink, miss everyone and reach a deep fish? `off` allows for a slightly late press. */
 function deepFishNext(g: FishingGame, off = 3): boolean {
+  const near = g.swimming; // worked out once: this runs for every frame of every turn
   for (let t = 0; t <= (CREEK_DEPTH / SINK_SPEED) * 1000; t += 1000 / 60) {
     const depth = (t / 1000) * SINK_SPEED;
-    for (const { swimmer } of g.swimming) {
+    for (const { swimmer } of near) {
+      if (Math.abs(swimmer.depth - depth) > GRAB_Y) continue;
       const at = swimAt(swimmer, g.clock + t);
       const deep = fishKind(at.kind).stars === 3;
-      if (Math.abs(at.x - LINE_X) <= GRAB_X + (deep ? -off : off) && Math.abs(swimmer.depth - depth) <= GRAB_Y) return deep;
+      if (Math.abs(at.x - LINE_X) <= GRAB_X + (deep ? -off : off)) return deep;
     }
   }
   return false;
