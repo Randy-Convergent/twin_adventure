@@ -1,6 +1,6 @@
 # Backlog
 
-Every idea the family parked and every bug reported, with its status. Updated December 21, 2026.
+Every idea the family parked and every bug reported, with its status. Updated December 22, 2026.
 New ideas go at the end of their section. Any new minigame needs its own unlock quest (see
 [CLAUDE.md](../CLAUDE.md)), and bug fixes come before new features.
 
@@ -11,8 +11,8 @@ detail from the family before it can be built).
 
 | Bug | Status | Notes |
 |---|---|---|
-| Front-facing cars: the roof's perspective still looks off | **Open** | PR #66 redrew the whole car from above like the houses, and PR #61 improved shading, but the cars that face the viewer still read wrong. Next step: compare with the side-facing cars and the house roofs, and redraw the roof and windshield in `tools/art/cars.py` (test in `tests/unit/cars.test.ts`). |
-| Dad still talks about the lost pet after every game is unlocked | **Done** (#69, #70) | With "Unlock all games" on, Dad invites the twins golfing even during the intro quest, except at its very start and when the pet comes home, where the story needs him (`parentGolfKnot`). Once the pet is home, Mom and Dad have new lines (#70). Recheck on the iPad. |
+| Front-facing cars: the roof's perspective still looks off | **Done** (#72) | Redrawn from in front and a little above, the same tilt as the side-facing cars: the roof is on top, the windshield leans in, and the back window and trunk are hidden behind it (`front_view` in `tools/art/cars.py`, test in `tests/unit/cars.test.ts`). |
+| Dad still talks about the lost pet after every game is unlocked | **Done** (#69, #70) | With "Unlock all games" on, Dad invites the twins golfing even during the intro quest, except at its very start and when the pet comes home, where the story needs him (`parentGolfKnot`). Once the pet is home, Mom and Dad have new lines (#70). Rechecked in the running game in a desktop browser on December 22; still to recheck on the iPad. |
 
 ## Minigames and activities
 

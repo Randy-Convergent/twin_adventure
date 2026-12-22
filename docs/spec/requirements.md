@@ -241,7 +241,7 @@ and side quests unlock the minigames.
 ### R20. A living neighborhood (Partly built)
 
 1. THE goats and horses SHALL graze and wander inside the pasture. (Built)
-2. THE family cars SHALL be parked where they really park, drawn from above like the houses. (Built; the front-facing cars' roofs still look off, see the backlog)
+2. THE family cars SHALL be parked where they really park, drawn from in front and a little above. (Built)
 3. Cars that drive the streets. (Planned)
 4. A day and night cycle, and seasonal looks (holiday lights, Halloween). (Planned)
 
