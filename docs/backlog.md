@@ -47,7 +47,8 @@ in the notes).
 | Every minigame locked until its quest is done, plus an "Unlock all games" switch | **Done** (#68) | |
 | Quest tracker for several quests at once | **Done** (#68) | The HUD goal line tracks one quest; the pause menu's Quests page lists them all and "Follow next quest" switches which one the goal line and arrow follow. |
 | A hint from a friendly character when the twins are stuck | **Done** (#74) | After two minutes with no progress on a quest, someone calls on the walkie-talkie: a nudge first, then exactly where to go. It never stops the game. The waits are at the top of `src/services/hints.ts`. |
-| A personal birthday ending, with credits | **Built, needs words** | A surprise party in the backyard: a song, candles, a letter and the credits. Hidden until its day. Still to write in `content/birthday.json`: the letter and what each twin added. How to preview it: [birthday-ending.md](birthday-ending.md). Keep it a surprise for the twins. |
+| A personal birthday ending, with credits | **Built, needs words** | A surprise party in the backyard: a song, candles, a letter and the credits. Hidden until its day. Still to write in `content/birthday.json`: the letter and what each twin added. How to preview it: [party-endings.md](party-endings.md). Keep it a surprise for the twins. |
+| A Christmas ending, like the birthday one | **Built, needs words** | From December 24 through January 6, once the lost pet is home: a big tree on the street, a carol, lights for the twins to turn on, and the credits. It can be played again at the tree until it is put away. Still to write in `content/christmas.json`: the card's message (skipped until then). Dates, words and preview: [party-endings.md](party-endings.md). |
 | More storylines after the side quests | **Open** | |
 
 ## Places
@@ -70,7 +71,7 @@ in the notes).
 | Other dogs in the neighborhood | **Idea** | Which dogs, and where, still to be decided. |
 | More sound effects: footsteps, doors, gates, the dog, ambient sounds | **Built** | Footsteps on grass, hard ground and dirt, the front door and the little library's door, a gate shutting, a bark for Lilly and Biscuit, birds, and the creek when it is near. Not yet: sounds for the cats, goats and horses. |
 | Day and night cycle | **Idea** | |
-| Seasonal looks: holiday lights, Halloween decorations | **Idea** | |
+| Seasonal looks: holiday lights, Halloween decorations | **Idea** | The Christmas ending has its tree and a snowy scene; the neighborhood itself has no snow or lights yet. |
 
 ## Saves and multiplayer
 

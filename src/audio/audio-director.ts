@@ -11,7 +11,8 @@ import type { RideEvent } from '../services/horse-ride';
 import type { ChaseEvent } from '../services/bird-chase';
 import type { FishingEvent } from '../services/fishing';
 import type { LavaEvent } from '../services/lava';
-import type { PartyEvent } from '../services/birthday';
+import type { PartyEvent } from '../services/party';
+import { currentParty } from '../services/parties';
 import type { DroneEvent } from '../services/drone';
 
 type Track = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
@@ -36,7 +37,7 @@ export class AudioDirector {
   private music?: Track;
   private musicKey?: MusicKey;
   private stage?: Stage;
-  /** The birthday song, while it plays. */
+  /** A party's song, while it plays. */
   private song?: Track;
   /** The outdoor loops playing now (birds, the creek), and the steps taken so far. */
   private ambience = new Map<AmbienceKey, Track>();
@@ -149,10 +150,10 @@ export class AudioDirector {
     });
     bus.on('golf-over', () => this.sfx('sfx-goal'));
     bus.on('party', (e: PartyEvent) => {
-      const cue = cueForParty(e);
+      const cue = cueForParty(e, currentParty().eachSound);
       if (cue) this.sfx(cue);
       if (e.kind !== 'phase') return;
-      if (e.phase === 'song') this.song = this.overMusic('jingle-birthday', 'party');
+      if (e.phase === 'song') this.song = this.overMusic(currentParty().song.key, 'party');
       else this.song?.stop(); // the twins skipped ahead
     });
     bus.on('book-read', () => this.sfx('sfx-goal'));

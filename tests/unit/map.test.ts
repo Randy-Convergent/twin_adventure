@@ -2,7 +2,8 @@ import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { FISHING_SPOT } from '../../src/services/fishing';
 import { DECK_H, DECK_SPOT, DECK_W, SUBJECT_DEFS, findSubjects, reachable as canPhotograph } from '../../src/services/drone';
-import { PARTY_SPOT } from '../../src/services/birthday';
+import { birthdayParty } from '../../src/services/birthday';
+import { christmasParty } from '../../src/services/christmas';
 import { sidewalks, startTiles } from '../../src/services/strollers';
 
 // The generated map must keep every story spot on a walkable tile that the twins can reach
@@ -28,6 +29,8 @@ const markers: Record<string, [number, number]> = Object.fromEntries(
     .objects.filter((o: { type: string }) => o.type !== 'area') // areas (pasture, playground) are tested on their own
     .map((o: { name: string; x: number; y: number }) => [o.name, [Math.floor(o.x / map.tilewidth), Math.floor(o.y / map.tileheight)]]),
 );
+
+const PARTY_SPOT = birthdayParty.spot;
 
 describe('neighborhood map', () => {
   it('has every story marker', () => {
@@ -70,6 +73,18 @@ describe('neighborhood map', () => {
     }
     const deckBack = markers.home_door![1] + (DECK_SPOT.dy ?? 0) - (DECK_H / 64 - 1);
     expect(y + 1).toBeLessThan(deckBack);
+    expect(reachable().has((y + 1) * W + x)).toBe(true);
+  });
+
+  it('has open grass for the Christmas tree, with room to walk up to it from the sidewalk', () => {
+    const { dx, dy } = christmasParty.spot;
+    const [x, y] = [markers.home_door![0] + dx!, markers.home_door![1] + dy!];
+    // the tree is three tiles wide, with its trunk in the middle one
+    for (let i = -1; i <= 1; i++) {
+      expect(blocked(x + i, y), `tree at ${x + i},${y}`).toBe(false);
+      expect(blocked(x + i, y + 1), `in front of it at ${x + i},${y + 1}`).toBe(false);
+    }
+    expect(layer('ground')[y * W + x]).not.toBe(gid('road'));
     expect(reachable().has((y + 1) * W + x)).toBe(true);
   });
 
