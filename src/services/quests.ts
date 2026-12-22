@@ -23,13 +23,13 @@ import { INTRO_QUEST, introQuest } from './quest';
 import type { Scenario, Spot } from './scenarios';
 
 /** The minigames a quest can unlock. */
-export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf';
-export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf'];
+export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird';
+export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird'];
 
 /** How the "Quest complete" banner names each minigame it opens. */
 export const UNLOCK_NAMES: Record<Minigame, string> = {
   library: 'The little library', hoops: 'Basketball', archery: 'Archery', trampoline: 'The trampoline', bikes: 'Bike riding', horses: 'Horse riding',
-  golf: 'Golf with Dad',
+  golf: 'Golf with Dad', bird: 'The bird chase',
 };
 
 /** Something a quest asks the twins to find: drawn in code (objects/quest-items.ts), shown only while it is wanted. */
@@ -47,7 +47,7 @@ export interface SideQuest extends QuestDef {
 
 /**
  * The minigame quests. Places a step can lead to (`reached` with `place`, and arrow targets):
- * library, court, archery, trampoline, bikes, pasture, a person's id, or a quest item's id.
+ * library, court, archery, trampoline, bikes, pasture, cubby, a person's id, or a quest item's id.
  */
 export const SIDE_QUESTS: readonly SideQuest[] = [
   {
@@ -107,6 +107,16 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
       { id: 'find_ball2', goal: "Find Dad's second golf ball", target: 'golf_ball2', when: { type: 'picked', item: 'golf_ball2' } },
       { id: 'find_ball3', goal: "Find Dad's last golf ball", target: 'golf_ball3', when: { type: 'picked', item: 'golf_ball3' } },
       { id: 'give_balls', goal: 'Bring the golf balls to {parent_name}', target: 'parent', when: { type: 'talked', who: 'parent' } },
+    ],
+  },
+  {
+    // A little blue bird visits Cubby by the front door. Once Cubby has its feather, Action next
+    // to her offers the chase (as Cubby or as the bird).
+    id: 'bird', title: 'The little blue feather', kind: 'side', giver: 'friend2', after: [INTRO_QUEST], unlocks: 'bird',
+    items: [{ id: 'feather', spot: { marker: 'lilly_spot', dx: 1, dy: 1 } }],
+    steps: [
+      { id: 'find_feather', goal: 'Find the blue feather by the creek', target: 'feather', when: { type: 'picked', item: 'feather' } },
+      { id: 'show_cubby', goal: 'Show the feather to {cat2}', target: 'cubby', when: { type: 'reached', place: 'cubby' } },
     ],
   },
 ];
@@ -192,4 +202,15 @@ export function parentGolfKnot(stage: string, golfOpen: boolean, golfQuest: stri
   if (golfOpen && stage !== 'intro' && stage !== 'go_home') return questKnot('golf', 'invite');
   if (stage === 'done' && golfQuest === 'active') return questKnot('golf', 'locked');
   return undefined;
+}
+
+/**
+ * What Cubby's talk is, next to her on the map. Once the bird chase is open she offers it (even
+ * during the lost-pet story, unless she is the lost pet); before that, with the pet home, a hint
+ * about the bird. Otherwise her usual lines (the knot `cubby`).
+ */
+export function cubbyKnot(stage: string, chaseOpen: boolean, cubbyIsLost: boolean): string {
+  if (stage !== 'done' && cubbyIsLost) return 'cubby';
+  if (chaseOpen) return questKnot('bird', 'invite');
+  return stage === 'done' ? questKnot('bird', 'locked') : 'cubby';
 }

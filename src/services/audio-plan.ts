@@ -8,6 +8,7 @@
 import type { Stage } from './quest';
 import { isBasket, type ShotResult } from './hoops';
 import type { RideEvent } from './horse-ride';
+import type { ChaseEvent } from './bird-chase';
 
 export const MUSIC = ['music-waltz', 'music-stroll', 'music-tiptoe', 'music-nap'] as const;
 export const SOUNDS = ['jingle-reunion', 'jingle-stormy', 'jingle-cubby', 'sfx-clue', 'sfx-talk', 'sfx-goal', 'sfx-swap', 'sfx-tap', 'sfx-jump', 'sfx-gate', 'sfx-boing'] as const;
@@ -172,3 +173,14 @@ export function cueForRide(e: RideEvent): SoundKey | null {
   if (e.kind === 'bump') return 'sfx-tap';
   return null;
 }
+
+/** The sound for something in the bird chase: a sparkle for a star, a boing off a pillow. A flap is quiet (see FLAP_VOLUME). */
+export function cueForChase(e: ChaseEvent): SoundKey | null {
+  if (e.kind === 'flap') return 'sfx-jump';
+  if (e.kind === 'star') return 'sfx-clue';
+  if (e.kind === 'bump') return 'sfx-boing';
+  return null;
+}
+
+/** Flaps come two or three times a second, so they play softly under the other sounds. */
+export const FLAP_VOLUME = 0.25;

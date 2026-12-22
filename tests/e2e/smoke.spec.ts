@@ -1372,3 +1372,96 @@ test("Dad's lucky golf balls: find all three, bring them back, and Dad takes the
   expect(saved).toEqual({ state: 'done' });
   expect(errors).toEqual([]);
 });
+
+test("Marge's feather quest opens the bird chase: fly as Cubby, bump a pillow softly, then be the bird", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // the switch off, and a save where the story and Marge's library quest are done
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.unlock-all', '0');
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('twin-adventure.save', JSON.stringify({
+        version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, library: { state: 'done' } },
+      }));
+    }
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('done');
+  const quest = () => page.evaluate(() => {
+    const q = (window as any).game.scene.getScene('world').quests;
+    return { state: q.state('bird'), step: q.step('bird')?.id };
+  });
+  const knot = () => page.evaluate(() => (window as any).game.scene.getScene('hud').knot as string);
+  const chase = () => page.evaluate(() => {
+    const c = (window as any).game.scene.getScene('hud').chase;
+    const g = c.game;
+    return { open: c.isOpen as boolean, role: g?.role as string, phase: g?.phase as string, x: g?.x as number, vy: g?.vy as number, bumps: g?.bumps as number };
+  });
+  const actionAt = async (place: string) => {
+    await warp(page, place);
+    await page.waitForTimeout(300);
+    await page.keyboard.press('e');
+  };
+
+  // before the quest Cubby only gives a hint
+  await actionAt('cubby');
+  await expect.poll(knot).toBe('q_bird_locked');
+  await talkThrough(page);
+  await page.screenshot({ path: 'test-results/bird-cubby-home.png' });
+
+  await actionAt('friend2');
+  await expect.poll(knot).toBe('q_bird_offer');
+  await talkThrough(page);
+  await expect.poll(quest).toEqual({ state: 'active', step: 'find_feather' });
+  await warp(page, 'feather');
+  await expect.poll(quest, { timeout: 5_000 }).toEqual({ state: 'active', step: 'show_cubby' });
+  await page.screenshot({ path: 'test-results/bird-feather.png' });
+  await talkThrough(page);
+  await warp(page, 'cubby');
+  await expect.poll(quest, { timeout: 5_000 }).toEqual({ state: 'done', step: undefined });
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  // now Action at Cubby asks who to be; the first choice is Cubby
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/bird-ready.png' });
+  await page.keyboard.press('e');
+  await expect.poll(knot).toBe('q_bird_invite');
+  await expect(async () => {
+    await page.keyboard.press('Space');
+    await expect.poll(async () => (await chase()).open, { timeout: 500 }).toBe(true);
+  }).toPass({ timeout: 10_000 });
+  expect(await chase()).toMatchObject({ role: 'cubby', phase: 'flying' });
+  await expect.poll(async () => (await chase()).vy).toBeLessThan(0);
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await chase()).x).toBeGreaterThan(60); // gliding along on its own
+  await page.screenshot({ path: 'test-results/bird-flying.png' });
+
+  // stay low until a pillow stack is in the way: a soft bump, and the flight goes on
+  await expect.poll(async () => (await chase()).bumps, { timeout: 30_000 }).toBeGreaterThan(0);
+  const at = (await chase()).x;
+  await page.screenshot({ path: 'test-results/bird-bump.png' });
+  await expect.poll(async () => (await chase()).x, { timeout: 5_000 }).toBeGreaterThan(at);
+
+  // skip ahead to the end: the bird gets away, then "Be the bird" swaps sides
+  await page.evaluate(() => { (window as any).game.scene.getScene('hud').chase.game.x = 3250; });
+  await expect.poll(async () => (await chase()).phase, { timeout: 5_000 }).toBe('finished');
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: 'test-results/bird-away.png' });
+  await expect.poll(async () => (await chase()).phase, { timeout: 8_000 }).toBe('over');
+  await page.waitForTimeout(200);
+  await page.screenshot({ path: 'test-results/bird-over.png' });
+  await page.keyboard.press('ArrowRight');
+  await expect.poll(chase).toMatchObject({ role: 'bird', phase: 'flying' });
+  await expect.poll(async () => (await chase()).x).toBeGreaterThan(250);
+  await page.screenshot({ path: 'test-results/bird-as-bird.png' });
+
+  await page.keyboard.press('Escape'); // Done: back to the game, without opening the pause menu
+  await expect.poll(async () => (await chase()).open).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+  expect(errors).toEqual([]);
+});

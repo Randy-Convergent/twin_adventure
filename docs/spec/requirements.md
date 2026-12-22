@@ -158,13 +158,14 @@ and side quests unlock the minigames.
 | Bikes | past the home driveway | "Helmets first" (Mom) | Ride faster; Mom and Dad can lead a family ride to the roundabout and back |
 | Horse ride | inside the pasture | "An apple for the horses" (Dad, after archery) | Side-view trail, hop logs, collect apples |
 | Golf | from Dad's invite | "Dad's lucky golf balls" (Dad) | A driving range or a made-up three-hole course, aim then power |
+| Bird chase | Cubby, by the front door | "The little blue feather" (Marge, after the library) | Cubby dreams she can fly: tap to flap as Cubby or as the bird, collect stars; the bird always gets away |
 
 5. The turn-based "Grumpy meter" challenges with critters and bosses. (Dropped: replaced by minigames)
 6. More minigames from the backlog, each with its own unlock quest. (Planned)
 
 ### R9. Items (Partly built)
 
-1. WHEN a twin walks over a quest item (a clue, a basketball, arrows, helmets, an apple, golf balls) THE system SHALL pick it up and move the quest on. (Built)
+1. WHEN a twin walks over a quest item (a clue, a basketball, arrows, helmets, an apple, golf balls, a feather) THE system SHALL pick it up and move the quest on. (Built)
 2. THE system SHALL keep an inventory with icons, counts and descriptions, and hidden collectibles. (Planned; needed for a store with shopping)
 
 ### R10. Rewards (Partly built)

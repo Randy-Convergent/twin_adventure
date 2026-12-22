@@ -4,7 +4,7 @@ import { Compiler } from 'inkjs/full';
 import { INTRO_QUEST, ORDER, Quest, introQuest } from '../../src/services/quest';
 import { QuestLog } from '../../src/services/quest-log';
 import {
-  MINIGAMES, SIDE_QUESTS, allQuests, isUnlocked, loadUnlockAll, parentGolfKnot, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, unlockAllOn,
+  MINIGAMES, SIDE_QUESTS, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parentGolfKnot, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, unlockAllOn,
 } from '../../src/services/quests';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -91,6 +91,19 @@ describe('minigame quests', () => {
     expect(questFor('golf')?.unlocks).toBe('golf');
   });
 
+  it("plays Marge's feather quest, after her library one: the feather, then Cubby opens the bird chase", () => {
+    const l = log({ [INTRO_QUEST]: { state: 'done' } });
+    l.complete('library');
+    expect(l.offeredBy('friend2')?.id).toBe('bird');
+    expect(l.start('bird')).toBe(true);
+    expect(l.handle({ type: 'reached', place: 'cubby' })).toEqual([]); // the feather first
+    l.handle({ type: 'picked', item: 'feather' });
+    expect(l.step('bird')?.target).toBe('cubby');
+    expect(isUnlocked('bird', (q) => l.state(q))).toBe(false);
+    expect(l.handle({ type: 'reached', place: 'cubby' })).toEqual([{ quest: 'bird', kind: 'done' }]);
+    expect(isUnlocked('bird', (q) => l.state(q))).toBe(true);
+  });
+
   it('plays the basketball quest from the offer to the open court', () => {
     const l = log({ [INTRO_QUEST]: { state: 'done' } });
     expect(l.start('hoops')).toBe(true);
@@ -104,7 +117,7 @@ describe('minigame quests', () => {
 
   it('gives each quest a person who offers it, and steps that lead somewhere the game knows', () => {
     const people = ['parent', 'parent2', 'friend1', 'friend2', 'friend3'];
-    const places = ['library', 'court', 'archery', 'trampoline', 'bikes', 'pasture'];
+    const places = ['library', 'court', 'archery', 'trampoline', 'bikes', 'pasture', 'cubby'];
     const items = questItems().map((q) => q.item.id);
     expect(new Set(items).size, 'item ids are unique').toBe(items.length);
     for (const q of SIDE_QUESTS) {
@@ -187,6 +200,33 @@ describe('content/dialogue/quests.ink', () => {
       picks.push(story.variablesState.$('outcome') as string);
     }
     expect(picks).toEqual(['range', 'range', 'course', '']);
+  });
+
+  it("Cubby's invite asks who to be: Cubby, the bird, or neither, and can be asked again", () => {
+    const picks: string[] = [];
+    story.ResetState();
+    story.variablesState.$('stage', 'done');
+    for (const choice of [0, 0, 1, 2]) {
+      story.ChoosePathString(questKnot('bird', 'invite'));
+      while (story.canContinue) story.Continue();
+      expect(story.currentChoices.map((c) => c.text)).toEqual(['Be Cubby', 'Be the bird', 'Just pet Cubby']);
+      story.ChooseChoiceIndex(choice);
+      while (story.canContinue) {
+        const text = story.Continue()!.trim();
+        if (text) expect((story.currentTags ?? []).some((t) => t.startsWith('speaker:')), text).toBe(true);
+      }
+      picks.push(story.variablesState.$('outcome') as string);
+    }
+    expect(picks).toEqual(['cubby', 'cubby', 'bird', '']);
+  });
+
+  it('Cubby offers the chase once it is open, hints before that, and sticks to the story while she is lost', () => {
+    expect(cubbyKnot('done', true, false)).toBe('q_bird_invite');
+    expect(cubbyKnot('find_clue2', true, false)).toBe('q_bird_invite'); // "Unlock all games" during the story
+    expect(cubbyKnot('done', false, false)).toBe('q_bird_locked');
+    expect(cubbyKnot('find_clue2', false, false)).toBe('cubby');
+    expect(cubbyKnot('go_home', true, true)).toBe('cubby'); // just found: she is on her way home
+    expect(cubbyKnot('done', true, true)).toBe('q_bird_invite');
   });
 
   it('Dad invites the twins golfing once golf is open, even during the lost-pet story when he is not needed for it', () => {

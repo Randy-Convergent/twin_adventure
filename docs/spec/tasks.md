@@ -60,8 +60,8 @@ Rough priority order. Each new minigame follows the minigame rule (design sectio
 with tests first, a screen, an unlock quest in `SIDE_QUESTS`, knots in `quests.ink`, a gate in
 World.
 
-- [ ] 1. Cubby and the bird: tap-to-flap side-scroller, play as Cubby or the bird, the bird always
-  gets away; unlock quest. — _R8.6_
+- [x] 1. Cubby and the bird: tap-to-flap side-scroller, play as Cubby or the bird, the bird always
+  gets away; unlock quest (#74). — _R8.4_
 - [ ] 2. Drone from the back deck: photo hunt from a high aerial view (public-domain NAIP, kept out
   of the public repo); unlock quest (Dad's photo list). — _R8.6, R21.4_
 - [ ] 3. Fishing at the creek, catch-and-release; unlock quest. — _R8.6_

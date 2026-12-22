@@ -1,7 +1,7 @@
 import { existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AUDIO_KEYS, AudioSettings, boingRate, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AUDIO_KEYS, AudioSettings, boingRate, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -162,5 +162,14 @@ describe('horse ride sounds', () => {
     expect(cueForRide({ kind: 'bump', item: 0 })).toBe('sfx-tap');
     expect(cueForRide({ kind: 'jump', item: 0 })).toBeNull();
     expect(cueForRide({ kind: 'finish' })).toBeNull();
+  });
+});
+
+describe('bird chase sounds', () => {
+  it('whooshes for a flap, sparkles for a star, boings off a pillow', () => {
+    expect(cueForChase({ kind: 'flap' })).toBe('sfx-jump');
+    expect(cueForChase({ kind: 'star', item: 0 })).toBe('sfx-clue');
+    expect(cueForChase({ kind: 'bump', item: 0 })).toBe('sfx-boing');
+    expect(cueForChase({ kind: 'finish' })).toBeNull();
   });
 });

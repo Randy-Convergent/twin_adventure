@@ -19,6 +19,8 @@ import { HoopsCourt } from '../ui/hoops-court';
 import { ArcheryRange } from '../ui/archery-range';
 import { RidingTrail } from '../ui/riding-trail';
 import { GolfCourse, type GolfMode } from '../ui/golf-course';
+import { BirdChase } from '../ui/bird-chase';
+import { isChaseRole, type ChaseRole } from '../services/bird-chase';
 import { isHorse, type HorseKey } from '../services/horse-ride';
 import { shootingOrder } from '../services/hoops';
 import { MENU_KEYS, type QuestLine } from '../services/menu';
@@ -32,8 +34,8 @@ import { useUiCamera, viewSize } from '../ui/view';
  * Runs on top of the World scene: goal line, clue slots, touch controls and the dialogue box.
  * It talks to World only through the event bus and the shared input state.
  */
-/** A minigame the HUD can open: basketball, archery, the horse ride or golf. */
-type Minigame = HoopsCourt | ArcheryRange | RidingTrail | GolfCourse;
+/** A minigame the HUD can open: basketball, archery, the horse ride, golf or the bird chase. */
+type Minigame = HoopsCourt | ArcheryRange | RidingTrail | GolfCourse | BirdChase;
 
 export class HudScene extends Phaser.Scene {
   private dialogue = new DialogueService();
@@ -70,6 +72,7 @@ export class HudScene extends Phaser.Scene {
   private archery!: ArcheryRange;
   private ride!: RidingTrail;
   private golf!: GolfCourse;
+  private chase!: BirdChase;
   private gameOpenedFrame = -1;
   /** Frame, title and dimmed edges around the map popout (the World scene draws the map). */
   private mapOverlay!: Phaser.GameObjects.Container;
@@ -174,6 +177,11 @@ export class HudScene extends Phaser.Scene {
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('golf-close');
     });
+    this.chase = new BirdChase(this, () => {
+      this.menuClosedFrame = this.game.loop.frame;
+      this.setTouchVisible(!this.inDialogue && !this.mapOpen);
+      bus.emit('bird-chase-close');
+    });
     this.menuButton = addMenuButton(this, 0, 0, () => {
       if (this.library.isOpen || this.minigame) return; // they have their own Close and Done buttons
       if (this.menu.isOpen) this.closeMenu();
@@ -222,6 +230,8 @@ export class HudScene extends Phaser.Scene {
     bus.on('horse-ride-open', onRide);
     const onGolf = (twin: number, mode?: string) => this.openGame(this.golf, 'golf-close', twin, undefined, mode === 'range' ? 'range' : 'course');
     bus.on('golf-open', onGolf);
+    const onChase = (twin: number, role?: string) => this.openGame(this.chase, 'bird-chase-close', twin, undefined, undefined, isChaseRole(role) ? role : undefined);
+    bus.on('bird-chase-open', onChase);
     bus.on('quest-updated', onQuest);
     bus.on('quest-goal', onGoal);
     bus.on('quest-done', onQuestDone);
@@ -236,6 +246,7 @@ export class HudScene extends Phaser.Scene {
       bus.off('archery-open', onArchery);
       bus.off('horse-ride-open', onRide);
       bus.off('golf-open', onGolf);
+      bus.off('bird-chase-open', onChase);
       bus.off('quest-updated', onQuest);
       bus.off('quest-goal', onGoal);
       bus.off('quest-done', onQuestDone);
@@ -295,9 +306,9 @@ export class HudScene extends Phaser.Scene {
     this.setTouchVisible(false);
   }
 
-  /** The minigame that is open (basketball, archery, the horse ride or golf), if any. */
+  /** The minigame that is open (basketball, archery, the horse ride, golf or the bird chase), if any. */
   private get minigame(): Minigame | undefined {
-    return [this.hoops, this.archery, this.ride, this.golf].find((g) => g?.isOpen);
+    return [this.hoops, this.archery, this.ride, this.golf, this.chase].find((g) => g?.isOpen);
   }
 
   /**
@@ -305,7 +316,7 @@ export class HudScene extends Phaser.Scene {
    * With two players both twins shoot, taking turns. If something else is open, World is told the
    * game closed again (`closed`), so the twins can walk.
    */
-  private openGame(mini: Minigame, closed: string, twin: number, horse?: HorseKey, golf?: GolfMode): void {
+  private openGame(mini: Minigame, closed: string, twin: number, horse?: HorseKey, golf?: GolfMode, role?: ChaseRole): void {
     if (this.minigame || this.library.isOpen || this.menu.isOpen) {
       if (!mini.isOpen) bus.emit(closed);
       return;
@@ -314,6 +325,7 @@ export class HudScene extends Phaser.Scene {
     const order = shootingOrder(twin, playerCount());
     if (mini === this.ride) this.ride.open(order, horse);
     else if (mini === this.golf) this.golf.open(order, golf);
+    else if (mini === this.chase) this.chase.open(order, role);
     else mini.open(order);
     this.setTouchVisible(false);
   }
@@ -341,6 +353,7 @@ export class HudScene extends Phaser.Scene {
     this.archery.tick(delta);
     this.ride.tick(delta);
     this.golf.tick(delta);
+    this.chase.tick(delta);
     const pads = connectedPads(navigator.getGamepads?.() ?? []);
     let steer = 0;
     this.pads.forEach((r, i) => {

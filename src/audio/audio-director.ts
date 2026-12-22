@@ -2,11 +2,12 @@ import * as Phaser from 'phaser';
 import { bus } from '../services/event-bus';
 import type { Stage } from '../services/quest';
 import {
-  AudioSettings, MUTE_KEY, SCENE_MUSIC, VOLUME, boingRate, cueForArrow, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type MusicKey, type SoundKey,
+  AudioSettings, MUTE_KEY, SCENE_MUSIC, VOLUME, boingRate, FLAP_VOLUME, cueForArrow, cueForChase, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type MusicKey, type SoundKey,
 } from '../services/audio-plan';
 import { scenario } from '../services/scenarios';
 import type { ShotResult } from '../services/hoops';
 import type { RideEvent } from '../services/horse-ride';
+import type { ChaseEvent } from '../services/bird-chase';
 
 type Track = Phaser.Sound.WebAudioSound | Phaser.Sound.HTML5AudioSound | Phaser.Sound.NoAudioSound;
 
@@ -94,6 +95,11 @@ export class AudioDirector {
       if (cue) this.sfx(cue);
     });
     bus.on('horse-ride-over', () => this.sfx('sfx-goal'));
+    bus.on('bird-chase', (e: ChaseEvent) => {
+      const cue = cueForChase(e);
+      if (cue) this.sfx(cue, e.kind === 'flap' ? FLAP_VOLUME : VOLUME.sfx);
+    });
+    bus.on('bird-chase-over', () => this.sfx('sfx-goal'));
     bus.on('golf-shot', (e: string) => {
       const cue = cueForGolf(e);
       if (cue) this.sfx(cue);

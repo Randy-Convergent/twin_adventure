@@ -25,7 +25,7 @@ detail from the family before it can be built).
 | Bikes, and a family bike ride | **Done** (#54, #59, #63) | Ride faster; Mom and Dad lead a ride to the roundabout and back. Unlock quest "Helmets first". |
 | Horse ride in the pasture | **Done** (#55, #57, #60) | Side-view trail, hop logs, collect apples. Unlock quest "An apple for the horses". |
 | Golf with Dad | **Done** (#64, #67, #69) | Driving range or a made-up three-hole course. Unlock quest "Dad's lucky golf balls", then Dad's invite. |
-| Cubby hunts a bird: tap-to-flap side-scroller | **Open** | Cubby starts stalking a bird, which turns into a flappy side-scroller with original art. The player picks whether to play as Cubby or as the bird. Keep it gentle: the bird always gets away. Needs its own unlock quest. |
+| Cubby hunts a bird: tap-to-flap side-scroller | **Done** (#74) | Action next to Cubby at home: she dozes off and dreams she can fly. Play as Cubby or as the bird, flap between pillow stacks and clouds, and collect stars. A bump is a soft "Boing!", and the bird always gets away. Unlock quest "The little blue feather" (Marge, after her library quest). |
 | Drone from the back deck | **Open** | Launch a drone from the back deck for a neighborhood photo hunt from above (snap a list of things). Start with only the high view from public-domain USDA NAIP aerial photos (kept out of the public repo); a low swoop into the painted map can come later. Unlock quest idea: Dad's photo list. |
 | Fishing at the creek | **Open** | Gentle and silly; catch-and-release. Needs its own unlock quest. |
 | Creek activities: swimming, floating on an inner tube | **Idea** | |

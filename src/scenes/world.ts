@@ -15,7 +15,7 @@ import {
 } from '../services/players';
 import { CLUE_SLOTS, Quest, STAGES, type ClueSlot, type Stage } from '../services/quest';
 import {
-  UNLOCK_NAMES, allQuests, isUnlocked, loadUnlockAll, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, unlockAllOn, type Minigame,
+  UNLOCK_NAMES, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, unlockAllOn, type Minigame,
 } from '../services/quests';
 import type { QuestChange } from '../services/quest-log';
 import type { QuestLine } from '../services/menu';
@@ -33,6 +33,8 @@ import { overheadDepths } from '../services/depth';
 import { courtArea, onCourt, type CourtArea } from '../services/hoops';
 import { RINGS, TARGET_REACH, atTarget } from '../services/archery';
 import { HORSE_REACH, inPasture } from '../services/horse-ride';
+import { isChaseRole } from '../services/bird-chase';
+import { BIRD_SIT, makeBluebirdTextures } from '../objects/bluebird';
 import { BOUNCE_HEIGHTS, Bounce, MAX_LEVEL, matAt, onMat, type Mat } from '../services/trampoline';
 import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
 import { PARENT_BIKE_COLORS, PARENT_RIDE_SPEED, PARENT_SCENES, RideLeader, canInvite, findRoundabouts, rideAbandoned, rideRoute } from '../services/family-ride';
@@ -137,6 +139,9 @@ export class WorldScene extends Phaser.Scene {
   private archeryHint?: Phaser.GameObjects.Text;
   /** The "!" over a horse when a twin inside the pasture is close enough to saddle up. */
   private rideHint?: Phaser.GameObjects.Text;
+  /** The little blue bird that visits Cubby at home, and the "!" over Cubby once the bird chase is open. */
+  private bluebird?: Phaser.GameObjects.Image;
+  private chaseHint?: Phaser.GameObjects.Text;
   /** Yard gates: each has a sprite and a blocking body per tile while closed. */
   private gates: { gate: Gate; parts: { sprite: Phaser.GameObjects.Sprite; body: Phaser.Physics.Arcade.StaticBody }[] }[] = [];
   /** Closed gate tiles by "x,y", so a map teleport never lands in one. */
@@ -334,6 +339,14 @@ export class WorldScene extends Phaser.Scene {
       if (!lost && look.kind === 'cat') sprite.anims.play(look.restAnim);
     }
 
+    // the little blue bird hops about next to Cubby's nap spot (shown by checkProximity)
+    makeBluebirdTextures(this);
+    const perch = place({ ...HOME_SPOTS.cubby, dx: 1 }, false);
+    this.bluebird = this.add.image(perch.x, perch.y + 16, BIRD_SIT).setOrigin(0.5, 1).setScale(0.5).setDepth(perch.y + 16).setVisible(false);
+    this.tweens.add({ targets: this.bluebird, y: perch.y + 6, duration: 160, yoyo: true, repeat: -1, repeatDelay: 1400, ease: 'Quad.Out' });
+    this.chaseHint = this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+      .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble);
+
     this.guide = this.add.graphics().setDepth(depth.guide);
     this.shadows = this.twins.map(() => this.add.ellipse(0, 0, 40, 12, 0x000000, 0.3).setVisible(false));
     this.mapMarks = this.add.graphics().setDepth(depth.mapMarks);
@@ -400,6 +413,7 @@ export class WorldScene extends Phaser.Scene {
     const onArcheryClose = () => this.afterReading();
     const onRideClose = () => this.afterReading();
     const onGolfClose = () => this.afterReading();
+    const onChaseClose = () => this.afterReading();
     // starting over erases the save; a loaded save file restarts the scene from that save (services/save.ts)
     const onRestart = () => {
       clearSave(storage());
@@ -438,6 +452,7 @@ export class WorldScene extends Phaser.Scene {
     bus.on('hoops-close', onHoopsClose);
     bus.on('archery-close', onArcheryClose);
     bus.on('golf-close', onGolfClose);
+    bus.on('bird-chase-close', onChaseClose);
     bus.on('horse-ride-close', onRideClose);
     bus.on('swap', onSwap);
     bus.on('map-toggle', onMap);
@@ -449,6 +464,7 @@ export class WorldScene extends Phaser.Scene {
       bus.off('hoops-close', onHoopsClose);
       bus.off('archery-close', onArcheryClose);
       bus.off('golf-close', onGolfClose);
+      bus.off('bird-chase-close', onChaseClose);
       bus.off('horse-ride-close', onRideClose);
       bus.off('swap', onSwap);
       bus.off('map-toggle', onMap);
@@ -734,6 +750,27 @@ export class WorldScene extends Phaser.Scene {
       this.rideHint.setVisible(!!horse);
       if (horse) this.rideHint.setPosition(horse.x, horse.y - 116 - 6 * Math.abs(Math.sin(this.time.now / 250)));
     }
+    this.updateBluebird();
+  }
+
+  /** Is Cubby at her nap spot by the front door (not lost, and not on her way home)? */
+  private cubbyHome(): boolean {
+    return this.pets.cubby.sprite.visible && !(this.scenario.pet === 'cubby' && this.quest.stage !== 'done');
+  }
+
+  /** Cubby's lines, or her bird chase once it is open. */
+  private talkToCubby(): void {
+    this.talk(cubbyKnot(this.quest.stage, this.open('bird'), this.scenario.pet === 'cubby'));
+  }
+
+  /** The blue bird visits once its quest is on offer (or the chase is open) and Cubby is home; the "!" is over Cubby. */
+  private updateBluebird(): void {
+    const cubby = this.pets.cubby.sprite;
+    const home = this.cubbyHome();
+    const open = this.open('bird');
+    this.bluebird?.setVisible(home && (open || this.quest.stage === 'done'));
+    this.chaseHint?.setVisible(home && open && this.near(cubby.x, cubby.y - 16, REACH + 16))
+      .setPosition(cubby.x, cubby.y - 76 - 6 * Math.abs(Math.sin(this.time.now / 250)));
   }
 
   /** Does this person get a "!": the story's next stop, the next stop of a side quest, or someone with a quest to offer. */
@@ -854,6 +891,15 @@ export class WorldScene extends Phaser.Scene {
       this.pressBike(i);
       return;
     }
+    // Cubby at home, when she is the closest: her nap spot is right beside the library box and the
+    // front door, so without this the box or a parent would always answer instead
+    const cat = this.pets.cubby.sprite;
+    const catD = this.cubbyHome() ? Phaser.Math.Distance.Between(s.x, s.y + h, cat.x, cat.y) : Infinity;
+    const box = this.library ? Phaser.Math.Distance.Between(s.x, s.y + h, this.library.x, this.library.y) : Infinity;
+    if (catD <= REACH + 16 && catD < bestD && catD < box) {
+      this.talkToCubby();
+      return;
+    }
     // the little free library (pick a book and read it), unless someone is standing closer
     const lib = this.library;
     const libD = lib ? Phaser.Math.Distance.Between(s.x, s.y + h - 16, lib.x, lib.y) : Infinity;
@@ -904,7 +950,8 @@ export class WorldScene extends Phaser.Scene {
     for (const id of PET_IDS) {
       const p = this.pets[id].sprite;
       if ((id !== this.scenario.pet || found) && p.visible && this.near(p.x, p.y - 16, REACH + 16)) {
-        this.talk(id);
+        if (id === 'cubby') this.talkToCubby();
+        else this.talk(id);
         return;
       }
     }
@@ -1015,10 +1062,11 @@ export class WorldScene extends Phaser.Scene {
   }
 
   /**
-   * Stop the twins and ask the HUD to start a minigame (hoops, archery, the horse ride or golf), with
-   * twin i going first. `extra` is the horse to ride, or golf's mode ('range' or 'course').
+   * Stop the twins and ask the HUD to start a minigame (hoops, archery, the horse ride, golf or the bird
+   * chase), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
+   * who to be in the chase ('cubby' or 'bird').
    */
-  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open', i: number, extra?: string): void {
+  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open' | 'bird-chase-open', i: number, extra?: string): void {
     if (this.talking) return;
     this.talking = true;
     if (this.mapCam) this.toggleMap();
@@ -1301,6 +1349,11 @@ export class WorldScene extends Phaser.Scene {
     if (knot === questKnot('golf', 'invite')) {
       // Dad's golf invite: off to the driving range or the course (or "maybe later")
       if (outcome === 'range' || outcome === 'course') this.startMinigame('golf-open', this.leader, outcome);
+      return;
+    }
+    if (knot === questKnot('bird', 'invite')) {
+      // Cubby's bird chase: play as Cubby or as the bird (or just pet her)
+      if (isChaseRole(outcome)) this.startMinigame('bird-chase-open', this.leader, outcome);
       return;
     }
     if (knot.startsWith('q_')) {
@@ -1618,7 +1671,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking) return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : [])]);
+    cam.ignore([this.guide, ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : [])]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();
