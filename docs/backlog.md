@@ -5,7 +5,8 @@ New ideas go at the end of their section. Any new minigame needs its own unlock 
 [CLAUDE.md](../CLAUDE.md)), and bug fixes come before new features.
 
 Statuses: **Done** (merged, PR number given), **Open** (wanted, not started), **Idea** (needs more
-detail from the family before it can be built).
+detail from the family before it can be built), **On hold** (wanted, but waiting on something named
+in the notes).
 
 ## Bugs
 
@@ -51,8 +52,8 @@ detail from the family before it can be built).
 
 | Idea | Status | Notes |
 |---|---|---|
-| Inside the family's house | **Open** | An interior map behind the front door. |
-| A surprise relative inside the house | **Idea** | Needs the house interior first. |
+| Inside the family's house | **On hold** | An interior map behind the front door. Waiting on the parent's reference pictures of the rooms, which stay out of the repo. |
+| A surprise relative inside the house | **On hold** | Waits with the house interior, which it needs first. |
 | Friends' houses, when a friend invites the twins in | **Idea** | |
 | The local grocery store, with shopping | **Idea** | Extends the map. Needs money and a real inventory first. |
 | The twins' school, reached by school bus | **Idea** | The bus loads a school map. |
@@ -84,5 +85,6 @@ detail from the family before it can be built).
 |---|---|---|
 | Volume control | **Done** (#19) | Volume steps in the pause menu. |
 | Drawn character art that looks like the real people | **Done** (#27) | Image-model drawings, used as they are. |
+| Ellie's sprite and portrait, updated from new pictures | **On hold** | Waiting on the parent's new pictures of Ellie, which stay out of the repo. Then redo her drawn sheet and portrait and import them with `tools/art/import_sheets.py`. |
 | Handoff docs for a new developer account | **Done** (#26 and this spec) | The private bundle is handed over separately, never in the repo. |
 | Fill the little library from PDFs of real books | **Idea** | Only books the family owns, kept out of the public repo. |
