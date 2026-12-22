@@ -51,6 +51,7 @@ in the notes).
 | A hint from a friendly character when the twins are stuck | **Done** (#74) | After two minutes with no progress on a quest, someone calls on the walkie-talkie: a nudge first, then exactly where to go. It never stops the game. The waits are at the top of `src/services/hints.ts`. |
 | A personal birthday ending, with credits | **Built, needs words** | A surprise party in the backyard: a song, candles, a letter and the credits. Hidden until its day. Still to write in `content/birthday.json`: the letter and what each twin added. How to preview it: [party-endings.md](party-endings.md). Keep it a surprise for the twins. |
 | A Christmas ending, like the birthday one | **Built, needs words** | From December 24 through January 6, once the lost pet is home: a big tree on the street, a carol, lights for the twins to turn on, and the credits. It can be played again at the tree until it is put away. Still to write in `content/christmas.json`: the card's message (skipped until then). Dates, words and preview: [party-endings.md](party-endings.md). |
+| A way to skip the credits | **Built** | A Skip button in both party endings, or Escape, or B or Start on a controller. It shows after a moment, so tapping along never skips by accident. |
 | More storylines after the side quests | **Open** | |
 
 ## Places
