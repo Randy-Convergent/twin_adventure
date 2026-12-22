@@ -26,7 +26,7 @@ describe('the quests', () => {
     q.handle({ type: 'talked', who: 'parent' });
     q.handle({ type: 'picked', item: 'clue1' });
     const saved = q.log.toSave();
-    expect(saved[INTRO_QUEST]).toEqual({ state: 'active', step: 'ask_friend1', count: 0 });
+    expect(saved[INTRO_QUEST]).toEqual({ state: 'active', step: 'ask_friend1', count: 0, route: 'field' });
     const again = new Quest(saved);
     expect(again.stage).toBe('ask_friend1');
     expect([...again.clues]).toEqual(['clue1']);

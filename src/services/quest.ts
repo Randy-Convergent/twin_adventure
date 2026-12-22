@@ -5,6 +5,7 @@
  *
  * Every scenario (Lilly, Stormy or Cubby is lost: see scenarios.ts) has the same shape: talk to
  * the parents, then three times find a clue and ask a friend, then find the pet and take it home.
+ * The twins choose which of the first two clues to follow first (a Route).
  * The scenario decides what the clues are, where they lie and where the pet hides; this file only
  * knows the order. The World scene sends events in; the quest answers with what changed.
  */
@@ -65,6 +66,19 @@ export const ORDER: readonly Stage[] = [
   'intro', 'find_clue1', 'ask_friend1', 'find_clue2', 'ask_friend2', 'find_clue3', 'ask_friend3', 'find_pet', 'go_home', 'done',
 ];
 
+/** Which clue the twins follow first: the one near home (clue 1) or the one up the street (clue 2). */
+export type Route = 'field' | 'street';
+
+export function isRoute(v: unknown): v is Route {
+  return v === 'field' || v === 'street';
+}
+
+/** The stages in the order this route plays them: 'street' swaps the first two clues, each with the friend who comes after it. */
+export function orderFor(route: Route): readonly Stage[] {
+  if (route === 'field') return ORDER;
+  return ['intro', 'find_clue2', 'ask_friend2', 'find_clue1', 'ask_friend1', ...ORDER.slice(5)];
+}
+
 /** The intro quest's id (the lost-pet story) in the quest log and in saves. */
 export { INTRO_QUEST };
 
@@ -85,12 +99,13 @@ const INTRO_WHEN: Record<Exclude<Stage, 'done'>, EventMatch> = {
  * The lost-pet story as a quest for the quest log: one step per stage, named after the stage.
  * A scenario can give its own goal lines (Scenario.goals).
  */
-export function introQuest(goals: Partial<Record<Stage, string>> = {}): QuestDef {
+export function introQuest(goals: Partial<Record<Stage, string>> = {}, route: Route = 'field'): QuestDef {
   return {
     id: INTRO_QUEST,
     title: '{pet} is lost!',
     kind: 'main',
-    steps: ORDER.filter((st): st is Exclude<Stage, 'done'> => st !== 'done').map((st) => ({
+    route,
+    steps: orderFor(route).filter((st): st is Exclude<Stage, 'done'> => st !== 'done').map((st) => ({
       id: st, goal: goals[st] ?? STAGES[st].goal, target: STAGES[st].target, when: INTRO_WHEN[st],
     })),
   };
@@ -115,14 +130,26 @@ export class Quest {
     return (this.log.step(INTRO_QUEST)?.id as Stage | undefined) ?? 'intro';
   }
 
+  /** Which clue the twins follow first. */
+  get route(): Route {
+    const r = this.log.def(INTRO_QUEST)?.route;
+    return isRoute(r) ? r : 'field';
+  }
+
+  /** The twins chose where to look first (at the end of the opening talk). `goals` are the scenario's, as for introQuest. */
+  choose(route: Route, goals: Partial<Record<Stage, string>> = {}): void {
+    if (this.stage === 'intro') this.log.reroute(introQuest(goals, route));
+  }
+
   get info(): StageInfo {
     return STAGES[this.stage];
   }
 
   /** The clues found so far: those of the stages already passed. */
   get clues(): Set<ClueSlot> {
-    const at = ORDER.indexOf(this.stage);
-    return new Set(CLUE_SLOTS.filter((c) => ORDER.indexOf(CLUE_STAGE[c]) < at));
+    const order = orderFor(this.route);
+    const at = order.indexOf(this.stage);
+    return new Set(CLUE_SLOTS.filter((c) => order.indexOf(CLUE_STAGE[c]) < at));
   }
 
   /** True if this clue can be picked up now (it sparkles only then). */

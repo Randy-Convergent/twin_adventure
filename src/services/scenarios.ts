@@ -51,7 +51,7 @@ export interface Clue {
 
 /**
  * A near miss (near-miss.ts): the twins spot the lost pet and it dashes off. `knot` is what is said,
- * in find_<id>.ink. In a clue stage the pet sits on that stage's clue and leaves it behind; while a
+ * in find_<id>.ink. The first clue the twins follow (their choice) has none: it starts with the second. In a clue stage the pet sits on that stage's clue and leaves it behind; while a
  * pet leads the way (find_pet) it turns up part of the way along that walk (`along`, 0 to 1), or at `spot`.
  */
 export interface Sighting {
@@ -99,6 +99,7 @@ export const SCENARIOS: readonly Scenario[] = [
     hide: { marker: 'lilly_spot' },
     guide: { pet: 'stormy', from: { marker: 'friend3', dx: 1 }, to: { marker: 'stormy' } },
     sightings: [
+      { stage: 'find_clue1', knot: 'seen_clue1' },
       { stage: 'find_clue2', knot: 'seen_clue2' },
       { stage: 'find_clue3', knot: 'seen_clue3', away: { marker: 'archery' } },
       { stage: 'find_pet', knot: 'seen_pet1', spot: { marker: 'archery', dx: 2, dy: 1 } },
@@ -118,6 +119,7 @@ export const SCENARIOS: readonly Scenario[] = [
     hide: { prop: 'barn' },
     guide: { pet: 'lilly', from: { marker: 'home_door', dx: 1, dy: 2 }, to: { prop: 'barn', dx: 2 } },
     sightings: [
+      { stage: 'find_clue1', knot: 'seen_clue1' },
       { stage: 'find_clue2', knot: 'seen_clue2' },
       { stage: 'find_clue3', knot: 'seen_clue3' },
       { stage: 'find_pet', knot: 'seen_pet1', along: 0.7 },
@@ -143,6 +145,7 @@ export const SCENARIOS: readonly Scenario[] = [
     guide: { pet: 'stormy', from: { marker: 'friend3', dx: 1 }, to: { prop: 'playset', dx: 2 } },
     // the longest walk of the three stories, so Cubby turns up twice along it
     sightings: [
+      { stage: 'find_clue1', knot: 'seen_clue1' },
       { stage: 'find_clue2', knot: 'seen_clue2' },
       { stage: 'find_clue3', knot: 'seen_clue3', away: { marker: 'home_door', dy: 3 } },
       { stage: 'find_pet', knot: 'seen_pet1', along: 0.3 },
