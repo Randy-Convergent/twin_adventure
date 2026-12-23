@@ -56,6 +56,8 @@
   (fixed in #69 and #70; rechecked in a desktop browser on December 22). Close in the backlog if it holds. — _R7.5, R8.3_
 - [x] B3. The buttons at the end of a minigame can be picked with the direction keys and
   controllers, by either player (#94). — _R8.1_
+- [ ] B4. The twins don't start at the house: not reproduced for a new adventure (tests in #103).
+  Waiting on the parent to say whether it was "Tap to continue". — _R11.2_
 
 ## Next (birthday scope)
 

@@ -17,6 +17,7 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 | The horses' apple lay behind the barn roof, almost out of sight | **Done** (#74) | It now lies in the open grass above the pasture fence, and a test checks that no quest item is under a roof or treetop. Mom also said the bike helmets were in the backyard; she now says the field by the house, where they are. |
 | The gate into the animals' field was level with the little library | **Done** (#93) | It now hangs right beside the fence corner. The map builder puts a pasture gate beside the corner post when it is near one (tested in `map.test.ts`). |
 | When a minigame ends, the direction buttons can't choose "Play again" or "Done" | **Done** (#94) | Every end panel now shares one row of buttons (`src/ui/choice-buttons.ts`), picked with the arrow keys, WASD, or either controller's stick or d-pad, then Action. For the first 0.7 seconds presses do nothing, so the last hop of a game doesn't pick a button. The controller stick also works in the pause menu, the library, dialogue choices and the title screen, where only the d-pad did. |
+| The twins don't start at the house | **Open** | Reported once, not reproduced: a new adventure starts at the family's front door for every pet, with one or two players, and tests now hold it there (#103). "Tap to continue" puts the twins back where the last save left them, which may be what was seen. Waiting on the parent to say which it was, and whether Continue should start at the house. |
 
 ## Minigames and activities
 
