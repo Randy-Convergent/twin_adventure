@@ -58,6 +58,7 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 | Dad's golf cart | **Idea** | A new minigame for Dad: driving the golf cart. Needs its own unlock quest and tune. |
 | Skateboarding, and a game at the local skate park | **Idea** | Skateboards for the twins, and a minigame at the skate park. Needs its own unlock quest and tune. |
 | Roller blading, and a roller derby game at a roller rink | **Idea** | Roller blades for the twins, and a derby at the rink with playful bumping, as in real roller derby (the parent said some hitting and bumping is fine here). Needs its own unlock quest and tune. |
+| Kayaking | **Idea** | A kayaking minigame. Needs its own unlock quest and tune. |
 
 ## Quests and story
 
