@@ -12,6 +12,7 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 
 | Bug | Status | Notes |
 |---|---|---|
+| On a touch screen, touching the golf course started the swing, so nobody could aim | **Done** | Touching or dragging on the course now turns the aim that way, as in Lobb Golf. Only "Aim it!" moves on to the swing, and then a tap anywhere swings. |
 | Front-facing cars: the roof's perspective still looks off | **Done** (#72) | Redrawn from in front and a little above, the same tilt as the side-facing cars: the roof is on top, the windshield leans in, and the back window and trunk are hidden behind it (`front_view` in `tools/art/cars.py`, test in `tests/unit/cars.test.ts`). |
 | Dad still talks about the lost pet after every game is unlocked | **Done** (#69, #70) | With "Unlock all games" on, Dad invites the twins golfing even during the intro quest, except at its very start and when the pet comes home, where the story needs him (`parentGolfKnot`). Once the pet is home, Mom and Dad have new lines (#70). Rechecked in the running game in a desktop browser on December 22; still to recheck on the iPad. |
 | The horses' apple lay behind the barn roof, almost out of sight | **Done** (#74) | It now lies in the open grass above the pasture fence, and a test checks that no quest item is under a roof or treetop. Mom also said the bike helmets were in the backyard; she now says the field by the house, where they are. |

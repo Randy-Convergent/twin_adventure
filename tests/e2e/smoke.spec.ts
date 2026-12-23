@@ -2478,6 +2478,70 @@ test('after the lost pet is home, Olivia\'s quest opens the basketball court', a
   expect(errors).toEqual([]);
 });
 
+for (const [device, width, height] of [['phone', 844, 390], ['iPad', 1194, 834]] as const) {
+  test(`golf by touch on a ${device}: touching the course only aims, "Aim it!" moves on, and then a tap swings`, async ({ page }) => {
+    await page.setViewportSize({ width, height });
+    const { errors } = await levelGame(page);
+    const golf = () => page.evaluate(() => {
+      const g = (window as any).game.scene.getScene('hud').golf;
+      return { phase: g.phase as string, off: (g.aim - g.course.baseAim) as number, strokes: g.course.strokes as number };
+    });
+    /** Where a spot on the picture of the hole (0 to 1 each way), or one of golf's buttons, is on the page. */
+    const spot = (to: [number, number] | 'swingButton' | 'steer') => page.evaluate((to) => {
+      const hud = (window as any).game.scene.getScene('hud');
+      const v = hud.golf.view;
+      const p = to === 'steer' ? hud.golf.steer[1] : to === 'swingButton' ? hud.golf.swingButton : { x: v.x + v.w * to[0], y: v.y + v.h * to[1] };
+      const r = document.querySelector('canvas')!.getBoundingClientRect();
+      return { x: r.left + (r.width * p.x * 2) / hud.scale.width, y: r.top + (r.height * p.y * 2) / hud.scale.height };
+    }, to);
+    const touch = async (to: Parameters<typeof spot>[0]) => {
+      const at = await spot(to);
+      await page.touchscreen.tap(at.x, at.y);
+    };
+    await page.evaluate(() => (window as any).game.scene.getScene('world').startMinigame('golf-open', 0)); // golf has no level card
+    await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').golf.phase)).toBe('aim');
+
+    // touches turn the aim, as many as she likes, and never start the swing
+    // (the hole bends, so the aim starts off to one side: compare left with right)
+    await touch([0.9, 0.4]);
+    await expect.poll(async () => (await golf()).off).toBeGreaterThan(0.2);
+    const right = (await golf()).off;
+    await touch([0.1, 0.4]);
+    await expect.poll(async () => (await golf()).off).toBeLessThan(right - 0.5);
+    const left = (await golf()).off;
+    // dragging turns it too (with the mouse: Playwright's touch screen only taps, and Phaser treats both alike)
+    const [from, to] = [await spot([0.1, 0.4]), await spot([0.9, 0.4])];
+    await page.mouse.move(from.x, from.y);
+    await page.mouse.down();
+    await page.mouse.move(to.x, to.y, { steps: 5 });
+    await page.mouse.up();
+    await expect.poll(async () => (await golf()).off).toBeGreaterThan(left + 0.5);
+    // the arrow button still turns it
+    const before = (await golf()).off;
+    await touch('steer');
+    await expect.poll(async () => (await golf()).off).toBeGreaterThan(before);
+    // a touch on the side panel, beside the buttons, does nothing
+    const kept = (await golf()).off;
+    await touch([1.2, 0.5]);
+    await page.waitForTimeout(150);
+    expect(await golf()).toMatchObject({ phase: 'aim', off: kept });
+    await page.screenshot({ path: `test-results/golf-touch-${device}.png` });
+
+    // the button keeps the aim, and then a tap anywhere swings
+    await touch('swingButton');
+    await expect.poll(golf).toMatchObject({ phase: 'power', off: kept });
+    await page.waitForTimeout(400);
+    await touch([0.5, 0.5]);
+    await expect.poll(async () => (await golf()).strokes).toBeGreaterThan(0);
+    // the next swing is aimed by touch too
+    await expect.poll(async () => (await golf()).phase, { timeout: 8_000 }).toBe('aim');
+    await touch([0.5, 0.2]);
+    await page.waitForTimeout(150);
+    expect((await golf()).phase).toBe('aim');
+    expect(errors).toEqual([]);
+  });
+}
+
 test('a round of golf: a scorecard after the hole, stop for now, and carry on later', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
