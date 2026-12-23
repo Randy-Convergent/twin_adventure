@@ -78,6 +78,7 @@ describe('Jump', () => {
     const names = JSON.parse(readFileSync('tools/art/tile_names.json', 'utf8')) as string[];
     for (const n of LOW_TILES) expect(names, n).toContain(n);
     for (const corner of ['fence_j10', 'fence_j15', 'tall_fence_j6']) expect(LOW_TILES.has(corner), corner).toBe(true);
-    for (const tall of ['roof', 'water', 'tree_trunk', 'wire_fence', 'wire_fence_v', 'wire_fence_j10', 'headstone']) expect(LOW_TILES.has(tall), tall).toBe(false);
+    for (const wire of ['wire_fence', 'wire_fence_v', 'wire_fence_j10']) expect(LOW_TILES.has(wire), wire).toBe(true); // the electric fence
+    for (const tall of ['roof', 'water', 'tree_trunk', 'headstone']) expect(LOW_TILES.has(tall), tall).toBe(false);
   });
 });
