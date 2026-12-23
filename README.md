@@ -270,7 +270,7 @@ the picnic blanket covered in bubbles. Every berry picked wins for Mom. Each gar
 made from a seed, and each win leads to a new kind of garden (`THEMES`: strawberries, pumpkins, snow, night). The numbers to tune are at the top of `services/garden.ts`; the screen is
 `ui/garden-maze.ts`.
 
-**Stormy's cat tree.** Talk to Stormy in the front yard once Dad has built her tree (it then stands
+**Stormy's cat tree.** Talk to Stormy beside the house, past the little library, once Dad has built her tree (it then stands
 behind her). A climb seen from the side: run along gray shelves, climb the rope posts, hop over the toys
 Stormy tosses down (yarn that rolls, a ball that bounces, a wind-up mouse that dashes and stops), and
 find five jingle bells. The last bell rolls down the rope to Stormy, and petting her climbs the tree. A

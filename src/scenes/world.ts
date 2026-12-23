@@ -37,7 +37,7 @@ import { YARD_TREE, makeYardTree } from '../objects/cat-tree-pictures';
 import { SmallTalk, smallTalkFits, speakerOf, worldVars, type Chat } from '../services/small-talk';
 import { Night } from '../objects/night';
 import { storage } from '../services/storage';
-import { HOME_SPOTS, PETS, PET_IDS, goalFor, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
+import { BIRD_SPOT, HOME_SPOTS, PETS, PET_IDS, goalFor, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
 import { corners, findPath, nearestSpot, reachable, type Grid } from '../services/grid';
 import { FollowHop } from '../services/follow-hop';
 import { JUMP_HEIGHT, Jump, LOW_TILES } from '../services/jump';
@@ -62,7 +62,7 @@ import { PARTIES, setParty } from '../services/parties';
 import { partyPiece } from '../objects/party-piece';
 import { BIRD_SIT, makeBluebirdTextures } from '../objects/bluebird';
 import { BOUNCE_HEIGHTS, Bounce, MAX_LEVEL, matAt, onMat, type Mat } from '../services/trampoline';
-import { fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../services/fences';
+import { fenceDepth, fenceShape, isFaceOn, isThin, LIBRARY_BOX, LIBRARY_POST, mergeBoxes, overlaps, type Box } from '../services/fences';
 import { PARENT_BIKE_COLORS, PARENT_RIDE_SPEED, PARENT_SCENES, RideLeader, canInvite, findRoundabouts, rideAbandoned, rideRoute } from '../services/family-ride';
 import { BIKE_COLORS, BIKE_REACH, Bikes, RIDE_LIFT, bikeKey, bikeView, parkingTiles, speedFor } from '../services/bikes';
 import { BIKE_H, makeBikeTextures } from '../objects/bike';
@@ -384,7 +384,7 @@ export class WorldScene extends Phaser.Scene {
       this.physics.add.collider(t.sprite, ground, undefined, blocks);
       this.physics.add.collider(t.sprite, solid, undefined, blocks);
     }
-    this.buildFences(map, tiles, solid);
+    this.buildFences(map, tiles, solid, above);
     this.trail.reset({ x: spawn.x, y: spawn.y + 16 }, { x: spawn.x, y: spawn.y - 60 });
 
     this.buildGates(map, ground);
@@ -484,9 +484,12 @@ export class WorldScene extends Phaser.Scene {
       if (!lost && look.kind === 'cat') sprite.anims.play(look.restAnim);
     }
 
+    // quests and the goal arrow find Cubby by the map's marker, so it moves to where she really naps
+    this.markers.set('cubby', place(HOME_SPOTS.cubby, false));
+
     // the little blue bird hops about next to Cubby's nap spot (shown by checkProximity)
     makeBluebirdTextures(this);
-    const perch = place({ ...HOME_SPOTS.cubby, dx: 1 }, false);
+    const perch = place(BIRD_SPOT, false);
     this.bluebird = this.add.image(perch.x, perch.y + 16, BIRD_SIT).setOrigin(0.5, 1).setScale(0.5).setDepth(perch.y + 16).setVisible(false);
     this.tweens.add({ targets: this.bluebird, y: perch.y + 6, duration: 160, yoyo: true, repeat: -1, repeatDelay: 1400, ease: 'Quad.Out' });
     this.chaseHint = this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
@@ -1255,8 +1258,8 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
     }
-    // Cubby at home, when she is the closest: her nap spot is right beside the library box and the
-    // front door, so without this the box or a parent would always answer instead
+    // Cubby at home, when she is the closest: her nap spot is right by the front door,
+    // so without this a parent would always answer instead
     const cat = this.pets.cubby.sprite;
     const catD = this.cubbyHome() ? Phaser.Math.Distance.Between(s.x, s.y + h, cat.x, cat.y) : Infinity;
     const box = this.library ? Phaser.Math.Distance.Between(s.x, s.y + h, this.library.x, this.library.y) : Infinity;
@@ -1264,8 +1267,8 @@ export class WorldScene extends Phaser.Scene {
       this.talkToCubby();
       return;
     }
-    // and Stormy, who sits on the other side of the box, in front of her cat tree (with a gate beyond her).
-    // She has to be clearly the closest, so the box still answers from above
+    // and Stormy, who sits beside the house in front of her cat tree, near a gate. Like Cubby she sits
+    // out of reach of the library box (tests/unit/scenarios.test.ts), and has to be clearly the closest
     const st = this.pets.stormy.sprite;
     const stD = this.stormyHome() ? Phaser.Math.Distance.Between(s.x, s.y + h, st.x, st.y) : Infinity;
     const gate = gateInReach(this.gates.map((e) => e.gate), s.x, s.y + h);
@@ -2568,13 +2571,26 @@ export class WorldScene extends Phaser.Scene {
    * "zone": an invisible rectangle). Face-on fence tiles also come off the tile layer and become
    * images whose depth is the line where the boards meet the ground: the scene draws objects in
    * depth order, and the twins' depth is the y of their feet, so a twin behind a fence is drawn
-   * under it (the boards hide their legs) and a twin in front is drawn over it.
+   * under it (the boards hide their legs) and a twin in front is drawn over it. The little library
+   * works the same way: its post is a thin tile, and the box on top (from the layer that draws
+   * over everyone) is sorted with the post.
    */
-  private buildFences(map: Phaser.Tilemaps.Tilemap, tiles: Phaser.Tilemaps.Tileset, solid: Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer): void {
+  private buildFences(map: Phaser.Tilemaps.Tilemap, tiles: Phaser.Tilemaps.Tileset, solid: LayerOf, above: LayerOf): void {
     this.solidMap = map;
     const firstGid = this.firstGid;
-    this.fenceTiles = new Set(tileNames.flatMap((name, i) => (isFence(name) ? [i + firstGid] : [])));
+    this.fenceTiles = new Set(tileNames.flatMap((name, i) => (isThin(name) ? [i + firstGid] : [])));
     const texture = this.textures.get('tiles');
+    // takes a tile off its layer and draws it as a picture sorted by `depth`
+    const stand = (t: Phaser.Tilemaps.Tile, depth: number) => {
+      const frame = `tile${t.index}`;
+      if (!texture.has(frame)) {
+        const at = tiles.getTileTextureCoordinates(t.index) as { x: number; y: number } | null;
+        if (!at) return;
+        texture.add(frame, 0, at.x, at.y, TILE, TILE);
+      }
+      this.fencePictures.push(this.add.image(t.x * TILE, t.y * TILE, 'tiles', frame).setOrigin(0, 0).setDepth(depth));
+      t.setVisible(false);
+    };
     const low: Box[] = [];
     const high: Box[] = [];
     solid.forEachTile((t) => {
@@ -2594,15 +2610,12 @@ export class WorldScene extends Phaser.Scene {
       if (d) d.faceTop = true;
       const list = this.lowTiles.has(t.index) ? low : high;
       for (const p of fenceShape(name, TILE) ?? []) list.push({ ...p, x: p.x + t.x * TILE, y: p.y + t.y * TILE });
-      if (!isFaceOn(name)) return; // an edge-on run is a strip on the ground: it stays under everyone
-      const frame = `tile${t.index}`;
-      if (!texture.has(frame)) {
-        const at = tiles.getTileTextureCoordinates(t.index) as { x: number; y: number } | null;
-        if (!at) return;
-        texture.add(frame, 0, at.x, at.y, TILE, TILE);
-      }
-      this.fencePictures.push(this.add.image(t.x * TILE, t.y * TILE, 'tiles', frame).setOrigin(0, 0).setDepth(fenceDepth(t.y * TILE, TILE)));
-      t.setVisible(false);
+      const foot = fenceDepth(t.y * TILE, TILE);
+      if (name === LIBRARY_POST) {
+        const box = above.getTileAt(t.x, t.y - 1);
+        if (box && tileNames[box.index - firstGid] === LIBRARY_BOX) stand(box, foot);
+      } else if (!isFaceOn(name)) return; // an edge-on run is a strip on the ground: it stays under everyone
+      stand(t, foot);
     });
     for (const [boxes, jumpable] of [[low, true], [high, false]] as const) {
       const group = this.physics.add.staticGroup();

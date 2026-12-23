@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { FOOT_BOTTOM, FOOT_TOP, SIDE_LEFT, SIDE_RIGHT, fenceDepth, fenceShape, isFaceOn, isFence, mergeBoxes, overlaps, type Box } from '../../src/services/fences';
+import { FOOT_BOTTOM, FOOT_TOP, SIDE_LEFT, SIDE_RIGHT, fenceDepth, fenceShape, isFaceOn, isFence, isThin, LIBRARY_POST, mergeBoxes, overlaps, type Box } from '../../src/services/fences';
 
 const TILE_NAMES: string[] = JSON.parse(readFileSync('tools/art/tile_names.json', 'utf8'));
 // the twins' feet: the physics body is 32 x 20 at the bottom of a 96 px tall sprite
@@ -14,8 +14,18 @@ describe('fence shapes', () => {
     for (const name of TILE_NAMES) {
       const fence = /(^|_)(fence|gate)(_|$)/.test(name) && name !== 'farm_gate';
       expect(isFence(name), name).toBe(fence);
-      expect(fenceShape(name) !== undefined, name).toBe(fence);
+      expect(isThin(name), name).toBe(fence || name === LIBRARY_POST);
+      expect(fenceShape(name) !== undefined, name).toBe(isThin(name));
     }
+  });
+
+  it("blocks the little library only at the foot of its post, so a twin can stand right behind it", () => {
+    expect(hits(LIBRARY_POST, feetAt(32, FOOT_TOP))).toBe(false); // close behind
+    expect(FOOT_TOP).toBeLessThan(fenceDepth(0)); // and there the box is drawn over them
+    expect(hits(LIBRARY_POST, feetAt(32, FOOT_TOP + 1))).toBe(true); // but not through the post
+    expect(hits(LIBRARY_POST, feetAt(0, 60))).toBe(false); // nor blocked beside it
+    expect(hits(LIBRARY_POST, feetAt(64, 60))).toBe(false);
+    expect(hits(LIBRARY_POST, feetAt(32, 64 + FEET_H - 1))).toBe(true); // the post reaches the tile's bottom edge
   });
 
   it('blocks a face-on fence only along the foot of its boards', () => {

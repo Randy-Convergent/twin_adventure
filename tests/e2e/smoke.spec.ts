@@ -1179,17 +1179,32 @@ test('the little library opens, a book can be read page by page, and it closes a
   await talkThrough(page);
   await page.waitForTimeout(1000);
 
-  // stand the leader on open ground right behind the library box (Stormy sits on its left and Cubby on its right, and they would answer)
+  // stand the leader close behind the library box, where only the foot of its post stops them
   const placed = await page.evaluate(() => {
     const w = (window as any).game.scene.getScene('world');
     const lib = w.library;
     if (!lib) return false;
     const tx = Math.floor(lib.x / 64), ty = Math.floor(lib.y / 64) - 1; // the box's bottom tile
     if (w.blockers.some((l: any) => l.getTileAt(tx, ty - 1)?.collides)) return false;
-    w.twins[w.leader].sprite.body.reset(tx * 64 + 32, ty * 64 - 4);
+    w.twins[w.leader].sprite.body.reset(tx * 64 + 32, ty * 64 - 40);
     return true;
   });
   expect(placed).toBe(true);
+  const leader = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const s = w.twins[w.leader].sprite;
+    const i = w.fencePictures.filter((f: any) => Math.floor(f.x / 64) === Math.floor(w.library.x / 64) && f.y >= w.library.y - 128 && f.y < w.library.y);
+    return { up: w.library.y - s.y, depth: s.depth as number, box: i.map((f: any) => f.depth as number) as number[] };
+  });
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+  await page.keyboard.down('ArrowDown');
+  await expect.poll(async () => (await leader()).up, { timeout: 5_000 }).toBeLessThan(32); // well inside the box's own tile
+  await page.waitForTimeout(400);
+  await page.keyboard.up('ArrowDown');
+  const behind = await leader();
+  expect(behind.up).toBeGreaterThan(8); // stopped by the post
+  expect(behind.box.length).toBe(2);
+  for (const d of behind.box) expect(d).toBeGreaterThan(behind.depth); // the whole library draws over her
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
   await expect(async () => {
     await page.keyboard.press('e');
@@ -3991,7 +4006,7 @@ test("Dad's cat tree quest: the rope, the toys, home to Stormy, then find the be
   await expect.poll(talking, { timeout: 10_000 }).toBe(false);
   await expect.poll(yardTree).toBe(true);
 
-  // Stormy answers, not the little library beside her: the first choice starts the climb
+  // Stormy answers: the first choice starts the climb
   await actionAt('cat_tree');
   await expect.poll(knot).toBe('q_cattree_invite');
   await expect(async () => {
