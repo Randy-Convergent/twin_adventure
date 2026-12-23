@@ -3426,3 +3426,38 @@ test('B on either controller skips the credits, and A only rolls them faster', a
   await hold(1);
   await expect.poll(phase).toBe('end');
 });
+
+test('people talk about the night, the snow and the Christmas lights first, and then say what they always say', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.unlock-all', '0');
+    for (const look of ['snow', 'lights']) localStorage.setItem(`twin-adventure.look-${look}`, '1');
+    localStorage.setItem('twin-adventure.time-of-day', 'night');
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' } } }));
+    }
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('done');
+  const hud = () => page.evaluate(() => {
+    const h = (window as any).game.scene.getScene('hud');
+    return { knot: h.knot as string, text: h.fullText as string, talking: h.inDialogue as boolean };
+  });
+  await warp(page, 'friend2');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await hud()).talking).toBe(true);
+  // the snow first, on the way to the quest she was going to offer anyway
+  expect(await hud()).toMatchObject({ knot: 'q_library_offer', text: expect.stringMatching(/snow/i) });
+  await expect(async () => {
+    await page.keyboard.press('Space');
+    await expect.poll(async () => (await hud()).text, { timeout: 300 }).toMatch(/library book/);
+  }).toPass({ timeout: 10_000 });
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').quests.state('library'))).toBe('active');
+  expect(errors).toEqual([]);
+});

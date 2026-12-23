@@ -23,6 +23,12 @@ VAR hint = "1"
 VAR route = "field"
 // set by the choice at the end of the opening talk, for the game to act on: "field" or "street"
 VAR outcome = ""
+// what the world looks like, so that no line argues with the screen: sky is "day" or "night", snow and
+// lights (the Christmas lights and decorations) are "yes" or "no". The way to the pet never changes
+VAR sky = "day"
+VAR snow = "no"
+VAR lights = "no"
+// (a nap spot is "sunny" by day, and "cozy" at night or in the snow)
 
 === intro ===
 # speaker: {parent_name}
@@ -34,7 +40,7 @@ But {cat2} never goes anywhere. {cat2} is too sleepy!
 # speaker: {leader}
 Then {cat2} can't be far. We'll find {cat2}!
 # speaker: {parent_name}
-Maybe {cat2} went looking for a sunnier nap spot. Look for clues, and ask your friends.
+Maybe {cat2} went looking for a { sky == "night" or snow == "yes":cozier|sunnier} nap spot. Look for clues, and ask your friends.
 # speaker: {parent2_name}
 We'll stay here in case {cat2} comes back. Good luck, you two!
 # speaker: {leader}
@@ -44,7 +50,7 @@ Where should we look first?
 + [The field by our house]
   ~ outcome = "field"
   # speaker: {other}
-  Good idea! It's nice and sunny there.
+  Good idea! It's nice and { sky == "night" or snow == "yes":quiet|sunny} there.
 + [Up the street]
   ~ outcome = "street"
   # speaker: {other}
@@ -59,7 +65,7 @@ Where should we look first?
 - "done":
   { shuffle:
   - Best cat-finders in the whole neighborhood. # speaker: {parent_name}
-  - The whole neighborhood is yours to explore. Just be home for dinner! # speaker: {parent_name}
+  - The whole neighborhood is yours to explore. { sky == "night":Stay together in the dark!|Just be home for dinner!} # speaker: {parent_name}
   - Have you tried the trampoline yet? Or the bikes? # speaker: {parent_name}
   }
 - else:
@@ -84,7 +90,7 @@ Where should we look first?
   }
 - else:
   { shuffle:
-  - Look for warm, sunny spots. That's where {cat2} likes to nap. # speaker: {parent2_name}
+  - Look for warm, { sky == "night" or snow == "yes":cozy|sunny} spots. That's where {cat2} likes to nap. # speaker: {parent2_name}
   - Your friends see everything. Ask them! # speaker: {parent2_name}
   - Stay on the sidewalk and look both ways, girls. # speaker: {parent2_name}
   }
@@ -116,7 +122,7 @@ Look! {cat2}'s toy mouse! It still squeaks.
     # speaker: {friend1_name}
     YES! A stripy cat walked by with a feather toy, really slowly.
     # speaker: {friend1_name}
-    It kept stopping to roll around in every sunny spot!
+    It kept stopping to roll around in every { sky == "night" or snow == "yes":cozy|sunny} spot!
   }
   -> choice
 - "done":
@@ -157,7 +163,7 @@ It's {cat2}'s! {friend2_name}'s house is up the street. Let's ask her!
     # speaker: {friend2_name}
     A stripy brown cat? Yes! {cat2} rolled around on my driveway!
     # speaker: {friend2_name}
-    Then she walked back to the sunny field by your house. She had her toy mouse with her.
+    Then she walked back to the { sky == "night" or snow == "yes":big|sunny} field by your house. She had her toy mouse with her.
     # speaker: {other}
     We walked right past her? Let's go back!
   - else:
@@ -196,7 +202,7 @@ A ball of yarn, all unraveled!
   # speaker: {friend3_name}
   {cat2}? I drew {cat2} yesterday, curled up like a cinnamon roll!
   # speaker: {friend3_name}
-  {cat2}'s favorite sunny spot is under the curly slide at the playground. It's warm all day.
+  {cat2}'s favorite { sky == "night" or snow == "yes":cozy|sunny} spot is under the curly slide at the playground. It's { sky == "night" or snow == "yes":nice and dry under there|warm all day}.
   # speaker: {cat}
   Mrrrow!
   # speaker: {other}
@@ -293,16 +299,16 @@ Wait. What is {pet} holding?
   }
 - "find_pet":
   { shuffle:
-  - Meeeh! (The goat yawns. Somebody else is taking a nap in the sun, too.) # speaker: Goat
+  - Meeeh! (The goat yawns. Somebody else is taking a nap, too.) # speaker: Goat
   - Mehh! (The goat heard the playground swings creak. Hmm!) # speaker: Goat
   }
 - "go_home":
   Meeeh! ({cat2} is still too sleepy to say hi to the goat.) # speaker: Goat
 - else:
   { shuffle:
-  - Meeeh. (The goat has not seen any cats today. Only grass. Yummy grass.) # speaker: Goat
+  - Meeeh. (The goat has not seen any cats today. { snow == "yes":Only hay. Yummy hay.|Only grass. Yummy grass.}) # speaker: Goat
   - Mehh? (The goat found a feather once. It ate it.) # speaker: Goat
-  - Meh-eh-eh! (The goat thinks {cat2} is napping somewhere sunny.) # speaker: Goat
+  - Meh-eh-eh! (The goat thinks {cat2} is napping somewhere { sky == "night" or snow == "yes":cozy|sunny}.) # speaker: Goat
   }
 }
 -> END
@@ -317,14 +323,14 @@ Wait. What is {pet} holding?
   }
 - "find_pet":
   { shuffle:
-  - Neigh! (The horse looks toward the playground. Sunny spot over there!) # speaker: Horse
+  - Neigh! (The horse looks toward the playground. { sky == "night" or snow == "yes":Cozy|Sunny} spot over there!) # speaker: Horse
   - Hrrrm. (The horse is napping standing up. {cat2} would approve.) # speaker: Horse
   }
 - "go_home":
   Nicker. (The horse and {cat2} both look very sleepy.) # speaker: Horse
 - else:
   { shuffle:
-  - Neigh! (The horse naps standing up. Somebody else loves a sunny nap, too...) # speaker: Horse
+  - Neigh! (The horse naps standing up. Somebody else loves a { sky == "night" or snow == "yes":cozy|sunny} nap, too...) # speaker: Horse
   - Pfffbbt. (The horse would like a carrot, please.) # speaker: Horse
   - Nicker. (The horse thinks you should follow the toys.) # speaker: Horse
   }
@@ -364,7 +370,7 @@ Our bikes go back in the garage. Yours can stay out for more riding!
   Hey, there's {pet}! Better get home, your family will be so happy! # speaker: Jogger
 - else:
   { shuffle:
-  - Hi there! Just doing my morning jog. Three more laps to go! # speaker: Jogger
+  - Hi there! Just doing my { sky == "night":evening|daily} jog. Three more laps to go! # speaker: Jogger
   - Whew! Hi, {leader}! Hi, {other}! Running is fun, but I need a little break. # speaker: Jogger
   - Looking for {pet}? I haven't seen {pet} on my run. Try asking your friends! # speaker: Jogger
   - Did you know running makes your heart strong? Want to race to the next driveway? Ha ha, just kidding! # speaker: Jogger
@@ -383,8 +389,8 @@ Our bikes go back in the garage. Yours can stay out for more riding!
   Well hello, {pet}! Off you go home now, all of you. # speaker: Mail carrier
 - else:
   { shuffle:
-  - Good day, {leader}! Rain or shine, the mail gets delivered. # speaker: Mail carrier
-  - My bag is full of letters and birthday cards today. Somebody's going to be happy! # speaker: Mail carrier
+  - { sky == "night":Good evening|Good day}, {leader}! Rain or shine, the mail gets delivered. # speaker: Mail carrier
+  - My bag is full of letters and { lights == "yes":Christmas|birthday} cards today. Somebody's going to be happy! # speaker: Mail carrier
   - Lost {pet}? Oh no! I'll keep my eyes open on my route. Your friends might know something too. # speaker: Mail carrier
   - Hi, {other}! I know every mailbox on this street. Some of them even have flags! # speaker: Mail carrier
   }
@@ -414,7 +420,7 @@ Our bikes go back in the garage. Yours can stay out for more riding!
 // A hint on the walkie-talkie when the twins are stuck (src/services/hints.ts): one line per stage
 { stage:
 - "find_clue1":
-  { hint == "1":{cat2} likes the sunny field next to our house. Maybe her toy is there!|Go through the gate by the little library box. Look for a toy mouse in the field!} # speaker: {parent2_name}
+  { hint == "1":{cat2} likes the { sky == "night" or snow == "yes":big|sunny} field next to our house. Maybe her toy is there!|Go through the gate by the little library box. Look for a toy mouse in the field!} # speaker: {parent2_name}
 - "ask_friend1":
   { hint == "1":{friend1_name} sees everything from her front yard. Go say hi!|Cross our street and take the side road. {friend1_name} is on the left. Press Action to talk.} # speaker: {parent2_name}
 - "find_clue2":

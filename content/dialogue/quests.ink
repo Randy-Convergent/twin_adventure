@@ -28,6 +28,11 @@ VAR outcome = ""
 VAR step = ""
 VAR hint = "1"
 VAR giver = ""
+// what the world looks like, so nobody talks about a pretty day at night: sky is "day" or "night",
+// snow and lights (the Christmas lights and decorations) are "yes" or "no"
+VAR sky = "day"
+VAR snow = "no"
+VAR lights = "no"
 
 // ---------------------------------------------------------------- the little library
 === q_library_offer ===
@@ -347,7 +352,7 @@ Now they know us. Go in through the gate, stand by a horse and press Action to r
 === q_horses_stuck ===
 { step:
 - "find_apple":
-  { hint == "1":Horses love apples! Look near their field.|Go through the gate behind our house. The apple is in the grass above the horse fence.} # speaker: {parent_name}
+  { hint == "1":Horses love apples! Look near their field.|Go through the gate behind our house. The apple is on the ground above the horse fence.} # speaker: {parent_name}
 - "to_pasture":
   { hint == "1":The horses are hungry! Bring them the apple.|Walk up to the fence by the horses and goats. They will come see you!} # speaker: {parent_name}
 }
@@ -400,11 +405,11 @@ Grab your clubs. Talk to me any time and we'll go to the driving range or play t
 === q_golf_stuck ===
 { step:
 - "find_ball1":
-  { hint == "1":One golf ball didn't go far. Look near home!|Look in the grass by the little library box. The ball is small and white.} # speaker: {parent_name}
+  { hint == "1":One golf ball didn't go far. Look near home!|Look on the ground by the little library box. The ball is small and white.} # speaker: {parent_name}
 - "find_ball2":
-  { hint == "1":I hit one ball into the big field. Wow, it went far!|Go to the archery target in the big field. The ball is in the grass near it.} # speaker: {parent_name}
+  { hint == "1":I hit one ball into the big field. Wow, it went far!|Go to the archery target in the big field. The ball is on the ground near it.} # speaker: {parent_name}
 - "find_ball3":
-  { hint == "1":The last ball bounced all the way to the playground!|Open the map and double-tap the woods left of the playground. The ball is in the grass.} # speaker: {parent_name}
+  { hint == "1":The last ball bounced all the way to the playground!|Open the map and double-tap the woods left of the playground. The ball is on the ground.} # speaker: {parent_name}
 - "give_balls":
   { hint == "1":You found them all! {parent_name} will be so happy.|{parent_name} is in front of our house. Press Action next to him to give them back.} # speaker: {parent2_name}
 }
@@ -423,7 +428,7 @@ Grab your clubs. Talk to me any time and we'll go to the driving range or play t
 === q_golf_invite ===
 ~ outcome = ""
 # speaker: {parent_name}
-Want to go golfing? Where should we go?
+{ snow == "yes":It never snows at Wildwood!|{ sky == "night":I'm never too sleepy for golf!|Want to go golfing?}} Where should we go?
 + [The driving range]
   ~ outcome = "range"
   # speaker: {parent_name}
@@ -466,7 +471,7 @@ Look! The little blue bird came back to play!
 === q_bird_stuck ===
 { step:
 - "find_feather":
-  { hint == "1":I saw the blue feather by the creek. Listen for the water!|Go past the archery target, up to the creek. The feather is on the grass by the water.} # speaker: {friend2_name}
+  { hint == "1":I saw the blue feather by the creek. Listen for the water!|Go past the archery target, up to the creek. The feather is on the ground by the water.} # speaker: {friend2_name}
 - "show_cubby":
   { hint == "1":Did you show {cat2} the feather yet? She will love it!|{cat2} is by our front door, next to the little library box. Walk right up to her.} # speaker: {parent2_name}
 }
@@ -511,7 +516,7 @@ We'll look by the trampoline!
 
 === q_lava_find_watch ===
 # speaker: {other}
-Tick, tick, tick! Here it is, in the grass.
+Tick, tick, tick! Here it is, on the ground.
 # speaker: {leader}
 Let's take it to the playground. It's far down the street, so we can use the map!
 -> END
@@ -528,7 +533,7 @@ Press Action here to play. Race you to the slide!
 === q_lava_stuck ===
 { step:
 - "find_watch":
-  { hint == "1":My stopwatch fell out while we were bouncing. Look near the trampoline!|Go behind the house next door and open the gate. It's in the grass, left of the little tree.} # speaker: {friend1_name}
+  { hint == "1":My stopwatch fell out while we were bouncing. Look near the trampoline!|Go behind the house next door and open the gate. It's on the ground, left of the little tree.} # speaker: {friend1_name}
 - "to_playground":
   { hint == "1":You found my stopwatch! Now take it to the playground.|Open the map and double-tap the playground to zip there. Then walk up to the slide!} # speaker: {friend1_name}
 }
@@ -573,7 +578,7 @@ Fly over something on the list, put it in the box, and snap! The middle of the b
 === q_drone_stuck ===
 { step:
 - "find_list":
-  { hint == "1":The wind blew my photo list into the big field behind our house.|Go up past our back yard. The list is white paper in the grass, near {friend3_name}.} # speaker: {parent_name}
+  { hint == "1":The wind blew my photo list into the big field behind our house.|Go up past our back yard. The list is white paper on the ground, near {friend3_name}.} # speaker: {parent_name}
 - "to_deck":
   { hint == "1":You found my list! The drone is on the back deck.|Open the gate at the top of our back yard. The deck is right behind the house.} # speaker: {parent_name}
 }
@@ -592,11 +597,11 @@ Fly over something on the list, put it in the box, and snap! The middle of the b
 // ---------------------------------------------------------------- Mom's pancake stack
 === q_pancakes_offer ===
 # speaker: {parent2_name}
-What a pretty day! I want to make pancakes outside. Can you help me get the food?
+{ sky == "night":Let's have breakfast for dinner!|{ snow == "yes":Snow makes me hungry!|What a pretty day!}} I want to make pancakes outside. Can you help me get the food?
 # speaker: {parent2_name}
 I need three things. First, a basket of eggs. Our neighbors left it for us by the barn.
 # speaker: {parent2_name}
-Next, my blueberries. I picked a whole bucket and left it by the creek. Oops!
+Next, my blueberries. I left a whole bucket by the creek. Oops!
 # speaker: {parent2_name}
 Last, some syrup. I bet {friend2_name} has some.
 # speaker: {other}
@@ -638,7 +643,7 @@ Let's make a tower as tall as a dragon!
 === q_pancakes_stuck ===
 { step:
 - "find_eggs":
-  { hint == "1":The basket of eggs is by the barn, next to the goats.|Walk past the goats to the white barn. The eggs are in the grass in front of it.} # speaker: {parent2_name}
+  { hint == "1":The basket of eggs is by the barn, next to the goats.|Walk past the goats to the white barn. The eggs are on the ground in front of it.} # speaker: {parent2_name}
 - "find_berries":
   { hint == "1":I left my blueberries by the creek. Look for a red bucket!|Go to the round target in the big field. Walk to the water and look for the red bucket.} # speaker: {parent2_name}
 - "ask_syrup":
@@ -749,7 +754,7 @@ Merry Christmas, girls! Go look at the big tree. Its lights are still off!
 === q_christmas_stuck ===
 { step:
 - "to_tree":
-  { hint == "1":There's a big Christmas tree on our street! Come see it!|Go out our front door and follow the sidewalk past the house next door. The tree is on the grass right after it.} # speaker: {parent2_name}
+  { hint == "1":There's a big Christmas tree on our street! Come see it!|Go out our front door and follow the sidewalk past the house next door. The tree is right after it.} # speaker: {parent2_name}
 }
 -> END
 

@@ -142,6 +142,10 @@ button.
 - Tags: `# speaker: Name` picks the portrait; `# show: drawing` pops up a picture.
 - A choice can set the Ink variable `outcome`, which `dialogue-end` passes on (Dad's golf invite:
   range or course).
+- `small_talk.ink` (knots `talk_<who>_<subject>`) has what people say about the night, the snow and
+  the Christmas lights. `services/small-talk.ts` picks when: once, before a person's other lines,
+  when something is new; then in turns with their usual lines. `dialogue-start` carries that knot as
+  `opener`. The Ink variables `sky`, `snow` and `lights` let any line fit what is on screen.
 
 ## 6. Data models
 
