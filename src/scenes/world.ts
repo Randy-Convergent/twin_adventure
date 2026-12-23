@@ -29,6 +29,8 @@ import { settings } from '../services/settings';
 import { lookOn } from '../services/looks';
 import { SNOWY_TILES, Snowfall, grassPatch, snowyTiles } from '../objects/snow';
 import { HolidayLights } from '../objects/holiday-lights';
+import { passTime } from '../services/daylight';
+import { Night } from '../objects/night';
 import { storage } from '../services/storage';
 import { HOME_SPOTS, PETS, PET_IDS, goalFor, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
 import { CLUE_DELAY, Dash, alongPath, SEEN_REACH, wentPast } from '../services/near-miss';
@@ -127,6 +129,7 @@ export class WorldScene extends Phaser.Scene {
   private fencePictures: Phaser.GameObjects.Image[] = [];
   private snowfall?: Snowfall;
   private holiday!: HolidayLights;
+  private night!: Night;
   /** The bare patches in the snow under clues and lost things: each shows while what lies on it does. */
   private patches: { of: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image; patch: Phaser.GameObjects.Image }[] = [];
   private herd?: Herd;
@@ -445,7 +448,11 @@ export class WorldScene extends Phaser.Scene {
     this.chaseHint = this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble);
 
-    this.holiday = new HolidayLights(this, solid, above, firstGid, depth.above, this.lawnTiles(ground, solid, above));
+    this.holiday = new HolidayLights(this, solid, above, firstGid, depth.above, depth.above + 4, this.lawnTiles(ground, solid, above));
+    this.night = new Night(this, depth.above + 3, this.holiday.houses, this.holiday.pixels, [
+      ...this.twins.map((t) => ({ of: t.sprite, size: 150, strength: 0.16, up: 40 })),
+      ...this.patches.map(({ of }) => ({ of, size: 90, strength: 0.4, up: 0 })),
+    ]);
     this.applyLooks();
 
     this.guide = this.add.graphics().setDepth(depth.guide);
@@ -670,7 +677,7 @@ export class WorldScene extends Phaser.Scene {
   update(t: number, dtMs: number): void {
     this.groundStreamer?.update(t);
     this.snowfall?.update(t);
-    this.holiday.update(t);
+    this.passTime(t, dtMs);
     for (const { of, patch } of this.patches) patch.setVisible(this.looks.snow && of.visible);
     const inputs = this.readInputs();
     if (this.mapCam) this.drawMapMarks();
@@ -2191,6 +2198,14 @@ export class WorldScene extends Phaser.Scene {
     }
     if (snow !== this.looks.snow || lights !== this.looks.lights) this.holiday.show(lights, snow);
     this.looks = { snow, lights };
+    this.passTime(this.time.now, 0);
+  }
+
+  /** The sun goes on its way, and what glows after dark with it. */
+  private passTime(time: number, dtMs: number): void {
+    const sky = passTime(dtMs);
+    this.night.update(sky);
+    this.holiday.update(time, sky.dark);
   }
 
   /** Where a reindeer or a snowman may stand: grass with nothing on it, a little away from anyone and anything to find. */
@@ -2223,7 +2238,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking) return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.holiday.strings, ...(this.snowfall ? [this.snowfall.picture] : []), ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...this.parties.flatMap((p) => (p.hint ? [p.hint] : []))]);
+    cam.ignore([this.guide, ...this.holiday.strings, ...this.night.hidden, ...(this.snowfall ? [this.snowfall.picture] : []), ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...this.parties.flatMap((p) => (p.hint ? [p.hint] : []))]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();
