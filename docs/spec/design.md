@@ -201,7 +201,8 @@ button.
 - **End to end** (Playwright, `tests/e2e/smoke.spec.ts`): plays the intro start to finish and
   tests teleport, in WebKit on CI (Chromium locally with `PW_BROWSER=chromium`). The e2e setup
   turns "Unlock all games" on by default.
-- **CI** (GitHub Actions `test` job): typecheck, unit tests, build, WebKit e2e on every PR and on
+- **CI** (GitHub Actions; `test` is the overall result): typecheck, unit tests, build, WebKit e2e
+  (split over four machines) on every PR and on
   `main`. Cloudflare Pages builds a preview for every PR.
 
 ## 11. How work is done
