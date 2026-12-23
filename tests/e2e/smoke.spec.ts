@@ -31,6 +31,8 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('twin-adventure.unlock-all', '1'));
   // and no cars drive by, so none can stop in a test's way (the test about cars turns them on again)
   await page.addInitScript(() => localStorage.setItem('twin-adventure.traffic', 'off'));
+  // and no "Easy, Medium or Hard?" before each minigame (the test about it turns it on again)
+  await page.addInitScript(() => localStorage.setItem('twin-adventure.level-card', 'off'));
   // always day, and no snow or Christmas lights, whatever today's date is (the test about them turns them on)
   await page.addInitScript(() => {
     if (localStorage.getItem('twin-adventure.time-of-day') === null) localStorage.setItem('twin-adventure.time-of-day', 'day');
@@ -1394,7 +1396,7 @@ test(`when a minigame ends, either player picks "Play again" or "Done" with keys
     await page.keyboard.press('Space');
     await at(0);
     await endButtons(page, game);
-    const last = game === 'chase' || game === 'garden' ? 2 : 1;
+    const last = game === 'chase' ? 3 : ['golf', 'lava', 'snowball', 'catTree'].includes(game) ? 1 : 2;
     for (let i = 0; i < last; i++) await page.keyboard.press('d'); // player 1's half of the keyboard
     await at(last);
     await page.screenshot({ path: `test-results/end-${game}.png` });
@@ -1442,6 +1444,148 @@ test(`when a minigame ends, either player picks "Play again" or "Done" with keys
   expect(errors).toEqual([]);
 });
 }
+
+test('Easy, Medium or Hard: the card before a game works by touch, keys and controllers, is remembered, and "Level" changes it after a round', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.level-card', 'on');
+    const w = window as any;
+    w.pad = (pressed: number[] = [], x = 0) => ({
+      connected: true, axes: [x, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i), value: 0 })),
+    });
+    w.fakePads = [w.pad(), w.pad()];
+    Object.defineProperty(navigator, 'getGamepads', { value: () => w.fakePads });
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.keyboard.press('2');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await expect(async () => {
+    await page.keyboard.press('Space');
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  }).toPass({ timeout: 25_000, intervals: [80] });
+
+  const look = (game: string) => page.evaluate((g) => {
+    const hud = (window as any).game.scene.getScene('hud');
+    return { card: hud.levels.isOpen as boolean, picked: hud.levels.choices?.picked as number | undefined, open: hud[g].isOpen as boolean, level: hud[g].game?.difficulty as string | undefined };
+  }, game);
+  const start = async (event: string, extra?: string) => {
+    await page.evaluate(([event, extra]) => (window as any).game.scene.getScene('world').startMinigame(event, 0, extra), [event, extra]);
+    await settled();
+  };
+  /** The card ignores presses for a moment. */
+  const settled = () => expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').levels.choices?.choice.age ?? 0)).toBeGreaterThan(300);
+  const walking = () => expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking as boolean)).toBe(false);
+  const pad = async (n: number, pressed: number[], x = 0) => {
+    await page.evaluate(([n, pressed, x]) => { (window as any).fakePads[n as number] = (window as any).pad(pressed, x); }, [n, pressed, x] as const);
+    await page.waitForTimeout(100);
+  };
+  /** Tap this far (points) from the middle of the screen. */
+  const tap = async (x: number, y: number) => {
+    const at = await page.evaluate(([x, y]) => {
+      const hud = (window as any).game.scene.getScene('hud');
+      const r = document.querySelector('canvas')!.getBoundingClientRect();
+      return { x: r.left + r.width * (0.5 + (x! * 2) / hud.scale.width), y: r.top + r.height * (0.5 + (y! * 2) / hud.scale.height) };
+    }, [x, y]);
+    await page.mouse.click(at.x, at.y);
+  };
+
+  // keys: medium is picked at first; one to the left is easy
+  await start('hoops-open');
+  expect(await look('hoops')).toMatchObject({ card: true, picked: 1, open: false });
+  await page.screenshot({ path: 'test-results/level-card.png' });
+  await page.keyboard.press('a');
+  await page.keyboard.press('Space');
+  await expect.poll(() => look('hoops')).toMatchObject({ card: false, open: true, level: 'easy' });
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').hoops.game.phase)).toBe('aim'); // the press that picked isn't a shot
+
+  // after a round, "Level" asks again: going back keeps the panel, picking plays the next round on it
+  await page.evaluate(() => {
+    const { hoops } = (window as any).game.scene.getScene('hud');
+    Object.assign(hoops.game, { scores: [3, 2], phase: 'over' });
+    hoops.showEnd();
+  });
+  await endButtons(page, 'hoops');
+  await page.screenshot({ path: 'test-results/level-end.png' });
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await settled();
+  expect(await look('hoops')).toMatchObject({ card: true, picked: 0, open: true });
+  await page.keyboard.press('Escape');
+  await expect.poll(() => look('hoops')).toMatchObject({ card: false, open: true });
+  expect(await picked(page, 'hoops')).toBe(1);
+  await page.keyboard.press('Enter');
+  await settled();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => look('hoops')).toMatchObject({ card: false, open: true, level: 'hard' });
+  expect(await picked(page, 'hoops')).toBeUndefined();
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('twin-adventure.bests')!))).toEqual({ 'hoops-easy': { 0: 3, 1: 2 } });
+  await page.keyboard.press('Escape');
+  await walking();
+
+  // a controller: going back hands the game to the twins again, and the other girl can pick too
+  await start('archery-open');
+  await pad(0, [1]);
+  await pad(0, []);
+  await expect.poll(() => look('archery')).toMatchObject({ card: false, open: false });
+  await walking();
+  await start('archery-open');
+  await pad(1, [], 0.9);
+  await pad(1, []);
+  await pad(1, [0]);
+  await pad(1, []);
+  await expect.poll(() => look('archery')).toMatchObject({ card: false, open: true, level: 'hard' });
+  await page.keyboard.press('Escape');
+  await walking();
+
+  // touch: Back, and then Easy
+  await start('horse-ride-open', 'horse2');
+  await tap(0, 92);
+  await expect.poll(() => look('ride')).toMatchObject({ card: false, open: false });
+  await walking();
+  await start('horse-ride-open', 'horse2');
+  await tap(-170, -28);
+  await expect.poll(() => look('ride')).toMatchObject({ card: false, open: true, level: 'easy' });
+  await page.keyboard.press('Escape');
+  await walking();
+
+  // golf has no levels and starts at once
+  await page.evaluate(() => (window as any).game.scene.getScene('world').startMinigame('golf-open', 0, 'range'));
+  await expect.poll(() => look('golf')).toMatchObject({ card: false, open: true });
+  await page.keyboard.press('Escape');
+  await walking();
+
+  // every level of the rest starts and runs
+  for (const [game, event, extra] of [['chase', 'bird-chase-open', 'bird'], ['fishing', 'fishing-open'], ['pancakes', 'pancakes-open']] as const) {
+    for (const [i, level] of ['easy', 'medium', 'hard'].entries()) {
+      await start(event, extra);
+      await tap((i - 1) * 170, -28);
+      await expect.poll(() => look(game), { message: game }).toMatchObject({ card: false, open: true, level });
+      await page.waitForTimeout(1500);
+      await page.screenshot({ path: `test-results/level-${game}-${level}.png` });
+      await page.keyboard.press('Escape');
+      await walking();
+    }
+  }
+
+  // a reload remembers each game's own
+  await page.reload();
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await walking();
+  for (const [event, n] of [['hoops-open', 2], ['horse-ride-open', 0], ['pancakes-open', 2]] as const) {
+    await start(event, event === 'horse-ride-open' ? 'horse' : undefined);
+    expect((await look('hoops')).picked, event).toBe(n);
+    await page.keyboard.press('Escape');
+    await walking();
+  }
+  expect(errors).toEqual([]);
+});
 
 test('archery in the field: Action at the target starts the game, an arrow sticks, and Done hands the game back', async ({ page }) => {
   const errors: string[] = [];

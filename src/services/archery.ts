@@ -13,6 +13,7 @@
  * Positions on the target are in target radii: (0, 0) is the middle of the bullseye and a distance
  * of 1 is the outside edge of the white ring.
  */
+import type { Difficulty } from './difficulty';
 import { points } from './hoops';
 export { points, shootingOrder, hoopsKey as archeryKey, type HoopsInput as ArcheryInput } from './hoops';
 
@@ -43,6 +44,13 @@ export const SWAY = 1.1;
 export const SPEEDUP = 0.12;
 export const MAX_SPEEDUP = 0.5;
 
+/** What each level changes: how fast the sight swings, and how far (times SWAY). The rings stay the same. */
+export const LEVELS: Record<Difficulty, { speed: number; sway: number }> = {
+  easy: { speed: 0.65, sway: 0.8 },
+  medium: { speed: 1, sway: 1 },
+  hard: { speed: 1.4, sway: 1.1 },
+};
+
 export interface Point {
   x: number;
   y: number;
@@ -51,13 +59,13 @@ export interface Point {
 /**
  * Where the sight is `ms` milliseconds into an arrow's aim. `phase` (0..1) starts each arrow at a
  * different place in the loop so no two arrows feel the same; `speed` is 1 normally and a little
- * more after bullseyes.
+ * more after bullseyes; `sway` is how far it swings, 1 normally.
  */
-export function sightAt(ms: number, phase = 0, speed = 1): Point {
+export function sightAt(ms: number, phase = 0, speed = 1, sway = 1): Point {
   const t = ms * speed;
   return {
-    x: SWAY * Math.sin((2 * Math.PI * t) / SWING_X + phase * 2 * Math.PI),
-    y: SWAY * 0.85 * Math.sin((2 * Math.PI * t) / SWING_Y + phase * 4.4),
+    x: sway * SWAY * Math.sin((2 * Math.PI * t) / SWING_X + phase * 2 * Math.PI),
+    y: sway * SWAY * 0.85 * Math.sin((2 * Math.PI * t) / SWING_Y + phase * 4.4),
   };
 }
 
@@ -109,7 +117,7 @@ export class ArcheryGame {
   last?: Arrow;
 
   /** `shooters` are twin numbers (0 or 1), in the order they shoot. */
-  constructor(readonly shooters: readonly number[]) {
+  constructor(readonly shooters: readonly number[], public difficulty: Difficulty = 'medium') {
     if (!shooters.length) throw new Error('ArcheryGame needs at least one shooter');
     this.scores = shooters.map(() => 0);
     this.arrows = shooters.map(() => []);
@@ -121,7 +129,12 @@ export class ArcheryGame {
   }
 
   get speed(): number {
-    return speedFor(this.streak);
+    return LEVELS[this.difficulty].speed * speedFor(this.streak);
+  }
+
+  /** Where the sight is `ms` milliseconds into this arrow's aim (see sightAt). */
+  sight(ms: number, phase: number): Point {
+    return sightAt(ms, phase, this.speed, LEVELS[this.difficulty].sway);
   }
 
   /** Let an arrow go with the sight at p. Only while aiming; returns the arrow, or undefined if it wasn't time to shoot. */
@@ -159,8 +172,9 @@ export class ArcheryGame {
     return this.phase === 'flying' && this.arrowsLeft === 0;
   }
 
-  /** Start a new round with the same shooters. */
-  again(): void {
+  /** Start a new round with the same shooters, on another level if one is given. */
+  again(difficulty = this.difficulty): void {
+    this.difficulty = difficulty;
     this.phase = 'aim';
     this.turn = 0;
     this.arrowsLeft = ARROWS_PER_TURN;

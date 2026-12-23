@@ -1,11 +1,12 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import { PANCAKE_SCALE, makePancakeTextures, pancakeKey } from '../objects/pancake-pictures';
+import { difficultyOf, type Difficulty } from '../services/difficulty';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import { hoopsKey, type HoopsInput } from '../services/hoops';
 import {
-  HALF, PancakeGame, SPARES, THICK, loadTallest, roundMessage, saveTallest,
+  HALF, PancakeGame, THICK, loadTallest, roundMessage, saveTallest,
   type Pancake, type PancakeEvent,
 } from '../services/pancakes';
 import { storage } from '../services/storage';
@@ -64,7 +65,8 @@ export class PancakeStack {
   private root?: Phaser.GameObjects.Container;
   private game?: PancakeGame;
   private names: string[] = [];
-  private tallest = 0;
+  /** The tallest tower on each level. */
+  private readonly records: Partial<Record<Difficulty, number>> = {};
   private cx = 0;
   /** The height on screen the first pancake lies on. */
   private plateY = 0;
@@ -88,6 +90,8 @@ export class PancakeStack {
     private readonly scene: Phaser.Scene,
     /** Called once the game closes, so the scene can hand the controls back. */
     private readonly onClose: () => void,
+    /** 'Level' on the end panel: pick how hard it is, then play again. */
+    private readonly pickLevel: () => void,
   ) {}
 
   get isOpen(): boolean {
@@ -97,10 +101,8 @@ export class PancakeStack {
   /** Open with these twins (0 or 1) taking turns, in this order. `dog`: Lilly is home, and hopes for a snack. */
   open(players: number[], dog = true): void {
     if (this.root) return;
-    this.game = new PancakeGame(players, newSeed());
+    this.game = new PancakeGame(players, newSeed(), difficultyOf('pancakes'));
     this.names = players.map((i) => family.twins[i]!.name);
-    // the record on the device, or the one since the page opened (where the browser can't save)
-    this.tallest = Math.max(this.tallest, loadTallest(storage()));
     this.draw(dog);
     this.startRound();
   }
@@ -257,14 +259,20 @@ export class PancakeStack {
     for (const t of this.twins) s.tweens.add({ targets: t, y: t.y - 14, duration: 180, yoyo: true, repeat: 3, ease: 'Quad.Out' });
   }
 
+  /** The tallest tower on this level: the record on the device, or the one since the page opened (where the browser can't save). */
+  private get tallest(): number {
+    const d = this.game!.difficulty;
+    return Math.max(this.records[d] ?? 0, loadTallest(storage(), d));
+  }
+
   /** A moment to look at the tower (or the pile), then the panel. */
   private finish(): void {
     const g = this.game!;
     this.dropButton.setVisible(false);
     this.tell('');
     if (g.tower.length > this.tallest && g.result !== 'topple') {
-      this.tallest = g.tower.length;
-      saveTallest(storage(), this.tallest);
+      this.records[g.difficulty] = g.tower.length;
+      saveTallest(storage(), g.tower.length, g.difficulty);
     }
     this.wait = this.scene.time.delayedCall(g.result === 'empty' ? 1500 : 2100, () => {
       this.wait = undefined;
@@ -275,7 +283,7 @@ export class PancakeStack {
   }
 
   private playAgain(): void {
-    this.game!.again(newSeed());
+    this.game!.again(newSeed(), difficultyOf('pancakes'));
     this.endPanel?.destroy();
     this.endPanel = undefined;
     this.choices = undefined;
@@ -296,8 +304,9 @@ export class PancakeStack {
     }).setOrigin(0.5).setStroke('#000000', 3));
     const facts = [`Perfect drops: ${g.perfects}`, ...(this.tallest ? [`Tallest tower: ${this.tallest}`] : [])];
     panel.add(s.add.text(0, -8, facts.join('   ·   '), { fontFamily: FONT, fontSize: '14px', color: '#ffffff' }).setOrigin(0.5));
-    this.choices = new ChoiceButtons(s, panel, 42, 130, [
+    this.choices = new ChoiceButtons(s, panel, 42, 120, [
       { label: 'Stack again', run: () => this.press('shoot') },
+      { label: 'Level', run: this.pickLevel },
       { label: 'Done', run: () => this.press('quit') },
     ]);
     this.endPanel = panel;
@@ -321,6 +330,10 @@ export class PancakeStack {
     const g = this.game!;
     const turn = g.players.length > 1 && g.phase !== 'ending' ? `   ${this.names[g.turn]}'s turn!` : '';
     this.count.setText(`${g.tower.length} of ${g.goal}${turn}`);
+    if (this.spares.length !== g.rules.spares) { // the round starts, maybe on another level
+      this.spares.removeAll(true);
+      this.spares.add(Array.from({ length: g.rules.spares }, (_, i) => this.scene.add.image(i * 34, 0, pancakeKey('plain')).setScale(0.16)));
+    }
     this.spares.getAll().forEach((c, i) => (c as Phaser.GameObjects.Image).setAlpha(i < g.spares ? 1 : 0.2));
     this.twins.forEach((t, i) => {
       const on = g.players.length > 1 && g.phase !== 'ending' && i === g.player;
@@ -411,7 +424,7 @@ export class PancakeStack {
     });
     this.add(this.count);
     // one little pancake for each miss there is batter for
-    this.spares = s.add.container(left + 34, 58, Array.from({ length: SPARES }, (_, i) => s.add.image(i * 34, 0, pancakeKey('plain')).setScale(0.16)));
+    this.spares = s.add.container(left + 34, 58);
     this.add(this.spares);
 
     this.status = s.add.text(cx, height - 22, '', {

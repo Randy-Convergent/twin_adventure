@@ -7,9 +7,13 @@
  * Stormy's cat tree) also have one best for the two of them together. A first score sets a best without beating anything, so
  * "New best!" always means better than last time.
  *
+ * Each level (services/difficulty.ts) has its own bests, so an easy round never hides a hard one. Medium's are
+ * kept under the game's plain name, where they were before there were levels.
+ *
  * Golf, the pancake stack, fishing and the library keep their own records.
  */
 import { stars } from './bird-chase';
+import { DIFFICULTY_NAMES, type Difficulty } from './difficulty';
 import { points } from './hoops';
 import { apples } from './horse-ride';
 import type { SettingStore } from './quests';
@@ -88,10 +92,10 @@ function load(store: SettingStore | null): Saved {
 }
 
 /** A round is over: keep every score that is a new best, and say where each one stands now. */
-export function keepBests(store: SettingStore | null, game: BestGame, round: readonly RoundScore[]): Best[] {
+export function keepBests(store: SettingStore | null, game: BestGame, round: readonly RoundScore[], difficulty: Difficulty = 'medium'): Best[] {
   const def: BestDef = BEST_GAMES[game];
   const saved = load(store);
-  const mine = (saved[game] ??= {});
+  const mine = (saved[difficulty === 'medium' ? game : `${game}-${difficulty}`] ??= {});
   const out = round.map(({ who, score }): Best => {
     const old = mine[who];
     if (!isScore(score)) return { who, score: old, beat: false };
@@ -112,13 +116,14 @@ export function teamOf(twins: readonly number[]): Who {
   return twins.length > 1 ? 'team' : twins[0]!;
 }
 
-/** The line under the scores: "Best so far: 4 points", or each twin's. Undefined while there is no best. */
-export function bestLine(game: BestGame, bests: readonly Best[], names: readonly string[]): string | undefined {
+/** The line under the scores: "Best so far: 4 points" ("Best on Easy: 4 points"), or each twin's. Undefined while there is no best. */
+export function bestLine(game: BestGame, bests: readonly Best[], names: readonly string[], difficulty: Difficulty = 'medium'): string | undefined {
   const { words } = BEST_GAMES[game];
   const known = bests.filter((b) => b.score !== undefined);
   if (!known.length) return undefined;
-  if (bests.length === 1) return `Best so far: ${words(known[0]!.score!)}`;
-  return `Best so far: ${known.map((b) => `${nameOf(b.who, names)} ${words(b.score!)}`).join('   ·   ')}`;
+  const best = difficulty === 'medium' ? 'Best so far' : `Best on ${DIFFICULTY_NAMES[difficulty]}`;
+  if (bests.length === 1) return `${best}: ${words(known[0]!.score!)}`;
+  return `${best}: ${known.map((b) => `${nameOf(b.who, names)} ${words(b.score!)}`).join('   ·   ')}`;
 }
 
 /** What the badge says when somebody beat a best. Undefined when nobody did. */

@@ -42,6 +42,11 @@ changes what the game does, update its status there and in the spec.
 - **A minigame with a score remembers the best one**: a line in `BEST_GAMES` (`src/services/bests.ts`), and
   a `RoundKeeper` and `showBest` (`src/ui/best-score.ts`) where it draws its end panel.
 
+- **A minigame has three levels** (easy, medium, hard): words in `SAYS` (`src/services/difficulty.ts`), a `LEVELS`
+  table in its rules file, `difficultyOf('<minigame>')` when a round starts, a line in `leveled()` in the HUD and a
+  "Level" button on its end panel. Medium is the default. No words may make a girl feel bad for picking easy.
+  Golf has no levels (the parent wants it no easier).
+
 ## How work is done (the parent's standing instructions)
 
 - **Small PRs, merged quickly.** Work still in progress goes into the next PR rather than holding
@@ -71,9 +76,9 @@ changes what the game does, update its status there and in the spec.
 
 - `src/scenes/` Boot, Title, World (map, story, map popout, teleport), Party (the Christmas and birthday endings), HUD (goal, clues, touch
   controls, dialogue, pause menu, map frame), End
-- `src/services/` plain-TypeScript rules: quest state machine, hints when stuck, the sticker book, best scores (bests), players (2P keys, gamepads, leash), lost-pet scenarios (data), the party endings (party, birthday, christmas), walking grid, event bus, input state, family
+- `src/services/` plain-TypeScript rules: quest state machine, hints when stuck, the sticker book, best scores (bests), easy, medium or hard (difficulty), players (2P keys, gamepads, leash), lost-pet scenarios (data), the party endings (party, birthday, christmas), walking grid, event bus, input state, family
   names, cast order, menu, settings (text speed, guide arrow), seasonal looks (looks, snow, holiday lights), day and night (daylight, flashlight), small talk about them (small-talk), end-panel choices (choice), fader (sound fades), basketball (hoops), archery, trampoline, horse ride, teleport, map view, jump, update gate, fresh start, painted ground, grazing, walking neighbors (strollers), streets and traffic (cars that drive by), footsteps and the creek's loudness, fence shapes, bikes, family bike ride, golf (range and course rules, the course holes, the view, rounds kept for later), bird chase, floor-is-lava, fishing, drone photo hunt, pancake stack, snowball fight, strawberry tag (garden), Stormy's cat tree (cat-tree)
-- `src/ui/` HUD widgets (pause menu, sticker book, end-panel buttons, best scores and confetti, hint card, little library bookshelf, basketball court, archery range, riding trail, golf course, bird chase, floor-is-lava, fishing creek, drone flight, pancake stack, snowball fight, strawberry tag maze, Stormy's cat tree, map and menu buttons, 640 x 360 view helper)
+- `src/ui/` HUD widgets (pause menu, sticker book, end-panel buttons, best scores and confetti, the level card, hint card, little library bookshelf, basketball court, archery range, riding trail, golf course, bird chase, floor-is-lava, fishing creek, drone flight, pancake stack, snowball fight, strawberry tag maze, Stormy's cat tree, map and menu buttons, 640 x 360 view helper)
 - `src/objects/` character animation helper, follower trail, ground streamer, grazing herd, walking neighbors, driving cars, outdoor sounds, bike pictures, bluebird pictures, silly fish pictures, back deck and drone pictures, pancake pictures, snow fort and snowball pictures, strawberry tag pictures, cat tree pictures, party scenery, the Christmas tree, snow, Christmas lights and decorations, night
 - `src/dialogue/` Ink runner and line tags (`# speaker:`, `# show:`)
 - `src/audio/` audio director (music and effects from bus events) and the mute button

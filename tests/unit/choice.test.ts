@@ -25,6 +25,15 @@ describe('keys that pick a button', () => {
 });
 
 describe('picking a button', () => {
+  it('can start on another button, and settle sooner', () => {
+    const c = new Choice(3, 1, 300);
+    expect(c.picked).toBe(1);
+    c.tick(299);
+    expect(c.input('ok')).toBe(false);
+    c.tick(1);
+    expect(c.input('ok')).toBe(true);
+  });
+
   it('starts on the first, moves along the row and stops at the ends', () => {
     const c = new Choice(3);
     c.tick(SETTLE_MS);

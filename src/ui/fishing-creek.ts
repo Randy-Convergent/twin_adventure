@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import { fishKey, makeFishTextures } from '../objects/silly-fish';
+import { difficultyOf } from '../services/difficulty';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
@@ -89,6 +90,8 @@ export class FishingCreek {
     private readonly scene: Phaser.Scene,
     /** Called once the game closes, so the scene can hand the controls back. */
     private readonly onClose: () => void,
+    /** 'Level' on the end panel: pick how hard it is, then play again. */
+    private readonly pickLevel: () => void,
   ) {}
 
   get isOpen(): boolean {
@@ -98,7 +101,7 @@ export class FishingCreek {
   /** Open with these twins (0 or 1) fishing, in this order. */
   open(players: number[]): void {
     if (this.root) return;
-    this.game = new FishingGame(players, newSeed());
+    this.game = new FishingGame(players, newSeed(), difficultyOf('fishing'));
     this.names = players.map((i) => family.twins[i]!.name);
     // the book on the device, plus anyone met since the page opened (where the browser can't save)
     this.book = new Set([...this.book, ...loadFishBook(storage())]);
@@ -291,7 +294,7 @@ export class FishingCreek {
   }
 
   private playAgain(): void {
-    this.game!.again(newSeed());
+    this.game!.again(newSeed(), difficultyOf('fishing'));
     this.endPanel?.destroy();
     this.endPanel = undefined;
     this.choices = undefined;
@@ -328,6 +331,7 @@ export class FishingCreek {
     });
     this.choices = new ChoiceButtons(s, panel, 78, 130, [
       { label: 'Fish again', run: () => this.press('shoot') },
+      { label: 'Level', run: this.pickLevel },
       { label: 'Done', run: () => this.press('quit') },
     ]);
     this.endPanel = panel;

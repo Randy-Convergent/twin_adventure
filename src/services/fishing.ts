@@ -13,6 +13,7 @@
  *
  * Distances are in points (the HUD's 640 x 360 view). Depth is measured down from the water's top.
  */
+import type { Difficulty } from './difficulty';
 import { seeded } from './horse-ride';
 import type { SettingStore } from './quests';
 import type { Spot } from './scenarios';
@@ -76,6 +77,8 @@ export const LANES: readonly { depth: number; stars: 1 | 2 | 3 }[] = [
 export const FISH_PER_LANE = 2;
 const SLOWEST = 45;
 const FASTEST = 75;
+/** What each level changes: how fast the fish swim, times their usual speed. */
+export const LEVELS: Record<Difficulty, { speed: number }> = { easy: { speed: 0.65 }, medium: { speed: 1 }, hard: { speed: 1.5 } };
 
 /** One fish going round and round in its lane. */
 export interface Swimmer {
@@ -92,12 +95,12 @@ export interface Swimmer {
 }
 
 /** Stock the creek from a seed. Mister Mustache is always there at the start, right in the middle lane. */
-export function makeCreek(seed: number): Swimmer[] {
+export function makeCreek(seed: number, difficulty: Difficulty = 'medium'): Swimmer[] {
   const rand = seeded(seed);
   return LANES.flatMap(({ depth, stars }, lane) => {
     const pool = FISH.filter((f) => f.stars === stars).map((f) => f.id);
     const dir = rand() < 0.5 ? 1 : -1;
-    const speed = Math.round(SLOWEST + rand() * (FASTEST - SLOWEST));
+    const speed = Math.round((SLOWEST + rand() * (FASTEST - SLOWEST)) * LEVELS[difficulty].speed);
     const start = rand() * LAP;
     const first = lane === 2 ? pool.indexOf('mustache') : Math.floor(rand() * pool.length);
     return Array.from({ length: FISH_PER_LANE }, (_, n): Swimmer => ({
@@ -165,9 +168,9 @@ export class FishingGame {
   met: FishId[][];
 
   /** `players` are twin numbers (0 or 1), in the order they fish. `seed` picks the fish. */
-  constructor(readonly players: readonly number[], private seed = 1) {
+  constructor(readonly players: readonly number[], private seed = 1, public difficulty: Difficulty = 'medium') {
     if (!players.length) throw new Error('FishingGame needs at least one player');
-    this.creek = makeCreek(seed);
+    this.creek = makeCreek(seed, difficulty);
     this.scores = players.map(() => 0);
     this.met = players.map(() => []);
   }
@@ -265,10 +268,11 @@ export class FishingGame {
     } else this.phase = 'over';
   }
 
-  /** Start a new round with new fish. */
-  again(seed = this.seed + 1): void {
+  /** Start a new round with new fish, on another level if one is given. */
+  again(seed = this.seed + 1, difficulty = this.difficulty): void {
+    this.difficulty = difficulty;
     this.seed = seed;
-    this.creek = makeCreek(seed);
+    this.creek = makeCreek(seed, difficulty);
     this.turn = 0;
     this.scores = this.players.map(() => 0);
     this.met = this.players.map(() => []);

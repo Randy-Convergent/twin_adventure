@@ -32,10 +32,13 @@ export function choicePush(push: Push): ChoiceInput {
 
 /** Which button is picked. It stops at the ends, so two players pushing the same way at once agree. */
 export class Choice {
-  picked = 0;
+  picked: number;
   private age = 0;
 
-  constructor(readonly count: number) {}
+  /** `start`: the button that is picked at first. `settle`: how long (ms) presses do nothing. */
+  constructor(readonly count: number, start = 0, private readonly settle = SETTLE_MS) {
+    this.picked = start;
+  }
 
   tick(ms: number): void {
     this.age += ms;
@@ -43,7 +46,7 @@ export class Choice {
 
   /** One new press. Returns true when it chooses the picked button. */
   input(i: ChoiceInput): boolean {
-    if (this.age < SETTLE_MS) return false;
+    if (this.age < this.settle) return false;
     if (i === 'ok') return true;
     this.picked = Math.max(0, Math.min(this.count - 1, this.picked + (i === 'prev' ? -1 : 1)));
     return false;

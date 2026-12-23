@@ -130,6 +130,10 @@ button.
   scoring, the meter or physics) and a screen in `ui/`. Two players take turns (in floor-is-lava
   they race at the same time, a lane each; the pancake stack is one tower they build together; in the snowball fight they are one team, throwing at the same time; in strawberry tag each picks who to be, on the same side or not; on Stormy's cat tree they climb at the same time and share the bells and bumps); the most points wins, ties allowed. Every swing or shot is a press of one button, so a key, a controller button
   or a tap all work.
+- Easy, medium or hard: before a game with levels opens, the HUD shows the level card
+  (`ui/level-card.ts`), and "Level" on the end panel shows it again. `services/difficulty.ts` keeps the
+  choices; each rules file has a `LEVELS` table, and medium is the game's usual numbers. The e2e tests
+  skip the card with `twin-adventure.level-card` = `off`.
 - When a round ends, the screen sets its `choices` to a `ChoiceButtons` row (`ui/choice-buttons.ts`).
   While it is set, the HUD sends keys and both controllers there: arrows, WASD, stick or d-pad pick,
   Action chooses. A new minigame gets this by building its end panel with `ChoiceButtons`.
@@ -151,7 +155,7 @@ button.
 
 - **Save** (`localStorage` key `twin-adventure.save`): `{ version, scenario, quests: { [id]: {
   state, step?, count? } }, position, savedAt }`. The intro quest's id is `lost_pet` and its steps
-  are the story stages. Other keys: `twin-adventure.books-read`, `twin-adventure.bests` (the best score in each minigame), `twin-adventure.unlock-all`,
+  are the story stages. Other keys: `twin-adventure.books-read`, `twin-adventure.bests` (the best score in each minigame, on each level), `twin-adventure.difficulty` (the level picked for each), `twin-adventure.unlock-all`,
   sound settings, `twin-adventure.text-speed`, `twin-adventure.guide-arrow`, `twin-adventure.look-*` (the seasonal looks), `twin-adventure.time-of-day`, the 1P/2P choice, the next scenario. The save file is all `twin-adventure.*`
   keys as one JSON document. A fresh start (`fresh-start.ts`) erases all of them and loads the page again, so nothing
   is left in memory either.

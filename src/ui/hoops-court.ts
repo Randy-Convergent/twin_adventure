@@ -1,10 +1,11 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import type { RoundScore } from '../services/bests';
+import { difficultyOf } from '../services/difficulty';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
-  HoopsGame, PERFECT, SHOT_WORDS, SHOTS_PER_TURN, SPOTS, WINDOW, hoopsKey, isBasket, meterAt, points, roundMessage, type HoopsInput,
+  HoopsGame, LEVELS, PERFECT, SHOT_WORDS, SHOTS_PER_TURN, SPOTS, hoopsKey, isBasket, meterAt, points, roundMessage, type HoopsInput,
   type ShotResult,
 } from '../services/hoops';
 import { RoundKeeper, showBest } from './best-score';
@@ -75,6 +76,8 @@ export class HoopsCourt {
     private readonly scene: Phaser.Scene,
     /** Called once the court closes, so the scene can hand the game back. */
     private readonly onClose: () => void,
+    /** 'Level' on the end panel: pick how hard it is, then play again. */
+    private readonly pickLevel: () => void,
   ) {}
 
   get isOpen(): boolean {
@@ -84,7 +87,7 @@ export class HoopsCourt {
   /** Open with these twins (0 or 1) shooting, in this order. */
   open(shooters: number[]): void {
     if (this.root) return;
-    this.game = new HoopsGame(shooters);
+    this.game = new HoopsGame(shooters, difficultyOf('hoops'));
     this.names = shooters.map((i) => family.twins[i]!.name);
     this.draw();
     this.startShot();
@@ -180,8 +183,9 @@ export class HoopsCourt {
     });
 
     const m = this.meter;
+    const { window } = LEVELS[g.difficulty];
     this.zones.clear();
-    for (const [half, color] of [[WINDOW.rimOut, 0xd9a43a], [WINDOW.rimIn, 0x4b9a3c], [WINDOW.swish, 0x6fd35a]] as const) {
+    for (const [half, color] of [[window.rimOut, 0xd9a43a], [window.rimIn, 0x4b9a3c], [window.swish, 0x6fd35a]] as const) {
       this.zones.fillStyle(color, 1).fillRect(m.left + (spot.target - half) * m.width, m.y - 7, half * 2 * m.width, 14);
     }
   }
@@ -221,7 +225,7 @@ export class HoopsCourt {
 
   private playAgain(): void {
     this.best.reset();
-    this.game!.again();
+    this.game!.again(difficultyOf('hoops'));
     this.endPanel?.destroy();
     this.endPanel = undefined;
     this.choices = undefined;
@@ -237,15 +241,16 @@ export class HoopsCourt {
     const { width, height } = viewSize(this.scene);
     const s = this.scene;
     const panel = s.add.container(width / 2, height / 2 - 20);
-    panel.add(s.add.rectangle(0, 0, 340, 150, 0x1d1b2e, 0.95).setStrokeStyle(3, 0xf4e9c8));
+    panel.add(s.add.rectangle(0, 0, 400, 150, 0x1d1b2e, 0.95).setStrokeStyle(3, 0xf4e9c8));
     panel.add(s.add.text(0, -48, roundMessage(g, this.names), {
-      fontFamily: FONT, fontSize: '17px', color: '#ffd166', fontStyle: 'bold', align: 'center', wordWrap: { width: 310 },
+      fontFamily: FONT, fontSize: '17px', color: '#ffd166', fontStyle: 'bold', align: 'center', wordWrap: { width: 370 },
     }).setOrigin(0.5).setStroke('#000000', 3));
     panel.add(s.add.text(0, -10, this.names.map((n, i) => `${n}: ${points(g.scores[i]!)}`).join('   ·   '), {
       fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center',
     }).setOrigin(0.5));
-    this.choices = new ChoiceButtons(s, panel, 40, 140, [
+    this.choices = new ChoiceButtons(s, panel, 40, 116, [
       { label: 'Play again', run: () => this.press('shoot') },
+      { label: 'Level', run: this.pickLevel },
       { label: 'Done', run: () => this.press('quit') },
     ]);
     showBest(s, panel, {

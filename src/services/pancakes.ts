@@ -18,6 +18,7 @@
  * Distances are in points (the HUD's 640 x 360 view), across from the middle of the plate and up
  * from it.
  */
+import type { Difficulty } from './difficulty';
 import { seeded } from './horse-ride';
 import type { SettingStore } from './quests';
 
@@ -51,6 +52,13 @@ export const GOAL_STEP = 2;
 export const GOAL_MAX = 16;
 /** Pancakes that may miss in one round. */
 export const SPARES = 3;
+
+/** What each level changes. `slide` and `sway` are times the usual: how long a trip takes, and how much the tower sways. */
+export const LEVELS: Record<Difficulty, { slide: number; sway: number; balance: number; goal: number; spares: number }> = {
+  easy: { slide: 1.35, sway: 0.5, balance: 50, goal: 6, spares: 5 },
+  medium: { slide: 1, sway: 1, balance: BALANCE, goal: GOAL_START, spares: SPARES },
+  hard: { slide: 0.75, sway: 1.4, balance: 35, goal: 10, spares: 2 },
+};
 
 export const KINDS = ['plain', 'blueberry', 'chocolate', 'strawberry'] as const;
 export type PancakeKind = (typeof KINDS)[number];
@@ -87,14 +95,14 @@ export function periodFor(height: number): number {
 
 /**
  * How far the tower is from tipping: for each pancake, how far off its middle the rest of the tower
- * above it is, as a part of BALANCE. The worst one counts; its sign is the side the tower leans to.
+ * above it is, as a part of `balance`. The worst one counts; its sign is the side the tower leans to.
  */
-export function leanOf(tower: readonly Pancake[]): number {
+export function leanOf(tower: readonly Pancake[], balance: number = BALANCE): number {
   let worst = 0;
   let sum = 0;
   for (let i = tower.length - 1; i > 0; i--) {
     sum += tower[i]!.x;
-    const off = (sum / (tower.length - i) - tower[i - 1]!.x) / BALANCE;
+    const off = (sum / (tower.length - i) - tower[i - 1]!.x) / balance;
     if (Math.abs(off) > Math.abs(worst)) worst = off;
   }
   return worst;
@@ -103,9 +111,9 @@ export function leanOf(tower: readonly Pancake[]): number {
 export class PancakeGame {
   phase: PancakePhase = 'sliding';
   result?: PancakeResult;
-  goal = GOAL_START;
+  goal: number;
   tower: Pancake[] = [];
-  spares = SPARES;
+  spares: number;
   /** Index into `players` of whoever drops the next pancake. */
   turn = 0;
   /** Perfect drops this round. */
@@ -120,10 +128,17 @@ export class PancakeGame {
   private rand: () => number;
 
   /** `players` are twin numbers (0 or 1), in the order they take turns. */
-  constructor(readonly players: readonly number[], seed: number) {
+  constructor(readonly players: readonly number[], seed: number, public difficulty: Difficulty = 'medium') {
     if (!players.length) throw new Error('PancakeGame needs at least one player');
+    this.goal = this.rules.goal;
+    this.spares = this.rules.spares;
     this.rand = seeded(seed);
     this.next = this.pour();
+  }
+
+  /** This level's numbers. */
+  get rules(): (typeof LEVELS)[Difficulty] {
+    return LEVELS[this.difficulty];
   }
 
   /** The twin whose turn it is. */
@@ -133,7 +148,7 @@ export class PancakeGame {
 
   /** -1 to 1: how close to tipping, and to which side. */
   get lean(): number {
-    return leanOf(this.tower);
+    return leanOf(this.tower, this.rules.balance);
   }
 
   /** Which side the next pancake should go to when the tower is about to tip. */
@@ -145,7 +160,7 @@ export class PancakeGame {
 
   /** How far the tower's sway moves something this many pancakes up, right now. */
   swayAt(level: number): number {
-    const size = level * (0.2 + 0.8 * Math.abs(this.lean));
+    const size = this.rules.sway * level * (0.2 + 0.8 * Math.abs(this.lean));
     return size * Math.sin((this.clock / SWAY_MS) * Math.PI * 2);
   }
 
@@ -180,7 +195,7 @@ export class PancakeGame {
     }
     this.clock += deltaMs;
     this.ms += deltaMs;
-    if (this.phase === 'sliding') this.next.x = slideAt(this.ms, periodFor(this.tower.length), this.from);
+    if (this.phase === 'sliding') this.next.x = slideAt(this.ms, periodFor(this.tower.length) * this.rules.slide, this.from);
     return [];
   }
 
@@ -220,13 +235,16 @@ export class PancakeGame {
     if (this.phase === 'ending') this.phase = 'over';
   }
 
-  /** A new tower: taller if the last one reached its goal. */
-  again(seed: number): void {
-    if (this.result === 'goal') this.goal = Math.min(GOAL_MAX, this.goal + GOAL_STEP);
+  /** A new tower: taller if the last one reached its goal. Another level starts at its own first goal. */
+  again(seed: number, difficulty = this.difficulty): void {
+    if (difficulty !== this.difficulty) {
+      this.difficulty = difficulty;
+      this.goal = this.rules.goal;
+    } else if (this.result === 'goal') this.goal = Math.min(GOAL_MAX, this.goal + GOAL_STEP);
     this.rand = seeded(seed);
     this.result = undefined;
     this.tower = [];
-    this.spares = SPARES;
+    this.spares = this.rules.spares;
     this.perfects = 0;
     this.turn = 0;
     this.ms = this.clock = 0;
@@ -257,19 +275,22 @@ export function roundMessage(g: PancakeGame, names: readonly string[]): string {
 // ---------------------------------------------------------------- the tallest tower
 export const TALLEST_KEY = 'twin-adventure.pancakes';
 
+/** Each level has its own tallest tower. Medium's is where it was before there were levels. */
+const tallestKey = (d: Difficulty): string => (d === 'medium' ? TALLEST_KEY : `${TALLEST_KEY}-${d}`);
+
 /** The tallest tower on this device (0 when there is none yet, or it can't be read). */
-export function loadTallest(store: SettingStore | null): number {
+export function loadTallest(store: SettingStore | null, difficulty: Difficulty = 'medium'): number {
   try {
-    const n = Number(store?.getItem(TALLEST_KEY) ?? 0);
+    const n = Number(store?.getItem(tallestKey(difficulty)) ?? 0);
     return Number.isInteger(n) && n > 0 && n <= GOAL_MAX ? n : 0;
   } catch {
     return 0;
   }
 }
 
-export function saveTallest(store: SettingStore | null, n: number): void {
+export function saveTallest(store: SettingStore | null, n: number, difficulty: Difficulty = 'medium'): void {
   try {
-    store?.setItem(TALLEST_KEY, String(n));
+    store?.setItem(tallestKey(difficulty), String(n));
   } catch {
     // private browsing: the record lasts until the page reloads
   }

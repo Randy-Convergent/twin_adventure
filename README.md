@@ -250,6 +250,12 @@ the drone, the snowball fight, strawberry tag (gardens won before Done or Switch
 badge and confetti. A perfect round (or a won one) gets the confetti too. Rules in `services/bests.ts`, the
 badge and confetti in `ui/best-score.ts`.
 
+**Easy, medium or hard.** A card asks before a game starts, with the last choice already picked, and
+"Level" on the end panel asks again. Medium is the game as it always was. Each level has its own best
+scores. The words and the saved choices are in `services/difficulty.ts`, the card is `ui/level-card.ts`,
+and the numbers a level changes are in the `LEVELS` table of each game's rules file. So far:
+basketball, archery, the horse ride, the bird chase, fishing and the pancake stack. Golf stays as it is.
+
 **Mom's pancake stack.** Talk to Mom once her quest is done: she cooks at a griddle outside and the twins
 stack. A pancake slides back and forth over the plate, and Action, Space or a tap drops it. The tower
 really balances: when the middle of everything above a pancake is no longer over it, the tower tips

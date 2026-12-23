@@ -1,4 +1,5 @@
 import * as Phaser from 'phaser';
+import { loadDifficulties } from '../services/difficulty';
 import { loadSettings } from '../services/settings';
 import { loadLooks } from '../services/looks';
 import { loadTimeOfDay } from '../services/daylight';
@@ -73,6 +74,7 @@ export class BootScene extends Phaser.Scene {
       this.anims.create({ key: `${cat}-sit`, frames: [0, 0, 0, 0, 1].map((frame) => ({ key: cat, frame })), frameRate: 3, repeat: -1 });
     }
     loadSettings(storage());
+    loadDifficulties(storage());
     loadLooks(storage());
     loadTimeOfDay(storage());
     new AudioDirector(this.game, new AudioSettings(storage())).start();

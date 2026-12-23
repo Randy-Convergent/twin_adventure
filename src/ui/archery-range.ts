@@ -1,10 +1,11 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import type { RoundScore } from '../services/bests';
+import { difficultyOf } from '../services/difficulty';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
-  ARROWS_PER_TURN, ArcheryGame, PERFECT, RINGS, archeryKey, arrowWords, points, roundMessage, sightAt, type ArcheryInput, type Arrow,
+  ARROWS_PER_TURN, ArcheryGame, PERFECT, RINGS, archeryKey, arrowWords, points, roundMessage, type ArcheryInput, type Arrow,
   type Point,
 } from '../services/archery';
 import { RoundKeeper, showBest } from './best-score';
@@ -37,7 +38,7 @@ const R = 66;
  *    and destroyed when it closes. A full-screen interactive rectangle at the back takes taps: a
  *    tap anywhere shoots, so the iPad needs no special button (there is a big Shoot button too).
  *  - The sight moves in update(): the HUD scene calls tick(delta) every frame with the
- *    milliseconds since the last one, and the sight's place comes from services/archery sightAt().
+ *    milliseconds since the last one, and the sight's place comes from the game's own sight().
  *  - The arrow flies with a "counter" tween (Phaser counts 0 to 1 over the flight and calls
  *    onUpdate each frame). The arrow is redrawn each frame as a line that shrinks as it goes, so it
  *    looks like it is flying away from us into the field.
@@ -72,6 +73,8 @@ export class ArcheryRange {
     private readonly scene: Phaser.Scene,
     /** Called once the range closes, so the scene can hand the game back. */
     private readonly onClose: () => void,
+    /** 'Level' on the end panel: pick how hard it is, then play again. */
+    private readonly pickLevel: () => void,
   ) {}
 
   get isOpen(): boolean {
@@ -81,7 +84,7 @@ export class ArcheryRange {
   /** Open with these twins (0 or 1) shooting, in this order. */
   open(shooters: number[]): void {
     if (this.root) return;
-    this.game = new ArcheryGame(shooters);
+    this.game = new ArcheryGame(shooters, difficultyOf('archery'));
     this.names = shooters.map((i) => family.twins[i]!.name);
     this.draw();
     this.startArrow();
@@ -136,7 +139,7 @@ export class ArcheryRange {
     const g = this.game;
     if (!this.root || !g || g.phase !== 'aim') return;
     this.clock += deltaMs;
-    const p = sightAt(this.clock, this.phase, g.speed);
+    const p = g.sight(this.clock, this.phase);
     this.sight.setPosition(this.center.x + p.x * R, this.center.y + p.y * R);
   }
 
@@ -150,7 +153,7 @@ export class ArcheryRange {
     const g = this.game!;
     this.clock = 0;
     this.phase = Math.random();
-    const p = sightAt(0, this.phase, g.speed);
+    const p = g.sight(0, this.phase);
     this.sight.setPosition(this.center.x + p.x * R, this.center.y + p.y * R).setVisible(true);
     const who = g.shooter;
     this.archer.setTexture(family.twins[who]!.sprite, FACING_UP);
@@ -206,7 +209,7 @@ export class ArcheryRange {
 
   private playAgain(): void {
     this.best.reset();
-    this.game!.again();
+    this.game!.again(difficultyOf('archery'));
     this.endPanel?.destroy();
     this.endPanel = undefined;
     this.choices = undefined;
@@ -223,15 +226,16 @@ export class ArcheryRange {
     const { width, height } = viewSize(this.scene);
     const s = this.scene;
     const panel = s.add.container(width / 2, height / 2 - 10);
-    panel.add(s.add.rectangle(0, 0, 340, 150, 0x1d1b2e, 0.95).setStrokeStyle(3, 0xf4e9c8));
+    panel.add(s.add.rectangle(0, 0, 400, 150, 0x1d1b2e, 0.95).setStrokeStyle(3, 0xf4e9c8));
     panel.add(s.add.text(0, -48, roundMessage(g, this.names), {
-      fontFamily: FONT, fontSize: '17px', color: '#ffd166', fontStyle: 'bold', align: 'center', wordWrap: { width: 310 },
+      fontFamily: FONT, fontSize: '17px', color: '#ffd166', fontStyle: 'bold', align: 'center', wordWrap: { width: 370 },
     }).setOrigin(0.5).setStroke('#000000', 3));
     panel.add(s.add.text(0, -10, this.names.map((n, i) => `${n}: ${points(g.scores[i]!)}`).join('   ·   '), {
       fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center',
     }).setOrigin(0.5));
-    this.choices = new ChoiceButtons(s, panel, 40, 140, [
+    this.choices = new ChoiceButtons(s, panel, 40, 116, [
       { label: 'Play again', run: () => this.press('shoot') },
+      { label: 'Level', run: this.pickLevel },
       { label: 'Done', run: () => this.press('quit') },
     ]);
     showBest(s, panel, {
