@@ -62,6 +62,7 @@ export interface Shining {
  */
 export class Night {
   private shade: Phaser.GameObjects.Rectangle;
+  /** The lit windows, and whatever addGlow() added. */
   private windows: { image: Phaser.GameObjects.Image; strength: number }[];
   private lights: { s: Shining; light: Phaser.GameObjects.Image }[];
   /** How dark it is now, 0 to 1. */
@@ -78,6 +79,18 @@ export class Night {
     this.lights = shining.map((s) => ({
       s, light: scene.add.image(0, 0, LIGHT).setDepth(depth + 1).setTint(0xffe2ae).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(s.size * 2, s.size * 2).setVisible(false),
     }));
+  }
+
+  /** Something else that shines after dark: a picture of only its light, drawn over the shade for as long as `of` is there. */
+  addGlow(of: Phaser.GameObjects.Image, key: string, strength: number): void {
+    const image = this.scene.add.image(of.x, of.y, key).setOrigin(of.originX, of.originY).setDepth(this.shade.depth + 1)
+      .setBlendMode(Phaser.BlendModes.ADD).setVisible(this.dark > 0).setAlpha(this.dark * strength);
+    const glow = { image, strength };
+    this.windows.push(glow);
+    of.once('destroy', () => {
+      this.windows.splice(this.windows.indexOf(glow), 1);
+      image.destroy();
+    });
   }
 
   /** What the map popout leaves out: the map is always drawn as by day. */

@@ -13,6 +13,11 @@ go on exploring, and Action at the same spot has the party again.
 | Ends | after its last day the tree and its quest are put away | stays |
 | Preview | `?christmas` | `?party` |
 
+After the Christmas party the twins come back to a neighborhood in snow and Christmas lights, at
+night (`snowyNight` in its `PartyDef`), whether they watched the credits or skipped them. The looks
+stay on, in the saved game too, until January 6 or until someone switches them off in Settings. A
+game set to always day goes back to day and night, so the night can come.
+
 The birthday party is a surprise. Nothing in the game, the Christmas party included, mentions it
 before its day.
 
@@ -46,7 +51,9 @@ Open the game in a browser with one of these at the end of the address:
 
 These work only while the party isn't open yet (or is over). The game installed on the Home Screen
 has no address bar, so playtesters don't come across them, and "Unlock all games" doesn't open a
-party. A preview leaves no trace of the party in the saved game.
+party. A preview leaves no trace of the party in the saved game. It shows the snowy
+night afterwards if there is a saved game to go back to, but doesn't save it: open the game again and
+it is gone.
 
 ## Skipping ahead
 

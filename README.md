@@ -104,8 +104,8 @@ Vitest tests:
 - `settings.ts`: the text speed and the yellow arrow setting, remembered between visits.
 - `daylight.ts`: day and night: how long each part lasts, the color of the sky at each moment, and
   the choice on the Settings page. `objects/night.ts` lays the color over the world and adds the glow.
-- `looks.ts`: the seasonal looks (snow, Christmas lights): the days each is on by itself, and the
-  switches on the Settings page. `snow.ts` paints the snow onto copies of the tiles and ground
+- `looks.ts`: the seasonal looks (snow, Christmas lights): off in a new adventure, turned on by the end of
+  the Christmas party or the switches on the Settings page, and gone when their season ends. `snow.ts` paints the snow onto copies of the tiles and ground
   pictures while the game runs, and `holiday-lights.ts` finds the roof edges and front doors, so
   a new house or a redrawn map needs no extra art.
 - `teleport.ts`: the double-tap rule and snapping to open ground.
@@ -217,7 +217,7 @@ the way. The flight ends when the list is done or the battery runs out, and the 
 up on a photo wall. In 2P one twin flies and the other snaps, trading after each new photo. What can
 be on the list is `SUBJECT_DEFS` in `services/drone.ts`; the screen is `ui/drone-flight.ts`.
 
-**The snowball fight.** Only while the Snow switch is on: Olivia's snow fort then stands on the open
+**The snowball fight.** Only while there is snow (from the end of the Christmas party, or with the Snow switch): Olivia's snow fort then stands on the open
 snow by the basketball court. Family and friends pop up behind five walls; tap one (or aim with left and right
 and press Action) to give them a hat of soft snow, and duck (tap yourself, the Duck button, or down)
 when a snowball comes back. Being hit only means giggling for a moment. Two players are one team,

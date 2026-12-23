@@ -9,7 +9,10 @@ import { PARTY_COLORS, type PartyLook, type PartyProps } from '../objects/party-
 import { bus } from '../services/event-bus';
 import { faceFor, family } from '../services/family';
 import { KEYS, PAD, PadReader, connectedPads, keyButton, padsForTwo, playerCount } from '../services/players';
+import { startNight } from '../services/daylight';
+import { setAllLooks } from '../services/looks';
 import { latestSave, setResume } from '../services/save';
+import { storage } from '../services/storage';
 import { useUiCamera, viewSize } from '../ui/view';
 
 const PANEL = 0x1d1b2e;
@@ -247,6 +250,12 @@ export class PartyScene extends Phaser.Scene {
     this.cameras.main.fadeOut(700);
     this.cameras.main.once('camerafadeoutcomplete', () => {
       if (save) setResume(save);
+      if (save && this.party.snowyNight) {
+        // the surprise after the Christmas card; a preview shows it too, but doesn't save it
+        const store = this.previewing ? null : storage();
+        setAllLooks(store, true);
+        startNight(store);
+      }
       this.scene.start(save ? 'world' : 'title');
     });
   }
