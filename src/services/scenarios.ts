@@ -62,12 +62,18 @@ export interface Scenario {
   goals: Partial<Record<Stage, string>>;
 }
 
-/** Where the pets that are not lost wait: at home, near the front door. */
+/**
+ * Where the pets that are not lost wait: at home, near the front door. The cats sit far enough from
+ * the little library that Action beside it always opens the books, never talks to a cat.
+ */
 export const HOME_SPOTS: Record<PetId, Spot> = {
-  lilly: { marker: 'home_door', dx: 1, dy: 2 },
-  stormy: { marker: 'home_door', dx: -4, dy: 1 },
-  cubby: { marker: 'cubby' },
+  lilly: { marker: 'home_door', dx: 2, dy: 2 },
+  stormy: { marker: 'home_door', dx: -4, dy: -3 },
+  cubby: { marker: 'home_door', dy: 2 },
 };
+
+/** Where the little blue bird visits Cubby. */
+export const BIRD_SPOT: Spot = { marker: 'home_door', dx: -1, dy: 1 };
 
 export const SCENARIOS: readonly Scenario[] = [
   {
@@ -95,7 +101,7 @@ export const SCENARIOS: readonly Scenario[] = [
       { icon: 6, spot: { marker: 'pasture', dx: 5, dy: -2 } },
     ],
     hide: { prop: 'barn' },
-    guide: { pet: 'lilly', from: { marker: 'home_door', dx: 1, dy: 2 }, to: { prop: 'barn', dx: 2 } },
+    guide: { pet: 'lilly', from: { marker: 'home_door', dx: 2, dy: 2 }, to: { prop: 'barn', dx: 2 } },
     goals: {
       find_clue1: 'Look for clues by the library box',
       find_clue2: 'Look for tiny paw prints',

@@ -475,7 +475,7 @@ Look! The little blue bird came back to play!
 - "find_feather":
   { hint == "1":I saw the blue feather by the creek. Listen for the water!|Go past the archery target, up to the creek. The feather is on the ground by the water.} # speaker: {friend2_name}
 - "show_cubby":
-  { hint == "1":Did you show {cat2} the feather yet? She will love it!|{cat2} is by our front door, next to the little library box. Walk right up to her.} # speaker: {parent2_name}
+  { hint == "1":Did you show {cat2} the feather yet? She will love it!|{cat2} is right in front of our front door. Walk right up to her.} # speaker: {parent2_name}
 }
 -> END
 
@@ -836,7 +836,7 @@ Press Action next to {cat} to play. Watch out for flying toys!
 - "find_toys":
   { hint == "1":{cat} hides her toys in the bushes. Listen for the water!|Go past the round target in the big field, up to the creek. Look for a gray basket there.} # speaker: {parent_name}
 - "to_tree":
-  { hint == "1":You have it all! {cat} is waiting at home.|{cat} is in our front yard, close to the front door. Walk right up to her.} # speaker: {parent2_name}
+  { hint == "1":You have it all! {cat} is waiting at home.|{cat} is beside our house, just past the little library box. Walk right up to her.} # speaker: {parent2_name}
 }
 -> END
 

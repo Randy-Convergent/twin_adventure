@@ -4,7 +4,7 @@ import family from '../../content/family.json';
 import { questItems } from '../../src/services/quests';
 import { findPath, isClear, nearestSpot, reachable, type Grid } from '../../src/services/grid';
 import {
-  HOME_SPOTS, PETS, SCENARIOS, defaultScenario, propTiles, rememberScenario, scenarioById, scenarioLabel, spotTile, stepScenario,
+  BIRD_SPOT, HOME_SPOTS, PETS, SCENARIOS, defaultScenario, propTiles, rememberScenario, scenarioById, scenarioLabel, spotTile, stepScenario,
   type KeyValueStore, type Spot, type TilePos,
 } from '../../src/services/scenarios';
 
@@ -122,6 +122,20 @@ describe('scenario places on the neighborhood map', () => {
     for (const id of Object.keys(HOME_SPOTS) as (keyof typeof HOME_SPOTS)[]) {
       expect(dist(place(HOME_SPOTS[id], false), markers.get('home_door')!), id).toBeLessThan(6);
     }
+  });
+
+  it('the cats at home sit out of reach of the little library, so Action beside it opens the books', () => {
+    // both answer within 1.5 tiles of the twins' feet, so with 3 tiles between them no spot is in reach of both
+    const foot = spotTile({ prop: 'library' }, markers, props)!;
+    for (const id of ['stormy', 'cubby'] as const) {
+      const cat = place(HOME_SPOTS[id], false);
+      expect(Math.hypot(cat.x - foot.x, cat.y + 0.75 - foot.y), id).toBeGreaterThan(3);
+    }
+  });
+
+  it('nobody at home shares a spot', () => {
+    const at = [...Object.values(HOME_SPOTS), BIRD_SPOT, { marker: 'home_door' }, { marker: 'parent' }, { marker: 'parent2' }].map((s) => place(s, false));
+    expect(new Set(at.map((t) => `${t.x},${t.y}`)).size).toBe(at.length);
   });
 
   it('puts the hiding places where the story says: Stormy by the barn, Cubby at the playset', () => {
