@@ -9,9 +9,8 @@
  *
  * Golf, the pancake stack, fishing and the library keep their own records.
  */
-import { points } from './archery';
 import { stars } from './bird-chase';
-import { baskets } from './hoops';
+import { points } from './hoops';
 import { apples } from './horse-ride';
 import type { SettingStore } from './quests';
 
@@ -25,7 +24,7 @@ interface BestDef {
 
 /** The games with a best score: how to say one, and whether a smaller number is better (a time). */
 export const BEST_GAMES = {
-  hoops: { words: baskets },
+  hoops: { words: points },
   archery: { words: points },
   horses: { words: apples },
   bird: { words: stars },
@@ -103,7 +102,7 @@ export function teamOf(twins: readonly number[]): Who {
   return twins.length > 1 ? 'team' : twins[0]!;
 }
 
-/** The line under the scores: "Best so far: 4 baskets", or each twin's. Undefined while there is no best. */
+/** The line under the scores: "Best so far: 4 points", or each twin's. Undefined while there is no best. */
 export function bestLine(game: BestGame, bests: readonly Best[], names: readonly string[]): string | undefined {
   const { words } = BEST_GAMES[game];
   const known = bests.filter((b) => b.score !== undefined);

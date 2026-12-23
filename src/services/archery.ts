@@ -13,7 +13,8 @@
  * Positions on the target are in target radii: (0, 0) is the middle of the bullseye and a distance
  * of 1 is the outside edge of the white ring.
  */
-export { shootingOrder, hoopsKey as archeryKey, type HoopsInput as ArcheryInput } from './hoops';
+import { points } from './hoops';
+export { points, shootingOrder, hoopsKey as archeryKey, type HoopsInput as ArcheryInput } from './hoops';
 
 /** Arrows in one turn. */
 export const ARROWS_PER_TURN = 5;
@@ -174,11 +175,6 @@ export class ArcheryGame {
     const best = Math.max(...this.scores);
     return this.scores.flatMap((s, i) => (s === best ? [i] : []));
   }
-}
-
-/** "12 points" / "1 point". */
-export function points(n: number): string {
-  return `${n} point${n === 1 ? '' : 's'}`;
 }
 
 /** The line shown when a round ends. `names` are the shooters' names in shooting order. */
