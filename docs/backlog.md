@@ -45,6 +45,11 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 | Maze chase with Mom (strawberry tag) | **Done** (#115) | Talk to Mom: she runs through a hedge maze picking strawberries, and the twins, Ellie, Marge and Olivia try to hug her. Each player picks who to be, Mom or anyone who chases her, and the game plays everyone else. Three hugs win for the chasers, every berry wins for Mom, and a soap bucket lets her chase them for a moment. Every garden is a new maze. Unlock quest "Everyone is invited" (Mom, after her pancake quest). |
 | Stormy's cat tree: a climbing game | **Open** | A side-view climb in the style of the old arcade ladder games, with our own art and levels. Stormy sits at the top of a tall grey cat tree and throws cat toys down, and the climbers dodge them on the way up. A toy that hits is only a soft bump, never a hurt. Still to decide: who climbs, how two players share it, and its own tune and unlock quest. |
 | Creek activities: swimming, floating on an inner tube | **Open** | Next after Stormy's cat tree. Still to decide: one game or two, what the twins do on the way (steer around rocks, splash, collect things), how two players share it, whether it rests while the snow is on, and its own tune and unlock quest. |
+| Best scores and a bigger win | **Done** (#116) | Basketball, archery, the horse ride, the bird chase, floor-is-lava, the drone and the snowball fight remember the best score: one for each twin, and one for the team in the drone and the snowball fight. Beating it brings a "New best!" badge and confetti, and so does a perfect round. A fresh start erases them (`src/services/bests.ts`). |
+| Basketball from five spots | **Open** | Next. Each shot from a different spot on the court with its own power mark, and a gold last ball worth double. |
+| Horse ride side by side | **Open** | After Christmas. Both twins ride at the same time instead of taking turns, and each round is a little faster. |
+| Trampoline tricks | **Open** | After Christmas. Spins and star jumps, and an extra-high bounce when the twins land together. |
+| A timed bike loop | **Open** | After Christmas. A course around the neighborhood with things to collect and a best time. |
 
 ## Quests and story
 
