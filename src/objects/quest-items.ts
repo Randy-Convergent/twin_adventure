@@ -11,7 +11,7 @@ export function itemKey(id: string): string {
 const OUTLINE = 0x1d1b2e;
 
 /**
- * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls, a blue feather, a stopwatch, a fishing pole, a photo list, a basket of eggs, a bucket of blueberries) once, into
+ * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls, a blue feather, a stopwatch, a fishing pole, a photo list, a basket of eggs, a bucket of blueberries, a pair of mittens) once, into
  * textures, so each one is an ordinary image afterwards. An item with no drawing here gets a gold
  * star, so new quest data never breaks the game.
  */
@@ -126,6 +126,17 @@ const DRAW: Record<string, (g: Phaser.GameObjects.Graphics) => void> = {
     g.fillStyle(OUTLINE, 1).fillPoints([[5, 23], [43, 23], [38, 47], [10, 47]].map(([x, y]) => new Phaser.Math.Vector2(x!, y!)), true);
     g.fillStyle(0xe2574c, 1).fillPoints([[8, 25], [40, 25], [36, 45], [12, 45]].map(([x, y]) => new Phaser.Math.Vector2(x!, y!)), true);
     g.fillStyle(0xf59a8f, 1).fillRect(8, 25, 32, 4);
+  },
+  mittens(g) {
+    // a pair of red mittens with white cuffs, joined by a string so they can't get lost
+    g.lineStyle(2, OUTLINE, 1).beginPath().arc(c, 14, 12, Math.PI, 0).strokePath();
+    for (const [x, dir] of [[13, -1], [35, 1]] as const) {
+      g.fillStyle(OUTLINE, 1).fillRoundedRect(x - 10, 15, 20, 31, 9).fillEllipse(x - dir * 9, 30, 11, 15);
+      g.fillStyle(0xe2342b, 1).fillRoundedRect(x - 8, 17, 16, 27, 7).fillEllipse(x - dir * 9, 30, 7, 11);
+      g.fillStyle(OUTLINE, 1).fillRoundedRect(x - 10, 12, 20, 9, 3);
+      g.fillStyle(0xffffff, 1).fillRoundedRect(x - 8, 14, 16, 5, 2);
+      g.fillStyle(0xffffff, 1).fillCircle(x, 33, 2.5);
+    }
   },
   golf_ball1: golfBall,
   golf_ball2: golfBall,

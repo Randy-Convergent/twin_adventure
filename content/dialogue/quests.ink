@@ -63,6 +63,51 @@ Look at all these books! Let's pick one to read.
 }
 -> END
 
+// ---------------------------------------------------------------- the snowball fight (only while there is snow)
+=== q_snowball_offer ===
+# speaker: {friend3_name}
+Look at all this snow! I built a snow fort. We have to have a snowball fight!
+# speaker: {friend3_name}
+But my hands are freezing. I left my bag of mittens by {friend1_name}'s house.
+# speaker: {leader}
+Mittens first, then snowballs. We'll find them!
+-> END
+
+=== q_snowball_find_mittens ===
+# speaker: {other}
+Fuzzy mittens! There is a pair for everyone.
+# speaker: {leader}
+To the snow fort! It's in the big open snow behind the houses.
+-> END
+
+=== q_snowball_to_fort ===
+# speaker: {friend3_name}
+Warm hands, everyone? Good! It's you two against all of us!
+# speaker: {leader}
+We'll give them all snowy hats!
+# speaker: {other}
+And we duck when a snowball comes back. Press Action here to play!
+-> END
+
+=== q_snowball_stuck ===
+{ step:
+- "find_mittens":
+  { hint == "1":Brr! Did you find my mittens? I left them by {friend1_name}'s house.|Cross the street to {friend1_name}'s house. The mittens are in the front yard, by a bush.} # speaker: {friend3_name}
+- "to_fort":
+  { hint == "1":You have the mittens! Come to my snow fort.|My snow fort has a red flag. It's past the basketball court, on the way to the creek.} # speaker: {friend3_name}
+}
+-> END
+
+=== q_snowball_locked ===
+{ stage == "done":
+  # speaker: {leader}
+  What a great snow fort! I think {friend3_name} built it. Let's go and ask!
+- else:
+  # speaker: {leader}
+  A snow fort! We can play here later. First we have to find {pet}.
+}
+-> END
+
 // ---------------------------------------------------------------- basketball
 === q_hoops_offer ===
 # speaker: {friend3_name}

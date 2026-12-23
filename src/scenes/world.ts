@@ -18,7 +18,7 @@ import {
 } from '../services/players';
 import { CLUE_SLOTS, INTRO_QUEST, Quest, STAGES, isRoute, type ClueSlot, type Stage } from '../services/quest';
 import {
-  UNLOCK_NAMES, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, unlockAllOn, type Minigame,
+  SIDE_QUESTS, UNLOCK_NAMES, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, unlockAllOn, type Minigame,
 } from '../services/quests';
 import { HintClock, hintTopic } from '../services/hints';
 import type { QuestChange } from '../services/quest-log';
@@ -46,6 +46,8 @@ import { isChaseRole } from '../services/bird-chase';
 import { FISHING_REACH, FISHING_SPOT } from '../services/fishing';
 import { FISHING_SIGN, SIGN_H, SIGN_W, fishKey, makeFishTextures } from '../objects/silly-fish';
 import { inPlayground } from '../services/lava';
+import { FORT_REACH, FORT_SPOT } from '../services/snowball';
+import { FORT_FOOT, FORT_H, FORT_W, SNOW_FORT, makeSnowTextures } from '../objects/snow-fort';
 import { DECK_REACH, DECK_SPOT, findSubjects, type FlightMap, type Subject } from '../services/drone';
 import { DECK, DRONE, makeDroneTextures } from '../objects/drone';
 import { PARTY_REACH, PARTY_REST_MS, partyOpen, preview, questsToSave, type PartyDef } from '../services/party';
@@ -181,6 +183,9 @@ export class WorldScene extends Phaser.Scene {
   /** The little blue bird that visits Cubby at home, and the "!" over Cubby once the bird chase is open. */
   private bluebird?: Phaser.GameObjects.Image;
   private chaseHint?: Phaser.GameObjects.Text;
+  /** The snow fort, there only while the snow is on, and its "!". */
+  private fort?: Phaser.Types.Physics.Arcade.ImageWithStaticBody;
+  private fortHint?: Phaser.GameObjects.Text;
   /** The playground's box on the map, and the "!" over its slide once floor-is-lava is open. */
   private playground?: Phaser.Geom.Rectangle;
   private slide?: Phaser.Math.Vector2;
@@ -257,6 +262,8 @@ export class WorldScene extends Phaser.Scene {
     this.archeryHint = undefined;
     this.fishingSign = undefined;
     this.fishingHint = undefined;
+    this.fort = undefined;
+    this.fortHint = undefined;
     this.bikes = new Bikes();
     this.ride = undefined;
     this.askedForRide = false;
@@ -396,6 +403,7 @@ export class WorldScene extends Phaser.Scene {
     this.buildArcheryTarget(depth.bubble);
     this.addCars(depth.bubble);
     if (this.markers.has(FISHING_SPOT.marker!)) this.buildFishingSign(place(FISHING_SPOT, true), ground, depth.bubble);
+    if (this.markers.has(FORT_SPOT.marker!)) this.buildSnowFort(place(FORT_SPOT, true), depth.bubble);
     if (this.markers.has(DECK_SPOT.marker!)) this.buildDeck(place(DECK_SPOT, false), depth.bubble);
     for (const party of PARTIES) if (this.markers.has(party.spot.marker!)) this.parties.push({ party, at: place(party.spot, true) });
     this.buildBikes(depth.bubble);
@@ -517,6 +525,7 @@ export class WorldScene extends Phaser.Scene {
     const onChaseClose = () => this.afterReading();
     const onFishingClose = () => this.afterReading();
     const onPancakesClose = () => this.afterReading();
+    const onSnowballClose = () => this.afterReading();
     const onLavaClose = () => this.afterReading();
     const onDroneView = (x: number, y: number, zoom: number) => void this.cameras.main.setZoom(zoom).centerOn(x, y);
     const onDroneClose = () => {
@@ -539,7 +548,9 @@ export class WorldScene extends Phaser.Scene {
       this.sendGoal();
       this.save();
     };
-    const onLook = () => this.applyLooks();
+    const onLook = () => {
+      if (this.applyLooks()) this.refreshStage(); // the snowball quest comes and goes with the snow
+    };
     bus.on('look-changed', onLook);
     bus.on('quest-follow-next', onFollowNext);
     const onHudReady = () => {
@@ -566,6 +577,7 @@ export class WorldScene extends Phaser.Scene {
     bus.on('bird-chase-close', onChaseClose);
     bus.on('fishing-close', onFishingClose);
     bus.on('pancakes-close', onPancakesClose);
+    bus.on('snowball-close', onSnowballClose);
     bus.on('lava-close', onLavaClose);
     bus.on('drone-view', onDroneView);
     bus.on('drone-close', onDroneClose);
@@ -583,6 +595,7 @@ export class WorldScene extends Phaser.Scene {
       bus.off('bird-chase-close', onChaseClose);
       bus.off('fishing-close', onFishingClose);
       bus.off('pancakes-close', onPancakesClose);
+      bus.off('snowball-close', onSnowballClose);
       bus.off('lava-close', onLavaClose);
       bus.off('drone-view', onDroneView);
       bus.off('drone-close', onDroneClose);
@@ -609,7 +622,7 @@ export class WorldScene extends Phaser.Scene {
     this.refreshStage();
     // autosave every few seconds too, so where the twins stand is never far behind
     this.time.addEvent({ delay: AUTOSAVE_MS, loop: true, callback: () => {
-      this.applyLooks(); // the season may have begun or ended too
+      onLook(); // the season may have begun or ended too
       // a party's day may have come, or its last one gone by, while the game was open (an iPad app can stay open for days)
       const over = this.talking ? undefined : PARTIES.find((p) => !partyOpen(p) && this.quest.log.def(p.id));
       if (over) this.putAwayParty(over);
@@ -917,6 +930,7 @@ export class WorldScene extends Phaser.Scene {
     if (this.courtHint) this.courtHint.setVisible(this.open('hoops') && this.twins.some((_, i) => this.onCourt(i)));
     if (this.archeryHint) this.archeryHint.setVisible(this.open('archery') && this.twins.some((_, i) => this.atArchery(i)));
     if (this.fishingHint) this.fishingHint.setVisible(this.open('fishing') && this.twins.some((_, i) => this.atFishing(i)));
+    this.fortHint?.setVisible(this.open('snowball') && this.twins.some((_, i) => this.atFort(i)));
     if (this.lavaHint) this.lavaHint.setVisible(this.open('lava') && this.twins.some((_, i) => this.atPlayground(i)));
     if (this.droneHint) this.droneHint.setVisible(!this.talking && this.open('drone') && this.twins.some((_, i) => this.atDeck(i)));
     for (const p of this.parties) p.hint?.setVisible(this.twins.some((_, i) => this.partyNear(i) === p.party));
@@ -961,7 +975,7 @@ export class WorldScene extends Phaser.Scene {
 
   /** Is this minigame open (its quest done, or "Unlock all games" on in the pause menu)? */
   private open(game: Minigame): boolean {
-    return isUnlocked(game, (q) => this.quest.log.state(q), unlockAllOn());
+    return isUnlocked(game, (q) => this.quest.log.state(q), unlockAllOn(), (look) => this.looks[look]);
   }
 
   /** What a person says when talked to: a side quest step that needs them, a quest they offer, or their own lines. */
@@ -1024,6 +1038,7 @@ export class WorldScene extends Phaser.Scene {
       });
     }
     if (place === 'playground') return this.twins.some((_, i) => this.atPlayground(i));
+    if (place === 'snowfort') return this.twins.some((_, i) => this.atFort(i));
     if (place === 'deck') return this.twins.some((_, i) => this.atDeck(i));
     const at = this.placePoint(place);
     return !!at && this.near(at.x, at.y, REACH + 24);
@@ -1039,6 +1054,7 @@ export class WorldScene extends Phaser.Scene {
       case 'court': return this.court ? v(this.court.hoop.x * TILE, (this.court.hoop.y + 2) * TILE) : undefined;
       case 'archery': return this.archeryTarget?.clone();
       case 'fishing': return this.fishingSign?.clone();
+      case 'snowfort': return this.fort && v(this.fort.x, this.fort.y);
       case 'deck': return this.deck?.clone();
       case 'trampoline': return this.trampoline ? v(this.trampoline.x, this.trampoline.y) : undefined;
       case 'bikes': {
@@ -1135,6 +1151,12 @@ export class WorldScene extends Phaser.Scene {
     if (this.atFishing(i)) {
       if (this.open('fishing')) this.startMinigame('fishing-open', i);
       else this.talk(questKnot('fishing', 'locked'));
+      return;
+    }
+    // at the snow fort (only there while the snow is on): a snowball fight
+    if (this.atFort(i)) {
+      if (this.open('snowball')) this.startMinigame('snowball-open', i);
+      else this.talk(questKnot('snowball', 'locked'));
       return;
     }
     // on the back deck: send the drone up
@@ -1299,6 +1321,14 @@ export class WorldScene extends Phaser.Scene {
     return atTarget(t.x, t.y, s.x, s.y + this.heights[i]!, FISHING_REACH);
   }
 
+  /** Whether twin i is at the snow fort (where Action starts the snowball fight). Without snow there is no fort. */
+  private atFort(i: number): boolean {
+    const s = this.twins[i]?.sprite;
+    if (!this.fort?.visible || !s) return false;
+    if (this.players === 1 && i !== this.leader) return false; // the follower isn't steering
+    return atTarget(this.fort.x, this.fort.y, s.x, s.y + this.heights[i]!, FORT_REACH);
+  }
+
   /** Whether twin i is on (or right beside) the back deck, where Action sends the drone up. */
   private atDeck(i: number): boolean {
     const s = this.twins[i]?.sprite;
@@ -1395,10 +1425,10 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Stop the twins and ask the HUD to start a minigame (hoops, archery, the horse ride, golf, the bird
-   * chase, fishing, floor-is-lava, the drone or the pancake stack), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
+   * chase, fishing, floor-is-lava, the drone, the pancake stack or the snowball fight), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
    * who to be in the chase ('cubby' or 'bird'), or the drone's map.
    */
-  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open' | 'bird-chase-open' | 'fishing-open' | 'lava-open' | 'drone-open' | 'pancakes-open', i: number, extra?: string | FlightMap): void {
+  private startMinigame(event: 'hoops-open' | 'archery-open' | 'horse-ride-open' | 'golf-open' | 'bird-chase-open' | 'fishing-open' | 'lava-open' | 'drone-open' | 'pancakes-open' | 'snowball-open', i: number, extra?: string | FlightMap): void {
     if (this.talking) return;
     this.talking = true;
     this.hintClock.rest();
@@ -1627,6 +1657,42 @@ export class WorldScene extends Phaser.Scene {
     this.archeryHint = this.add.text(x, y - 120, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(bubbleDepth);
     this.tweens.add({ targets: this.archeryHint, y: y - 132, duration: 400, yoyo: true, repeat: -1 });
+  }
+
+  /**
+   * Olivia's snow fort: a picture drawn in code (objects/snow-fort.ts) whose foot blocks walking,
+   * like the archery target. showSnowFort() puts it up when the snow comes and away when it goes.
+   */
+  private buildSnowFort(at: Phaser.Math.Vector2, bubbleDepth: number): void {
+    makeSnowTextures(this);
+    const { x } = at;
+    const y = at.y + TILE / 2 - 8;
+    const s = this.physics.add.staticImage(x, y, SNOW_FORT).setOrigin(0.5, 1).setDepth(y);
+    s.refreshBody(); // before the body shrinks to the foot, as for the archery target
+    s.body.setSize(FORT_W - 24, FORT_FOOT).setOffset(12, FORT_H - FORT_FOOT);
+    for (const t of this.twins) this.physics.add.collider(t.sprite, s);
+    this.fort = s;
+    this.fortHint = this.add.text(x, y - FORT_H - 14, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+      .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(bubbleDepth);
+    this.tweens.add({ targets: this.fortHint, y: y - FORT_H - 26, duration: 400, yoyo: true, repeat: -1 });
+    this.showSnowFort(false);
+  }
+
+  private showSnowFort(on: boolean): void {
+    const f = this.fort;
+    if (!f) return;
+    f.setVisible(on);
+    f.body.enable = on;
+    if (!on) {
+      this.fortHint?.setVisible(false);
+      return;
+    }
+    // anyone standing right where it goes up steps out in front of it
+    for (const { sprite } of this.twins) {
+      if (Math.abs(sprite.x - f.x) < FORT_W / 2 + 16 && sprite.y > f.y - FORT_FOOT - 8 && sprite.y < f.y + 24) {
+        (sprite.body as Phaser.Physics.Arcade.Body).reset(sprite.x, f.y + 28);
+      }
+    }
   }
 
   /**
@@ -2170,9 +2236,10 @@ export class WorldScene extends Phaser.Scene {
   /**
    * Put the snow and the Christmas lights on or take them off, as the calendar and the Settings
    * page say (services/looks.ts). It works while the menu has this scene paused, so the change
-   * shows behind the menu.
+   * shows behind the menu. The snow fort and the quests that need a look come and go with it.
+   * Returns true when something changed.
    */
-  private applyLooks(): void {
+  private applyLooks(): boolean {
     const { snow, lights } = { snow: lookOn('snow'), lights: lookOn('lights') };
     if (snow !== this.looks.snow) {
       const plain = this.textures.get('tiles');
@@ -2190,7 +2257,16 @@ export class WorldScene extends Phaser.Scene {
       if (this.snowfall) this.mapCam?.ignore(this.snowfall.picture);
     }
     if (snow !== this.looks.snow || lights !== this.looks.lights) this.holiday.show(lights, snow);
+    const changed = snow !== this.looks.snow || lights !== this.looks.lights;
+    if (snow !== this.looks.snow) this.showSnowFort(snow);
     this.looks = { snow, lights };
+    this.restQuests();
+    return changed;
+  }
+
+  /** A quest that needs a seasonal look rests while that look is off, and keeps its place. */
+  private restQuests(): void {
+    for (const q of SIDE_QUESTS) if (q.look) this.quest.log.rest(q.id, !this.looks[q.look]);
   }
 
   /** Where a reindeer or a snowman may stand: grass with nothing on it, a little away from anyone and anything to find. */
@@ -2199,7 +2275,7 @@ export class WorldScene extends Phaser.Scene {
     const keep = [
       ...this.spots.values(), ...this.markers.values(), ...this.npcs.map((n) => n.ch.sprite), ...PET_IDS.map((id) => this.pets[id].sprite),
       ...[...this.questItemSprites.values()].map((q) => q.sprite), ...this.parties.map((p) => p.at), ...this.bikeSprites,
-      ...(this.fishingSign ? [this.fishingSign] : []), ...(this.deck ? [this.deck] : []), ...(this.library ? [this.library] : []),
+      ...(this.fishingSign ? [this.fishingSign] : []), ...(this.fort ? [this.fort] : []), ...(this.deck ? [this.deck] : []), ...(this.library ? [this.library] : []),
     ].map(({ x, y }) => ({ x, y }));
     return (x, y) => {
       const none = (l: LayerOf) => !l.getTileAt(x, y);
@@ -2223,7 +2299,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking) return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.holiday.strings, ...(this.snowfall ? [this.snowfall.picture] : []), ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...this.parties.flatMap((p) => (p.hint ? [p.hint] : []))]);
+    cam.ignore([this.guide, ...this.holiday.strings, ...(this.snowfall ? [this.snowfall.picture] : []), ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.fortHint ? [this.fortHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...this.parties.flatMap((p) => (p.hint ? [p.hint] : []))]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();

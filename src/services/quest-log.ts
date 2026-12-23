@@ -96,6 +96,8 @@ export class QuestLog {
   private readonly progress = new Map<string, QuestProgress>();
   /** The side quest the player chose to follow (pause menu, Quests page), if any. */
   private pinned?: string;
+  /** Quests put away for now (see rest). */
+  private readonly resting = new Set<string>();
 
   constructor(defs: readonly QuestDef[], saved: Record<string, SavedQuest> = {}) {
     const ids = new Set<string>();
@@ -109,8 +111,19 @@ export class QuestLog {
     this.unlock();
   }
 
+  /** Every quest that isn't resting. */
   get quests(): readonly QuestDef[] {
-    return this.defs;
+    return this.defs.filter((d) => !this.resting.has(d.id));
+  }
+
+  /**
+   * Put a quest away for now, or bring it back (the snowball quest rests while there is no snow).
+   * A resting quest isn't offered, listed or followed, and nothing moves it along, but it keeps
+   * its state and its step, in saves too, so it carries on where it was.
+   */
+  rest(id: string, on: boolean): void {
+    if (on) this.resting.add(id);
+    else this.resting.delete(id);
   }
 
   /** Bring in one more quest while the game runs. If it is already unlocked and has no giver, it starts. */
@@ -150,10 +163,10 @@ export class QuestLog {
     return this.progress.get(id)?.state;
   }
 
-  /** The step a quest is on, while it is active. */
+  /** The step a quest is on, while it is active (and not resting). */
   step(id: string): QuestStep | undefined {
     const p = this.progress.get(id);
-    return p?.state === 'active' ? this.def(id)!.steps[p.step] : undefined;
+    return !this.resting.has(id) && p?.state === 'active' ? this.def(id)!.steps[p.step] : undefined;
   }
 
   /** Events counted toward the current step, and how many it needs (for "2 of 3" in the HUD). */
@@ -165,7 +178,7 @@ export class QuestLog {
   /** Start an available quest (when its giver offers it). Returns false if it isn't available. */
   start(id: string): boolean {
     const p = this.progress.get(id);
-    if (p?.state !== 'available') return false;
+    if (p?.state !== 'available' || this.resting.has(id)) return false;
     p.state = 'active';
     p.step = 0;
     p.count = 0;
@@ -174,12 +187,12 @@ export class QuestLog {
 
   /** A quest that this NPC can offer now, if any. */
   offeredBy(npc: string): QuestDef | undefined {
-    return this.defs.find((d) => d.giver === npc && this.state(d.id) === 'available');
+    return this.quests.find((d) => d.giver === npc && this.state(d.id) === 'available');
   }
 
   /** The quest the HUD shows: the active main quest, else the side quest the player follows, else the first active one. */
   tracked(): QuestDef | undefined {
-    const active = this.defs.filter((d) => this.state(d.id) === 'active');
+    const active = this.quests.filter((d) => this.state(d.id) === 'active');
     return active.find((d) => d.kind === 'main') ?? active.find((d) => d.id === this.pinned) ?? active[0];
   }
 
@@ -197,7 +210,7 @@ export class QuestLog {
 
   /** Follow the next active side quest after the tracked one, wrapping around. Returns the quest now followed. */
   followNext(): QuestDef | undefined {
-    const side = this.defs.filter((d) => d.kind === 'side' && this.state(d.id) === 'active');
+    const side = this.quests.filter((d) => d.kind === 'side' && this.state(d.id) === 'active');
     if (!side.length) return undefined;
     const i = side.findIndex((d) => d.id === this.tracked()?.id);
     const next = side[(i + 1) % side.length]!;
@@ -208,7 +221,7 @@ export class QuestLog {
   /** Move every active quest whose current step this event finishes (or just the quest `only`). Returns what changed. */
   handle(e: QuestEvent, only?: string): QuestChange[] {
     const changes: QuestChange[] = [];
-    for (const d of this.defs) {
+    for (const d of this.quests) {
       const p = this.progress.get(d.id)!;
       if (p.state !== 'active' || (only !== undefined && d.id !== only)) continue;
       const s = d.steps[p.step]!;

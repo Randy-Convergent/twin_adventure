@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForFishing, cueForLava, cueForPancakes, cuesForDrone, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForFishing, cueForLava, cueForPancakes, cueForSnowball, cuesForDrone, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -205,6 +205,16 @@ describe('fishing sounds', () => {
     expect(cueForFishing({ kind: 'splash', fish: 'cat' })).toBe('sfx-splash');
     expect(cueForFishing({ kind: 'empty' })).toBe('sfx-tap');
     expect(cueForFishing({ kind: 'finish' })).toBeNull();
+  });
+});
+
+describe('snowball sounds', () => {
+  it('sparkles for a snowy hat, puffs for the rest of the snow, and leaves the end of the round to its own sound', () => {
+    expect(cueForSnowball({ kind: 'hat', twin: 0, spot: 1, who: 'parent' })).toBe('sfx-clue');
+    expect(cueForSnowball({ kind: 'miss', spot: 1 })).toBe('sfx-puff');
+    expect(cueForSnowball({ kind: 'splat', twin: 1 })).toBe('sfx-puff');
+    expect(cueForSnowball({ kind: 'lob', spot: 1, twin: 0 })).toBeNull();
+    expect(cueForSnowball({ kind: 'over' })).toBeNull();
   });
 });
 

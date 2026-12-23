@@ -41,7 +41,12 @@ describe('the quests', () => {
 
 // ------------------------------------------------------------------ the minigame quests
 describe('minigame quests', () => {
-  const log = (saved = {}) => new QuestLog(allQuests(SCENARIOS[0]!), saved);
+  /** The quests as they are without snow, unless `snow` is on. */
+  const log = (saved = {}, snow = false) => {
+    const l = new QuestLog(allQuests(SCENARIOS[0]!), saved);
+    for (const q of SIDE_QUESTS) if (q.look) l.rest(q.id, !snow);
+    return l;
+  };
 
   it('every minigame has exactly one quest that unlocks it (the parent asked for that)', () => {
     for (const g of MINIGAMES) expect(SIDE_QUESTS.filter((q) => q.unlocks === g).map((q) => q.id), g).toHaveLength(1);
@@ -73,6 +78,57 @@ describe('minigame quests', () => {
     expect(l.offeredBy('parent')?.id).toBe('horses');
     l.complete('horses');
     expect(l.offeredBy('parent')?.id).toBe('golf');
+  });
+
+  it("plays Olivia's snowball quest while there is snow, before her others: the mittens, then the snow fort", () => {
+    const l = log({ [INTRO_QUEST]: { state: 'done' } }, true);
+    expect(l.offeredBy('friend3')?.id).toBe('snowball');
+    expect(l.start('snowball')).toBe(true);
+    expect(l.offeredBy('friend3')?.id).toBe('hoops');
+    expect(l.handle({ type: 'reached', place: 'snowfort' })).toEqual([]); // the mittens first
+    l.handle({ type: 'picked', item: 'mittens' });
+    expect(l.step('snowball')?.target).toBe('snowfort');
+    expect(l.handle({ type: 'reached', place: 'snowfort' })).toEqual([{ quest: 'snowball', kind: 'done' }]);
+    expect(isUnlocked('snowball', (q) => l.state(q))).toBe(true);
+  });
+
+  it('puts the snowball quest and its game away when the snow goes, and keeps the place for next time', () => {
+    const l = log({ [INTRO_QUEST]: { state: 'done' } }, true);
+    l.start('snowball');
+    l.handle({ type: 'picked', item: 'mittens' });
+    l.start('hoops');
+    l.follow('snowball');
+    expect(l.tracked()?.id).toBe('snowball');
+    l.rest('snowball', true);
+    // nothing shows it, nothing waits for it, and another quest is followed
+    expect(l.tracked()?.id).toBe('hoops');
+    expect(l.quests.some((q) => q.id === 'snowball')).toBe(false);
+    expect(l.step('snowball')).toBeUndefined();
+    expect(l.handle({ type: 'reached', place: 'snowfort' })).toEqual([]);
+    // a save made without snow still has the progress, and the snow brings it back
+    const saved = l.toSave();
+    expect(saved.snowball).toEqual({ state: 'active', step: 'to_fort', count: 0 });
+    const next = log(saved, true);
+    expect(next.step('snowball')?.id).toBe('to_fort');
+    l.rest('snowball', false);
+    expect(l.tracked()?.id).toBe('snowball');
+  });
+
+  it('never offers the snowball quest without snow, even when it becomes ready then', () => {
+    const l = log();
+    l.complete(INTRO_QUEST);
+    expect(l.offeredBy('friend3')?.id).toBe('hoops');
+    expect(l.start('snowball')).toBe(false);
+    l.rest('snowball', false);
+    expect(l.offeredBy('friend3')?.id).toBe('snowball');
+  });
+
+  it('keeps the snowball fight closed without snow, even with "Unlock all games" on', () => {
+    const none = () => false;
+    expect(isUnlocked('snowball', () => 'done', false, none)).toBe(false);
+    expect(isUnlocked('snowball', () => undefined, true, none)).toBe(false);
+    expect(isUnlocked('snowball', () => undefined, true, (look) => look === 'snow')).toBe(true);
+    for (const g of MINIGAMES.filter((x) => x !== 'snowball')) expect(isUnlocked(g, () => 'done', false, none), g).toBe(true);
   });
 
   it("plays Dad's golf quest: three golf balls, one after another, then back to Dad opens golf", () => {
@@ -181,7 +237,7 @@ describe('minigame quests', () => {
 
   it('gives each quest a person who offers it, and steps that lead somewhere the game knows', () => {
     const people = ['parent', 'parent2', 'friend1', 'friend2', 'friend3'];
-    const places = ['library', 'court', 'archery', 'trampoline', 'bikes', 'pasture', 'cubby', 'playground', 'fishing', 'deck'];
+    const places = ['library', 'court', 'archery', 'trampoline', 'bikes', 'pasture', 'cubby', 'playground', 'fishing', 'deck', 'snowfort'];
     const items = questItems().map((q) => q.item.id);
     expect(new Set(items).size, 'item ids are unique').toBe(items.length);
     for (const q of SIDE_QUESTS) {
