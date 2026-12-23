@@ -54,6 +54,9 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 | Horse ride side by side | **Open** | After Christmas. Both twins ride at the same time instead of taking turns, and each round is a little faster. |
 | Trampoline tricks | **Open** | After Christmas. Spins and star jumps, and an extra-high bounce when the twins land together. |
 | A timed bike loop | **Open** | After Christmas. A course around the neighborhood with things to collect and a best time. |
+| Golf improvements | **Open** | After Christmas. Four parts: choose a club; add the back nine at Wildwood; play the front nine, the back nine or all 18; and turn the driving range into a Topgolf-style visit. |
+| Dad's golf cart | **Idea** | A new minigame for Dad: driving the golf cart. Needs its own unlock quest and tune. |
+| Skateboarding, and a game at the local skate park | **Idea** | Skateboards for the twins, and a minigame at the skate park. Needs its own unlock quest and tune. |
 
 ## Quests and story
 
