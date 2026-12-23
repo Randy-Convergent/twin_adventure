@@ -31,8 +31,9 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('twin-adventure.unlock-all', '1'));
   // and no cars drive by, so none can stop in a test's way (the test about cars turns them on again)
   await page.addInitScript(() => localStorage.setItem('twin-adventure.traffic', 'off'));
-  // and no snow or Christmas lights, whatever today's date is (the test about them turns them on)
+  // always day, and no snow or Christmas lights, whatever today's date is (the test about them turns them on)
   await page.addInitScript(() => {
+    if (localStorage.getItem('twin-adventure.time-of-day') === null) localStorage.setItem('twin-adventure.time-of-day', 'day');
     for (const look of ['snow', 'lights']) if (localStorage.getItem(`twin-adventure.look-${look}`) === null) localStorage.setItem(`twin-adventure.look-${look}`, '0');
   });
 });
@@ -2004,7 +2005,7 @@ test('the Settings page: text shows all at once, the yellow arrow turns off, and
   await expect.poll(arrow).toBe(true);
   await page.keyboard.press('Escape');
   await tap('Settings');
-  expect(await labels()).toEqual(['Sound: on', '−', '+', 'Text speed: normal', 'Yellow arrow: on', 'Snow: off', 'Christmas lights: off', 'Back']);
+  expect(await labels()).toEqual(['Sound: on', '−', '+', 'Text speed: normal', 'Yellow arrow: on', 'Snow: off', 'Christmas lights: off', 'Time: always day', 'Back']);
   await tap('Text speed');
   expect(await labels()).toContain('Text speed: fast');
   await tap('Text speed');
@@ -2127,6 +2128,73 @@ test('snow and Christmas lights: each has its own switch in Settings, shows behi
     return keys.length > 0 && keys.every((k) => !k.endsWith('-snow'));
   }, { timeout: 20_000 }).toBe(true);
   expect(await bulbs()).toBeGreaterThan(50);
+  expect(errors).toEqual([]);
+});
+
+test('day and night: the sun goes down, the windows and Christmas lights glow, and Settings can keep it day or night', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (localStorage.getItem('twin-adventure.save')) return; // the reload below keeps its own choices
+    localStorage.setItem('twin-adventure.time-of-day', 'changes');
+    localStorage.setItem('twin-adventure.look-lights', '1');
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'active', step: 'find_clue1' } } }));
+  });
+  const start = async () => {
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+    await expect.poll(() => stage(page)).toBe('find_clue1');
+    await expect.poll(() => activeScenes(page)).toContain('hud');
+  };
+  const sky = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const n = w.night;
+    return {
+      dark: n.dark as number, shade: n.shade.visible as boolean, windows: n.windows[0].image.visible as boolean,
+      twin: n.lights[0].light.visible as boolean, glow: w.holiday.glow.visible as boolean,
+    };
+  });
+  /** Let this many minutes go by at once. */
+  const wait = (min: number) => page.evaluate((ms) => (window as any).game.scene.getScene('world').passTime(0, ms), min * 60_000);
+  const day = { dark: 0, shade: false, windows: false, twin: false, glow: false };
+  const night = { dark: 1, shade: true, windows: true, twin: true, glow: true };
+
+  await page.goto('/');
+  await start();
+  expect(await sky()).toEqual(day);
+  await wait(4); // past sunset
+  await expect.poll(sky).toEqual(night);
+  // the map is drawn as by day: its camera leaves out the shade and everything that shines
+  expect(await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    w.toggleMap();
+    const seen = [...w.night.hidden, ...w.holiday.shining, w.holiday.glow].filter((o: any) => !(o.cameraFilter & w.mapCam.id)).length;
+    w.toggleMap();
+    return { seen, deer: w.holiday.shining.length > 0 };
+  })).toEqual({ seen: 0, deer: true });
+  await wait(5); // and past sunrise
+  await expect.poll(sky).toEqual(day);
+
+  const time = async () => {
+    await page.keyboard.press('Escape');
+    await page.evaluate(() => {
+      const menu = (window as any).game.scene.getScene('hud').menu;
+      menu.showSettings();
+      menu.buttons.find((b: any) => b.box.list[1].text.startsWith('Time')).run();
+    });
+    const now = await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.buttons.map((b: any) => b.box.list[1].text).find((t: string) => t.startsWith('Time')));
+    return now as string;
+  };
+  expect(await time()).toBe('Time: always day');
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  await wait(4);
+  expect(await sky()).toEqual(day);
+  expect(await time()).toBe('Time: always night');
+  expect(await sky()).toEqual(night); // at once, behind the menu
+  await page.reload();
+  await start();
+  await expect.poll(sky).toEqual(night);
   expect(errors).toEqual([]);
 });
 

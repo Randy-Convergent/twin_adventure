@@ -101,6 +101,8 @@ Vitest tests:
 - `near-miss.ts`: near misses. The lost pet sits on a clue or beside the last walk (`sightings` in `scenarios.ts`), and dashes off when the twins come close.
 - `menu.ts`: menu items and volume steps.
 - `settings.ts`: the text speed and the yellow arrow setting, remembered between visits.
+- `daylight.ts`: day and night: how long each part lasts, the color of the sky at each moment, and
+  the choice on the Settings page. `objects/night.ts` lays the color over the world and adds the glow.
 - `looks.ts`: the seasonal looks (snow, Christmas lights): the days each is on by itself, and the
   switches on the Settings page. `snow.ts` paints the snow onto copies of the tiles and ground
   pictures while the game runs, and `holiday-lights.ts` finds the roof edges and front doors, so
@@ -355,7 +357,7 @@ See [docs/parent-setup.md](docs/parent-setup.md).
   invited, a grocery store with shopping (needs money and an inventory), and the school by
   school bus.
 - A livelier neighborhood: more neighbors out walking, and friends who join the group.
-- Settings: a day/night cycle, and more seasonal looks (Halloween).
+- Settings: more seasonal looks (Halloween).
 - Multi-device multiplayer, which needs a server.
 
 **Birthday target (March 21):** a decent playable version; feature freeze around March 7.
