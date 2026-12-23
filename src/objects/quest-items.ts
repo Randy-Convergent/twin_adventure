@@ -138,6 +138,21 @@ const DRAW: Record<string, (g: Phaser.GameObjects.Graphics) => void> = {
       g.fillStyle(0xffffff, 1).fillCircle(x, 33, 2.5);
     }
   },
+  sticker_book(g) {
+    // an open storybook (the little library's sticker)
+    g.fillStyle(0xb8443a, 1).fillRoundedRect(4, 12, 40, 26, 3);
+    g.fillStyle(0xfff6df, 1).fillRect(7, 10, 16, 24).fillRect(25, 10, 16, 24);
+    g.lineStyle(2, OUTLINE, 1).strokeRect(7, 10, 16, 24).strokeRect(25, 10, 16, 24);
+    g.lineStyle(1.5, 0x9aa0b5, 1);
+    for (const y of [16, 21, 26]) g.lineBetween(10, y, 20, y).lineBetween(28, y, 38, y);
+  },
+  sticker_bounce(g) {
+    // a round trampoline on legs, with an arrow bouncing up
+    g.lineStyle(3, 0x5b6170, 1).lineBetween(10, 34, 8, 44).lineBetween(38, 34, 40, 44).lineBetween(24, 37, 24, 46);
+    g.fillStyle(0x3a86ff, 1).fillEllipse(c, 32, 42, 16);
+    g.fillStyle(0x1c1f27, 1).fillEllipse(c, 32, 32, 10);
+    g.fillStyle(0xffd166, 1).fillTriangle(c, 3, c - 8, 13, c + 8, 13).fillRect(c - 3, 13, 6, 10);
+  },
   golf_ball1: golfBall,
   golf_ball2: golfBall,
   golf_ball3: golfBall,

@@ -499,20 +499,6 @@ def items():
     save(x2(img), "sprites", "items.png")
 
 
-def icons():
-    for size, name in [(192, "icon-192.png"), (512, "icon-512.png"), (180, "apple-touch-icon.png")]:
-        img = Image.new("RGBA", (size, size), C["grass"] + (255,))
-        d = ImageDraw.Draw(img)
-        s = size / 32
-        R = lambda a, b, c, e, col: d.rectangle([a * s, b * s, c * s, e * s], fill=col)
-        R(9, 7, 23, 24, C["lilly"]); R(6, 8, 10, 20, C["lilly_dk"]); R(22, 8, 26, 20, C["lilly_dk"])
-        R(12, 12, 13, 13, C["black"]); R(19, 12, 20, 13, C["black"])
-        R(13, 16, 19, 21, C["lilly_lt"]); R(14, 16, 18, 18, C["nose"])
-        R(15, 21, 17, 24, (230, 110, 130))
-        R(9, 25, 23, 26, (200, 40, 40))
-        save(img.convert("RGB"), "..", "icons", name)
-
-
 if __name__ == "__main__":
     make_tileset()
     # people: detailed sprites described in tools/art/people.py
@@ -528,4 +514,3 @@ if __name__ == "__main__":
     save(props.horse_sheet(), "sprites", "horse.png")
     save(props.horse_sheet(coat=(232, 226, 214), mane=(170, 160, 150), socks=False), "sprites", "horse2.png")
     items()
-    icons()

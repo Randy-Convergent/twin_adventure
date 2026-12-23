@@ -46,7 +46,7 @@ in the notes).
 | Idea | Status | Notes |
 |---|---|---|
 | Lost-pet intro with three scenarios (Lilly, Stormy, Cubby) | **Done** | Pet picker on the title screen. |
-| More engaging lost-pet stories: near misses, a choice of clues, and an ending that starts a new quest with a sticker book | **Built in part** | Near misses are in: the pet sits on a clue, does something silly and dashes off, and turns up again along the last walk (`sightings` in `src/services/scenarios.ts`). The twins also choose which clue to follow first, and Ellie and Marge answer differently. Next: the sticker book, and the pet bringing home something that starts the next quest. |
+| More engaging lost-pet stories: near misses, a choice of clues, and an ending that starts a new quest with a sticker book | **Built in part** | Near misses are in: the pet sits on a clue, does something silly and dashes off, and turns up again along the last walk (`sightings` in `src/services/scenarios.ts`). The twins also choose which clue to follow first, and Ellie and Marge answer differently. The sticker book (the star button, or B) has a sticker for every friend, animal and game, with a hint for each one still missing. Next: the pet bringing home something that starts the next quest. |
 | Open world: the neighborhood stays open after the intro | **Done** (#65) | |
 | Every minigame locked until its quest is done, plus an "Unlock all games" switch | **Done** (#68) | |
 | Quest tracker for several quests at once | **Done** (#68) | The HUD goal line tracks one quest; the pause menu's Quests page lists them all and "Follow next quest" switches which one the goal line and arrow follow. |
@@ -96,5 +96,6 @@ in the notes).
 | Settings for text speed and the yellow arrow | **Done** (#79) | The pause menu's Settings page: text slow, normal, fast or all at once, and the arrow on or off. Both are remembered. The walkie-talkie hints still come with the arrow off. |
 | Drawn character art that looks like the real people | **Done** (#27) | Image-model drawings, used as they are. |
 | Ellie's sprite and portrait, updated to look more like her | **Done** | A new image-model sheet and portrait: long straight dark hair, a gray sweater and pink sneakers. Imported with `tools/art/import_sheets.py`; the big drawings stay in the private folder. |
+| Home Screen icon drawn from the characters | **Done** | The twins and Lilly, from the drawn portraits (`tools/art/make_app_icon.py`). |
 | Handoff docs for a new developer account | **Done** (#26 and this spec) | The private bundle is handed over separately, never in the repo. |
 | Fill the little library from PDFs of real books | **Idea** | Only books the family owns, kept out of the public repo. |

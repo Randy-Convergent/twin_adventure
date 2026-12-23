@@ -99,6 +99,7 @@ Vitest tests:
   reach, and finds the guiding pet's walk around houses. The title screen offers the next scenario
   each visit (saved in localStorage) and shows "Scenario 2 of 3: Stormy is lost".
 - `near-miss.ts`: near misses. The lost pet sits on a clue or beside the last walk (`sightings` in `scenarios.ts`), and dashes off when the twins come close.
+- `stickers.ts`: the sticker book (`ui/sticker-book.ts`): a sticker per friend, animal and minigame, with a hint for each one still missing. A new minigame gets its sticker by itself.
 - `menu.ts`: menu items and volume steps.
 - `settings.ts`: the text speed and the yellow arrow setting, remembered between visits.
 - `daylight.ts`: day and night: how long each part lasts, the color of the sky at each moment, and
@@ -284,8 +285,6 @@ rembg.
     fences and headstones (`props.py`), and the parked cars (`cars.py`). Sprites listed in `tools/art/drawn_art.json` are
     skipped, because drawn art replaced them (next item).
   - The dog walker's dog is Lilly's drawn sheet recolored: `python3 tools/art/neighbor_dog.py`.
-  - It also rewrites the app icons. Run `git checkout public/icons` afterwards unless you meant to
-    change them.
   - The tile list is in `tile_names.py` and is **append-only**.
 - **Map:** `tools/map_pipeline/make_tilemap.py` builds the `.tmj` and the painted ground. It has
   two modes:
@@ -306,6 +305,8 @@ rembg.
     true, stands every frame on one baseline, writes 192 px portraits, and records the keys in
     `tools/art/drawn_art.json`.
   - See `docs/swapping-art-and-map.md` for the frame layouts.
+- **Home Screen icon:** `python3 tools/art/make_app_icon.py --src <private character-art folder>`
+  builds `public/icons/` from the drawn portraits. Then raise the `?v=` number in `index.html`.
 - **Portraits:** `tools/photo_pipeline/make_portraits.py --photos <private photos> --config portraits.json`.
   - It crops each photo, removes the background locally (rembg) and reduces it to pixel art.
   - It writes `public/assets/portraits/<id>.png` with no metadata.
