@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AIM_MAX, BALLS_PER_TURN, CLUBS, CUP, CourseGame, FLAGS, GIMME, MAX_OVER, RangeGame, TOO_FAST, angleTo, clubAt, clubFor, distanceToPath,
-  courseMessage, distance, flagAt, golfKey, hit, lieAt, powerAt, powerTo, rangeMessage, rangePoints, rangeShot, scoreName, shotWords,
+  AIM_MAX, CLUBS, CUP, CourseGame, GIMME, MAX_OVER, TOO_FAST, angleTo, clubAt, clubFor, distanceToPath,
+  courseMessage, distance, golfKey, hit, lieAt, powerAt, powerTo, scoreName, shotWords,
   strokesFor, targetFor, turnAim, type Hole,
 } from '../../src/services/golf';
 import { HOLES } from '../../src/services/golf-holes';
@@ -363,34 +363,6 @@ describe('a round on the course', () => {
 
   it('the full course is par 36', () => {
     expect(new CourseGame([0], HOLES).par).toBe(36);
-  });
-});
-
-describe('the driving range', () => {
-  it('scores the flag a ball lands on', () => {
-    FLAGS.forEach((f, i) => expect(rangePoints(flagAt(i))).toBe(f.points));
-    expect(rangePoints({ x: 30, y: -110 })).toBe(0);
-    const b = rangeShot(UP, FLAGS[2].distance / CLUBS.driver.max);
-    expect(b.points).toBe(10);
-    expect(b.yards).toBe(160);
-  });
-
-  it('five balls a turn; with two players they take turns and the most points wins', () => {
-    const g = new RangeGame([0, 1]);
-    const go = (power: number) => {
-      g.lockAim(UP);
-      g.swing(power);
-      g.landed();
-    };
-    for (let i = 0; i < BALLS_PER_TURN; i++) go(FLAGS[1].distance / CLUBS.driver.max);
-    expect(g.turn).toBe(1);
-    expect(g.scores).toEqual([30, 0]);
-    for (let i = 0; i < BALLS_PER_TURN; i++) go(0.3);
-    expect(g.phase).toBe('over');
-    expect(g.longest).toEqual([110, 60]);
-    expect(rangeMessage(g, ['Amelia', 'Madison'])).toBe('Amelia wins at the range! Great hitting!');
-    g.again();
-    expect(g.scores).toEqual([0, 0]);
   });
 });
 

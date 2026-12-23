@@ -137,7 +137,7 @@ and side quests unlock the minigames.
 1. WHEN a twin presses Action next to a person or animal THE system SHALL open a dialogue box with the speaker's name, portrait and text. (Built)
 2. THE dialogue SHALL be written in Ink: one file per lost-pet scenario (`find_<pet>.ink`, same knots) and `quests.ink` for side quests (knots `q_<quest>_offer`, `q_<quest>_<step>`, `q_<quest>_locked`). (Built)
 3. THE lines SHALL carry tags: `# speaker:` picks the portrait and `# show:` pops up a picture. (Built)
-4. WHERE a line offers choices THE system SHALL show them as buttons for touch, keys and controllers, and MAY return the choice as an outcome (for example Dad's golf invite: range or course). (Built)
+4. WHERE a line offers choices THE system SHALL show them as buttons for touch, keys and controllers, and MAY return the choice as an outcome (for example Dad's golf invite: the course or Topgolf). (Built)
 5. WHEN story progress changes THE system SHALL pick people's lines from it, so Mom and Dad say new things once the pet is home. (Built)
 6. THE dialogue SHALL never call the twins "detectives" (a test checks the Ink). (Built)
 7. WHERE a recorded voice clip exists THE system SHALL play it with the line. (Planned)
@@ -160,7 +160,7 @@ and side quests unlock the minigames.
 | Trampoline | the neighbor's backyard | "Can we bounce?" (Ellie) | Timed jumps bounce higher, four levels |
 | Bikes | past the home driveway | "Helmets first" (Mom) | Ride faster; Mom and Dad can lead a family ride to the roundabout and back |
 | Horse ride | inside the pasture | "An apple for the horses" (Dad, after archery) | Side-view trail, hop logs, collect apples |
-| Golf | from Dad's invite | "Dad's lucky golf balls" (Dad) | A driving range, or nine holes modeled on the front nine of Wildwood Golf Course; aim then power, with a mark on the meter. A round can be stopped after any swing and carried on later. The course is called Wildwood in the game, with the real course's Bigfoot logo |
+| Golf | from Dad's invite | "Dad's lucky golf balls" (Dad) | Nine holes modeled on the front nine of Wildwood Golf Course; aim then power, with a mark on the meter. A round can be stopped after any swing and carried on later. The course is called Wildwood in the game, with the real course's Bigfoot logo |
 | Bird chase | Cubby, by the front door | "The little blue feather" (Marge, after the library) | Cubby dreams she can fly: tap to flap as Cubby or as the bird, collect stars; the bird always gets away |
 | Fishing | the fish sign on the creek bank | "The fish with a mustache" (Olivia, after basketball) | Drop a cracker (no hook), bring up a silly fish, let it go; deeper fish are worth more stars; a fish book of ten kinds |
 | The floor is lava | the playground | "Ellie's lost stopwatch" (Ellie, after the trampoline) | Hop from the picnic table to the slide before time runs out; bark chips sink and tires bob; a 2P race in two lanes |
@@ -169,15 +169,16 @@ and side quests unlock the minigames.
 | Mom's pancake stack | from Mom's invite | "A pancake breakfast" (Mom, after the bikes) | Drop sliding pancakes onto a tower that sways and can tip over; reach the goal for syrup; in 2P the twins share one tower |
 | Strawberry tag with Mom | from Mom's invite | "Everyone is invited" (Mom, after the pancakes) | A hedge maze: Mom picks strawberries while the twins, Ellie, Marge and Olivia chase her. Each player picks who to be and the game plays the rest. Three hugs win for the chasers, every berry for Mom; soap lets her chase them for a moment, for a bubble bath |
 | Stormy's cat tree | next to Stormy, beside the house | "The tallest cat tree" (Dad, after golf) | A side-view climb: rope posts, shelves, five bells to find, and cat toys to hop over; pet Stormy at the top. A bump is a silly tumble, one shelf down. New shelves, room and toys on each tree; in 2P the twins climb together |
+| Topgolf with Dad | from Dad's invite | "A night out with Dad" (Dad, after golf) | Hit balls from an upstairs bay at five glowing targets; farther targets and balls nearer the middle score more; ten balls each, and gold targets worth double for the last five; in 2P the twins take turns, five balls at a time |
 
 5. The turn-based "Grumpy meter" challenges with critters and bosses. (Dropped: replaced by minigames)
-6. WHEN a round of basketball, archery, the horse ride, the bird chase, floor-is-lava, the drone, the snowball fight, strawberry tag or Stormy's cat tree ends THE system SHALL keep the best score on the device (each twin's own; one for the team in 2P for the last four), show it, and celebrate a new best. (Built)
+6. WHEN a round of basketball, archery, Topgolf, the horse ride, the bird chase, floor-is-lava, the drone, the snowball fight, strawberry tag or Stormy's cat tree ends THE system SHALL keep the best score on the device (each twin's own; one for the team in 2P for the last four), show it, and celebrate a new best. (Built)
 7. WHEN a minigame with levels starts THE system SHALL let the players pick easy, medium or hard, with their last choice picked already, and SHALL keep best scores apart for each level. Both players share one level; golf has none. (Built)
 8. More minigames from the backlog, each with its own unlock quest. (Planned)
 
 ### R9. Items (Partly built)
 
-1. WHEN a twin walks over a quest item (a clue, a basketball, arrows, helmets, an apple, golf balls, a feather, a stopwatch, a fishing pole, a photo list, a basket of eggs, a bucket of blueberries, a berry basket, a basket of cat toys) THE system SHALL pick it up and move the quest on. (Built)
+1. WHEN a twin walks over a quest item (a clue, a basketball, arrows, helmets, an apple, golf balls, a feather, a stopwatch, a fishing pole, a photo list, a basket of eggs, a bucket of blueberries, a berry basket, a basket of cat toys, a golf glove) THE system SHALL pick it up and move the quest on. (Built)
 2. THE system SHALL keep an inventory with icons, counts and descriptions, and hidden collectibles. (Planned; needed for a store with shopping)
 
 ### R10. Rewards (Partly built)

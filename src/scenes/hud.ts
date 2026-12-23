@@ -28,7 +28,7 @@ import { LibraryShelf } from '../ui/library-shelf';
 import { HoopsCourt } from '../ui/hoops-court';
 import { ArcheryRange } from '../ui/archery-range';
 import { RidingTrail } from '../ui/riding-trail';
-import { GolfCourse, type GolfMode } from '../ui/golf-course';
+import { GolfCourse } from '../ui/golf-course';
 import { BirdChase } from '../ui/bird-chase';
 import { FishingCreek } from '../ui/fishing-creek';
 import { LavaHop } from '../ui/lava-hop';
@@ -36,6 +36,7 @@ import { PancakeStack } from '../ui/pancake-stack';
 import { SnowballFight } from '../ui/snowball-fight';
 import { GardenMaze } from '../ui/garden-maze';
 import { CatTree } from '../ui/cat-tree';
+import { TopgolfBay } from '../ui/topgolf-bay';
 import { DroneFlight } from '../ui/drone-flight';
 import type { FlightMap } from '../services/drone';
 import { isChaseRole, type ChaseRole } from '../services/bird-chase';
@@ -57,8 +58,8 @@ const PUSH_KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 
 /** The flashlight button while the light is on, and while it is off. */
 const LIGHT_ON = 0xb07d1a;
 const LIGHT_OFF = 0x5b5f73;
-/** A minigame the HUD can open: basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag or Stormy's cat tree. */
-type Minigame = HoopsCourt | ArcheryRange | RidingTrail | GolfCourse | BirdChase | FishingCreek | LavaHop | DroneFlight | PancakeStack | SnowballFight | GardenMaze | CatTree;
+/** A minigame the HUD can open: basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag, Stormy's cat tree or Topgolf. */
+type Minigame = HoopsCourt | ArcheryRange | RidingTrail | GolfCourse | BirdChase | FishingCreek | LavaHop | DroneFlight | PancakeStack | SnowballFight | GardenMaze | CatTree | TopgolfBay;
 
 export class HudScene extends Phaser.Scene {
   private dialogue = new DialogueService();
@@ -110,6 +111,7 @@ export class HudScene extends Phaser.Scene {
   private snowball!: SnowballFight;
   private garden!: GardenMaze;
   private catTree!: CatTree;
+  private topgolf!: TopgolfBay;
   /** "Easy, Medium or Hard?", before a minigame starts or from its end panel. */
   private levels!: LevelCard;
   private gameOpenedFrame = -1;
@@ -276,6 +278,11 @@ export class HudScene extends Phaser.Scene {
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('cat-tree-close');
     }, () => this.changeLevel());
+    this.topgolf = new TopgolfBay(this, () => {
+      this.menuClosedFrame = this.game.loop.frame;
+      this.setTouchVisible(!this.inDialogue && !this.mapOpen);
+      bus.emit('topgolf-close');
+    }, () => this.changeLevel());
     this.menuButton = addMenuButton(this, 0, 0, () => {
       if (this.library.isOpen || this.minigame || this.levels.isOpen || this.stickers.isOpen) return; // they have their own Close and Done buttons
       if (this.menu.isOpen) this.closeMenu();
@@ -343,15 +350,15 @@ export class HudScene extends Phaser.Scene {
     bus.on('hoops-open', onHoops);
     bus.on('archery-open', onArchery);
     bus.on('horse-ride-open', onRide);
-    const onGolf = (twin: number, mode?: string) => this.openGame(this.golf, 'golf-close', twin, undefined, mode === 'range' ? 'range' : 'course');
+    const onGolf = (twin: number) => this.openGame(this.golf, 'golf-close', twin);
     bus.on('golf-open', onGolf);
-    const onChase = (twin: number, role?: string) => this.openGame(this.chase, 'bird-chase-close', twin, undefined, undefined, isChaseRole(role) ? role : undefined);
+    const onChase = (twin: number, role?: string) => this.openGame(this.chase, 'bird-chase-close', twin, undefined, isChaseRole(role) ? role : undefined);
     bus.on('bird-chase-open', onChase);
     const onFishing = (twin: number) => this.openGame(this.fishing, 'fishing-close', twin);
     bus.on('fishing-open', onFishing);
     const onLava = (twin: number) => this.openGame(this.lava, 'lava-close', twin);
     bus.on('lava-open', onLava);
-    const onDrone = (twin: number, map: FlightMap) => this.openGame(this.drone, 'drone-close', twin, undefined, undefined, undefined, map);
+    const onDrone = (twin: number, map: FlightMap) => this.openGame(this.drone, 'drone-close', twin, undefined, undefined, map);
     bus.on('drone-open', onDrone);
     const onPancakes = (twin: number) => this.openGame(this.pancakes, 'pancakes-close', twin);
     bus.on('pancakes-open', onPancakes);
@@ -361,6 +368,8 @@ export class HudScene extends Phaser.Scene {
     bus.on('garden-open', onGarden);
     const onCatTree = (twin: number) => this.openGame(this.catTree, 'cat-tree-close', twin);
     bus.on('cat-tree-open', onCatTree);
+    const onTopgolf = (twin: number) => this.openGame(this.topgolf, 'topgolf-close', twin);
+    bus.on('topgolf-open', onTopgolf);
     bus.on('quest-updated', onQuest);
     bus.on('quest-goal', onGoal);
     bus.on('hint', onHint);
@@ -386,6 +395,7 @@ export class HudScene extends Phaser.Scene {
       bus.off('snowball-open', onSnowball);
       bus.off('garden-open', onGarden);
       bus.off('cat-tree-open', onCatTree);
+      bus.off('topgolf-open', onTopgolf);
       bus.off('quest-updated', onQuest);
       bus.off('quest-goal', onGoal);
       bus.off('hint', onHint);
@@ -463,9 +473,9 @@ export class HudScene extends Phaser.Scene {
     this.setTouchVisible(false);
   }
 
-  /** The minigame that is open (basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag or Stormy's cat tree), if any. */
+  /** The minigame that is open (basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag, Stormy's cat tree or Topgolf), if any. */
   private get minigame(): Minigame | undefined {
-    return [this.hoops, this.archery, this.ride, this.golf, this.chase, this.fishing, this.lava, this.drone, this.pancakes, this.snowball, this.garden, this.catTree].find((g) => g?.isOpen);
+    return [this.hoops, this.archery, this.ride, this.golf, this.chase, this.fishing, this.lava, this.drone, this.pancakes, this.snowball, this.garden, this.catTree, this.topgolf].find((g) => g?.isOpen);
   }
 
   /**
@@ -473,7 +483,7 @@ export class HudScene extends Phaser.Scene {
    * With two players both twins shoot, taking turns. If something else is open, World is told the
    * game closed again (`closed`), so the twins can walk.
    */
-  private openGame(mini: Minigame, closed: string, twin: number, horse?: HorseKey, golf?: GolfMode, role?: ChaseRole, flight?: FlightMap): void {
+  private openGame(mini: Minigame, closed: string, twin: number, horse?: HorseKey, role?: ChaseRole, flight?: FlightMap): void {
     if (this.levels.isOpen) return;
     if (this.minigame || this.library.isOpen || this.menu.isOpen) {
       if (!mini.isOpen) bus.emit(closed);
@@ -484,7 +494,7 @@ export class HudScene extends Phaser.Scene {
     this.setTouchVisible(false);
     const start = () => {
       this.gameOpenedFrame = this.game.loop.frame;
-      this.startGame(mini, twin, horse, golf, role, flight);
+      this.startGame(mini, twin, horse, role, flight);
     };
     const leveled = this.leveled(mini);
     if (!leveled || !asksLevel(storage())) return start();
@@ -503,7 +513,7 @@ export class HudScene extends Phaser.Scene {
   private leveled(mini: Minigame): LeveledGame | undefined {
     const games = {
       hoops: this.hoops, archery: this.archery, horses: this.ride, bird: this.chase, fishing: this.fishing, pancakes: this.pancakes,
-      lava: this.lava, drone: this.drone, snowball: this.snowball, garden: this.garden, cattree: this.catTree,
+      lava: this.lava, drone: this.drone, snowball: this.snowball, garden: this.garden, cattree: this.catTree, topgolf: this.topgolf,
     } satisfies Record<LeveledGame, Minigame>;
     return Object.keys(games).filter(isLeveled).find((g) => games[g] === mini);
   }
@@ -522,10 +532,9 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
-  private startGame(mini: Minigame, twin: number, horse?: HorseKey, golf?: GolfMode, role?: ChaseRole, flight?: FlightMap): void {
+  private startGame(mini: Minigame, twin: number, horse?: HorseKey, role?: ChaseRole, flight?: FlightMap): void {
     const order = shootingOrder(twin, playerCount());
     if (mini === this.ride) this.ride.open(order, horse);
-    else if (mini === this.golf) this.golf.open(order, golf);
     else if (mini === this.chase) this.chase.open(order, role);
     else if (mini === this.drone) this.drone.open(order, flight!);
     // (Lilly sits by the table, unless she is the pet the twins are still looking for)
@@ -590,6 +599,7 @@ export class HudScene extends Phaser.Scene {
     this.snowball.tick(delta);
     this.garden.tick(delta);
     this.catTree.tick(delta);
+    this.topgolf.tick(delta);
     if (!this.levels.isOpen) this.minigame?.choices?.tick(delta);
     this.levels.tick(delta);
     const pads = readPads(playerCount()); // one player: every controller together, first
@@ -667,8 +677,11 @@ export class HudScene extends Phaser.Scene {
         else if (p.has(PAD.a)) this.pickChoice(this.selected);
       } else if (p.has(PAD.a) || p.has(PAD.b)) this.advance();
     });
-    // golf: a held d-pad or stick turns the aim (only while held, so the keyboard's own turning isn't cut off)
-    if (this.golf.isOpen && (steer || this.padSteer)) this.golf.hold(steer);
+    // golf and Topgolf: a held d-pad or stick turns the aim (only while held, so the keyboard's own turning isn't cut off)
+    if (steer || this.padSteer) {
+      if (this.golf.isOpen) this.golf.hold(steer);
+      if (this.topgolf.isOpen) this.topgolf.hold(steer);
+    }
     this.padSteer = steer;
   }
 

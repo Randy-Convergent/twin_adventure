@@ -204,7 +204,7 @@ describe('the dialogue service', () => {
     expect(chatty.choices).toEqual(plain.choices);
     service.choose(0);
     lines();
-    expect(service.outcome()).toBe('range');
+    expect(service.outcome()).toBe('course');
     service.start('talk_parent_night');
     expect(lines().out).toHaveLength(1);
   });

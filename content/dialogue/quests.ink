@@ -21,8 +21,8 @@ VAR friend3_name = "Olivia"
 VAR pet = "Lilly"
 VAR cat = "Stormy"
 VAR cat2 = "Cubby"
-// set by a choice, for the game to act on once the talk ends (Dad's golf invite: "range" or
-// "course"; the bird chase: "cubby" or "bird"; Mom's pancakes: "stack"; strawberry tag: "tag";
+// set by a choice, for the game to act on once the talk ends (Dad's golf invite: "course" or
+// "topgolf"; the bird chase: "cubby" or "bird"; Mom's pancakes: "stack"; strawberry tag: "tag";
 // Stormy's cat tree: "climb")
 VAR outcome = ""
 // for the "stuck" hints: the step the quest is on, which hint this is ("1" a nudge, "2" exactly
@@ -35,6 +35,8 @@ VAR giver = ""
 VAR sky = "day"
 VAR snow = "no"
 VAR lights = "no"
+// is Topgolf open? Dad's golf invite takes the twins there, or says what he still needs
+VAR topgolf = "no"
 
 // ---------------------------------------------------------------- the little library
 === q_library_offer ===
@@ -377,7 +379,7 @@ I was practicing my golf swing, and now my three lucky golf balls are gone!
 # speaker: {parent_name}
 One is in the front yard, one flew into the big field, and one bounced over by the playground.
 # speaker: {parent_name}
-Find all three, and I'll take you golfing. The driving range, or a round on the course!
+Find all three, and I'll take you golfing. A round on a real golf course!
 # speaker: {leader}
 Golfing with {parent_name}? We'll find them!
 -> END
@@ -401,7 +403,7 @@ That's all three! Let's take them back to {parent_name}.
 # speaker: {parent_name}
 My lucky golf balls! Thank you, golfers.
 # speaker: {parent_name}
-Grab your clubs. Talk to me any time and we'll go to the driving range or play the course!
+Grab your clubs. Talk to me any time and we'll go play the course!
 -> END
 
 === q_golf_stuck ===
@@ -431,18 +433,78 @@ Grab your clubs. Talk to me any time and we'll go to the driving range or play t
 ~ outcome = ""
 # speaker: {parent_name}
 { snow == "yes":It never snows at Wildwood!|{ sky == "night":I'm never too sleepy for golf!|Want to go golfing?}} Where should we go?
-+ [The driving range]
-  ~ outcome = "range"
-  # speaker: {parent_name}
-  Let's hit some balls at the flags! Steer, then press once to aim and once to swing.
 + [The golf course]
   ~ outcome = "course"
   # speaker: {parent_name}
   Nine holes at Wildwood, and watch out for the creeks! Stop whenever you like. I'll keep your scorecard.
++ [Topgolf]
+  { topgolf == "yes":
+    ~ outcome = "topgolf"
+    # speaker: {parent_name}
+    To the glowing targets! Far ones are worth more. Steer, then press once to aim and once to swing.
+  - else:
+    -> q_topgolf_locked
+  }
 + [Maybe later]
   # speaker: {parent_name}
   Okay! Just ask when you want to play.
 - -> END
+
+// ---------------------------------------------------------------- a night out at Topgolf
+=== q_topgolf_offer ===
+# speaker: {parent_name}
+You two are getting so good at golf. I want to take you somewhere special. It's called Topgolf!
+# speaker: {parent_name}
+You hit balls from way up high at giant targets. They glow in the dark!
+# speaker: {other}
+In the dark? Can we go tonight?
+# speaker: {parent_name}
+First I need my golf glove. I showed {friend2_name} my swing, and I left it by her house. Can you find it?
+-> END
+
+=== q_topgolf_find_glove ===
+# speaker: {other}
+Here's {parent_name}'s glove! It's way too big for me.
+# speaker: {leader}
+We'll be out late. We should ask {parent2_name} first!
+-> END
+
+=== q_topgolf_ask_mom ===
+# speaker: {leader}
+{parent2_name}, can we stay up late? {parent_name} wants to take us to Topgolf!
+# speaker: {parent2_name}
+A night out with {parent_name}? That sounds so fun. Yes, you can!
+# speaker: {parent2_name}
+Go tell him. And eat some nachos for me!
+-> END
+
+=== q_topgolf_tell_dad ===
+# speaker: {other}
+{parent2_name} said yes! And here's your glove.
+# speaker: {parent_name}
+Hooray! Talk to me any time and pick Topgolf. Let's go hit those targets!
+-> END
+
+=== q_topgolf_stuck ===
+{ step:
+- "find_glove":
+  { hint == "1":Did you find my glove yet? I left it by {friend2_name}'s house.|{friend2_name}'s house is up the street. My glove is white, and it's on the ground near her.} # speaker: {parent_name}
+- "ask_mom":
+  { hint == "1":You need a yes to stay up late. Who should you ask?|{parent2_name} is in front of our house. Press Action next to her to ask.} # speaker: {parent_name}
+- "tell_dad":
+  { hint == "1":I said yes! Go tell {parent_name} the good news.|{parent_name} is in front of our house, right by me. Press Action next to him.} # speaker: {parent2_name}
+}
+-> END
+
+=== q_topgolf_locked ===
+{ stage == "done":
+  # speaker: {parent_name}
+  Soon! Bring me my golf glove, and get a yes from {parent2_name} to stay up late.
+- else:
+  # speaker: {leader}
+  Topgolf later! First we have to find {pet}.
+}
+-> END
 
 // ---------------------------------------------------------------- Cubby and the bird
 === q_bird_offer ===

@@ -58,7 +58,7 @@ export class DialogueService {
 
   /**
    * What the last conversation decided, for the game to act on: the story's `outcome` variable,
-   * which a choice sets (Dad's golf invite sets "range" or "course"). Empty when there is none.
+   * which a choice sets (Dad's golf invite sets "course" or "topgolf"). Empty when there is none.
    */
   outcome(): string {
     if (this.story.variablesState.GetVariableWithName('outcome') === null) return '';

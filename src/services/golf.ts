@@ -2,13 +2,10 @@
  * Golf with Dad, in plain TypeScript so the rules are easy to test (tests/unit/golf.test.ts).
  * The HUD scene draws it.
  *
- * Two games:
- *  - The driving range (RangeGame): five balls a turn, hit toward three flags. A ball that lands on
- *    a flag's circle scores its points (the furthest flag scores the most).
- *  - The course (CourseGame): nine holes (services/golf-holes.ts), seen from above. A round can be
- *    stopped and carried on later (services/golf-round.ts). Fewest
- *    strokes wins, and nobody needs more than par + 3 on a hole: after that Dad says "let's pick it
- *    up" and everyone moves on.
+ * The course (CourseGame) is nine holes (services/golf-holes.ts), seen from above. A round can be
+ * stopped and carried on later (services/golf-round.ts). Fewest strokes wins, and nobody needs more
+ * than par + 3 on a hole: after that Dad says "let's pick it up" and everyone moves on. (His other
+ * golf outing, with targets that glow in the dark, is services/topgolf.ts.)
  *
  * Every swing is two presses of the same button, so a keyboard, a controller and a tap all work:
  *  1. Aim. A dotted line points at the flag, or at the spot Dad would play to when the hole bends
@@ -565,155 +562,6 @@ export function courseMessage(game: CourseGame, names: readonly string[]): strin
   const top = game.leaders;
   if (top.length > 1) return "It's a tie! Great golf, both of you!";
   return `${names[top[0]!]} wins with ${strokes(t[top[0]!]!)}! Great round!`;
-}
-
-// ---------------------------------------------------------------- the driving range
-/** Balls in one turn on the range. */
-export const BALLS_PER_TURN = 5;
-
-/** The range's flags, straight out from the mat (yards out, how big the circle is, points). */
-export const FLAGS = [
-  { distance: 60, r: 10, points: 3, color: 0xe2483d },
-  { distance: 110, r: 12, points: 6, color: 0xf6c83c },
-  { distance: 160, r: 14, points: 10, color: 0x3d8fe0 },
-] as const;
-
-/** The mat is at (0, 0) and the flags straight up the screen from it. */
-export const RANGE_MAT: Point = { x: 0, y: 0 };
-
-export function flagAt(i: number): Point {
-  return { x: 0, y: -FLAGS[i]!.distance };
-}
-
-/** Points for a range ball that came down at p: the flag whose circle it landed in, else 0. */
-export function rangePoints(p: Point): number {
-  let best = 0;
-  FLAGS.forEach((f, i) => {
-    if (distance(p, flagAt(i)) <= f.r) best = Math.max(best, f.points);
-  });
-  return best;
-}
-
-export interface RangeBall {
-  landed: Point;
-  yards: number;
-  points: number;
-}
-
-/** Where a range ball hit along `angle` with `power` comes down (the driver, no roll counted). */
-export function rangeShot(angle: number, power: number): RangeBall {
-  const yards = CLUBS.driver.max * Math.max(0, Math.min(1, power));
-  const landed = along(RANGE_MAT, angle, yards);
-  return { landed, yards: Math.round(yards), points: rangePoints(landed) };
-}
-
-export type RangePhase = 'aim' | 'power' | 'flying' | 'over';
-
-/** One round at the range: who hits in what order, balls left, points so far. */
-export class RangeGame {
-  phase: RangePhase = 'aim';
-  turn = 0;
-  ballsLeft = BALLS_PER_TURN;
-  aim = -Math.PI / 2;
-  scores: number[];
-  balls: RangeBall[][];
-  last?: RangeBall;
-
-  constructor(readonly players: readonly number[]) {
-    if (!players.length) throw new Error('RangeGame needs at least one player');
-    this.scores = players.map(() => 0);
-    this.balls = players.map(() => []);
-  }
-
-  get player(): number {
-    return this.players[this.turn]!;
-  }
-
-  /** Straight down the range. */
-  get baseAim(): number {
-    return -Math.PI / 2;
-  }
-
-  lockAim(angle: number): boolean {
-    if (this.phase !== 'aim') return false;
-    this.aim = angle;
-    this.phase = 'power';
-    return true;
-  }
-
-  swing(power: number): RangeBall | undefined {
-    if (this.phase !== 'power') return undefined;
-    const b = rangeShot(this.aim, power);
-    this.last = b;
-    this.ballsLeft--;
-    this.balls[this.turn]!.push(b);
-    this.scores[this.turn]! += b.points;
-    this.phase = 'flying';
-    return b;
-  }
-
-  landed(): void {
-    if (this.phase !== 'flying') return;
-    if (this.ballsLeft > 0) {
-      this.phase = 'aim';
-      return;
-    }
-    if (this.turn + 1 < this.players.length) {
-      this.turn++;
-      this.ballsLeft = BALLS_PER_TURN;
-      this.phase = 'aim';
-      return;
-    }
-    this.phase = 'over';
-  }
-
-  get turnEnding(): boolean {
-    return this.phase === 'flying' && this.ballsLeft === 0;
-  }
-
-  /** The longest ball each player hit. */
-  get longest(): number[] {
-    return this.balls.map((bs) => Math.max(0, ...bs.map((b) => b.yards)));
-  }
-
-  get leaders(): number[] {
-    const best = Math.max(...this.scores);
-    return this.scores.flatMap((s, i) => (s === best ? [i] : []));
-  }
-
-  again(): void {
-    this.phase = 'aim';
-    this.turn = 0;
-    this.ballsLeft = BALLS_PER_TURN;
-    this.scores = this.players.map(() => 0);
-    this.balls = this.players.map(() => []);
-    this.last = undefined;
-  }
-}
-
-/** What the screen says after a range ball. */
-export function rangeWords(b: RangeBall): string {
-  if (b.points === 10) return `${b.yards} yards! On the far flag!`;
-  if (b.points) return `${b.yards} yards! On a flag!`;
-  return `${b.yards} yards!`;
-}
-
-/** "12 points" / "1 point". */
-export function points(n: number): string {
-  return `${n} point${n === 1 ? '' : 's'}`;
-}
-
-/** The line shown when a round at the range ends. */
-export function rangeMessage(game: RangeGame, names: readonly string[]): string {
-  if (game.players.length === 1) {
-    const n = game.scores[0]!;
-    if (n === BALLS_PER_TURN * FLAGS[2].points) return `Five on the far flag! Wow, ${names[0]}!`;
-    if (n === 0) return `Longest ball: ${game.longest[0]} yards! Try for a flag next time.`;
-    return `${names[0]} scored ${points(n)}!`;
-  }
-  const top = game.leaders;
-  if (top.length > 1) return "It's a tie! Great hitting, both of you!";
-  return `${names[top[0]!]} wins at the range! Great hitting!`;
 }
 
 // ---------------------------------------------------------------- input

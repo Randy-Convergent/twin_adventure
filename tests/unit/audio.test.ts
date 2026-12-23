@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, GAMES, GAME_MUSIC, GamesOn, LOOP_START, WORLD_GAMES, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForCatTree, cueForChase, cueForFishing, cueForGarden, cueForLava, cueForPancakes, cueForSnowball, cuesForDrone, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, GAMES, GAME_MUSIC, GamesOn, LOOP_START, WORLD_GAMES, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForCatTree, cueForChase, cueForFishing, cueForGarden, cueForTopgolf, cueForLava, cueForPancakes, cueForSnowball, cuesForDrone, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 import { SIDE_QUESTS } from '../../src/services/quests';
@@ -215,11 +215,16 @@ describe('archery sounds', () => {
   });
 });
 
+describe('Topgolf sounds', () => {
+  it('taps for a swing, rings for a target, sparkles for a bullseye, and stays quiet for a miss', () => {
+    expect(['hit', 'target', 'bullseye', 'miss'].map(cueForTopgolf)).toEqual(['sfx-tap', 'sfx-bell', 'sfx-clue', null]);
+  });
+});
+
 describe('golf sounds', () => {
-  it('taps for a swing, sparkles for the cup or a range flag, and stays quiet for a splash', () => {
+  it('taps for a swing, sparkles for the cup, and stays quiet for a splash', () => {
     expect(cueForGolf('hit')).toBe('sfx-tap');
     expect(cueForGolf('holed')).toBe('sfx-clue');
-    expect(cueForGolf('flag')).toBe('sfx-clue');
     expect(cueForGolf('splash')).toBeNull();
   });
 });

@@ -86,6 +86,7 @@ export const GAME_MUSIC = {
   snowball: { key: 'music-snowball', seconds: 40 },
   garden: { key: 'music-garden', seconds: 43 },
   'cat-tree': { key: 'music-cat-tree', seconds: 42 },
+  topgolf: { key: 'music-topgolf', seconds: 49 },
   trampoline: { key: 'music-trampoline', seconds: 30 },
   'family-ride': { key: 'music-family-ride', seconds: 50 },
 } as const;
@@ -194,9 +195,16 @@ export function cueForArrow(points: number): SoundKey | null {
   return points > 0 ? 'sfx-tap' : null;
 }
 
-/** The sound for a golf moment: a tap for the swing, a sparkle for a ball in the cup or on a range flag, nothing for a splash. */
+/** The sound for a golf moment: a tap for the swing, a sparkle for a ball in the cup, nothing for a splash. */
 export function cueForGolf(e: string): SoundKey | null {
-  if (e === 'holed' || e === 'flag') return 'sfx-clue';
+  if (e === 'holed') return 'sfx-clue';
+  return e === 'hit' ? 'sfx-tap' : null;
+}
+
+/** The sound for a ball at Topgolf: a tap for the swing, a bell for a target, a sparkle for a bullseye, nothing for a miss. */
+export function cueForTopgolf(e: string): SoundKey | null {
+  if (e === 'bullseye') return 'sfx-clue';
+  if (e === 'target') return 'sfx-bell';
   return e === 'hit' ? 'sfx-tap' : null;
 }
 

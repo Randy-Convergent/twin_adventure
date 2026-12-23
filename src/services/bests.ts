@@ -37,6 +37,7 @@ export const BEST_GAMES = {
   snowball: { words: hats },
   garden: { words: gardens },
   cattree: { words: trees },
+  topgolf: { words: points },
 } satisfies Record<string, BestDef>;
 export type BestGame = keyof typeof BEST_GAMES;
 

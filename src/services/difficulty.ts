@@ -7,7 +7,7 @@
  *
  * This file knows the choices and the words. What each one changes is in the game's own rules, in a
  * table called LEVELS. A new minigame joins in with an entry in SAYS here and a LEVELS table there.
- * The games without an entry have no levels: the little library, golf (the parent wants it no easier
+ * The games without an entry have no levels: the little library, the golf course (the parent wants it no easier
  * than it is), the trampoline and the bikes.
  */
 import type { Minigame, SettingStore } from './quests';
@@ -30,6 +30,7 @@ const SAYS = {
   snowball: { easy: 'Friends pop up for a long time.', medium: 'Just right for a good fight.', hard: 'Friends pop up and duck fast!' },
   garden: { easy: 'The others run slowly.', medium: 'Just right for a good chase.', hard: 'The others are quick and clever.' },
   cattree: { easy: 'Fewer toys, and they roll slowly.', medium: 'Just right for a good climb.', hard: 'Lots of toys, and they zoom!' },
+  topgolf: { easy: 'Big targets and a slow arrow.', medium: 'Just right for a good game.', hard: 'Small targets, and a windy night!' },
 } as const satisfies Partial<Record<Minigame, Record<Difficulty, string>>>;
 
 /** The minigames that have levels. */
