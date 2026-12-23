@@ -222,6 +222,30 @@ describe('neighborhood map', () => {
     for (const y of [by, by + 1]) expect(name('ground', bx, y)).toMatch(/^grass/);
   });
 
+  it('runs the wooden fence down the left of the home yard too, with no gate, and the electric fence just outside it', () => {
+    const [hx, hy] = markers.home_door!;
+    const name = (l: string, x: number, y: number) => TILE_NAMES[layer(l)[y * W + x]! - map.tilesets[0].firstgid] ?? '';
+    let edge = hx; // the house's left wall
+    while (name('solid', edge - 1, hy - 1).startsWith('home_')) edge--;
+    let top = hy - 1; // the back fence, at the left end of the yard
+    while (!name('solid', edge, top).startsWith('fence')) top--;
+    expect(name('solid', edge - 1, top), 'the back corner post').toBe('fence_j10');
+    let y = top + 1;
+    for (; name('solid', edge - 1, y) === 'fence_v'; y++) {
+      expect(name('solid', edge - 2, y), `the electric fence beside it in row ${y}`).toBe('wire_fence_v');
+    }
+    // it ends at a post whose boards reach the house wall
+    expect(name('solid', edge - 1, y)).toBe('fence_j6');
+    expect(name('solid', edge, y)).toMatch(/^home_/);
+    for (let gy = top; gy <= y; gy++) {
+      expect(name('ground', edge - 1, gy), 'no gate on the left').not.toMatch(/gate/);
+      expect(name('solid', edge - 2, gy), 'no gate in the wire').not.toBe('farm_gate');
+    }
+    // the open field behind the electric fence is still a walk from the front door, without a jump
+    expect(reachable().has(y * W + edge - 3)).toBe(true);
+    expect(reachable().has((top - 3) * W + edge - 3)).toBe(true);
+  });
+
   it('has the little playground: a playset on bark chips that the twins can walk to', () => {
     const objects: { name: string; type: string; x: number; y: number; width: number; height: number; properties?: unknown[] }[] =
       map.layers.find((l: { name: string }) => l.name === 'markers').objects;
@@ -473,6 +497,8 @@ describe('fence directions', () => {
   });
 
   it('meets an edge-on run at a corner post, never with a plain face-on panel', () => {
+    // (the home's own fence turns in to meet the house wall)
+    const isHome = (x: number, y: number) => (TILE_NAMES[solidAt(x, y) - map.tilesets[0].firstgid] ?? '').startsWith('home_');
     // where a fence going up and down meets one going across (a corner or a T), the face-on tile
     // is a joint tile: "<fence>_j<mask>", 1 = fence left, 2 = right, 4 = above, 8 = below
     const plainFace = new Set(['fence', 'tall_fence', 'wire_fence'].map(gid));
@@ -490,8 +516,8 @@ describe('fence directions', () => {
         joints++;
         const mask = Number(m[1]);
         expect(mask & 12, `joint with nothing above or below at ${x},${y}`).not.toBe(0);
-        if (mask & 1) expect(isFence(x - 1, y), `joint at ${x},${y} expects a fence to the left`).toBe(true);
-        if (mask & 2) expect(isFence(x + 1, y), `joint at ${x},${y} expects a fence to the right`).toBe(true);
+        if (mask & 1) expect(isFence(x - 1, y) || isHome(x - 1, y), `joint at ${x},${y} expects a fence to the left`).toBe(true);
+        if (mask & 2) expect(isFence(x + 1, y) || isHome(x + 1, y), `joint at ${x},${y} expects a fence to the right`).toBe(true);
         if (mask & 4) expect(isFence(x, y - 1), `joint at ${x},${y} expects a fence above`).toBe(true);
         if (mask & 8) expect(isFence(x, y + 1), `joint at ${x},${y} expects a fence below`).toBe(true);
       }

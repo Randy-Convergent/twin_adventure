@@ -63,12 +63,13 @@ export interface Scenario {
 }
 
 /**
- * Where the pets that are not lost wait: at home, near the front door. The cats sit far enough from
+ * Where the pets that are not lost wait: at home, near the front door (Stormy beside the house, outside the
+ * electric fence, where her cat tree stands clear of the fir). The cats sit far enough from
  * the little library that Action beside it always opens the books, never talks to a cat.
  */
 export const HOME_SPOTS: Record<PetId, Spot> = {
   lilly: { marker: 'home_door', dx: 2, dy: 2 },
-  stormy: { marker: 'home_door', dx: -4, dy: -3 },
+  stormy: { marker: 'home_door', dx: -5, dy: -6 },
   cubby: { marker: 'home_door', dy: 2 },
 };
 
