@@ -1728,7 +1728,7 @@ test('best scores: seven minigames remember them, a better one gets a badge and 
     const w = (window as any).game.scene.getScene('world');
     const hud = (window as any).game.scene.getScene('hud');
     const m = hud[game as string];
-    if (!m.isOpen) hud.openGame(m, closed, 0, undefined, undefined, undefined, game === 'drone' ? { start: { x: w.deck.x, y: w.deck.y }, width: w.physics.world.bounds.width, height: w.physics.world.bounds.height, subjects: w.droneSubjects } : undefined);
+    if (!m.isOpen) hud.openGame(m, closed, 0, undefined, undefined, game === 'drone' ? { start: { x: w.deck.x, y: w.deck.y }, width: w.physics.world.bounds.width, height: w.physics.world.bounds.height, subjects: w.droneSubjects } : undefined);
     const g = m.game;
     Object.assign(g, result, { phase: 'over' });
     if (runners) g.runners.forEach((r: any, i: number) => Object.assign(r, (runners as object[])[i]));
@@ -2487,7 +2487,7 @@ test('a round of golf: a scorecard after the hole, stop for now, and carry on la
   });
   const start = () => page.evaluate(() => {
     const w = (window as any).game.scene.getScene('world');
-    w.startMinigame('golf-open', w.leader, 'course');
+    w.startMinigame('golf-open', w.leader);
   });
   await page.goto('/');
   await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
@@ -3711,7 +3711,7 @@ test("Dad's photo list quest opens the drone: fly, snap real photos, see them on
       sessionStorage.setItem('seeded', '1');
       const done = { state: 'done' };
       localStorage.setItem('twin-adventure.save', JSON.stringify({
-        version: 1, scenario: 'lilly', quests: { lost_pet: done, archery: done, horses: done, golf: done },
+        version: 1, scenario: 'lilly', quests: { lost_pet: done, archery: done, horses: done, golf: done, topgolf: done },
       }));
     }
   });
