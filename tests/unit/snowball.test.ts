@@ -165,6 +165,7 @@ describe('a round', () => {
     expect(kinds(run(g, ROUND_MS + 1000))).toContain('over');
     expect([g.phase, g.won, g.level]).toEqual(['over', false, 1]);
     expect(roundMessage(g)).toBe('What a fun fight! 0 snowy hats. Can you make 8?');
+    expect(roundMessage(g, false)).toBe('What a fun fight! 0 snowy hats.\nThe snow has melted now.'); // nothing to try again
     g.again(3);
     expect([g.phase, g.level, g.hats, g.timeLeft]).toEqual(['count', 1, 0, ROUND_MS]);
     play(g, 700);

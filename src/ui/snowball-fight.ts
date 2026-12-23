@@ -4,6 +4,7 @@ import { PERSON } from '../objects/character';
 import { SNOWBALL, SNOW_HAT, makeSnowTextures, snowWall } from '../objects/snow-fort';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
+import { lookOn } from '../services/looks';
 import {
   FRIENDS, LOB_AFTER_MS, ROUND_MS, SPOTS, SnowballGame, rise, roundMessage, snowballKey, stickMove,
   type Ball, type Friend, type SnowballEvent, type SnowballMove, type Thrower,
@@ -356,6 +357,7 @@ export class SnowballFight {
   }
 
   private playAgain(): void {
+    if (!lookOn('snow')) return this.close(); // it melted while the panel was up
     this.endPanel!.destroy();
     this.endPanel = undefined;
     this.choices = undefined;
@@ -368,10 +370,13 @@ export class SnowballFight {
     const g = this.game!;
     const s = this.scene;
     bus.emit('snowball-over');
+    // the snow can go in the middle of a round (the calendar's last snowy day ends): the round is
+    // played out, but there is no next one
+    const snow = lookOn('snow');
     const { width, height } = viewSize(s);
     const panel = s.add.container(width / 2, height / 2);
     panel.add(s.add.rectangle(0, 0, 420, 150, PANEL, 0.95).setStrokeStyle(3, CREAM));
-    panel.add(s.add.text(0, -46, roundMessage(g), {
+    panel.add(s.add.text(0, -46, roundMessage(g, snow), {
       fontFamily: FONT, fontSize: '17px', color: '#ffd166', fontStyle: 'bold', align: 'center', wordWrap: { width: g.won ? 310 : 390 },
     }).setOrigin(0.5).setStroke('#000000', 3));
     if (g.won) for (const x of [-180, 180]) panel.add(cocoa(s, x, -44));
@@ -379,7 +384,7 @@ export class SnowballFight {
       fontFamily: FONT, fontSize: '14px', color: '#ffffff',
     }).setOrigin(0.5));
     this.choices = new ChoiceButtons(s, panel, 42, 138, [
-      { label: g.won ? 'Next round' : 'Play again', run: () => this.press('shoot') },
+      ...(snow ? [{ label: g.won ? 'Next round' : 'Play again', run: () => this.press('shoot') }] : []),
       { label: 'Done', run: () => this.press('quit') },
     ]);
     this.endPanel = panel;

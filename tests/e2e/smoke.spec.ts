@@ -942,6 +942,8 @@ test(`when a minigame ends, either player picks "Play again" or "Done" with keys
   };
 
   for (const [game, closed] of games) {
+    // the snowball fight only offers another round while there is snow
+    if (game === 'snowball') await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.handlers.setLook('snow', true));
     const at = (n: number | undefined) => expect.poll(() => picked(page, game), { message: game }).toBe(n);
     await finish(game, closed);
     // presses left over from the game pick nothing
@@ -2428,7 +2430,17 @@ test("Olivia's snowball quest comes and goes with the snow, then a snowball figh
   await page.screenshot({ path: 'test-results/snowball-over.png' });
   await page.keyboard.press('Space'); // "Next round"
   await expect.poll(fight).toMatchObject({ phase: 'count', level: 2, hats: 0 });
-  await page.keyboard.press('Escape');
+  // the snow goes in the middle of a round: the round is played out, then "Done" is the only button
+  await snow(false);
+  await expect.poll(async () => (await fight()).phase, { timeout: 10_000 }).toBe('playing');
+  await page.evaluate(() => {
+    (window as any).game.scene.getScene('hud').snowball.game.timeLeft = 1;
+  });
+  await expect.poll(async () => (await fight()).phase).toBe('over');
+  await endButtons(page, 'snowball');
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').snowball.choices.buttons.map((b: { label: string }) => b.label))).toEqual(['Done']);
+  await page.screenshot({ path: 'test-results/snowball-melted.png' });
+  await page.keyboard.press('Space');
   await expect.poll(async () => (await fight()).open).toBe(false);
   await expect.poll(talking).toBe(false);
   expect(errors).toEqual([]);

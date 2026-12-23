@@ -310,8 +310,10 @@ export function rise(p: Popped): number {
 }
 
 /** The line on the panel after a round. */
-export function roundMessage(g: SnowballGame): string {
+/** `more` is false when the snow went away during the round, so there is no next one. */
+export function roundMessage(g: SnowballGame, more = true): string {
   if (g.won) return `Hooray! ${g.hats} snowy hats!\nTime for hot cocoa!`;
+  if (!more) return `What a fun fight! ${g.hats} snowy ${g.hats === 1 ? 'hat' : 'hats'}.\nThe snow has melted now.`;
   return g.hats === 1 ? `What a fun fight! 1 snowy hat. Can you make ${g.goal}?` : `What a fun fight! ${g.hats} snowy hats. Can you make ${g.goal}?`;
 }
 
