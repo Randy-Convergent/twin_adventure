@@ -3040,6 +3040,15 @@ async function playParty(page: Page, id: string, file: string, other: string) {
     await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.handlers.act('restart'));
     await expect.poll(() => stage(page)).not.toBe('done');
     await expect.poll(dressed).toEqual({ snow: false, lights: false, night: false }); // a new adventure keeps the surprise
+    // so does one that starts by picking another pet on the title screen
+    await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.handlers.setLook('snow', true));
+    await expect.poll(dressed).toMatchObject({ snow: true });
+    await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.handlers.act('title'));
+    await expect.poll(() => activeScenes(page)).toEqual(['title']);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => activeScenes(page)).toContain('hud');
+    expect(await dressed()).toEqual({ snow: false, lights: false, night: false });
   }
   expect(errors).toEqual([]);
 }

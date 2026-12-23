@@ -32,29 +32,37 @@ export const LOOK_IDS = Object.keys(LOOKS) as LookId[];
 
 export const lookKey = (id: LookId): string => `twin-adventure.look-${id}`;
 
-/** The looks that are on: until their season ends, or (switched on outside it) until someone switches them off. */
-type On = 'season' | 'always';
-let on: Partial<Record<LookId, On>> = {};
-/** How each is saved. Anything else means off. */
-const SAVED: Readonly<Record<On, string>> = { season: 'season', always: '1' };
+/** Until when each look is on: a day (YYYY-MM-DD, its last), or until someone switches it off. One that isn't here is off. */
+const ALWAYS = '1';
+let until: Partial<Record<LookId, string>> = {};
+
+const pad = (n: number) => String(n).padStart(2, '0');
+const monthDay = (d: Date) => `${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 
 /** Is `now` in this look's season? */
 export function inSeason(id: LookId, now: Date): boolean {
   const { from, to } = LOOKS[id];
-  const pad = (n: number) => String(n).padStart(2, '0');
-  const day = `${pad(now.getMonth() + 1)}-${pad(now.getDate())}`;
+  const day = monthDay(now);
   return from <= to ? day >= from && day <= to : day >= from || day <= to;
 }
 
+/** The last day of the season `now` is in. */
+function seasonEnd(id: LookId, now: Date): string {
+  const { from, to } = LOOKS[id];
+  const nextYear = from > to && monthDay(now) >= from;
+  return `${now.getFullYear() + (nextYear ? 1 : 0)}-${to}`;
+}
+
 export function lookOn(id: LookId, now = new Date()): boolean {
-  return on[id] === 'always' || (on[id] === 'season' && inSeason(id, now));
+  const last = until[id];
+  return last !== undefined && (last === ALWAYS || `${now.getFullYear()}-${monthDay(now)}` <= last);
 }
 
 export function setLook(store: SettingStore | null, id: LookId, turnOn: boolean, now = new Date()): void {
-  const how = turnOn ? (inSeason(id, now) ? 'season' : 'always') : undefined;
-  on[id] = how;
+  const last = turnOn ? (inSeason(id, now) ? seasonEnd(id, now) : ALWAYS) : undefined;
+  until[id] = last;
   try {
-    store?.setItem(lookKey(id), how ? SAVED[how] : '0');
+    store?.setItem(lookKey(id), last ?? '0');
   } catch {
     // nothing to do: the choice still works until the page reloads
   }
@@ -67,11 +75,11 @@ export function setAllLooks(store: SettingStore | null, turnOn: boolean, now = n
 
 /** Read the saved choices (when the game starts, and after a save file replaced them). */
 export function loadLooks(store: SettingStore | null): void {
-  on = {};
+  until = {};
   try {
     for (const id of LOOK_IDS) {
       const v = store?.getItem(lookKey(id));
-      on[id] = v === SAVED.season ? 'season' : v === SAVED.always ? 'always' : undefined;
+      if (v && (v === ALWAYS || /^\d{4}-\d\d-\d\d$/.test(v))) until[id] = v;
     }
   } catch {
     // private mode: they start off
