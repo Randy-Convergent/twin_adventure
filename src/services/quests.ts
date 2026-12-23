@@ -23,16 +23,18 @@
  */
 import type { QuestDef } from './quest-log';
 import { INTRO_QUEST, introQuest, type Route } from './quest';
+import type { LookId } from './looks';
 import type { Scenario, Spot } from './scenarios';
 
 /** The minigames a quest can unlock. */
-export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'lava' | 'fishing' | 'drone' | 'pancakes';
-export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'lava', 'fishing', 'drone', 'pancakes'];
+export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'lava' | 'fishing' | 'drone' | 'pancakes' | 'snowball';
+export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'lava', 'fishing', 'drone', 'pancakes', 'snowball'];
 
 /** How the "Quest complete" banner names each minigame it opens. */
 export const UNLOCK_NAMES: Record<Minigame, string> = {
   library: 'The little library', hoops: 'Basketball', archery: 'Archery', trampoline: 'The trampoline', bikes: 'Bike riding', horses: 'Horse riding',
   golf: 'Golf with Dad', bird: 'The bird chase', lava: 'The floor is lava', fishing: 'Fishing at the creek', drone: 'The drone', pancakes: "Mom's pancake stack",
+  snowball: 'The snowball fight',
 };
 
 /** Something a quest asks the twins to find: drawn in code (objects/quest-items.ts), shown only while it is wanted. */
@@ -49,16 +51,31 @@ interface ItemQuest extends QuestDef {
 export interface SideQuest extends ItemQuest {
   /** The minigame this quest unlocks. */
   unlocks: Minigame;
+  /**
+   * The seasonal look this quest and its minigame need (services/looks.ts). While that look is
+   * off the quest rests (QuestLog.rest) and the minigame is closed, even with "Unlock all games".
+   */
+  look?: LookId;
 }
 
 /**
  * The minigame quests. Places a step can lead to (`reached` with `place`, and arrow targets):
- * library, court, archery, trampoline, bikes, pasture, cubby, playground, fishing, deck, a person's id, or a quest item's id.
+ * library, court, archery, trampoline, bikes, pasture, cubby, playground, fishing, deck, snowfort, a person's id, or a quest item's id.
  */
 export const SIDE_QUESTS: readonly SideQuest[] = [
   {
     id: 'library', title: 'A book to return', kind: 'side', giver: 'friend2', after: [INTRO_QUEST], unlocks: 'library',
     steps: [{ id: 'return_book', goal: "Put {friend2}'s book in the little library", target: 'library', when: { type: 'reached', place: 'library' } }],
+  },
+  {
+    // Only while the snow is on. It comes before Olivia's other quests, because snow doesn't last.
+    // The fort is on the open snow between her and the creek (FORT_SPOT in snowball.ts).
+    id: 'snowball', title: 'Warm mittens first', kind: 'side', giver: 'friend3', after: [INTRO_QUEST], unlocks: 'snowball', look: 'snow',
+    items: [{ id: 'mittens', spot: { marker: 'friend1', dx: 1, dy: -2 } }],
+    steps: [
+      { id: 'find_mittens', goal: "Find {friend3}'s mittens by {friend1}'s house", target: 'mittens', when: { type: 'picked', item: 'mittens' } },
+      { id: 'to_fort', goal: 'Take the mittens to the snow fort', target: 'snowfort', when: { type: 'reached', place: 'snowfort' } },
+    ],
   },
   {
     id: 'hoops', title: 'The lost basketball', kind: 'side', giver: 'friend3', after: [INTRO_QUEST], unlocks: 'hoops',
@@ -219,10 +236,12 @@ export function unlockName(id: string): string | undefined {
 
 /**
  * Is this minigame open? Only once its quest is done (a minigame without a quest is always open),
- * or when "Unlock all games" is on in the pause menu.
+ * or when "Unlock all games" is on in the pause menu. A minigame that needs a seasonal look (the
+ * snowball fight) is closed while that look is off, whatever else is true; `look` says what is on.
  */
-export function isUnlocked(game: Minigame, state: (quest: string) => string | undefined, all = false): boolean {
+export function isUnlocked(game: Minigame, state: (quest: string) => string | undefined, all = false, look: (id: LookId) => boolean = () => true): boolean {
   const q = questFor(game);
+  if (q?.look && !look(q.look)) return false;
   return all || !q || state(q.id) === 'done';
 }
 

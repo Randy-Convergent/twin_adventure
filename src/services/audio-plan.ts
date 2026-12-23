@@ -14,6 +14,7 @@ import type { FishingEvent } from './fishing';
 import type { PancakeEvent } from './pancakes';
 import type { LavaEvent } from './lava';
 import type { DroneEvent } from './drone';
+import type { SnowballEvent } from './snowball';
 import type { Surface } from './footsteps';
 import type { PartyEvent } from './party';
 
@@ -80,6 +81,7 @@ export const GAME_MUSIC = {
   lava: { key: 'music-lava', seconds: 38 },
   drone: { key: 'music-drone', seconds: 51 },
   pancakes: { key: 'music-pancakes', seconds: 44 },
+  snowball: { key: 'music-snowball', seconds: 40 },
   trampoline: { key: 'music-trampoline', seconds: 30 },
   'family-ride': { key: 'music-family-ride', seconds: 50 },
 } as const;
@@ -285,6 +287,21 @@ export function cueForFishing(e: FishingEvent): SoundKey | null {
   if (e.kind === 'empty') return 'sfx-tap';
   return null;
 }
+
+/** The sound in the snowball fight: a sparkle for a snowy hat, a soft puff wherever else a snowball lands, a swish for a duck. */
+export function cueForSnowball(e: SnowballEvent): SoundKey | null {
+  switch (e.kind) {
+    case 'count': return 'sfx-tap';
+    case 'go': return 'sfx-swap';
+    case 'throw': return 'sfx-jump';
+    case 'hat': return 'sfx-clue';
+    case 'miss': case 'splat': return 'sfx-puff';
+    case 'dodge': return 'sfx-swap';
+    default: return null; // a snowball on its way back shows itself, and the round's end has its own sound
+  }
+}
+/** A throw is quiet: there are a lot of them. */
+export const THROW_VOLUME = 0.25;
 
 /** The sound for something at the pancake table: a tap for a landing, a sparkle for a perfect one, a boing for a flop or a tumbling tower. */
 export function cueForPancakes(e: PancakeEvent): SoundKey | null {

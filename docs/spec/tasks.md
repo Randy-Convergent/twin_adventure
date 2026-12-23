@@ -84,6 +84,7 @@ World.
 - [x] 12. Mom's pancake stack; unlock quest (#86). — _R8.4_
 - [x] 13. The Christmas look: snow, and lights with decorations, each with a switch. — _R20.5, R20.6_
 - [x] 14. Day and night. — _R20.7_
+- [x] 15. Snowball fight, there only while the snow is on; unlock quest that rests without snow. — _R8.4_
 
 ## Later (after the birthday)
 

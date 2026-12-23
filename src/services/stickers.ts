@@ -95,7 +95,10 @@ export function howToGet(s: Sticker, quests: readonly QuestNote[]): string {
     if (!before) break;
     q = before;
   }
-  return q?.giver ? `Talk to {${giverName(q.giver)}} to find out more.` : 'Keep exploring!';
+  if (!q?.giver) return 'Keep exploring!';
+  const talk = `alk to {${giverName(q.giver)}} to find out more.`;
+  // a snow game's quest isn't listed while there is no snow
+  return q.look && !quests.some((l) => l.id === q!.id) ? `This one needs ${q.look}! Then t${talk}` : `T${talk}`;
 }
 
 function giverName(giver: string): string {

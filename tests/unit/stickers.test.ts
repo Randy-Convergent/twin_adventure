@@ -71,6 +71,12 @@ describe('what an empty space says', () => {
     expect(howToGet(sticker('game_bird'), offered('library'))).toContain('{friend2}');
   });
 
+  it('says a snow game has to wait for snow, and who to talk to once it is here', () => {
+    expect(fill(howToGet(sticker('game_snowball'), []))).toBe(fill('This one needs snow! Then talk to {friend3} to find out more.'));
+    expect(howToGet(sticker('game_snowball'), offered('snowball'))).toBe('Talk to {friend3} to find out more.');
+    expect(howToGet(sticker('game_snowball'), [{ id: 'snowball', state: 'active', note: 'Find the mittens' }])).toBe('You are on it! Find the mittens.');
+  });
+
   it('always has an answer that fits the book', () => {
     for (const s of STICKERS) expect(fill(howToGet(s, offered(...SIDE_QUESTS.map((q) => q.id)))).length, s.id).toBeLessThan(75);
   });

@@ -1054,7 +1054,7 @@ test('the basketball court: Action on the court starts the game, a shot flies, a
 // every minigame with an end panel, in two halves to keep each test short (the drone's photo wall is in its own test)
 for (const games of [
   [['hoops', 'hoops-close'], ['archery', 'archery-close'], ['ride', 'horse-ride-close'], ['golf', 'golf-close']],
-  [['chase', 'bird-chase-close'], ['fishing', 'fishing-close'], ['lava', 'lava-close'], ['pancakes', 'pancakes-close']],
+  [['chase', 'bird-chase-close'], ['fishing', 'fishing-close'], ['lava', 'lava-close'], ['pancakes', 'pancakes-close'], ['snowball', 'snowball-close']],
 ] as [string, string][][]) {
 test(`when a minigame ends, either player picks "Play again" or "Done" with keys or a controller: ${games.map(([g]) => g).join(', ')}`, async ({ page }) => {
   const errors: string[] = [];
@@ -1095,6 +1095,8 @@ test(`when a minigame ends, either player picks "Play again" or "Done" with keys
   };
 
   for (const [game, closed] of games) {
+    // the snowball fight only offers another round while there is snow
+    if (game === 'snowball') await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.handlers.setLook('snow', true));
     const at = (n: number | undefined) => expect.poll(() => picked(page, game), { message: game }).toBe(n);
     await finish(game, closed);
     // presses left over from the game pick nothing
@@ -2500,6 +2502,139 @@ test("Olivia's fishing quest opens the creek: drop a cracker, meet a silly fish,
   await expect.poll(async () => (await fishing()).open).toBe(false);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
   expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test("Olivia's snowball quest comes and goes with the snow, then a snowball fight: throw, duck, get a snowy hat, win", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('twin-adventure.look-snow', '1');
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' } } }));
+  });
+  await page.addInitScript(() => localStorage.setItem('twin-adventure.unlock-all', '0'));
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('done');
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  const quest = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const lines = (window as any).game.scene.getScene('hud').questLines as { id: string }[];
+    return { state: w.quests.state('snowball'), step: w.quests.step('snowball')?.id, listed: lines.some((l) => l.id === 'snowball'), fort: w.fort.visible && w.fort.body.enable };
+  });
+  const knot = () => page.evaluate(() => (window as any).game.scene.getScene('hud').knot as string);
+  const talking = () => page.evaluate(() => (window as any).game.scene.getScene('world').talking as boolean);
+  const actionAt = async (place: string) => {
+    await warp(page, place);
+    await page.waitForTimeout(300);
+    await page.keyboard.press('e');
+  };
+  /** The Snow switch on the Settings page (the handler behind the button). */
+  const snow = (on: boolean) => page.evaluate((on) => (window as any).game.scene.getScene('hud').menu.handlers.setLook('snow', on), on);
+  const fight = () => page.evaluate(() => {
+    const f = (window as any).game.scene.getScene('hud').snowball;
+    const g = f.game;
+    return { open: f.isOpen as boolean, phase: g?.phase as string, hats: g?.hats as number, dodged: g?.dodged as number, splats: g?.splats as number, level: g?.level as number };
+  });
+
+  // the fort is locked until the mittens are there
+  await actionAt('snowfort');
+  await expect.poll(knot).toBe('q_snowball_locked');
+  await talkThrough(page);
+  await actionAt('friend3');
+  await expect.poll(knot).toBe('q_snowball_offer');
+  await talkThrough(page);
+  await expect.poll(quest).toEqual({ state: 'active', step: 'find_mittens', listed: true, fort: true });
+  await warp(page, 'mittens');
+  await expect.poll(async () => (await quest()).step, { timeout: 5_000 }).toBe('to_fort');
+  await talkThrough(page);
+
+  // the snow melts halfway: the fort and the quest are gone, and "Unlock all games" opens nothing here
+  await snow(false);
+  await expect.poll(quest).toEqual({ state: 'active', step: undefined, listed: false, fort: false });
+  expect(await page.evaluate(() => {
+    const { handlers } = (window as any).game.scene.getScene('hud').menu;
+    const w = (window as any).game.scene.getScene('world');
+    handlers.setUnlockAll(true);
+    const open = { snowball: w.open('snowball') as boolean, hoops: w.open('hoops') as boolean };
+    handlers.setUnlockAll(false);
+    return open;
+  })).toEqual({ snowball: false, hoops: true });
+  // it snows again: the quest carries on where it was
+  await snow(true);
+  await expect.poll(quest).toEqual({ state: 'active', step: 'to_fort', listed: true, fort: true });
+  await warp(page, 'snowfort');
+  await expect.poll(knot, { timeout: 5_000 }).toBe('q_snowball_to_fort');
+  await talkThrough(page);
+  await expect.poll(async () => (await quest()).state).toBe('done');
+  await expect.poll(talking, { timeout: 10_000 }).toBe(false);
+  await page.screenshot({ path: 'test-results/snowball-fort.png' });
+
+  await page.keyboard.press('e');
+  await expect.poll(fight).toMatchObject({ open: true });
+  await expect.poll(async () => (await fight()).phase, { timeout: 10_000 }).toBe('playing');
+  /** One person up at a wall and nobody else, so a slow browser can't change what happens. */
+  const pose = (spot: number, target?: number) => page.evaluate(([spot, target]) => {
+    const g = (window as any).game.scene.getScene('hud').snowball.game;
+    g.gaps = [];
+    g.balls = [];
+    g.timeLeft = 40_000;
+    g.up = [{ who: 'parent', spot, t: 1150, stay: 60_000, ...(target === undefined ? {} : { target }) }];
+  }, [spot, target] as const);
+  // keys: aim one wall to the right and throw
+  await pose(3);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await fight()).hats).toBe(1);
+  await page.screenshot({ path: 'test-results/snowball-hat.png' });
+  // a tap on someone throws at them
+  await page.waitForTimeout(500);
+  await pose(1);
+  const box = (await page.locator('canvas').boundingBox())!;
+  const at = await page.evaluate(() => {
+    const hud = (window as any).game.scene.getScene('hud');
+    const { x, y } = hud.snowball.wall(1);
+    return { x: (x * 2) / hud.scale.width, y: ((y - 60) * 2) / hud.scale.height };
+  });
+  await page.mouse.click(box.x + box.width * at.x, box.y + box.height * at.y);
+  await expect.poll(async () => (await fight()).hats).toBe(2);
+  // a snowball comes back: this one lands, and takes no hats away
+  await pose(2, 0);
+  await expect.poll(async () => (await fight()).splats, { timeout: 10_000 }).toBe(1);
+  expect((await fight()).hats).toBe(2);
+  await page.waitForTimeout(1500);
+  // and the next one flies over a ducking twin
+  await pose(2, 0);
+  await expect(async () => {
+    await page.keyboard.press('ArrowDown');
+    expect((await fight()).dodged).toBe(1);
+  }).toPass({ timeout: 10_000, intervals: [150] });
+
+  await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').snowball.game;
+    g.hats = g.goal;
+  });
+  await expect.poll(async () => (await fight()).phase).toBe('over');
+  await endButtons(page, 'snowball');
+  await page.screenshot({ path: 'test-results/snowball-over.png' });
+  await page.keyboard.press('Space'); // "Next round"
+  await expect.poll(fight).toMatchObject({ phase: 'count', level: 2, hats: 0 });
+  // the snow goes in the middle of a round: the round is played out, then "Done" is the only button
+  await snow(false);
+  await expect.poll(async () => (await fight()).phase, { timeout: 10_000 }).toBe('playing');
+  await page.evaluate(() => {
+    (window as any).game.scene.getScene('hud').snowball.game.timeLeft = 1;
+  });
+  await expect.poll(async () => (await fight()).phase).toBe('over');
+  await endButtons(page, 'snowball');
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').snowball.choices.buttons.map((b: { label: string }) => b.label))).toEqual(['Done']);
+  await page.screenshot({ path: 'test-results/snowball-melted.png' });
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await fight()).open).toBe(false);
+  await expect.poll(talking).toBe(false);
   expect(errors).toEqual([]);
 });
 

@@ -26,7 +26,7 @@ from make_audio import SR, band_noise, bass, env, flute, freq, kick, marimba, mu
 # How long each tune loops for, in seconds (its tempo follows from this). GAME_MUSIC in
 # src/services/audio-plan.ts repeats exactly this much of the file; the extra LOOP_TAIL in
 # make_audio.py covers the silence an mp3 adds at its ends.
-LOOPS = {"music-hoops": 53, "music-archery": 36, "music-horse-ride": 48, "music-golf": 51, "music-bird-chase": 49, "music-fishing": 46, "music-lava": 38, "music-drone": 51, "music-pancakes": 44, "music-trampoline": 30, "music-family-ride": 50}
+LOOPS = {"music-hoops": 53, "music-archery": 36, "music-horse-ride": 48, "music-golf": 51, "music-bird-chase": 49, "music-fishing": 46, "music-lava": 38, "music-drone": 51, "music-pancakes": 44, "music-trampoline": 30, "music-family-ride": 50, "music-snowball": 40}
 
 # Every tune is brought to the same loudness (its average level), a little under the exploring
 # music, so no game is louder than another and the sound effects stay on top.
@@ -109,6 +109,14 @@ def clap() -> np.ndarray:
 
 def shaker(decay: float = 0.025) -> np.ndarray:
     return noise_hit(0.08, decay, 4)
+
+
+def sleigh_bells() -> np.ndarray:
+    """One shake of a strap of little bells: a handful of high notes that don't quite agree."""
+    n = int(0.16 * SR)
+    t = np.arange(n) / SR
+    ring = sum(np.sin(2 * np.pi * f * t + k) for k, f in enumerate((4210, 4730, 5390, 6120, 7050))) / 5
+    return ring * np.exp(-t / 0.045) * np.minimum(1, t / 0.002)
 
 
 # ---------------------------------------------------------------------------------- the loop
@@ -444,8 +452,38 @@ def family_ride() -> np.ndarray:
     return s.done(1.1, 0.17)
 
 
+def snowball() -> np.ndarray:
+    """"Snow Day": a bouncy romp with sleigh bells (F major, 144 BPM)."""
+    s = Loop("music-snowball", "F Bb F C Dm Bb C C  Bb F Gm Dm Bb F G C  F Bb F C Dm Bb C F", 4)
+    a = """F5/.5 A5/.5 C6/1 A5/.5 F5/.5 C5/1 | D5/.5 F5/.5 Bb5/1 A5/.5 G5/.5 F5/1 | A5/1 F5/.5 A5/.5 C6/1.5 A5/.5 | G5/1 E5/.5 G5/.5 C5/1 -/1
+         | D5/.5 F5/.5 A5/1 D6/.5 C6/.5 A5/1 | Bb5/1 F5/.5 G5/.5 A5/.5 Bb5/.5 D5/1 | """
+    b = """D6/1.5 C6/.5 Bb5/1 F5/1 | C6/1.5 A5/.5 F5/2 | Bb5/1 A5/.5 G5/.5 D5/1 G5/1 | F5/1 E5/.5 F5/.5 A5/2
+         | D5/.5 F5/.5 Bb5/1 D6/1 Bb5/1 | C6/1 A5/.5 F5/.5 C5/1 F5/1 | B5/.5 A5/.5 G5/.5 F5/.5 D5/1 G5/1 | E5/.5 G5/.5 C6/1 -/2"""
+    s.melody(0, a + "C5/.5 E5/.5 G5/1 Bb5/.5 A5/.5 G5/1 | E5/.5 G5/.5 C6/1 G5/1 -/1", marimba, 0.24)
+    s.melody(8, b, reed, 0.16)
+    second = a + "C5/.5 E5/.5 G5/.5 Bb5/.5 A5/.5 G5/.5 E5/1 | F5/1 C5/1 F5/1 -/1"
+    s.melody(16, second, marimba, 0.22)
+    s.melody(16, second, music_box, 0.10)
+    for i, at, sym in s.each_bar():
+        root, fifth = chord(sym, 2)[0], chord(sym, 2)[2]
+        for k, f in ((0, root), (1.5, root), (2, fifth), (3.5, fifth)):
+            s.add(at + k, bass(f, 0.4 * s.beat), 0.32 if k % 1 == 0 else 0.18)
+        for k in range(8):  # jing-a-jing
+            s.add(at + k / 2, sleigh_bells(), 0.10 if k % 2 == 0 else 0.055)
+        for k in (1, 3):
+            for f in chord(sym, 4)[:3]:
+                s.add(at + k, pluck(f, 0.12), 0.055)
+            s.add(at + k, clap(), 0.08)
+        s.add(at, kick(), 0.28)
+        s.add(at + 2, kick(), 0.24)
+        if i % 8 == 7:  # a flurry of snowballs: thump, thump, thump
+            for k, f in enumerate((150, 130, 110)):
+                s.add(at + 3 + k / 3, tom(f), 0.22)
+    return s.done(1.0, 0.16)
+
+
 TUNES = {"hoops": hoops, "archery": archery, "horse-ride": horse_ride, "golf": golf, "bird-chase": bird_chase, "fishing": fishing,
-         "lava": lava, "drone": drone, "pancakes": pancakes, "trampoline": trampoline, "family-ride": family_ride}
+         "lava": lava, "drone": drone, "pancakes": pancakes, "trampoline": trampoline, "family-ride": family_ride, "snowball": snowball}
 
 if __name__ == "__main__":
     for game in sys.argv[1:] or TUNES:
