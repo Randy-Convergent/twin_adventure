@@ -211,7 +211,7 @@ and side quests unlock the minigames.
 2. WHEN the intro quest ends THE system SHALL show an ending screen that invites more exploring. (Built)
 3. THE game SHALL install to the iPad Home Screen with its own icon and open full screen. (Built)
 4. FROM the birthday on, WHEN the lost pet is home THE system SHALL lead the twins to a surprise party in the backyard, with a song, candles to blow out, the parent's letter, and credits that list the twins as stars. Before that day nothing in the game SHALL give it away. (Built; the parent's words go in `content/birthday.json`)
-5. FROM December 24 through January 6, WHEN the lost pet is home THE system SHALL lead the twins to a big Christmas tree on their street, with a carol, lights each twin turns on, the parent's card, and the credits. After that THE tree SHALL be put away. It SHALL NOT give away the birthday party. (Built; the parent's words go in `content/christmas.json`)
+5. FROM December 24 through January 6, WHEN the lost pet is home THE system SHALL lead the twins to a big Christmas tree on their street, with a carol, lights each twin turns on, the parent's card, and the credits. After that THE tree SHALL be put away. It SHALL NOT give away the birthday party. (Done; the words are in `content/christmas.json`)
 
 ### R15. Platform, offline and updates (Built)
 

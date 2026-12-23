@@ -8,7 +8,8 @@
     "from": "{parent_name}",
     "title": "A Christmas card from {parent_name}",
     "pages": [
-      "TODO: {parent_name}'s Christmas message goes here. Each line in this list is one page, up to about 40 words."
+      "Merry Christmas, {twin1} and {twin2}! I made this game for you two. It has our neighborhood, our pets, and our friends in it. You can explore all of it, but you two are the best part.",
+      "There's more to build, and I'd love your help. Play it, tell me what you think, and dream up what comes next. Building things is fun. Building them with you will be even better. I love you both. Merry Christmas!\n\nLove, {parent_name}"
     ]
   },
   "credits": [

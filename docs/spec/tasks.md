@@ -75,7 +75,7 @@ World.
 - [x] 8. Moving cars on the streets. — _R20.3_
 - [x] 9. The birthday ending and credits (kept a surprise). Still to write: the letter and what each
   twin added, in `content/birthday.json`. — _R14.4, R18.2_
-- [x] 9a. The Christmas ending, on the same scene. Still to write: the card's message, in
+- [x] 9a. The Christmas ending, on the same scene. Its words are in
   `content/christmas.json`. — _R14.5_
 - [x] 10. Settings: text speed, hint arrow on or off. — _R12.6_
 - [ ] 11. iPad soak test (two hours of play, background and resume, controllers) and a privacy
