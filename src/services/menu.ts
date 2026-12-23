@@ -35,12 +35,12 @@ export const CONTROLS: readonly [string, string][] = [
   ['Action', 'E or Enter (talk, open, read)  ·  iPad: Action button'],
   ['Jump', 'Space or J  ·  iPad: Jump button'],
   ['Swap twins', 'Q or Tab  ·  iPad: Swap button'],
-  ['Flashlight', 'F (P2: comma), at night  ·  iPad: Light button'],
+  ['Flashlight', 'F (P2: comma)  ·  iPad: Light button  ·  LB or ZL'],
   ['Map, stickers', 'M, B  ·  the map and star buttons'],
   ['Sound on/off', 'N  ·  the speaker button'],
   ['Menu', 'Esc or P  ·  the menu button'],
-  ['Controller', 'Stick walk · A Action · B Jump · Y Swap · LB Light · Start Menu'],
-  ['One Joy-Con', 'Hold sideways: bottom button Action, sides Jump, ZL Light'],
+  ['Controller', 'Stick walk · A Action · B Jump · Y Swap · Start Menu'],
+  ['One Joy-Con', 'Hold sideways: bottom button Action, sides Jump'],
   ['2 players', 'P1: WASD, E, Space  ·  P2: arrows, Enter, Right Shift'],
 ];
 

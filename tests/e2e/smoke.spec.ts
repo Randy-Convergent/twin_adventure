@@ -3527,14 +3527,16 @@ test('flashlights with two players: the shoulder button is for her own, and the 
   await page.evaluate(() => (window as any).game.scene.getScene('hud').children.getByName('btn-light').emit('pointerdown'));
   await expect.poll(beams).toEqual([false, false]);
   await expect.poll(color).not.toBe(gold);
-  // the Controls page, with its line about the flashlight, fits on the screen
+  // the Controls page, with its line about the flashlight, fits inside its panel
   await page.keyboard.press('Escape');
-  const back = await page.evaluate(() => {
-    const hud = (window as any).game.scene.getScene('hud');
-    hud.menu.showControls();
-    return { bottom: hud.menu.buttons[0].box.y + 22, height: hud.scale.height / hud.cameras.main.zoom };
+  const controls = await page.evaluate(() => {
+    const menu = (window as any).game.scene.getScene('hud').menu;
+    menu.showControls();
+    const panel = menu.root.list[1].getBounds();
+    const right = Math.max(...menu.root.list.filter((o: any) => o.type === 'Text').map((o: any) => o.getBounds().right));
+    return { room: panel.right - right, below: panel.bottom - menu.buttons[0].box.getBounds().bottom };
   });
-  expect(back.bottom).toBeLessThanOrEqual(back.height);
-  expect(back.bottom).toBeLessThanOrEqual(360);
+  expect(controls.room).toBeGreaterThan(0);
+  expect(controls.below).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
