@@ -6,7 +6,7 @@ New ideas go at the end of their section. Any new minigame needs its own unlock 
 
 Statuses: **Done** (merged, PR number given), **Open** (wanted, not started), **Idea** (needs more
 detail from the family before it can be built), **On hold** (wanted, but waiting on something named
-in the notes).
+in the notes), **Built, needs words** (merged, but the family still has to write some of its text).
 
 ## Bugs
 
@@ -17,6 +17,7 @@ in the notes).
 | The horses' apple lay behind the barn roof, almost out of sight | **Done** (#74) | It now lies in the open grass above the pasture fence, and a test checks that no quest item is under a roof or treetop. Mom also said the bike helmets were in the backyard; she now says the field by the house, where they are. |
 | The gate into the animals' field was level with the little library | **Done** (#93) | It now hangs right beside the fence corner. The map builder puts a pasture gate beside the corner post when it is near one (tested in `map.test.ts`). |
 | When a minigame ends, the direction buttons can't choose "Play again" or "Done" | **Done** (#94) | Every end panel now shares one row of buttons (`src/ui/choice-buttons.ts`), picked with the arrow keys, WASD, or either controller's stick or d-pad, then Action. For the first 0.7 seconds presses do nothing, so the last hop of a game doesn't pick a button. The controller stick also works in the pause menu, the library, dialogue choices and the title screen, where only the d-pad did. |
+| The twins don't start at the house | **Open** | Reported once, not reproduced: a new adventure starts at the family's front door for every pet, with one or two players, and tests now hold it there (#103). "Tap to continue" puts the twins back where the last save left them, which may be what was seen. Waiting on the parent to say which it was, and whether Continue should start at the house. |
 
 ## Minigames and activities
 
@@ -28,7 +29,8 @@ in the notes).
 | Trampoline in the neighbor's backyard | **Done** (#53) | Timed jumps bounce higher. Unlock quest "Can we bounce?". |
 | Bikes, and a family bike ride | **Done** (#54, #59, #63) | Ride faster; Mom and Dad lead a ride to the roundabout and back. Unlock quest "Helmets first". |
 | Horse ride in the pasture | **Done** (#55, #57, #60) | Side-view trail, hop logs, collect apples. Unlock quest "An apple for the horses". |
-| Golf with Dad | **Done** (#64, #67, #69) | Driving range or a made-up three-hole course. Unlock quest "Dad's lucky golf balls", then Dad's invite. |
+| Golf with Dad | **Done** (#64, #67, #69) | Driving range or the golf course. Unlock quest "Dad's lucky golf balls", then Dad's invite. |
+| Better golf, with nine holes modeled on Wildwood Golf Course | **Done** (#84, #89, #98) | The view follows the ball, a mark on the meter shows the power needed, and a splash costs a stroke but not the shot (#84). Nine holes with the front nine's real pars and forward-tee lengths, a scorecard after each hole, and a round that can be stopped and carried on (#89). The game shows the name Wildwood with the real course's Bigfoot logo (#98). Hole 4 and the exact shapes are guesses: `src/services/golf-holes.ts` says what is known about each hole. |
 | Cubby hunts a bird: tap-to-flap side-scroller | **Done** (#76) | Action next to Cubby at home: she dozes off and dreams she can fly. Play as Cubby or as the bird, flap between pillow stacks and clouds, and collect stars. A bump is a soft "Boing!", and the bird always gets away. Unlock quest "The little blue feather" (Marge, after her library quest). |
 | Drone from the back deck | **Done** (#81) | Action on the back deck sends the drone up over the game's own map, zoomed out. Fly over five things on a list, frame each one and snap; the closer to the middle, the more stars. The real snapshots go up on a photo wall. 2P is a team: one flies, one snaps, then they trade. Unlock quest "Dad's photo list" (Dad, after his golf quest). |
 | Real aerial photos as the drone's high view | **Idea** | The first plan was public-domain USDA NAIP photos. They would show where the family lives, and the game is built from this public repo, so they need private hosting (behind Access) first. |
@@ -40,20 +42,21 @@ in the notes).
 | Play-fighting | **Idea** | Keep it gentle and silly (pillow fight, tickle tag), since there is no violence in the game. |
 | Walk Lilly on a leash | **Idea** | She stops to poop along the way, and the twins pick it up with a poop bag. |
 | Mom's pancake stack | **Done** (#86) | Talk to Mom: she cooks at a griddle outside, and a tap drops each sliding pancake onto a tower that sways and can tip into a silly pile. Reach 8 for syrup, then 10, up to 16; three misses are fine. 2P is a team on one tower. Unlock quest "A pancake breakfast" (Mom, after her bike quest): eggs by the barn, blueberries by the creek, syrup from Marge. |
+| Snowball fight, only while the snow is on | **Done** (#101) | At Olivia's snow fort by the basketball court, there only while the Snow look is on. Friends and family pop up behind snow walls; a soft snowball gives them a snowy hat and the giggles, and nobody is out. 2P is one team. Unlock quest "Warm mittens first" (Olivia), which rests when the snow goes and keeps its progress. |
 
 ## Quests and story
 
 | Idea | Status | Notes |
 |---|---|---|
 | Lost-pet intro with three scenarios (Lilly, Stormy, Cubby) | **Done** | Pet picker on the title screen. |
-| More engaging lost-pet stories: near misses, a choice of clues, and an ending that starts a new quest with a sticker book | **Built** | Near misses are in: the pet sits on a clue, does something silly and dashes off, and turns up again along the last walk (`sightings` in `src/services/scenarios.ts`). The twins also choose which clue to follow first, and Ellie and Marge answer differently. The sticker book (the star button, or B) has a sticker for every friend, animal and game, with a hint for each one still missing. The pet brings home an old key with a riddle on its tag (`KEY_QUEST` in `src/services/quests.ts`): two riddles lead to a box by the horses with the sticker book in it. Who hid the box is still a mystery, for a later story. |
+| More engaging lost-pet stories: near misses, a choice of clues, and an ending that starts a new quest with a sticker book | **Done** (#87, #88, #92, #102) | Near misses are in: the pet sits on a clue, does something silly and dashes off, and turns up again along the last walk (`sightings` in `src/services/scenarios.ts`). The twins also choose which clue to follow first, and Ellie and Marge answer differently. The sticker book (the star button, or B) has a sticker for every friend, animal and game, with a hint for each one still missing. The pet brings home an old key with a riddle on its tag (`KEY_QUEST` in `src/services/quests.ts`): two riddles lead to a box by the horses with the sticker book in it. Who hid the box is still a mystery, for a later story. |
 | Open world: the neighborhood stays open after the intro | **Done** (#65) | |
 | Every minigame locked until its quest is done, plus an "Unlock all games" switch | **Done** (#68) | |
 | Quest tracker for several quests at once | **Done** (#68) | The HUD goal line tracks one quest; the pause menu's Quests page lists them all and "Follow next quest" switches which one the goal line and arrow follow. |
 | A hint from a friendly character when the twins are stuck | **Done** (#74) | After two minutes with no progress on a quest, someone calls on the walkie-talkie: a nudge first, then exactly where to go. It never stops the game. The waits are at the top of `src/services/hints.ts`. |
-| A personal birthday ending, with credits | **Built, needs words** | A surprise party in the backyard: a song, candles, a letter and the credits. Hidden until its day. Still to write in `content/birthday.json`: the letter and what each twin added. How to preview it: [party-endings.md](party-endings.md). Keep it a surprise for the twins. |
-| A Christmas ending, like the birthday one | **Done** (#85, #90) | From December 24 through January 6, once the lost pet is home: a big tree on the street, a carol, lights for the twins to turn on, Dad's card, and the credits. It can be played again at the tree until it is put away. Dates, words and preview: [party-endings.md](party-endings.md). |
-| A way to skip the credits | **Built** | A Skip button in both party endings, or Escape, or B or Start on a controller. It shows after a moment, so tapping along never skips by accident. |
+| A personal birthday ending, with credits | **Built, needs words** (#82) | A surprise party in the backyard: a song, candles, a letter and the credits. Hidden until its day. Still to write in `content/birthday.json`: the letter and what each twin added. How to preview it: [party-endings.md](party-endings.md). Keep it a surprise for the twins. |
+| A Christmas ending, like the birthday one | **Done** (#85, #90, #97) | From December 24 through January 6, once the lost pet is home: a big tree on the street, a carol, lights for the twins to turn on, Dad's card, and the credits. It can be played again at the tree until it is put away. Dates, words and preview: [party-endings.md](party-endings.md). |
+| A way to skip the credits | **Done** (#90) | A Skip button in both party endings, or Escape, or B or Start on a controller. It shows after a moment, so tapping along never skips by accident. |
 | More storylines after the side quests | **Open** | |
 
 ## Places
@@ -71,13 +74,13 @@ in the notes).
 | Idea | Status | Notes |
 |---|---|---|
 | Neighbors who walk around | **Done** (#56) | A jogger, the mail carrier and a dog walker with Biscuit. They are drawn in code and could be redrawn to match the family's art. |
-| Moving cars on the streets | **Built** | Now and then a car drives by, sometimes two. They stop for anyone in the road, beep, and turn around if nobody moves, so they never hit anyone. How often they come and how fast they go are at the top of `src/services/traffic.ts`. |
+| Moving cars on the streets | **Done** (#80) | Now and then a car drives by, sometimes two. They stop for anyone in the road, beep, and turn around if nobody moves, so they never hit anyone. How often they come and how fast they go are at the top of `src/services/traffic.ts`. |
 | Friends who join the group and follow the twins | **Open** | |
 | Other dogs in the neighborhood | **Idea** | Which dogs, and where, still to be decided. |
-| Music for each minigame | **Built** | Eleven looping tunes, one per game, the trampoline and the family bike ride included. The little library keeps the exploring music, so it stays calm for reading. |
-| More sound effects: footsteps, doors, gates, the dog, ambient sounds | **Built** | Footsteps on grass, hard ground and dirt, the front door and the little library's door, a gate shutting, a bark for Lilly and Biscuit, birds, and the creek when it is near. Not yet: sounds for the cats, goats and horses. |
-| Day and night cycle | **Built** | About 11 minutes around: 5 of day, a sunset, 4 of night, a sunrise. The game opens two minutes before sunset. At night the windows and Christmas lights glow, and the twins and clues have a soft light. Settings can keep it always day or always night. The lengths and colors are at the top of `src/services/daylight.ts`. Not yet: night sounds, headlights, a night sky in the minigames. |
-| A Christmas look: snow, lights and decorations | **Built** | Falling snow and snow on the ground, roofs, trees and parked cars; lights on every house and some trees, wreaths, candy canes, reindeer and snowmen. Each has its own switch in Settings and is on by itself from December 1 to January 6. Not yet: footsteps in the snow, snow on the title screen and inside the minigames. |
+| Music for each minigame | **Done** (#91) | Eleven looping tunes, one per game, the trampoline and the family bike ride included. The little library keeps the exploring music, so it stays calm for reading. |
+| More sound effects: footsteps, doors, gates, the dog, ambient sounds | **Done** (#75) | Footsteps on grass, hard ground and dirt, the front door and the little library's door, a gate shutting, a bark for Lilly and Biscuit, birds, and the creek when it is near. Not yet: sounds for the cats, goats and horses. |
+| Day and night cycle | **Done** (#100) | About 11 minutes around: 5 of day, a sunset, 4 of night, a sunrise. The game opens two minutes before sunset. At night the windows and Christmas lights glow, and the twins and clues have a soft light. Settings can keep it always day or always night. The lengths and colors are at the top of `src/services/daylight.ts`. Not yet: night sounds, headlights, a night sky in the minigames. |
+| A Christmas look: snow, lights and decorations | **Done** (#95) | Falling snow and snow on the ground, roofs, trees and parked cars; lights on every house and some trees, wreaths, candy canes, reindeer and snowmen. Each has its own switch in Settings and is on by itself from December 1 to January 6. Not yet: footsteps in the snow, snow on the title screen and inside the minigames. |
 | More seasonal looks: Halloween decorations | **Idea** | `src/services/looks.ts` is ready for more: a look has a name, its days and a switch. |
 
 ## Saves and multiplayer
@@ -96,7 +99,8 @@ in the notes).
 | Volume control | **Done** (#19) | Volume steps in the pause menu (now on its Settings page). |
 | Settings for text speed and the yellow arrow | **Done** (#79) | The pause menu's Settings page: text slow, normal, fast or all at once, and the arrow on or off. Both are remembered. The walkie-talkie hints still come with the arrow off. |
 | Drawn character art that looks like the real people | **Done** (#27) | Image-model drawings, used as they are. |
-| Ellie's sprite and portrait, updated to look more like her | **Done** | A new image-model sheet and portrait: long straight dark hair, a gray sweater and pink sneakers. Imported with `tools/art/import_sheets.py`; the big drawings stay in the private folder. |
-| Home Screen icon drawn from the characters | **Done** | The twins and Lilly, from the drawn portraits (`tools/art/make_app_icon.py`). |
+| Ellie's sprite and portrait, updated to look more like her | **Done** (#96) | A new image-model sheet and portrait: long straight dark hair, a gray sweater and pink sneakers. Imported with `tools/art/import_sheets.py`; the big drawings stay in the private folder. |
+| Home Screen icon drawn from the characters | **Done** (#99) | The twins and Lilly, from the drawn portraits (`tools/art/make_app_icon.py`). |
 | Handoff docs for a new developer account | **Done** (#26 and this spec) | The private bundle is handed over separately, never in the repo. |
 | Fill the little library from PDFs of real books | **Idea** | Only books the family owns, kept out of the public repo. |
+| A feedback and bug report option in the menu | **On hold** | Low priority, paused until the parent asks for it. Reports are to be sent to the parent; how is still to design, and it would be the game's first network call. |
