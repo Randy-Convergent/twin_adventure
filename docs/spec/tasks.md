@@ -92,8 +92,7 @@ World.
 - [x] 16. Music for each minigame (#91). — _R13.1_
 - [x] 17. Strawberry tag with Mom, a maze chase where each player picks who to be; unlock quest (#115). — _R8.4_
 - [x] 18. Stormy's cat tree, a climbing game with its own trees; unlock quest (#122). — _R8.4_
-- [ ] 19. Easy, medium or hard for each minigame: the card and the first six games are in; floor-is-lava, the
-  drone, the snowball fight, strawberry tag and the cat tree are next. — _R8.7_
+- [x] 19. Easy, medium or hard for each minigame but golf: a card before the game, and "Level" after a round. — _R8.7_
 
 ## Later (after the birthday)
 

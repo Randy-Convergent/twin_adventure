@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { DIFFICULTIES } from '../../src/services/difficulty';
 import {
-  BATTERY_MS, DONE_MS, DroneGame, FINDER_HALF, LIST_SIZE, LOW_MS, MAX_STEP_MS, POINTER_MS, TAKEOFF_MS, TOP_SPEED, findSubjects, nearestPoint, reachable, starsAt,
+  BATTERY_MS, DONE_MS, DroneGame, FINDER_HALF, LEVELS, LIST_SIZE, LOW_MS, MAX_STEP_MS, POINTER_MS, TAKEOFF_MS, TOP_SPEED, findSubjects, nearestPoint, reachable, starsAt,
   starsFor, wallMessage, type DroneEvent, type FlightMap, type Subject,
 } from '../../src/services/drone';
 
@@ -179,6 +180,27 @@ describe('a flight', () => {
     expect(g.phase).toBe('takeoff');
     expect(g.photos.size).toBe(0);
     expect(g.list.some((s) => first.includes(s.id))).toBe(false);
+  });
+});
+
+describe('easy, medium and hard', () => {
+  it('change the battery and how soon the pointer helps, also for the next flight', () => {
+    const times = (g: DroneGame) => {
+      run(g, TAKEOFF_MS + 50);
+      const full = g.battery;
+      let ms = 0;
+      for (; g.pointer() === undefined && ms < 60_000; ms += 50) g.step(50, STILL);
+      return { full, ms };
+    };
+    const [easy, medium, hard] = DIFFICULTIES.map((d) => times(new DroneGame([0], map, HALF, 1, d)));
+    expect(easy!.full).toBeGreaterThan(medium!.full);
+    expect(hard!.full).toBeLessThan(medium!.full);
+    expect(easy!.ms).toBeLessThan(medium!.ms);
+    expect(hard!.ms).toBeGreaterThan(medium!.ms);
+    expect(hard!.ms).toBeLessThan(hard!.full / 2); // still in time to help
+    const g = flying();
+    g.again('hard');
+    expect([g.difficulty, g.battery]).toEqual(['hard', LEVELS.hard.battery]);
   });
 });
 

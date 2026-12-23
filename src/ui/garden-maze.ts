@@ -3,6 +3,7 @@ import { FONT } from '../config';
 import { PERSON } from '../objects/character';
 import { BUBBLES, SOAP, TREATS, makeGardenTextures } from '../objects/garden-pictures';
 import { teamOf, type RoundScore } from '../services/bests';
+import { difficultyOf } from '../services/difficulty';
 import { bus } from '../services/event-bus';
 import { faceFor, family } from '../services/family';
 import {
@@ -124,6 +125,8 @@ export class GardenMaze {
     private readonly scene: Phaser.Scene,
     /** Called once the game closes, so the scene can hand the controls back. */
     private readonly onClose: () => void,
+    /** 'Level' on the end panel: pick how hard it is, then play again. */
+    private readonly pickLevel: () => void,
   ) {
     scene.input.keyboard?.on('keyup', (e: KeyboardEvent) => this.keys.delete(e.code));
     const letGo = () => this.keys.clear(); // a key let go in another window sends no keyup here
@@ -142,7 +145,7 @@ export class GardenMaze {
     this.twins = twins;
     // someone who played before starts on who they were last time
     if (this.roles.length !== this.players) this.roles = this.players === 1 ? [CHASERS[twins[0]!]!] : [CHASERS[0], CHASERS[1]];
-    this.game = new GardenGame(this.roles, newSeed());
+    this.game = new GardenGame(this.roles, newSeed(), difficultyOf('garden'));
     this.clock = 0;
     this.draw();
     this.plant();
@@ -251,7 +254,7 @@ export class GardenMaze {
     if (!p.done) return this.drawPicks();
     this.roles = p.picked.map((w) => w!);
     this.closePicks();
-    this.game = new GardenGame(this.roles, newSeed());
+    this.game = new GardenGame(this.roles, newSeed(), difficultyOf('garden'));
     this.plant();
     this.startRound();
   }
@@ -478,7 +481,7 @@ export class GardenMaze {
   private playAgain(): void {
     this.best.reset();
     this.closeEnd();
-    this.game!.again(newSeed());
+    this.game!.again(newSeed(), difficultyOf('garden'));
     this.plant();
     this.startRound();
   }
@@ -489,15 +492,17 @@ export class GardenMaze {
     this.closePicks();
     bus.emit('garden-over');
     const panel = s.add.container(this.x0 + W / 2, this.y0 + H / 2);
-    panel.add(s.add.rectangle(0, 0, 440, 156, PANEL, 0.95).setStrokeStyle(3, CREAM));
+    panel.add(s.add.rectangle(0, 0, 490, 156, PANEL, 0.95).setStrokeStyle(3, CREAM));
     panel.add(s.add.text(0, -46, roundMessage(g, nameOf('mom')), {
       fontFamily: FONT, fontSize: '17px', color: '#ffd166', fontStyle: 'bold', align: 'center', wordWrap: { width: 410 },
     }).setOrigin(0.5).setStroke('#000000', 3));
     const facts = [`Hugs: ${g.hugs}`, `Baths: ${g.bubbled}`, ...(g.versus ? [] : [`Garden ${g.level}`])];
     panel.add(s.add.text(0, -8, facts.join('   ·   '), { fontFamily: FONT, fontSize: '14px', color: '#ffffff' }).setOrigin(0.5));
-    this.choices = new ChoiceButtons(s, panel, 42, 124, [
+    this.choices = new ChoiceButtons(s, panel, 42, 106, [
       { label: g.playersWon ? 'Next garden' : 'Play again', run: () => this.press('shoot') },
       { label: 'Switch', run: () => this.switchRoles() },
+      // with a player on each side the levels change nothing: the girls play each other
+      ...(g.versus ? [] : [{ label: 'Level', run: this.pickLevel }]),
       { label: 'Done', run: () => this.press('quit') },
     ]);
     if (!g.versus) showBest(s, panel, { game: 'garden', bests: this.best.keep(this.scores()), height: 156, won: g.playersWon });

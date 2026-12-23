@@ -15,6 +15,7 @@
  * and the same bobbing tires. First to the slide wins. After a round that someone finished, the
  * next one gives a little less time.
  */
+import type { Difficulty } from './difficulty';
 import { hoopsKey } from './hoops';
 import { seeded } from './horse-ride';
 import { KEYS, keyButton } from './players';
@@ -39,9 +40,8 @@ export const TABLE_EVERY = 8;
 
 /** How long a hop takes (ms). A press in its second half is kept for the landing. */
 export const HOP_MS = 300;
-/** A pile of bark chips sinks this long after a twin lands on it; it shakes before that. */
+/** A pile of bark chips sinks this long after a twin lands on it; it shakes for the second half of that. */
 export const BARK_MS = 2600;
-export const BARK_SHAKE_MS = 1300;
 /** A tire's bobbing (ms): up (the last part wobbling), then under. Under is always shorter than BARK_MS. */
 export const TIRE_UP_MS = 2400;
 export const TIRE_WOBBLE_MS = 600;
@@ -57,8 +57,17 @@ export const TIME_MIN = 29_000;
 /** The longest step the game takes at once (ms), so a slow frame can't skip past a sinking tire. */
 export const MAX_STEP_MS = 34;
 
-export function timeFor(level: number): number {
-  return Math.max(TIME_MIN, TIME_START - TIME_STEP * (level - 1));
+/** What each level changes: the clock, and how long bark chips hold. They always hold until any tire is back up. */
+export const LEVELS: Record<Difficulty, { start: number; step: number; min: number; bark: number }> = {
+  easy: { start: 65_000, step: 4_000, min: 45_000, bark: 4000 },
+  medium: { start: TIME_START, step: TIME_STEP, min: TIME_MIN, bark: BARK_MS },
+  hard: { start: 34_000, step: 2_000, min: 27_000, bark: 2100 },
+};
+
+/** The time for a round (ms). `level` counts the rounds somebody finished, from 1. */
+export function timeFor(level: number, difficulty: Difficulty = 'medium'): number {
+  const { start, step, min } = LEVELS[difficulty];
+  return Math.max(min, start - step * (level - 1));
 }
 
 /** Tables and posts: safe to stand on, and where a twin bounces back to. */
@@ -169,14 +178,14 @@ export class LavaGame {
   readyMs = READY_MS;
 
   /** `twins` are twin numbers (0 or 1), one lane each. `seed` picks the course. */
-  constructor(readonly twins: readonly number[], private seed = 1) {
+  constructor(readonly twins: readonly number[], private seed = 1, public difficulty: Difficulty = 'medium') {
     if (!twins.length) throw new Error('LavaGame needs at least one twin');
     this.course = makeCourse(seed);
     this.lineUp();
   }
 
   get timeLimit(): number {
-    return timeFor(this.level);
+    return timeFor(this.level, this.difficulty);
   }
 
   get timeLeft(): number {
@@ -292,7 +301,7 @@ export class LavaGame {
       return;
     }
     r.stoodMs += dt;
-    if (this.sunk(r.spot) || (r.spot.kind === 'bark' && r.stoodMs >= BARK_MS)) this.tooHot(r, events);
+    if (this.sunk(r.spot) || (r.spot.kind === 'bark' && r.stoodMs >= LEVELS[this.difficulty].bark)) this.tooHot(r, events);
   }
 
   private tooHot(r: Runner, events: LavaEvent[]): void {
@@ -309,9 +318,11 @@ export class LavaGame {
     return this.runners.some((r) => r.finishedAt !== undefined);
   }
 
-  /** A new round on a new course, with less time if someone made it. */
-  again(seed = this.seed + 1): void {
-    if (this.madeIt) this.level++;
+  /** A new round on a new course, with less time if someone made it. Another difficulty starts over at its first round. */
+  again(seed = this.seed + 1, difficulty = this.difficulty): void {
+    if (difficulty !== this.difficulty) this.level = 1;
+    else if (this.madeIt) this.level++;
+    this.difficulty = difficulty;
     this.seed = seed;
     this.course = makeCourse(seed);
     this.lineUp();

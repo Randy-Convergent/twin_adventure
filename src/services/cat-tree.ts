@@ -16,6 +16,7 @@
  * The screen (ui/cat-tree.ts) calls step() every frame, and draws everything where this file says.
  * Places are in points: x from the left edge, y down from the top.
  */
+import type { Difficulty } from './difficulty';
 import { hoopsKey } from './hoops';
 import { KEYS, keyButton } from './players';
 
@@ -61,6 +62,12 @@ const HAPPY = 1.7;
 /** How fast the toys go, how much faster on each tree, and the most it gets (times the speeds in TOYS). */
 const FASTER = 0.07;
 const FASTEST = 1.5;
+/** What each level changes: the bumps a tree allows, and the time between throws and the toys' speed (times the usual). */
+export const LEVELS: Record<Difficulty, { bumps: Record<1 | 2, number>; wait: number; speed: number }> = {
+  easy: { bumps: { 1: 8, 2: 12 }, wait: 1.4, speed: 0.8 },
+  medium: { bumps: BUMPS, wait: 1, speed: 1 },
+  hard: { bumps: { 1: 5, 2: 7 }, wait: 0.85, speed: 1.15 },
+};
 /** 3, 2, 1, go: how long each number stays (ms). */
 export const COUNT_MS = 650;
 
@@ -276,14 +283,14 @@ export class CatTreeGame {
   private readonly events: TreeEvent[] = [];
   private readonly random: () => number;
 
-  constructor(readonly players: 1 | 2, seed = 1, level = 1) {
+  constructor(readonly players: 1 | 2, seed = 1, level = 1, public difficulty: Difficulty = 'medium') {
     this.random = rng(seed);
     this.level = level;
     this.start();
   }
 
   get maxBumps(): number {
-    return BUMPS[this.players];
+    return LEVELS[this.difficulty].bumps[this.players];
   }
 
   get bumpsLeft(): number {
@@ -300,9 +307,13 @@ export class CatTreeGame {
     return this.phase === 'playing' && this.eating <= 0 && this.next < WINDUP_MS;
   }
 
-  /** After a round: the next tree if this one was climbed, or the same one again. */
-  again(): void {
-    if (this.won) this.level++;
+  /** After a round: the next tree if this one was climbed, or the same one again. Another difficulty starts over at the first tree. */
+  again(difficulty = this.difficulty): void {
+    if (difficulty !== this.difficulty) {
+      this.difficulty = difficulty;
+      this.level = 1;
+      this.streak = 0;
+    } else if (this.won) this.level++;
     else this.streak = 0;
     this.start();
   }
@@ -384,7 +395,7 @@ export class CatTreeGame {
     this.toys.push({ id: ++this.ids, kind, x: this.edge(this.side), y: ROWS[TOP_ROW] - TOYS[kind].size, row: TOP_ROW, dir: this.side, vy: 0, gone: 0, time: 0 });
     this.events.push({ kind: 'throw', toy: kind });
     const happy = this.climbers.some((c) => c.mood === 'top') ? HAPPY : 1;
-    this.next = throwMs(this.level) * happy * (0.85 + 0.3 * this.random());
+    this.next = throwMs(this.level) * LEVELS[this.difficulty].wait * happy * (0.85 + 0.3 * this.random());
     const toys = toysFor(this.level);
     this.holding = toys[Math.floor(this.random() * toys.length)]!;
     this.pickSide();
@@ -422,7 +433,7 @@ export class CatTreeGame {
       return;
     }
     const going = t.kind !== 'mouse' || t.time % (DASH_MS + STOP_MS) < DASH_MS;
-    const by = going ? speed * speedUp(this.level) * s : 0;
+    const by = going ? speed * speedUp(this.level) * LEVELS[this.difficulty].speed * s : 0;
     t.x += t.dir * by;
     t.gone += by;
     t.y = ROWS[t.row]! - size - (t.kind === 'ball' ? HOP * Math.abs(Math.sin((Math.PI * t.gone) / HOP_LONG)) : 0);

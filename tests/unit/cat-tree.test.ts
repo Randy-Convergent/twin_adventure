@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DIFFICULTIES, type Difficulty } from '../../src/services/difficulty';
 import {
   BUMPS, CatTreeGame, COUNT_MS, H, HOP, ROOMS, ROWS, RUN, SAFE_MS, TALL, TOP_ROW, TOYS, TREAT_MS, W, WINDUP_MS, roomFor, shelfAt, speedUp, steerOf, throwMs, touches, toysFor, treeFor, treeKey, treeMessage,
   type Climber, type Shelf, type Toy, type TreeEvent,
@@ -398,8 +399,9 @@ function route(g: CatTreeGame, c: Climber): { x: number; row: number; way: 'up' 
 }
 
 describe('is the climb fair?', () => {
-  const play = (players: 1 | 2, level: number, seed: number) => {
+  const play = (players: 1 | 2, level: number, seed: number, d: Difficulty = 'medium') => {
     const g = playing(players, level, seed);
+    g.difficulty = d;
     const bots = g.climbers.map((_, i) => bot(g, i, 150));
     let ms = 0;
     for (; g.phase === 'playing' && ms < 180_000; ms += FRAME) {
@@ -409,6 +411,13 @@ describe('is the climb fair?', () => {
     return { won: g.won, bumps: g.bumps, seconds: ms / 1000 };
   };
 
+  it('the first tree can be climbed on every level, with fewer bumps on easy than on hard', () => {
+    const games = (d: Difficulty) => Array.from({ length: 8 }, (_, seed) => play(1, 1, seed + 1, d));
+    for (const d of DIFFICULTIES) expect(games(d).filter((g) => g.won).length, d).toBeGreaterThanOrEqual(6);
+    const bumps = (d: Difficulty) => games(d).reduce((sum, g) => sum + g.bumps, 0);
+    expect(bumps('easy')).toBeLessThan(bumps('hard'));
+  });
+
   it('a simple player gets to the top of the first trees most of the time, alone or as a pair', () => {
     for (const players of [1, 2] as const) {
       for (const level of [1, 2, 3]) {
@@ -416,6 +425,20 @@ describe('is the climb fair?', () => {
         expect(games.filter((g) => g.won).length, `${players} on tree ${level}: ${JSON.stringify(games)}`).toBeGreaterThanOrEqual(6);
       }
     }
+  });
+});
+
+describe('easy, medium and hard', () => {
+  it('change the bumps, and another one starts over at the first tree', () => {
+    const bumps = (d: Difficulty) => [1, 2].map((n) => new CatTreeGame(n as 1 | 2, 1, 1, d).maxBumps);
+    for (const i of [0, 1]) {
+      expect(bumps('easy')[i]).toBeGreaterThan(bumps('medium')[i]!);
+      expect(bumps('hard')[i]).toBeLessThan(bumps('medium')[i]!);
+    }
+    const g = playing(1, 4);
+    g.streak = 3;
+    g.again('hard');
+    expect([g.difficulty, g.level, g.streak, g.bumpsLeft]).toEqual(['hard', 1, 0, g.maxBumps]);
   });
 });
 

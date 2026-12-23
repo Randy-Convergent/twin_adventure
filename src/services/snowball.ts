@@ -11,6 +11,7 @@
  * twin who is hit wears the snowy hat for a moment and giggles too much to throw. That is all that
  * happens: nobody is hurt, nobody is out, and no hats are taken away.
  */
+import type { Difficulty } from './difficulty';
 import { seeded } from './horse-ride';
 import { hoopsKey } from './hoops';
 import { KEYS, keyButton } from './players';
@@ -47,15 +48,26 @@ export const LOB_AFTER_MS = 1200;
 /** Nobody throws back in the first seconds of the first round. */
 export const QUIET_MS = 6000;
 
+/**
+ * What each level changes: how many more hats the first round asks for, how much longer friends stay up (ms) and the least
+ * that gets, how long a snowball lobbed back takes (ms), and how often they throw one (times the usual).
+ */
+export const LEVELS: Record<Difficulty, { hats: number; stay: number; least: number; lob: number; throws: number }> = {
+  easy: { hats: -2, stay: 800, least: 2800, lob: 1900, throws: 0.5 },
+  medium: { hats: 0, stay: 0, least: 2000, lob: LOB_MS, throws: 1 },
+  hard: { hats: 0, stay: -450, least: 1700, lob: 1150, throws: 1.3 },
+};
+
 /** How many snowy hats a round asks for: a few more each time, and half as many again with two twins throwing. */
-export function goalFor(level: number, twins: number): number {
-  const one = 8 + 2 * (Math.min(level, 4) - 1);
+export function goalFor(level: number, twins: number, difficulty: Difficulty = 'medium'): number {
+  const one = LEVELS[difficulty].hats + 8 + 2 * (Math.min(level, 4) - 1);
   return twins > 1 ? one * 1.5 : one;
 }
 
 /** How long someone stays up (ms): a little shorter each round, and never too quick. */
-export function upFor(level: number): number {
-  return Math.max(2000, 2750 - 150 * level);
+export function upFor(level: number, difficulty: Difficulty = 'medium'): number {
+  const { stay, least } = LEVELS[difficulty];
+  return Math.max(least, 2750 + stay - 150 * level);
 }
 
 export interface Popped {
@@ -119,14 +131,14 @@ export class SnowballGame {
   private gaps: number[] = [];
   private random: () => number;
 
-  constructor(readonly twins: readonly number[], seed: number) {
+  constructor(readonly twins: readonly number[], seed: number, public difficulty: Difficulty = 'medium') {
     this.throwers = twins.map((twin) => ({ twin, aim: 2, packing: 0, ducking: 0, giggling: 0 }));
     this.random = seeded(seed);
     this.reset();
   }
 
   get goal(): number {
-    return goalFor(this.level, this.twins.length);
+    return goalFor(this.level, this.twins.length, this.difficulty);
   }
 
   get won(): boolean {
@@ -137,9 +149,11 @@ export class SnowballGame {
     return this.throwers.find((t) => t.twin === twin);
   }
 
-  /** Another round: a harder one after a win, the same one otherwise. */
-  again(seed: number): void {
-    if (this.won) this.level += 1;
+  /** Another round: a harder one after a win, the same one otherwise, and the first one of another difficulty. */
+  again(seed: number, difficulty = this.difficulty): void {
+    if (difficulty !== this.difficulty) this.level = 1;
+    else if (this.won) this.level += 1;
+    this.difficulty = difficulty;
     this.random = seeded(seed);
     this.reset();
   }
@@ -277,7 +291,7 @@ export class SnowballGame {
       p.t += ms;
       if (p.snowy !== undefined) p.snowy += ms;
       else if (p.target !== undefined && before < LOB_AFTER_MS && p.t >= LOB_AFTER_MS && !this.incoming(p.target)) {
-        this.balls.push({ from: { spot: p.spot }, to: { twin: p.target }, t: 0, flight: LOB_MS });
+        this.balls.push({ from: { spot: p.spot }, to: { twin: p.target }, t: 0, flight: LEVELS[this.difficulty].lob });
         this.events.push({ kind: 'lob', spot: p.spot, twin: p.target });
       }
     }
@@ -297,9 +311,9 @@ export class SnowballGame {
     const who = pick(FRIENDS.filter((f) => !this.up.some((p) => p.who === f)));
     const spot = pick(Array.from({ length: SPOTS }, (_, i) => i).filter((s) => !this.up.some((p) => p.spot === s)));
     const quiet = this.level === 1 && ROUND_MS - this.timeLeft < QUIET_MS;
-    const throws = this.random() < Math.min(0.65, 0.3 + 0.08 * this.level);
+    const throws = this.random() < LEVELS[this.difficulty].throws * Math.min(0.65, 0.3 + 0.08 * this.level);
     const target = pick(this.twins);
-    return { who, spot, t: 0, stay: upFor(this.level), ...(throws && !quiet ? { target } : {}) };
+    return { who, spot, t: 0, stay: upFor(this.level, this.difficulty), ...(throws && !quiet ? { target } : {}) };
   }
 }
 

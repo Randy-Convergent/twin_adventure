@@ -1396,7 +1396,7 @@ test(`when a minigame ends, either player picks "Play again" or "Done" with keys
     await page.keyboard.press('Space');
     await at(0);
     await endButtons(page, game);
-    const last = game === 'chase' ? 3 : ['golf', 'lava', 'snowball', 'catTree'].includes(game) ? 1 : 2;
+    const last = await page.evaluate((g) => (window as any).game.scene.getScene('hud')[g].choices.buttons.length - 1, game);
     for (let i = 0; i < last; i++) await page.keyboard.press('d'); // player 1's half of the keyboard
     await at(last);
     await page.screenshot({ path: `test-results/end-${game}.png` });
@@ -1445,7 +1445,8 @@ test(`when a minigame ends, either player picks "Play again" or "Done" with keys
 });
 }
 
-test('Easy, Medium or Hard: the card before a game works by touch, keys and controllers, is remembered, and "Level" changes it after a round', async ({ page }) => {
+/** A new two-player game with the "Easy, Medium or Hard?" card turned on, and what the tests about it need. */
+async function levelGame(page: Page) {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
@@ -1491,6 +1492,11 @@ test('Easy, Medium or Hard: the card before a game works by touch, keys and cont
     }, [x, y]);
     await page.mouse.click(at.x, at.y);
   };
+  return { errors, look, start, settled, walking, pad, tap };
+}
+
+test('Easy, Medium or Hard: the card before a game works by touch, keys and controllers, is remembered, and "Level" changes it after a round', async ({ page }) => {
+  const { errors, look, start, settled, walking, pad, tap } = await levelGame(page);
 
   // keys: medium is picked at first; one to the left is easy
   await start('hoops-open');
@@ -1559,10 +1565,35 @@ test('Easy, Medium or Hard: the card before a game works by touch, keys and cont
   await page.keyboard.press('Escape');
   await walking();
 
-  // every level of the rest starts and runs
-  for (const [game, event, extra] of [['chase', 'bird-chase-open', 'bird'], ['fishing', 'fishing-open'], ['pancakes', 'pancakes-open']] as const) {
+  // a reload remembers each game's own
+  await page.reload();
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await walking();
+  for (const [event, n] of [['hoops-open', 2], ['archery-open', 2], ['horse-ride-open', 0], ['fishing-open', 1]] as const) {
+    await start(event, event === 'horse-ride-open' ? 'horse' : undefined);
+    expect((await look('hoops')).picked, event).toBe(n);
+    await page.keyboard.press('Escape');
+    await walking();
+  }
+  expect(errors).toEqual([]);
+});
+
+// every level of the other games starts and runs, in two halves to keep each test short (the drone needs the map to fly over)
+for (const games of [
+  [['chase', 'bird-chase-open', 'bird'], ['fishing', 'fishing-open'], ['pancakes', 'pancakes-open']],
+  [['lava', 'lava-open'], ['snowball', 'snowball-open'], ['drone', ''], ['catTree', 'cat-tree-open']],
+] as [string, string, string?][][]) {
+test(`Easy, Medium or Hard, all three: ${games.map(([g]) => g).join(', ')}`, async ({ page }) => {
+  const { errors, look, start, settled, walking, tap } = await levelGame(page);
+  for (const [game, event, extra] of games) {
     for (const [i, level] of ['easy', 'medium', 'hard'].entries()) {
-      await start(event, extra);
+      if (event) await start(event, extra);
+      else {
+        await page.evaluate(() => (window as any).game.scene.getScene('world').flyDrone(0));
+        await settled();
+      }
       await tap((i - 1) * 170, -28);
       await expect.poll(() => look(game), { message: game }).toMatchObject({ card: false, open: true, level });
       await page.waitForTimeout(1500);
@@ -1571,19 +1602,41 @@ test('Easy, Medium or Hard: the card before a game works by touch, keys and cont
       await walking();
     }
   }
+  expect(errors).toEqual([]);
+});
+}
 
-  // a reload remembers each game's own
-  await page.reload();
-  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+test('Easy, Medium or Hard in strawberry tag and the cat tree: the level comes before who to be, and the paws are the bumps it allows', async ({ page }) => {
+  const { errors, look, start, settled, walking, tap } = await levelGame(page);
+  await start('garden-open');
+  await tap(170, -28);
+  await expect.poll(() => look('garden')).toMatchObject({ card: false, open: true });
+  await page.keyboard.press('Space');
   await page.keyboard.press('Enter');
-  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await expect.poll(() => look('garden')).toMatchObject({ level: 'hard' });
+  await page.waitForTimeout(1500);
+  await page.screenshot({ path: 'test-results/level-garden-hard.png' });
+  await page.keyboard.press('Escape');
   await walking();
-  for (const [event, n] of [['hoops-open', 2], ['horse-ride-open', 0], ['pancakes-open', 2]] as const) {
-    await start(event, event === 'horse-ride-open' ? 'horse' : undefined);
-    expect((await look('hoops')).picked, event).toBe(n);
-    await page.keyboard.press('Escape');
-    await walking();
-  }
+  await start('cat-tree-open');
+  await tap(170, -28);
+  const paws = () => page.evaluate(() => (window as any).game.scene.getScene('hud').catTree.paws.length as number);
+  await expect.poll(() => look('catTree')).toMatchObject({ open: true, level: 'hard' });
+  expect(await paws()).toBe(7); // hard, for two
+  await page.evaluate(() => {
+    const { catTree } = (window as any).game.scene.getScene('hud');
+    Object.assign(catTree.game, { phase: 'over' });
+    catTree.showEnd();
+  });
+  await endButtons(page, 'catTree');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Enter');
+  await settled();
+  await tap(-170, -28);
+  await expect.poll(() => look('catTree')).toMatchObject({ card: false, open: true, level: 'easy' });
+  expect(await paws()).toBe(12);
+  await page.keyboard.press('Escape');
+  await walking();
   expect(errors).toEqual([]);
 });
 
