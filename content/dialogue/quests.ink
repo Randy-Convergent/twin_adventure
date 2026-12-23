@@ -19,9 +19,11 @@ VAR friend1_name = "Ellie"
 VAR friend2_name = "Marge"
 VAR friend3_name = "Olivia"
 VAR pet = "Lilly"
+VAR cat = "Stormy"
 VAR cat2 = "Cubby"
 // set by a choice, for the game to act on once the talk ends (Dad's golf invite: "range" or
-// "course"; the bird chase: "cubby" or "bird"; Mom's pancakes: "stack"; strawberry tag: "tag")
+// "course"; the bird chase: "cubby" or "bird"; Mom's pancakes: "stack"; strawberry tag: "tag";
+// Stormy's cat tree: "climb")
 VAR outcome = ""
 // for the "stuck" hints: the step the quest is on, which hint this is ("1" a nudge, "2" exactly
 // where to go), and the id of the person who has a quest to offer (parent, parent2, friend1...)
@@ -786,6 +788,79 @@ What should we play today?
 + [Maybe later]
   # speaker: {parent2_name}
   Okay! I'll be right here.
+- -> END
+
+// ---------------------------------------------------------------- Stormy's cat tree
+=== q_cattree_offer ===
+# speaker: {parent_name}
+{cat} climbs everything! The curtains, the couch, my leg... So I'm building her a cat tree. A really tall one!
+# speaker: {parent_name}
+I need rope for the climbing posts. I lent mine to {friend3_name}. Can you ask her for it?
+# speaker: {parent_name}
+And {cat} needs her toys. She likes to hide them in the bushes by the creek.
+# speaker: {leader}
+Rope and toys. We can do that!
+-> END
+
+=== q_cattree_ask_rope ===
+# speaker: {leader}
+Hi, {friend3_name}! Do you still have {parent_name}'s rope? It's for {cat}'s cat tree.
+# speaker: {friend3_name}
+Yes, here you go! I used it to jump rope. I got to one hundred!
+# speaker: {other}
+Wow! Now let's find the toys. {cat} hides them by the creek.
+-> END
+
+=== q_cattree_find_toys ===
+# speaker: {other}
+Yarn, a bouncy ball and a wind-up mouse! {cat} has a lot of toys.
+# speaker: {leader}
+Let's take it all home to {cat}!
+-> END
+
+=== q_cattree_to_tree ===
+# speaker: {parent_name}
+You found it all! I'll wrap the rope around the posts... There! What do you think, {cat}?
+# speaker: {cat}
+Mrrrow! ({cat} zooms to the very top. Oops! Her jingle bells fall off, and she tosses her yarn!)
+# speaker: {other}
+Hey! She wants to play! Let's find her bells and climb up to pet her.
+# speaker: {leader}
+Press Action next to {cat} to play. Watch out for flying toys!
+-> END
+
+=== q_cattree_stuck ===
+{ step:
+- "ask_rope":
+  { hint == "1":Did you get my rope back yet? {friend3_name} has it.|{friend3_name} is at the basketball court. Press Action next to her to ask for the rope.} # speaker: {parent_name}
+- "find_toys":
+  { hint == "1":{cat} hides her toys in the bushes. Listen for the water!|Go past the round target in the big field, up to the creek. Look for a gray basket there.} # speaker: {parent_name}
+- "to_tree":
+  { hint == "1":You have it all! {cat} is waiting at home.|{cat} is in our front yard, close to the front door. Walk right up to her.} # speaker: {parent2_name}
+}
+-> END
+
+=== q_cattree_locked ===
+{ stage == "done":
+  # speaker: {cat}
+  Mrrp? ({cat} can't wait for her cat tree! {parent_name} still needs the rope and her toys to finish it.)
+- else:
+  # speaker: {leader}
+  Playtime later! First we have to find {pet}.
+}
+-> END
+
+=== q_cattree_invite ===
+~ outcome = ""
+# speaker: {cat}
+Mrrrow! ({cat} looks up at her cat tree. Then she looks at you. Her tail goes swish, swish.)
++ [Climb the cat tree!]
+  ~ outcome = "climb"
+  # speaker: {leader}
+  Here we come, {cat}! Watch out for toys!
++ [Just pet {cat}]
+  # speaker: {cat}
+  Prrrrr... ({cat} rubs her chin on your hand.)
 - -> END
 
 // ---------------------------------------------------------------- the mystery key

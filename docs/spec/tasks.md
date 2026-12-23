@@ -91,6 +91,7 @@ World.
   (#101). — _R8.4_
 - [x] 16. Music for each minigame (#91). — _R13.1_
 - [x] 17. Strawberry tag with Mom, a maze chase where each player picks who to be; unlock quest (#115). — _R8.4_
+- [x] 18. Stormy's cat tree, a climbing game with its own trees; unlock quest (#122). — _R8.4_
 
 ## Later (after the birthday)
 

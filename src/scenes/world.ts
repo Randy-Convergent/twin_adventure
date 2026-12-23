@@ -19,7 +19,7 @@ import {
 import { readPads } from '../services/pads';
 import { CLUE_SLOTS, INTRO_QUEST, Quest, STAGES, isRoute, type ClueSlot, type Stage } from '../services/quest';
 import {
-  HOME_PET, KEY_QUEST, SIDE_QUESTS, SNOW_QUEST, allQuests, cubbyKnot, giverNames, isUnlocked, loadUnlockAll, parent2InviteKnot, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, snowTalkDue, stickerBookOpen, unlockAllOn, unlockName, type Minigame,
+  HOME_PET, KEY_QUEST, SIDE_QUESTS, SNOW_QUEST, allQuests, cubbyKnot, giverNames, isUnlocked, loadUnlockAll, parent2InviteKnot, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, snowTalkDue, stickerBookOpen, stormyKnot, unlockAllOn, unlockName, type Minigame,
 } from '../services/quests';
 import { HintClock, hintTopic } from '../services/hints';
 import type { QuestChange } from '../services/quest-log';
@@ -33,6 +33,7 @@ import { SNOWY_TILES, Snowfall, grassPatch, snowyTiles } from '../objects/snow';
 import { HolidayLights } from '../objects/holiday-lights';
 import { isNight, passTime, setClock } from '../services/daylight';
 import { flashlightOn, resetFlashlights, switchFlashlight } from '../services/flashlight';
+import { YARD_TREE, makeYardTree } from '../objects/cat-tree-pictures';
 import { SmallTalk, smallTalkFits, speakerOf, worldVars, type Chat } from '../services/small-talk';
 import { Night } from '../objects/night';
 import { storage } from '../services/storage';
@@ -77,7 +78,7 @@ const AUTOSAVE_MS = 10_000;
 /** The minigame each "open" event starts. */
 const GAME_OF = {
   'hoops-open': 'hoops', 'archery-open': 'archery', 'horse-ride-open': 'horses', 'golf-open': 'golf', 'bird-chase-open': 'bird',
-  'fishing-open': 'fishing', 'lava-open': 'lava', 'drone-open': 'drone', 'pancakes-open': 'pancakes', 'snowball-open': 'snowball', 'garden-open': 'garden',
+  'fishing-open': 'fishing', 'lava-open': 'lava', 'drone-open': 'drone', 'pancakes-open': 'pancakes', 'snowball-open': 'snowball', 'garden-open': 'garden', 'cat-tree-open': 'cattree',
 } as const satisfies Record<string, Minigame>;
 
 type LayerOf = Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer;
@@ -205,6 +206,9 @@ export class WorldScene extends Phaser.Scene {
   /** The little blue bird that visits Cubby at home, and the "!" over Cubby once the bird chase is open. */
   private bluebird?: Phaser.GameObjects.Image;
   private chaseHint?: Phaser.GameObjects.Text;
+  /** Stormy's cat tree in the front yard, and the "!" over Stormy, once her game is open. */
+  private yardTree?: Phaser.GameObjects.Image;
+  private treeHint?: Phaser.GameObjects.Text;
   /** The snow fort, there only while the snow is on, and its "!". */
   private fort?: Phaser.Types.Physics.Arcade.ImageWithStaticBody;
   private fortHint?: Phaser.GameObjects.Text;
@@ -481,6 +485,13 @@ export class WorldScene extends Phaser.Scene {
     this.chaseHint = this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble);
 
+    // Stormy's cat tree stands behind her at home (shown by updateYardTree)
+    makeYardTree(this);
+    const base = place(HOME_SPOTS.stormy, false);
+    this.yardTree = this.add.image(base.x, base.y + 6, YARD_TREE).setOrigin(0.5, 1).setDepth(base.y + 6).setVisible(false);
+    this.treeHint = this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+      .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble);
+
     // the old key the lost pet brings home (placed by showKey)
     makeQuestItemTextures(this, ['old_key']);
     this.keySprite = this.add.image(0, 0, itemKey('old_key')).setOrigin(0.5, 1).setVisible(false);
@@ -569,6 +580,7 @@ export class WorldScene extends Phaser.Scene {
     const onPancakesClose = () => this.afterReading();
     const onSnowballClose = () => this.afterReading();
     const onGardenClose = () => this.afterReading();
+    const onCatTreeClose = () => this.afterReading();
     const onLavaClose = () => this.afterReading();
     const onDroneView = (x: number, y: number, zoom: number) => void this.cameras.main.setZoom(zoom).centerOn(x, y);
     const onDroneClose = () => {
@@ -623,6 +635,7 @@ export class WorldScene extends Phaser.Scene {
     bus.on('pancakes-close', onPancakesClose);
     bus.on('snowball-close', onSnowballClose);
     bus.on('garden-close', onGardenClose);
+    bus.on('cat-tree-close', onCatTreeClose);
     bus.on('lava-close', onLavaClose);
     bus.on('drone-view', onDroneView);
     bus.on('drone-close', onDroneClose);
@@ -642,6 +655,7 @@ export class WorldScene extends Phaser.Scene {
       bus.off('pancakes-close', onPancakesClose);
       bus.off('snowball-close', onSnowballClose);
       bus.off('garden-close', onGardenClose);
+      bus.off('cat-tree-close', onCatTreeClose);
       bus.off('lava-close', onLavaClose);
       bus.off('drone-view', onDroneView);
       bus.off('drone-close', onDroneClose);
@@ -987,12 +1001,33 @@ export class WorldScene extends Phaser.Scene {
       if (horse) this.rideHint.setPosition(horse.x, horse.y - 116 - 6 * Math.abs(Math.sin(this.time.now / 250)));
     }
     this.updateBluebird();
+    this.updateYardTree();
     this.showKey();
   }
 
   /** Is Cubby at her nap spot by the front door (not lost, and not on her way home)? */
   private cubbyHome(): boolean {
     return this.pets.cubby.sprite.visible && !(this.scenario.pet === 'cubby' && this.quest.stage !== 'done');
+  }
+
+  /** Is Stormy at home (not lost, and not on her way home)? */
+  private stormyHome(): boolean {
+    return this.pets.stormy.sprite.visible && !(this.scenario.pet === 'stormy' && this.quest.stage !== 'done');
+  }
+
+  /** Stormy's lines, or her cat tree once it is open. */
+  private talkToStormy(): void {
+    this.earnStickers(['stormy']);
+    this.talk(stormyKnot(this.quest.stage, this.open('cattree'), this.quest.log.state('cattree'), this.scenario.pet === 'stormy'));
+  }
+
+  /** The cat tree stands in the yard once its game is open, with a "!" over Stormy for a twin close by. */
+  private updateYardTree(): void {
+    const { x, y } = this.pets.stormy.sprite;
+    const open = this.open('cattree');
+    this.yardTree?.setVisible(open);
+    this.treeHint?.setVisible(open && this.stormyHome() && !(this.scenario.pet === 'stormy' && this.petHasKey()) && this.near(x, y - 16, REACH + 16))
+      .setPosition(x, y - 76 - 6 * Math.abs(Math.sin(this.time.now / 250)));
   }
 
   /** Is the pet that came home still waiting to show the twins the old key it found? */
@@ -1127,6 +1162,10 @@ export class WorldScene extends Phaser.Scene {
         return v(p.x, p.y - 16);
       }
       case 'deck': return this.deck?.clone();
+      case 'cat_tree': {
+        const p = this.pets.stormy.sprite;
+        return v(p.x, p.y - 16);
+      }
       case 'trampoline': return this.trampoline ? v(this.trampoline.x, this.trampoline.y) : undefined;
       case 'bikes': {
         const b = this.bikeSprites[0];
@@ -1187,6 +1226,16 @@ export class WorldScene extends Phaser.Scene {
     const box = this.library ? Phaser.Math.Distance.Between(s.x, s.y + h, this.library.x, this.library.y) : Infinity;
     if (catD <= REACH + 16 && catD < bestD && catD < box) {
       this.talkToCubby();
+      return;
+    }
+    // and Stormy, who sits on the other side of the box, in front of her cat tree (with a gate beyond her).
+    // She has to be clearly the closest, so the box still answers from above
+    const st = this.pets.stormy.sprite;
+    const stD = this.stormyHome() ? Phaser.Math.Distance.Between(s.x, s.y + h, st.x, st.y) : Infinity;
+    const gate = gateInReach(this.gates.map((e) => e.gate), s.x, s.y + h);
+    const gateD = gate ? Phaser.Math.Distance.Between(s.x, s.y + h, gate.cx, gate.cy) : Infinity;
+    if (stD <= REACH + 16 && stD < bestD && stD + 24 < box && stD < gateD) {
+      this.talkToStormy();
       return;
     }
     // the little free library (pick a book and read it), unless someone is standing closer
@@ -1264,6 +1313,7 @@ export class WorldScene extends Phaser.Scene {
       const p = this.pets[id].sprite;
       if ((id !== this.scenario.pet || found) && p.visible && this.near(p.x, p.y - 16, REACH + 16)) {
         if (id === 'cubby') this.talkToCubby();
+        else if (id === 'stormy') this.talkToStormy();
         else this.talk(id);
         return;
       }
@@ -1519,7 +1569,7 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Stop the twins and ask the HUD to start a minigame (hoops, archery, the horse ride, golf, the bird
-   * chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight or strawberry tag), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
+   * chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag or Stormy's cat tree), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
    * who to be in the chase ('cubby' or 'bird'), or the drone's map.
    */
   private startMinigame(event: keyof typeof GAME_OF, i: number, extra?: string | FlightMap): void {
@@ -1988,6 +2038,11 @@ export class WorldScene extends Phaser.Scene {
       if (outcome === 'tag') this.startMinigame('garden-open', this.leader);
       return;
     }
+    if (knot === questKnot('cattree', 'invite')) {
+      // Stormy's cat tree (or just pet her)
+      if (outcome === 'climb') this.startMinigame('cat-tree-open', this.leader);
+      return;
+    }
     if (knot === questKnot('bird', 'invite')) {
       // Cubby's bird chase: play as Cubby or as the bird (or just pet her)
       if (isChaseRole(outcome)) this.startMinigame('bird-chase-open', this.leader, outcome);
@@ -2406,7 +2461,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking) return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.holiday.hidden, ...this.night.hidden, ...(this.snowfall ? [this.snowfall.picture] : []), ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.keyHint ? [this.keyHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.fortHint ? [this.fortHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...this.parties.flatMap((p) => (p.hint ? [p.hint] : []))]);
+    cam.ignore([this.guide, ...this.holiday.hidden, ...this.night.hidden, ...(this.snowfall ? [this.snowfall.picture] : []), ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.treeHint ? [this.treeHint] : []), ...(this.keyHint ? [this.keyHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.fortHint ? [this.fortHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...this.parties.flatMap((p) => (p.hint ? [p.hint] : []))]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();

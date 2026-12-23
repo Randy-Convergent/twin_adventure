@@ -85,9 +85,10 @@ describe('the animals', () => {
     }
   });
 
-  it("Cubby's bird chase counts as Cubby talking", () => {
+  it("Cubby's bird chase counts as Cubby talking, and Stormy's cat tree as Stormy", () => {
     expect(speakerOf('q_bird_invite')).toBe('cubby');
     expect(smallTalkFits(speakerOf('q_bird_invite'), 'q_bird_invite')).toBe(true);
+    expect(speakerOf('q_cattree_invite')).toBe('stormy');
     expect(speakerOf('goat')).toBe('goat');
   });
 });

@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, GAMES, GAME_MUSIC, GamesOn, LOOP_START, WORLD_GAMES, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForFishing, cueForGarden, cueForLava, cueForPancakes, cueForSnowball, cuesForDrone, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, GAMES, GAME_MUSIC, GamesOn, LOOP_START, WORLD_GAMES, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForCatTree, cueForChase, cueForFishing, cueForGarden, cueForLava, cueForPancakes, cueForSnowball, cuesForDrone, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 import { SIDE_QUESTS } from '../../src/services/quests';
@@ -96,7 +96,7 @@ describe('outdoor sounds', () => {
 
 describe('minigame music', () => {
   it('has a tune of its own, with a file, for every minigame a quest unlocks', () => {
-    const named: Record<string, string> = { horses: 'horse-ride', bird: 'bird-chase', bikes: 'family-ride' };
+    const named: Record<string, string> = { horses: 'horse-ride', bird: 'bird-chase', bikes: 'family-ride', cattree: 'cat-tree' };
     // (the library is for reading, so the exploring music just carries on there)
     for (const { unlocks } of SIDE_QUESTS) if (unlocks !== 'library') expect(GAMES, unlocks).toContain(named[unlocks] ?? unlocks);
     expect(new Set(GAMES.map((g) => GAME_MUSIC[g].key)).size).toBe(GAMES.length);
@@ -275,6 +275,18 @@ describe('strawberry tag sounds', () => {
     expect(cueForGarden({ kind: 'bubbles', who: 'twin1' })).toBe('sfx-puff');
     expect(cueForGarden({ kind: 'hug', who: 'friend2' })).toBe('sfx-clue');
     expect(cueForGarden({ kind: 'over', won: true })).toBeNull();
+  });
+});
+
+describe('cat tree sounds', () => {
+  it('puffs for a throw, boings for a bump, rings for a bell and sparkles for the last one', () => {
+    const spot = { x: 1, row: 1 };
+    expect(cueForCatTree({ kind: 'throw', toy: 'yarn' })).toBe('sfx-puff');
+    expect(cueForCatTree({ kind: 'jump', player: 0 })).toBe('sfx-jump');
+    expect(cueForCatTree({ kind: 'bump', player: 0, toy: 'ball', x: 1, y: 1 })).toBe('sfx-boing');
+    expect(cueForCatTree({ kind: 'bell', spot, left: 2 })).toBe('sfx-bell');
+    expect(cueForCatTree({ kind: 'bell', spot, left: 0 })).toBe('sfx-clue');
+    expect(cueForCatTree({ kind: 'over', won: true })).toBeNull();
   });
 });
 

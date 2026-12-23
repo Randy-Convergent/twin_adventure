@@ -50,6 +50,7 @@ describe('best scores', () => {
   it('says it in words', () => {
     expect(bestLine('hoops', [{ who: 1, score: 1, beat: false }], NAMES)).toBe('Best so far: 1 point');
     expect(bestLine('snowball', [{ who: 'team', score: 12, beat: true }], NAMES)).toBe('Best so far: 12 snowy hats');
+    expect(bestLine('cattree', [{ who: 0, score: 1, beat: false }], NAMES)).toBe('Best so far: 1 tree in a row');
     const both = [{ who: 1, score: 20, beat: true }, { who: 0, score: 12, beat: false }];
     expect(bestLine('horses', both, NAMES)).toBe('Best so far: Bea 20 apples   ·   Ann 12 apples');
     expect(newBestWords(both, NAMES)).toBe('New best, Bea!');

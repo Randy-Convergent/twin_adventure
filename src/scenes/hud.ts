@@ -33,6 +33,7 @@ import { LavaHop } from '../ui/lava-hop';
 import { PancakeStack } from '../ui/pancake-stack';
 import { SnowballFight } from '../ui/snowball-fight';
 import { GardenMaze } from '../ui/garden-maze';
+import { CatTree } from '../ui/cat-tree';
 import { DroneFlight } from '../ui/drone-flight';
 import type { FlightMap } from '../services/drone';
 import { isChaseRole, type ChaseRole } from '../services/bird-chase';
@@ -54,8 +55,8 @@ const PUSH_KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 
 /** The flashlight button while the light is on, and while it is off. */
 const LIGHT_ON = 0xb07d1a;
 const LIGHT_OFF = 0x5b5f73;
-/** A minigame the HUD can open: basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight or strawberry tag. */
-type Minigame = HoopsCourt | ArcheryRange | RidingTrail | GolfCourse | BirdChase | FishingCreek | LavaHop | DroneFlight | PancakeStack | SnowballFight | GardenMaze;
+/** A minigame the HUD can open: basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag or Stormy's cat tree. */
+type Minigame = HoopsCourt | ArcheryRange | RidingTrail | GolfCourse | BirdChase | FishingCreek | LavaHop | DroneFlight | PancakeStack | SnowballFight | GardenMaze | CatTree;
 
 export class HudScene extends Phaser.Scene {
   private dialogue = new DialogueService();
@@ -106,6 +107,7 @@ export class HudScene extends Phaser.Scene {
   private pancakes!: PancakeStack;
   private snowball!: SnowballFight;
   private garden!: GardenMaze;
+  private catTree!: CatTree;
   private gameOpenedFrame = -1;
   /** Frame, title and dimmed edges around the map popout (the World scene draws the map). */
   private mapOverlay!: Phaser.GameObjects.Container;
@@ -263,6 +265,11 @@ export class HudScene extends Phaser.Scene {
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('garden-close');
     });
+    this.catTree = new CatTree(this, () => {
+      this.menuClosedFrame = this.game.loop.frame;
+      this.setTouchVisible(!this.inDialogue && !this.mapOpen);
+      bus.emit('cat-tree-close');
+    });
     this.menuButton = addMenuButton(this, 0, 0, () => {
       if (this.library.isOpen || this.minigame || this.stickers.isOpen) return; // they have their own Close and Done buttons
       if (this.menu.isOpen) this.closeMenu();
@@ -346,6 +353,8 @@ export class HudScene extends Phaser.Scene {
     bus.on('snowball-open', onSnowball);
     const onGarden = (twin: number) => this.openGame(this.garden, 'garden-close', twin);
     bus.on('garden-open', onGarden);
+    const onCatTree = (twin: number) => this.openGame(this.catTree, 'cat-tree-close', twin);
+    bus.on('cat-tree-open', onCatTree);
     bus.on('quest-updated', onQuest);
     bus.on('quest-goal', onGoal);
     bus.on('hint', onHint);
@@ -370,6 +379,7 @@ export class HudScene extends Phaser.Scene {
       bus.off('pancakes-open', onPancakes);
       bus.off('snowball-open', onSnowball);
       bus.off('garden-open', onGarden);
+      bus.off('cat-tree-open', onCatTree);
       bus.off('quest-updated', onQuest);
       bus.off('quest-goal', onGoal);
       bus.off('hint', onHint);
@@ -443,9 +453,9 @@ export class HudScene extends Phaser.Scene {
     this.setTouchVisible(false);
   }
 
-  /** The minigame that is open (basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight or strawberry tag), if any. */
+  /** The minigame that is open (basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag or Stormy's cat tree), if any. */
   private get minigame(): Minigame | undefined {
-    return [this.hoops, this.archery, this.ride, this.golf, this.chase, this.fishing, this.lava, this.drone, this.pancakes, this.snowball, this.garden].find((g) => g?.isOpen);
+    return [this.hoops, this.archery, this.ride, this.golf, this.chase, this.fishing, this.lava, this.drone, this.pancakes, this.snowball, this.garden, this.catTree].find((g) => g?.isOpen);
   }
 
   /**
@@ -527,6 +537,7 @@ export class HudScene extends Phaser.Scene {
     this.pancakes.tick(delta);
     this.snowball.tick(delta);
     this.garden.tick(delta);
+    this.catTree.tick(delta);
     this.minigame?.choices?.tick(delta);
     const pads = readPads(playerCount()); // one player: every controller together, first
     this.watchPads(delta);
@@ -542,7 +553,7 @@ export class HudScene extends Phaser.Scene {
         else choices.pad(r.push, p.has(PAD.a));
         return;
       }
-      const both = [this.lava, this.snowball, this.garden].find((g) => g.isOpen);
+      const both = [this.lava, this.snowball, this.garden, this.catTree].find((g) => g.isOpen);
       if (both && this.game.loop.frame !== this.gameOpenedFrame) {
         // both twins play at once in these, so each controller is one twin's
         both.pad(i, i, x, y, p.has(PAD.a));

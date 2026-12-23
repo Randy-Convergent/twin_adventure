@@ -43,9 +43,10 @@ export function worldVars(w: WorldNow): Record<string, string> {
 /** Moments that bring up the snow or Christmas themselves, or that the story shouldn't be kept waiting for. */
 const NO_SMALL_TALK = [...['offer', 'locked', 'find_mittens', 'to_fort'].map((m) => questKnot(SNOW_QUEST, m)), ...['parent', 'parent2'].map((who) => questKnot(CHRISTMAS_QUEST, who)), 'q_party_parent', 'q_party_parent2'];
 
-/** Who is talking, when it isn't one of the people: a neighbor or an animal has a knot of its own, and Cubby also has her bird. */
+/** Who is talking, when it isn't one of the people: a neighbor or an animal has a knot of its own, Cubby also has her bird, and Stormy her tree. */
 export function speakerOf(knot: string): string {
-  return knot === questKnot('bird', 'invite') || knot === questKnot('bird', 'locked') ? 'cubby' : knot;
+  if (knot === questKnot('bird', 'invite') || knot === questKnot('bird', 'locked')) return 'cubby';
+  return knot === questKnot('cattree', 'invite') || knot === questKnot('cattree', 'locked') ? 'stormy' : knot;
 }
 
 /** May small talk come before this conversation? Yes for someone's usual lines and for their side quests; never for a scene. */

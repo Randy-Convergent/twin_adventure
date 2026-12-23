@@ -37,7 +37,7 @@ const game = new Phaser.Game({
     width: GAME_WIDTH,
     height: GAME_HEIGHT,
   },
-  input: { activePointers: 3 },
+  input: { activePointers: 4 },
   physics: { default: 'arcade', arcade: { debug: false } },
   scene: [BootScene, TitleScene, WorldScene, HudScene, EndScene, PartyScene],
 });

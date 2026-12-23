@@ -387,7 +387,7 @@ test('each minigame plays its own tune, and the exploring music picks up where i
     const s = (window as any).game.sound.getAll('music-stroll')[0];
     return { seek: s.seek as number, volume: s.volume as number, paused: s.isPaused as boolean };
   });
-  for (const game of ['hoops', 'archery', 'horse-ride', 'bird-chase', 'fishing', 'lava', 'pancakes', 'garden']) {
+  for (const game of ['hoops', 'archery', 'horse-ride', 'bird-chase', 'fishing', 'lava', 'pancakes', 'garden', 'cat-tree']) {
     await open(`${game}-open`);
     await expect.poll(() => playing(page), { message: game, timeout: 10_000 }).toEqual([`music-${game}`]);
     const before = await stroll();
@@ -1131,15 +1131,14 @@ test('the little library opens, a book can be read page by page, and it closes a
   await talkThrough(page);
   await page.waitForTimeout(1000);
 
-  // stand the leader on open ground right beside the library box
+  // stand the leader on open ground right behind the library box (Stormy sits on its left and Cubby on its right, and they would answer)
   const placed = await page.evaluate(() => {
     const w = (window as any).game.scene.getScene('world');
     const lib = w.library;
     if (!lib) return false;
-    const blocked = (x: number, y: number) => w.blockers.some((l: any) => l.getTileAt(x, y)?.collides);
     const tx = Math.floor(lib.x / 64), ty = Math.floor(lib.y / 64) - 1; // the box's bottom tile
-    const [nx, ny] = [[tx - 1, ty], [tx, ty + 1], [tx + 1, ty]].find(([x, y]) => !blocked(x!, y!))!;
-    w.twins[w.leader].sprite.body.reset(nx! * 64 + 32, ny! * 64 + 40);
+    if (w.blockers.some((l: any) => l.getTileAt(tx, ty - 1)?.collides)) return false;
+    w.twins[w.leader].sprite.body.reset(tx * 64 + 32, ty * 64 - 4);
     return true;
   });
   expect(placed).toBe(true);
@@ -1282,7 +1281,7 @@ test('the basketball court: Action on the court starts the game, a shot flies, a
 // every minigame with an end panel, in two halves to keep each test short (the drone's photo wall is in its own test)
 for (const games of [
   [['hoops', 'hoops-close'], ['archery', 'archery-close'], ['ride', 'horse-ride-close'], ['golf', 'golf-close']],
-  [['chase', 'bird-chase-close'], ['fishing', 'fishing-close'], ['lava', 'lava-close'], ['pancakes', 'pancakes-close'], ['snowball', 'snowball-close'], ['garden', 'garden-close']],
+  [['chase', 'bird-chase-close'], ['fishing', 'fishing-close'], ['lava', 'lava-close'], ['pancakes', 'pancakes-close'], ['snowball', 'snowball-close'], ['garden', 'garden-close'], ['catTree', 'cat-tree-close']],
 ] as [string, string][][]) {
 test(`when a minigame ends, either player picks "Play again" or "Done" with keys or a controller: ${games.map(([g]) => g).join(', ')}`, async ({ page }) => {
   const errors: string[] = [];
@@ -3887,5 +3886,189 @@ test('strawberry tag for two: each girl picks and steers with her own controller
   await swipe(0.25, 0.08);
   await swipe(0.75, -0.08);
   await expect.poll(game).toMatchObject({ mom: 'right', ellie: 'left' });
+  expect(errors).toEqual([]);
+});
+
+test("Dad's cat tree quest: the rope, the toys, home to Stormy, then find the bells and climb up to pet her", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // the switch off, and a save where the story and Dad's other quests are done
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.unlock-all', '0');
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('twin-adventure.save', JSON.stringify({
+        version: 1, scenario: 'lilly', quests: Object.fromEntries(['lost_pet', 'archery', 'horses', 'golf', 'drone'].map((q) => [q, { state: 'done' }])),
+      }));
+    }
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('done');
+  const step = () => page.evaluate(() => {
+    const q = (window as any).game.scene.getScene('world').quests;
+    return (q.step('cattree')?.id ?? q.state('cattree')) as string;
+  });
+  const knot = () => page.evaluate(() => (window as any).game.scene.getScene('hud').knot as string);
+  const talking = () => page.evaluate(() => (window as any).game.scene.getScene('world').talking as boolean);
+  const yardTree = () => page.evaluate(() => (window as any).game.scene.getScene('world').yardTree.visible as boolean);
+  const tree = () => page.evaluate(() => {
+    const m = (window as any).game.scene.getScene('hud').catTree;
+    const c = m.game?.climbers[0];
+    return { open: m.isOpen as boolean, phase: m.game?.phase as string, level: m.game?.level as number, mood: c?.mood as string, x: c?.x as number, row: c?.row as number, bells: m.game?.bells.length as number };
+  });
+  const actionAt = async (place: string) => {
+    await warp(page, place);
+    await page.waitForTimeout(300);
+    await page.keyboard.press('e');
+  };
+
+  await actionAt('parent');
+  await expect.poll(knot).toBe('q_cattree_offer');
+  await talkThrough(page);
+  await expect.poll(step).toBe('ask_rope');
+  expect(await yardTree()).toBe(false);
+  await actionAt('friend3');
+  await expect.poll(knot).toBe('q_cattree_ask_rope');
+  await talkThrough(page);
+  await expect.poll(step).toBe('find_toys');
+  await warp(page, 'cat_toys');
+  await expect.poll(step, { timeout: 5_000 }).toBe('to_tree');
+  await talkThrough(page);
+  await warp(page, 'cat_tree');
+  await expect.poll(step, { timeout: 5_000 }).toBe('done');
+  await expect.poll(knot).toBe('q_cattree_to_tree');
+  await talkThrough(page);
+  await expect.poll(talking, { timeout: 10_000 }).toBe(false);
+  await expect.poll(yardTree).toBe(true);
+
+  // Stormy answers, not the little library beside her: the first choice starts the climb
+  await actionAt('cat_tree');
+  await expect.poll(knot).toBe('q_cattree_invite');
+  await expect(async () => {
+    if (!(await tree()).open) await page.keyboard.press('Space');
+    expect((await tree()).open).toBe(true);
+  }).toPass({ timeout: 15_000 });
+  await expect.poll(async () => (await tree()).phase, { timeout: 10_000 }).toBe('playing');
+
+  // run to a post and climb it (Stormy is asked to wait, so that a slow machine gets there too)
+  await page.evaluate(() => { (window as any).game.scene.getScene('hud').catTree.game.next = 1e9; });
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(async () => (await tree()).x, { timeout: 10_000, intervals: [30] }).toBeGreaterThan(232);
+  await page.keyboard.up('ArrowRight');
+  await page.evaluate(() => { (window as any).game.scene.getScene('hud').catTree.game.climbers[0].x = 240; });
+  await page.keyboard.down('ArrowUp');
+  await expect.poll(async () => (await tree()).row, { timeout: 10_000 }).toBe(1);
+  await page.keyboard.up('ArrowUp');
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await tree()).mood, { intervals: [20] }).toBe('air');
+
+  // every bell found but one: that one rolls the rope down
+  await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').catTree.game;
+    g.bells = g.bells.slice(-1);
+    Object.assign(g.climbers[0], { x: g.bells[0].x, y: 104, row: 4, mood: 'stand', vy: 0 });
+  });
+  await expect.poll(async () => (await tree()).bells).toBe(0);
+  await page.evaluate(() => { (window as any).game.scene.getScene('hud').catTree.game.climbers[0].x = 246; });
+  await page.keyboard.down('ArrowUp');
+  await expect.poll(async () => (await tree()).phase, { timeout: 10_000 }).toBe('over');
+  await page.keyboard.up('ArrowUp');
+  expect((await tree()).mood).toBe('top');
+  await endButtons(page, 'catTree');
+  await page.screenshot({ path: 'test-results/cat-tree-top.png' });
+  await page.keyboard.press('Enter');
+  await expect.poll(tree).toMatchObject({ open: true, level: 2, row: 0 });
+
+  await page.keyboard.press('Escape'); // Done: back to the game, without opening the pause menu
+  await expect.poll(async () => (await tree()).open).toBe(false);
+  await expect.poll(talking).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test("Stormy's cat tree for two: a controller each, half a keyboard each, or a thumb pad and Jump on her side", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.pad = (pressed: number[] = [], x = 0, y = 0) => ({
+      connected: true, axes: [x, y, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i), value: 0 })),
+    });
+    w.fakePads = [w.pad(), w.pad()];
+    Object.defineProperty(navigator, 'getGamepads', { value: () => w.fakePads });
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.keyboard.press('2');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(true);
+  await talkThrough(page);
+  await page.evaluate(() => (window as any).game.scene.getScene('world').startMinigame('cat-tree-open', 1));
+  const wants = () => page.evaluate(() => (window as any).game.scene.getScene('hud').catTree.game.climbers.map((c: any) => [c.wantX, c.wantY]) as number[][]);
+  const moods = () => page.evaluate(() => (window as any).game.scene.getScene('hud').catTree.game.climbers.map((c: any) => c.mood) as string[]);
+  const phase = () => page.evaluate(() => (window as any).game.scene.getScene('hud').catTree.game?.phase as string);
+  await expect.poll(phase, { timeout: 10_000 }).toBe('playing');
+  await page.evaluate(() => { (window as any).game.scene.getScene('hud').catTree.game.next = 1e9; });
+  /** Hold a controller (0 or 1) this way. */
+  const pad = (n: number, pressed: number[], x = 0, y = 0) => page.evaluate(([n, pressed, x, y]) => { (window as any).fakePads[n as number] = (window as any).pad(pressed, x, y); }, [n, pressed, x, y] as const);
+
+  await pad(0, [], -0.9);
+  await pad(1, [], 0, -0.9);
+  await expect.poll(wants).toEqual([[-1, 0], [0, -1]]);
+  await pad(1, []);
+  await pad(1, [0]);
+  await expect.poll(moods, { intervals: [20] }).toEqual(['stand', 'air']);
+  await pad(0, []);
+  await pad(1, []);
+  await expect.poll(wants).toEqual([[0, 0], [0, 0]]);
+  await expect.poll(moods).toEqual(['stand', 'stand']);
+
+  await page.keyboard.down('KeyD');
+  await page.keyboard.down('ArrowLeft');
+  await expect.poll(wants).toEqual([[1, 0], [-1, 0]]);
+  await page.keyboard.up('KeyD');
+  await page.keyboard.up('ArrowLeft');
+  await expect.poll(wants).toEqual([[0, 0], [0, 0]]);
+
+  // the pads and Jump buttons, where the game drew them
+  const box = (await page.locator('canvas').boundingBox())!;
+  const at = await page.evaluate(() => {
+    const hud = (window as any).game.scene.getScene('hud');
+    const [w, h] = [hud.scale.width / 2, hud.scale.height / 2]; // an iPad's screen is taller than 640 x 360
+    return hud.catTree.sticks.map((s: any) => ({ x: s.x / w, y: s.y / h, w, h })) as { x: number; y: number; w: number; h: number }[];
+  });
+  expect(at).toHaveLength(2);
+  const point = (n: number, dx = 0, dy = 0) => [box.x + box.width * (at[n]!.x + dx / at[n]!.w), box.y + box.height * (at[n]!.y + dy / at[n]!.h)] as const;
+  await page.mouse.move(...point(1, 30));
+  await page.mouse.down();
+  await expect.poll(wants).toEqual([[0, 0], [1, 0]]);
+  await page.mouse.move(...point(1, 0, -90)); // off the pad, and still steering
+  await expect.poll(wants).toEqual([[0, 0], [0, -1]]);
+  await page.mouse.up();
+  await expect.poll(wants).toEqual([[0, 0], [0, 0]]);
+  await expect.poll(moods).not.toContain('air');
+  await page.mouse.click(...point(0, 0, -110));
+  await expect.poll(async () => (await moods())[0], { intervals: [20] }).toBe('air');
+  await page.screenshot({ path: 'test-results/cat-tree-two.png' });
+
+  // too many bumps, and Stormy wins this one: the same tree again
+  await page.evaluate(() => {
+    const m = (window as any).game.scene.getScene('hud').catTree;
+    m.game.bumps = m.game.maxBumps - 1;
+    const c = m.game.climbers[0];
+    c.safe = 0;
+    m.game.toys = [{ id: 99, kind: 'yarn', x: c.x, y: c.y - 8, row: 0, dir: 1, vy: 0, gone: 0, time: 0 }];
+  });
+  await expect.poll(phase).toBe('over');
+  await endButtons(page, 'catTree');
+  await page.screenshot({ path: 'test-results/cat-tree-stormy-wins.png' });
+  await page.keyboard.press('Space');
+  await expect.poll(phase).not.toBe('over');
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').catTree.game.level)).toBe(1);
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').catTree.isOpen)).toBe(false);
   expect(errors).toEqual([]);
 });

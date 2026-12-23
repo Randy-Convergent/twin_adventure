@@ -5,7 +5,7 @@ import { INTRO_QUEST, ORDER, Quest, introQuest } from '../../src/services/quest'
 import { QuestLog, type SavedQuest } from '../../src/services/quest-log';
 import { christmasParty } from '../../src/services/christmas';
 import {
-  HOME_PET, MINIGAMES, SIDE_QUESTS, allQuests, cubbyKnot, giverNames, isUnlocked, loadUnlockAll, parent2InviteKnot, parentGolfKnot, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, snowTalkDue, stickerBookOpen, unlockAllOn, unlockName,
+  HOME_PET, MINIGAMES, SIDE_QUESTS, allQuests, cubbyKnot, giverNames, isUnlocked, loadUnlockAll, parent2InviteKnot, parentGolfKnot, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, snowTalkDue, stickerBookOpen, stormyKnot, unlockAllOn, unlockName,
 } from '../../src/services/quests';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -298,6 +298,21 @@ describe('minigame quests', () => {
     expect(isUnlocked('garden', (q) => l.state(q))).toBe(true);
   });
 
+  it("plays Dad's cat tree quest, after golf: the rope from Olivia, the toys by the creek, then home to Stormy", () => {
+    const l = log({ [INTRO_QUEST]: { state: 'done' }, archery: { state: 'done' }, horses: { state: 'done' }, drone: { state: 'done' } });
+    expect(l.start('cattree')).toBe(false);
+    l.complete('golf');
+    expect(l.offeredBy('parent')?.id).toBe('cattree');
+    expect(l.start('cattree')).toBe(true);
+    expect(l.handle({ type: 'picked', item: 'cat_toys' })).toEqual([]); // the rope first
+    l.handle({ type: 'talked', who: 'friend3' });
+    l.handle({ type: 'picked', item: 'cat_toys' });
+    expect(l.step('cattree')?.target).toBe('cat_tree');
+    expect(isUnlocked('cattree', (q) => l.state(q))).toBe(false);
+    expect(l.handle({ type: 'reached', place: 'cat_tree' })).toEqual([{ quest: 'cattree', kind: 'done' }]);
+    expect(isUnlocked('cattree', (q) => l.state(q))).toBe(true);
+  });
+
   it('two quests waiting to talk to Mom are finished by two talks, not one', () => {
     const l = log({ [INTRO_QUEST]: { state: 'done' }, trampoline: { state: 'active', step: 'ask_mom' }, pancakes: { state: 'active', step: 'give_food' } });
     expect(l.handle({ type: 'talked', who: 'parent2' }, 'trampoline')).toEqual([{ quest: 'trampoline', kind: 'step' }]);
@@ -318,7 +333,7 @@ describe('minigame quests', () => {
 
   it('gives each quest a person who offers it, and steps that lead somewhere the game knows', () => {
     const people = ['parent', 'parent2', 'friend1', 'friend2', 'friend3'];
-    const places = ['library', 'court', 'archery', 'trampoline', 'bikes', 'pasture', 'cubby', 'playground', 'fishing', 'deck', 'snowfort'];
+    const places = ['library', 'court', 'archery', 'trampoline', 'bikes', 'pasture', 'cubby', 'playground', 'fishing', 'deck', 'snowfort', 'cat_tree'];
     const items = questItems().map((q) => q.item.id);
     expect(new Set(items).size, 'item ids are unique').toBe(items.length);
     for (const q of SIDE_QUESTS) {
@@ -428,6 +443,24 @@ describe('content/dialogue/quests.ink', () => {
     expect(cubbyKnot('find_clue2', false, false)).toBe('cubby');
     expect(cubbyKnot('go_home', true, true)).toBe('cubby'); // just found: she is on her way home
     expect(cubbyKnot('done', true, true)).toBe('q_bird_invite');
+  });
+
+  it('Stormy offers her cat tree once it is open, hints while Dad builds it, and sticks to the story while it needs her', () => {
+    expect(stormyKnot('done', true, 'done', false)).toBe('q_cattree_invite');
+    expect(stormyKnot('find_clue2', true, undefined, false)).toBe('q_cattree_invite'); // "Unlock all games" during the story
+    expect(stormyKnot('find_pet', true, undefined, false)).toBe('stormy'); // she leads the way
+    expect(stormyKnot('go_home', true, undefined, true)).toBe('stormy'); // just found
+    expect(stormyKnot('done', false, 'active', false)).toBe('q_cattree_locked');
+    expect(stormyKnot('done', false, 'available', false)).toBe('stormy');
+    const picks = [0, 1].map((i) => {
+      story.ResetState();
+      story.ChoosePathString(questKnot('cattree', 'invite'));
+      while (story.canContinue) story.Continue();
+      story.ChooseChoiceIndex(i);
+      while (story.canContinue) story.Continue();
+      return story.variablesState.$('outcome');
+    });
+    expect(picks).toEqual(['climb', '']);
   });
 
   it('Dad invites the twins golfing once golf is open, even during the lost-pet story when he is not needed for it', () => {
