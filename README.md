@@ -245,8 +245,8 @@ numbers to tune are at the top of `services/snowball.ts`; the screen is `ui/snow
 the pictures are drawn in code (`objects/snow-fort.ts`).
 
 **Best scores.** Basketball, archery, the horse ride, the bird chase, floor-is-lava (the quickest time),
-the drone and the snowball fight keep the best score on the device (`twin-adventure.bests`): each twin's
-own, and one for the team in the last two. The end panel shows it, and beating it brings a "New best!"
+the drone, the snowball fight and strawberry tag (gardens won before Done or Switch) keep the best score on the device
+(`twin-adventure.bests`): each twin's own, and one for the team in the last three. The end panel shows it, and beating it brings a "New best!"
 badge and confetti. A perfect round (or a won one) gets the confetti too. Rules in `services/bests.ts`, the
 badge and confetti in `ui/best-score.ts`.
 
@@ -267,7 +267,7 @@ chase her. Everyone keeps running until a hedge stops them; the arrow keys, a st
 them, and in 2P each half of the screen is one player's. Catching Mom is a group hug, and three hugs
 win for the chasers. A soap bucket turns it around for a few seconds: whoever Mom tags trots back to
 the picnic blanket covered in bubbles. Every berry picked wins for Mom. Each garden is a new maze
-made from a seed. The numbers to tune are at the top of `services/garden.ts`; the screen is
+made from a seed, and each win leads to a new kind of garden (`THEMES`: strawberries, pumpkins, snow, night). The numbers to tune are at the top of `services/garden.ts`; the screen is
 `ui/garden-maze.ts`.
 
 **Trampoline.** A round trampoline stands in the next-door neighbor's backyard (the map's

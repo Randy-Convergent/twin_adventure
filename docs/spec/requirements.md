@@ -170,7 +170,7 @@ and side quests unlock the minigames.
 | Strawberry tag with Mom | from Mom's invite | "Everyone is invited" (Mom, after the pancakes) | A hedge maze: Mom picks strawberries while the twins, Ellie, Marge and Olivia chase her. Each player picks who to be and the game plays the rest. Three hugs win for the chasers, every berry for Mom; soap lets her chase them for a moment, for a bubble bath |
 
 5. The turn-based "Grumpy meter" challenges with critters and bosses. (Dropped: replaced by minigames)
-6. WHEN a round of basketball, archery, the horse ride, the bird chase, floor-is-lava, the drone or the snowball fight ends THE system SHALL keep the best score on the device (each twin's own; one for the team in 2P for the last two), show it, and celebrate a new best. (Built)
+6. WHEN a round of basketball, archery, the horse ride, the bird chase, floor-is-lava, the drone, the snowball fight or strawberry tag ends THE system SHALL keep the best score on the device (each twin's own; one for the team in 2P for the last three), show it, and celebrate a new best. (Built)
 7. More minigames from the backlog, each with its own unlock quest. (Planned)
 
 ### R9. Items (Partly built)
