@@ -741,6 +741,7 @@ for (const [presses, id, label] of [[1, 'stormy', 'Scenario 2 of 3: Stormy is lo
 }
 
 test('two girls play with nothing but controllers: a Joy-Con each, then an Xbox controller', async ({ page }) => {
+  test.setTimeout(180_000); // every press waits for the game to draw, which is slow in CI
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // two Joy-Cons the way Chrome reports them, joined into one controller (see src/services/pads.ts)
@@ -757,7 +758,15 @@ test('two girls play with nothing but controllers: a Joy-Con each, then an Xbox 
   let id = PAIR;
   const hold = async (down: number[], axes = [0, 0, 0, 0]) => {
     await page.evaluate(([id, down, axes]) => ((window as any).fakePads = [(window as any).makePad(id, 0, down, axes)]), [id, down, axes] as const);
-    await page.waitForTimeout(100);
+    // a few frames, however slow this machine draws them: a press shorter than a frame is never seen
+    await page.evaluate(() => {
+      const loop = (window as any).game.loop;
+      const from = loop.frame;
+      return new Promise<void>((done) => {
+        const look = () => (loop.frame >= from + 2 ? done() : setTimeout(look, 10));
+        look();
+      });
+    });
   };
   const tap = async (...down: number[]) => { await hold(down); await hold([]); };
   const world = <T>(f: string) => page.evaluate((f) => new Function('w', 'h', `return ${f}`)((window as any).game.scene.getScene('world'), (window as any).game.scene.getScene('hud')), f) as Promise<T>;
@@ -770,6 +779,7 @@ test('two girls play with nothing but controllers: a Joy-Con each, then an Xbox 
   await tap(1); // printed A: start
   await expect.poll(() => activeScenes(page)).toContain('world');
   expect(await world('w.playerCount')).toBe(2);
+  await expect.poll(() => world('w.talking'), { timeout: 20_000 }).toBe(true); // the opening words come up a moment after the world does
   // the bottom button of either sideways Joy-Con reads on: d-pad left, or A
   const readOn = async () => {
     for (let i = 0; i < 60 && (await world('w.talking || !h.scene.isActive()')); i++) await tap(i % 2 ? 1 : 14);
@@ -792,6 +802,7 @@ test('two girls play with nothing but controllers: a Joy-Con each, then an Xbox 
   expect(await world('h.menu.isOpen')).toBe(true);
   await hold([], [0, 1, 0, 0]);
   await hold([]);
+  expect(await world('h.menu.selected')).toBe(1);
   await tap(14);
   await expect.poll(() => world('!!w.mapCam')).toBe(true);
   await tap(13);
@@ -806,7 +817,7 @@ test('two girls play with nothing but controllers: a Joy-Con each, then an Xbox 
 
   // the batteries run out: a note says so, and goes away when the controllers are back
   await page.evaluate(() => ((window as any).fakePads = []));
-  await expect.poll(() => world('h.padNote?.text ?? ""'), { timeout: 5_000 }).toContain('controller is asleep');
+  await expect.poll(() => world('h.padNote?.text ?? ""'), { timeout: 20_000 }).toContain('controller is asleep');
   await page.screenshot({ path: 'test-results/controller-asleep.png' });
   await hold([]);
   await expect.poll(() => world('!!h.padNote')).toBe(false);
