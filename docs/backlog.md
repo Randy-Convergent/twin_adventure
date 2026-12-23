@@ -88,6 +88,7 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 | Idea | Status | Notes |
 |---|---|---|
 | Autosave, Continue, and a save file to download and load | **Done** (#58) | |
+| A fresh start that erases everything on the device | **Done** | On the Save file page; asks twice. Start over still keeps stickers, scores and settings. |
 | Same-screen two players with controllers | **Done** (#39) | |
 | Cloud saves | **Open** | Cloudflare Worker with a Durable Object per family member, newest save wins. Adds a network call, so confirm with the parent before building. |
 | Two players on two devices | **Open** | Cloudflare Durable Objects with WebSocket Hibernation (chosen over Supabase). Same okay needed as cloud saves. |
