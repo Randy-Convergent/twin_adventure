@@ -175,7 +175,7 @@ export class PadSeats {
     let held = this.waking.get(part.key);
     if (!held) this.waking.set(part.key, (held = new Set(down)));
     for (const i of held) if (!down.includes(i)) held.delete(i);
-    if (down.length || Math.hypot(axes[0] ?? 0, axes[1] ?? 0) > 0.5) this.used.add(part.key);
+    if (buttons.some((b) => b.pressed) || Math.hypot(axes[0] ?? 0, axes[1] ?? 0) > 0.5) this.used.add(part.key);
     return held.size ? { axes, buttons: buttons.map((b, i) => (held.has(i) ? OFF : b)) } : part.state;
   }
 

@@ -179,6 +179,13 @@ describe('who has which controller', () => {
     expect(who([ghost, at(1, true), at(2)])).toEqual(['still', 'pushed']);
     expect(who([ghost, at(1), at(2, true)])).toEqual(['pushed', 'still']);
   });
+
+  it('counts walking with the d-pad as using a controller', () => {
+    seats.read([raw(XBOX, [PAD.right], [0, 0], 0), raw(XBOX, [], [0, 0], 1)], 2);
+    seats.read([raw(XBOX, [], [0, 0], 0), raw(XBOX, [0], [0, 0], 1), raw(XBOX, [], [0, 0], 2)], 2);
+    const [first] = seats.read([raw(XBOX, [PAD.right], [0, 0], 0), raw(XBOX, [], [0, 0], 1), raw(XBOX, [0], [0, 0], 2)], 2);
+    expect(down(first)).toEqual([PAD.right]);
+  });
 });
 
 describe('a controller in use', () => {
