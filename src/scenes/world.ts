@@ -491,9 +491,8 @@ export class WorldScene extends Phaser.Scene {
 
     this.holiday = new HolidayLights(this, solid, above, firstGid, depth.above, depth.above + 4, this.lawnTiles(ground, solid, above));
     this.night = new Night(this, depth.above + 3, this.holiday.houses, this.holiday.pixels, [
-      ...this.twins.map((t) => ({ of: t.sprite, size: 150, strength: 0.16, up: 40 })),
       ...this.patches.map(({ of }) => ({ of, size: 90, strength: 0.4, up: 0 })),
-    ]);
+    ], this.twins);
     this.applyLooks();
 
     this.guide = this.add.graphics().setDepth(depth.guide);

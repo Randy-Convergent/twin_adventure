@@ -107,7 +107,8 @@ Vitest tests:
 - `menu.ts`: menu items and volume steps.
 - `settings.ts`: the text speed and the yellow arrow setting, remembered between visits.
 - `daylight.ts`: day and night: how long each part lasts, the color of the sky at each moment, and
-  the choice on the Settings page. `objects/night.ts` lays the color over the world and adds the glow.
+  the choice on the Settings page. `objects/night.ts` lays the color over the world and adds the glow
+  and the twins' flashlights (`flashlight.ts` says where they point and how their light spreads).
 - `looks.ts`: the seasonal looks (snow, Christmas lights): off in a new adventure, turned on by the end of
   the Christmas party or the switches on the Settings page, and gone when their season ends. `snow.ts` paints the snow onto copies of the tiles and ground
   pictures while the game runs, and `holiday-lights.ts` finds the roof edges and front doors, so
