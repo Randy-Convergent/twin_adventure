@@ -112,7 +112,7 @@ def load_extras(path, turn):
     playset, a curving asphalt path from the sidewalk, tall wood fences and young trees. Its playset
     and picnic table are ordinary props.
     touch_ups are small changes made after the map was settled: {"paths": [...] (used instead of the
-    paths above), "house_shifts": [[x, y, right, down], ...] (the house nearest the point, moved that
+    paths above), "wire_fences" and "electric_fences" (the same), "house_shifts": [[x, y, right, down], ...] (the house nearest the point, moved that
     many tiles on the screen)}. The wild trees, bushes and flowers and the parked cars stay where
     they were without them, so moving one house doesn't reshuffle the whole neighborhood (see rasterize).
     """
@@ -156,8 +156,9 @@ def load_extras(path, turn):
     if raw.get("touch_ups"):
         t = raw["touch_ups"]
         out["touch_ups"] = {"house_shifts": [(Point(turn(x, y)), right, down) for x, y, right, down in t.get("house_shifts", [])]}
-        if "paths" in t:
-            out["touch_ups"]["paths"] = [LineString(pts(line)) for line in t["paths"]]
+        for key in ("paths", "wire_fences", "electric_fences"):
+            if key in t:
+                out["touch_ups"][key] = [LineString(pts(line)) for line in t[key]]
     return out
 
 
@@ -380,11 +381,11 @@ def rasterize(feats, dims, home_hint, seed=1, record=None, settled=None):
     houses = draw_houses(ground, solid, blds, home, rnd, cells, W, H, designs, faces)
     for h in houses:
         h["shifted"] = shifted.get(id(h["geom"]), 0) if h["face"] in ("down", "up") else 0
-    # the dead end's wire fence runs along one side of the home (extras wire_fences): keep that fence there
-    wire = ex.get("wire_fences")
+    # the dead end's wire fence runs along one side of the home: the home's own wooden fence hugs the house there
+    wire = ex.get("wire_fences") or ex.get("electric_fences")
     home_along = (0 if not wire or home is None else
                   -1 if unary_union(wire).centroid.x < home.centroid.x else 1)
-    fence_backyards(ground, solid, houses, W, H, home_along=home_along)
+    fence_backyards(ground, solid, houses, W, H, home_along=home_along, wire_side=bool(ex.get("wire_fences")))
 
     # trees: forests/shrub land cover get dense trees; elsewhere a light scatter on grass
     tree_zone = unary_union([g for g, p in feats["land_cover"] if (p.get("subtype") or "") in ("forest", "shrub", "wetland")] or [Polygon()])
@@ -963,7 +964,7 @@ def draw_houses(ground, solid, blds, home, rnd, cells, W, H, designs=None, faces
     return houses
 
 
-def fence_backyards(ground, solid, houses, W, H, depth=5, home_along=0):
+def fence_backyards(ground, solid, houses, W, H, depth=5, home_along=0, wire_side=False):
     """Fenced backyards like the real street: one shared fence line between neighbors' yards.
 
     Each yard runs `depth` tiles back from the back of the house. Between two houses in a row the
@@ -972,7 +973,9 @@ def fence_backyards(ground, solid, houses, W, H, depth=5, home_along=0):
     close neighbor gets its own side fence and gate; where a path runs right beside the house (as
     between the home and its neighbor) that fence stands just inside the lot, behind the house. The
     home's back fence also has a gate (to the court). Fences only go on open grass. home_along: the
-    side of the home (-1 left, 1 right) whose fence runs right along the house, or 0 for neither.
+    side of the home (-1 left, 1 right) whose fence runs right along the house, or 0 for neither. That
+    fence turns in to the house wall with no gate, unless wire_side says it becomes the dead end's wire
+    fence itself (extras wire_fences): then it ends in the field's farm gate.
     """
     open_ground = ("grass", "grass_flowers", "park", "field")
 
@@ -1039,10 +1042,12 @@ def fence_backyards(ground, solid, houses, W, H, depth=5, home_along=0):
                     I["l1"] = beside
                 continue
             if home_along == side and I["h"]["home"] and is_open(to(beside, I["back"] + 1)):
-                # the home's own side fence runs right along the house, as it really does (the dead
-                # end's wire fence and its gate, see the extras' wire_fences)
+                # the home's own side fence runs right along the house, as it really does, with the
+                # dead end's wire fence just outside it
                 I["sides"].append(("along", side, beside, None))
                 claimed |= strip
+                if not wire_side:  # the back fence reaches out to meet it
+                    I["l0" if side < 0 else "l1"] = beside
                 continue
             if all(is_open(to(u, d)) for u in (beside, out) for d in range(I["gate"], I["fence"])):
                 claimed |= strip
@@ -1076,8 +1081,15 @@ def fence_backyards(ground, solid, houses, W, H, depth=5, home_along=0):
             if kind == "along":
                 for d in range(I["gate"] + 1, I["fence"]):
                     put(to(a, d), "fence")
-                put(to(a, I["gate"]), "gate")
-                keep.add(to(a, I["gate"]))  # it becomes the field's open farm gate (see the extras)
+                if wire_side:
+                    put(to(a, I["gate"]), "gate")
+                    keep.add(to(a, I["gate"]))
+                    continue
+                put(to(a, I["gate"]), "fence")
+                x, y = to(a, I["gate"])
+                if solid[y][x] == "fence" and I["h"]["face"] == "down":
+                    # the corner post, with boards from it to the house wall
+                    solid[y][x] = f"fence_j{4 | (2 if side < 0 else 1)}"
                 continue
             if kind == "share":
                 for d in range(I["gate"] + 1, I["fence"]):
@@ -1216,6 +1228,9 @@ def orient_fences(ground, solid, W, H):
     def fence_at(x, y):
         return 0 <= x < W and 0 <= y < H and (solid[y][x] in FENCE_LIKE or ground[y][x] in ("gate", "gate_v"))
 
+    def wire(x, y):  # a wire fence never joins a wooden one: they only stand side by side
+        return (solid[y][x] or "").startswith(("wire_fence", "farm_gate"))
+
     def run(x, y, dx, dy):  # fence cells in a row through (x, y) along (dx, dy)
         n = 1
         for sgn in (1, -1):
@@ -1228,7 +1243,7 @@ def orient_fences(ground, solid, W, H):
         """Is (x, y) joined to its neighbor at (x+dx, y+dy) as one fence? A fence drawn two tiles
         thick makes pairs of side-by-side cells: those are two parallel runs, not a link across."""
         nx, ny = x + dx, y + dy
-        if not fence_at(nx, ny):
+        if not fence_at(nx, ny) or wire(x, y) != wire(nx, ny):
             return False
         ox, oy = dy, dx  # the other direction
         return not (run(x, y, dx, dy) <= 2 and run(x, y, ox, oy) >= 3 and run(nx, ny, ox, oy) >= 3)

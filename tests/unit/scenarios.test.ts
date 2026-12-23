@@ -118,9 +118,9 @@ describe('scenario places on the neighborhood map', () => {
     });
   }
 
-  it('the pets at home wait near the front door', () => {
+  it('the pets at home wait near the front door, Stormy a little further, beside the house', () => {
     for (const id of Object.keys(HOME_SPOTS) as (keyof typeof HOME_SPOTS)[]) {
-      expect(dist(place(HOME_SPOTS[id], false), markers.get('home_door')!), id).toBeLessThan(6);
+      expect(dist(place(HOME_SPOTS[id], false), markers.get('home_door')!), id).toBeLessThan(id === 'stormy' ? 8 : 6);
     }
   });
 
