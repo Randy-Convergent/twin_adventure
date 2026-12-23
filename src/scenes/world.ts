@@ -728,13 +728,13 @@ export class WorldScene extends Phaser.Scene {
       // first, so a jump pressed in the same frame goes to the twin who is now in front.
       if (inputs[0]!.swap) this.swap();
       const groundY = this.drive(this.leader, inputs[0]!, dtMs);
-      this.trail.push({ x: this.twins[this.leader].sprite.x, y: groundY }, 4);
+      this.trail.push({ x: this.twins[this.leader].sprite.x, y: groundY }, this.trailStep(this.leader));
       this.follow(this.twins[1 - this.leader], FOLLOW_GAP, dtMs);
     } else {
       // two players: each steers one twin; a found pet follows Amelia's trail
       const g0 = this.drive(0, inputs[0]!, dtMs);
       this.drive(1, inputs[1]!, dtMs);
-      this.trail.push({ x: this.twins[0].sprite.x, y: g0 }, 4);
+      this.trail.push({ x: this.twins[0].sprite.x, y: g0 }, this.trailStep(0));
       const [a, b] = this.twins;
       this.camTarget?.setPosition((a!.sprite.x + b!.sprite.x) / 2, (a!.sprite.y + this.heights[0]! + b!.sprite.y + this.heights[1]!) / 2 - 48);
     }
@@ -854,6 +854,11 @@ export class WorldScene extends Phaser.Scene {
     const groundY = this.updateJump(i, dtMs);
     twin.sprite.setDepth(groundY);
     return groundY;
+  }
+
+  /** How far apart twin i's trail points lie: 4 px walking, 7 px on a bike, so bikes keep more room between them. */
+  private trailStep(i: number): number {
+    return speedFor(this.bikes.riding(i), WALK_SPEED) / 60;
   }
 
   private follow(ch: Character, gap: number, dtMs: number): void {
@@ -1640,7 +1645,7 @@ export class WorldScene extends Phaser.Scene {
     const moved = r.dad.update(dtMs, feet);
     dad.setPosition(r.dad.pos.x, r.dad.pos.y);
     dadNpc.ch.animate(moved.x, moved.y);
-    r.momTrail.push({ x: dad.x, y: dad.y }, 4);
+    r.momTrail.push({ x: dad.x, y: dad.y }, PARENT_RIDE_SPEED / 60);
     // Mom rides a few bike lengths behind Dad; at the end she heads straight to her own spot
     const target = r.dad.done ? r.homes[1]! : r.momTrail.at(16);
     const dx = target.x - mom.x;
@@ -2473,7 +2478,7 @@ export class WorldScene extends Phaser.Scene {
         const zone = this.add.zone(b.x + b.w / 2, b.y + b.h / 2, b.w, b.h);
         group.add(zone);
       }
-      // in the air, a twin clears a low fence (not the electric field fence)
+      // in the air, a twin clears a low fence
       for (const t of this.twins) this.physics.add.collider(t.sprite, group, undefined, (s) => !(jumpable && this.airborne(s)));
     }
   }

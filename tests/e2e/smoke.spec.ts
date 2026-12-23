@@ -614,18 +614,35 @@ for (const players of [1, 2]) {
       const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: on.includes(i), value: on.includes(i) ? 1 : 0 }));
       (window as any).fakePads = [{ connected: true, axes: [0, 0, 0, 0], buttons }];
     }, pressed);
+    // how far below the fence's foot (px) the feet of the twin steered that way are
+    const past = (by: 'keys' | 'pad') => page.evaluate(({ row, second }) => {
+      const w = (window as any).game.scene.getScene('world');
+      const i = second ? 1 : w.playerCount === 2 ? 0 : w.leader;
+      return w.twins[i].sprite.y + w.heights[i] - (row * 64 + 58);
+    }, { row: fence.row, second: by === 'pad' });
     // twin 1 (or the leader) on the keyboard; with two players, twin 2 on a controller (12 up, 13 down, 1 is B)
     const cross = async (way: 'up' | 'down', by: 'keys' | 'pad', jump = true) => {
       const key = way === 'up' ? 'KeyW' : 'KeyS';
       const dpad = way === 'up' ? 12 : 13;
       if (by === 'keys') await page.keyboard.down(key);
       else await pad(dpad);
-      await page.waitForTimeout(500); // up against the wire
+      // up against the wire: walking, but not getting any further
+      let was = Infinity;
+      await expect.poll(async () => {
+        const now = await past(by);
+        const still = Math.abs(now) < 60 && now === was;
+        was = now;
+        return still;
+      }, { intervals: [250], timeout: 10_000 }).toBe(true);
       if (jump) {
         if (by === 'keys') await page.keyboard.press('Space');
         else await pad(dpad, 1);
+        // walk on until well clear of the fence (a slow machine covers less ground in a set time):
+        // further than the 56 px between the leader and the twin behind
+        await expect.poll(async () => (await past(by)) * (way === 'down' ? 1 : -1), { timeout: 10_000 }).toBeGreaterThan(90);
+      } else {
+        await page.waitForTimeout(900);
       }
-      await page.waitForTimeout(900);
       if (by === 'keys') await page.keyboard.up(key);
       else await pad();
       await expect.poll(landed).toBe(true);

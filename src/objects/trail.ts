@@ -1,6 +1,9 @@
 /**
  * Breadcrumb trail of the leader's positions. Followers (the other twin, then Lilly) stand on
  * older points of the trail, so they walk the same path around corners and never get stuck.
+ *
+ * The points are laid a fixed distance apart, not one per frame: a slow device draws fewer frames,
+ * so the leader moves further in each one, and counting frames would leave the followers far behind.
  */
 export interface Pt {
   x: number;
@@ -21,12 +24,25 @@ export class Trail {
     }
   }
 
-  /** Add the leader's position if it moved at least `minStep` px since the last point. */
-  push(p: Pt, minStep = 2): boolean {
+  /**
+   * The leader is at `p` now: lay points every `step` px along the way there from the last point.
+   * Returns false when the leader hasn't gone that far yet (the next call carries on from there).
+   */
+  push(p: Pt, step = 2): boolean {
     const last = this.pts[this.pts.length - 1];
-    if (last && Math.hypot(p.x - last.x, p.y - last.y) < minStep) return false;
-    this.pts.push({ x: p.x, y: p.y });
-    if (this.pts.length > this.max) this.pts.shift();
+    if (!last) {
+      this.pts.push({ x: p.x, y: p.y });
+      return true;
+    }
+    const dist = Math.hypot(p.x - last.x, p.y - last.y);
+    const n = Math.floor(dist / step + 1e-6); // a hair of slack, so rounding never loses a point
+    if (n < 1) return false;
+    // after a big leap only the newest `max` points matter
+    for (let i = Math.max(1, n - this.max + 1); i <= n; i++) {
+      const k = (i * step) / dist;
+      this.pts.push({ x: last.x + (p.x - last.x) * k, y: last.y + (p.y - last.y) * k });
+    }
+    if (this.pts.length > this.max) this.pts.splice(0, this.pts.length - this.max);
     return true;
   }
 
