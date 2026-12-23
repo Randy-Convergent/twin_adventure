@@ -165,6 +165,8 @@ export class WorldScene extends Phaser.Scene {
   private bounces = [new Bounce(), new Bounce()];
   /** The trampoline's springy mat (world pixels), if the map has one. */
   private trampoline?: Mat;
+  /** Whether the trampoline's tune is on: from the first big bounce until nobody is bouncing. */
+  private bouncing = false;
   private heights = [0, 0];
   private shadows: Phaser.GameObjects.Ellipse[] = [];
   /** Tile numbers (as the map stores them) a jump can clear: fences, hedges, bushes. */
@@ -262,6 +264,7 @@ export class WorldScene extends Phaser.Scene {
     this.jumps = [new Jump(), new Jump()];
     this.bounces = [new Bounce(), new Bounce()];
     this.trampoline = undefined;
+    this.bouncing = false;
     this.heights = [0, 0];
     this.camTarget = undefined;
     this.mapCam = undefined;
@@ -721,6 +724,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.petFollowing) this.follow(this.pets[this.scenario.pet], FOLLOW_GAP * 2, dtMs);
 
+    this.tellBouncing();
     this.updateBikes();
     if (!this.talking) this.updateFamilyRide(dtMs);
     for (const n of this.npcs) n.ch.sprite.setDepth(n.ch.sprite.y);
@@ -2205,6 +2209,14 @@ export class WorldScene extends Phaser.Scene {
   private onTrampoline(i: number): boolean {
     const b = this.twins[i]?.sprite.body as Phaser.Physics.Arcade.Body | undefined;
     return !!this.trampoline && !!b && this.open('trampoline') && onMat(this.trampoline, b.center.x, b.center.y);
+  }
+
+  /** Tells the audio director when the big bounces begin and when the twins are off the mat again. The little hops of just walking across don't count. */
+  private tellBouncing(): void {
+    const on = this.bounces.some((b) => (this.bouncing ? b.airborne : b.level > 0));
+    if (on === this.bouncing) return;
+    this.bouncing = on;
+    bus.emit('trampoline', on);
   }
 
   /** The leader's bounce level on the trampoline, 0 to MAX_LEVEL (the e2e test reads it). */

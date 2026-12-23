@@ -24,6 +24,9 @@ const activeScenes = (p: Page) => p.evaluate(() => (window as any).game.scene.ge
 
 // Every minigame stays locked until its quest is done. The minigame tests below turn on the pause
 // menu's "Unlock all games" switch (its saved setting) so they can go straight to the game.
+/** The music playing now (not the effects, or the birds). */
+const playing = (p: Page) => p.evaluate(() => (window as any).game.sound.getAllPlaying().map((s: any) => s.key).filter((k: string) => k.startsWith('music-')) as string[]);
+
 test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('twin-adventure.unlock-all', '1'));
   // and no cars drive by, so none can stop in a test's way (the test about cars turns them on again)
@@ -331,6 +334,73 @@ test('the game still starts when the sound files fail to load', async ({ page })
   await page.waitForTimeout(1000);
   await talkThrough(page);
   expect(await stage(page)).toBe('find_clue1');
+  expect(errors).toEqual([]);
+});
+
+test('each minigame plays its own tune, and the exploring music picks up where it left off', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const fetched: string[] = [];
+  page.on('request', (r) => fetched.push(...(/music-[a-z-]+(?=\.mp3)/.exec(r.url()) ?? [])));
+  await page.route('**/music-golf.mp3', (route) => route.abort()); // one tune can't be downloaded
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(true);
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+  expect(fetched).not.toContain('music-hoops'); // the start of the game doesn't wait for the minigames' tunes
+
+  const open = (event: string) => page.evaluate((e) => (window as any).game.scene.getScene('world').startMinigame(e, 0), event);
+  const close = () => page.keyboard.press('Escape');
+  const stroll = () => page.evaluate(() => {
+    const s = (window as any).game.sound.getAll('music-stroll')[0];
+    return { seek: s.seek as number, volume: s.volume as number, paused: s.isPaused as boolean };
+  });
+  for (const game of ['hoops', 'archery', 'horse-ride', 'bird-chase', 'fishing', 'lava', 'pancakes']) {
+    await open(`${game}-open`);
+    await expect.poll(() => playing(page), { message: game, timeout: 10_000 }).toEqual([`music-${game}`]);
+    const before = await stroll();
+    expect(before.paused, game).toBe(true);
+    await page.waitForTimeout(300);
+    await close();
+    await expect.poll(() => playing(page), { message: `after ${game}`, timeout: 10_000 }).toEqual(['music-stroll']);
+    const after = await stroll();
+    expect(after.seek, game).toBeGreaterThanOrEqual(before.seek);
+    expect(after.seek - before.seek, game).toBeLessThan(5);
+    // the tune's unpacked sound is let go
+    expect(await page.evaluate((k) => (window as any).game.cache.audio.exists(k), `music-${game}`)).toBe(false);
+    await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  }
+  await expect.poll(async () => (await stroll()).volume).toBeCloseTo(0.45);
+
+  // no golf tune: the exploring music plays on, and the game works all the same
+  await open('golf-open');
+  await page.waitForTimeout(800);
+  expect(await playing(page)).toEqual(['music-stroll']);
+  await close();
+  await page.waitForTimeout(500);
+  expect(await playing(page)).toEqual(['music-stroll']);
+
+  // opened and closed before the tune arrived: it doesn't start late
+  await page.route('**/music-hoops.mp3', async (route) => {
+    await new Promise((r) => setTimeout(r, 1000));
+    await route.continue();
+  });
+  await open('hoops-open');
+  await page.waitForTimeout(200);
+  await close();
+  await page.waitForTimeout(1500);
+  expect(await playing(page)).toEqual(['music-stroll']);
+
+  // leaving for the title screen in the middle of a game's tune stops it
+  await open('lava-open');
+  await expect.poll(() => playing(page), { timeout: 10_000 }).toEqual(['music-lava']);
+  await page.evaluate(() => {
+    (window as any).game.scene.getScene('world').scene.start('title');
+  });
+  await expect.poll(() => playing(page), { timeout: 10_000 }).toEqual(['music-waltz']);
   expect(errors).toEqual([]);
 });
 
@@ -1148,6 +1218,7 @@ test('the trampoline in the neighbor\'s backyard: the twins hop on it, and timed
   await expect.poll(async () => (await peak()).h, { timeout: 3_000 }).toBeGreaterThan(4);
   expect((await peak()).level).toBe(0);
   await page.waitForTimeout(300);
+  expect(await playing(page)).toContain('music-stroll'); // little hops keep the exploring music
   // where the feet are once the twin is hopping (a slow browser may still be settling the placement before)
   const y0 = await bodyY();
   await page.screenshot({ path: 'test-results/trampoline-hop.png' });
@@ -1164,6 +1235,7 @@ test('the trampoline in the neighbor\'s backyard: the twins hop on it, and timed
   await expect.poll(async () => (await peak()).h, { timeout: 3_000 }).toBeGreaterThan(90);
   await page.screenshot({ path: 'test-results/trampoline-high.png' });
   expect(await bodyY()).toBeCloseTo(y0, 0); // the feet never left the ground: only the picture goes up
+  await expect.poll(() => playing(page)).toEqual(['music-trampoline']);
 
   // off the trampoline, the bouncing stops
   await page.evaluate(() => (window as any).game.scene.getScene('world').debugWarp('home_door'));
@@ -1175,6 +1247,7 @@ test('the trampoline in the neighbor\'s backyard: the twins hop on it, and timed
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').jumpHeight), { timeout: 3_000 }).toBe(0);
   await page.waitForTimeout(600);
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').jumpHeight)).toBe(0);
+  await expect.poll(() => playing(page)).toEqual(['music-stroll']);
   expect(errors).toEqual([]);
 });
 
@@ -1432,6 +1505,7 @@ test('a family bike ride: on bikes, Action by Dad sets Mom and Dad off on their 
   await expect.poll(talking).toBe(true);
   await talkThrough(page);
   await expect.poll(() => page.evaluate(`!!${world}.familyRide`)).toBe(true);
+  await expect.poll(() => playing(page)).toEqual(['music-family-ride']);
   expect(await page.evaluate(`${world}.bikes.riding(${world}.leader)`)).toBe(true); // asking didn't hop them off
 
   // the twins stay close (moved along with Dad every frame): he rides off along the route
@@ -1467,6 +1541,7 @@ test('a family bike ride: on bikes, Action by Dad sets Mom and Dad off on their 
   await page.keyboard.press('e');
   await expect.poll(() => page.evaluate(`${world}.bikes.riding(${world}.leader)`)).toBe(false);
   expect(await page.evaluate(`${world}.familyRide`)).toBeUndefined();
+  await expect.poll(() => playing(page)).toEqual(['music-stroll']);
   expect(await dadAt()).toEqual(home);
   expect(await page.evaluate(`${world}.npcs.find((n) => n.id === 'parent').ch.sprite.body.enable`)).toBe(true);
 
@@ -1481,6 +1556,14 @@ test('a family bike ride: on bikes, Action by Dad sets Mom and Dad off on their 
   });
   await page.waitForTimeout(200);
   expect(await page.evaluate(`!!${world}.familyRide`)).toBe(true);
+  // finding the lost pet on the way: the ride's tune goes quiet under the fanfare, then comes back up
+  const tuneVolume = () => page.evaluate(() => (window as any).game.sound.getAllPlaying().find((s: any) => s.key === 'music-family-ride')?.volume as number | undefined);
+  await expect.poll(tuneVolume).toBeCloseTo(0.45);
+  await page.evaluate(() => (window as any).game.scene.getScene('world').talk('reunion'));
+  await expect.poll(tuneVolume).toBeCloseTo(0.08);
+  await talkThrough(page);
+  await expect.poll(tuneVolume, { timeout: 12_000 }).toBeCloseTo(0.45);
+  await expect.poll(talking).toBe(false);
   await page.evaluate(() => (window as any).game.scene.getScene('world').talk('parent'));
   expect(await page.evaluate(`${world}.familyRide`)).toBeUndefined();
   expect(await dadAt()).toEqual(home);

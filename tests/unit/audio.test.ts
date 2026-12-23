@@ -1,9 +1,10 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForFishing, cueForLava, cueForPancakes, cueForSnowball, cuesForDrone, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, GAMES, GAME_MUSIC, GamesOn, LOOP_START, WORLD_GAMES, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForFishing, cueForLava, cueForPancakes, cueForSnowball, cuesForDrone, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
+import { SIDE_QUESTS } from '../../src/services/quests';
 
 class MemoryStore implements KeyValueStore {
   data = new Map<string, string>();
@@ -91,6 +92,55 @@ describe('outdoor sounds', () => {
       expect(AMBIENCE_LOOP[key].duration, key).toBe(made);
       expect(AMBIENCE_LOOP[key].start, key).toBeLessThan(tail);
     }
+  });
+});
+
+describe('minigame music', () => {
+  it('has a tune of its own, with a file, for every minigame a quest unlocks', () => {
+    const named: Record<string, string> = { horses: 'horse-ride', bird: 'bird-chase', bikes: 'family-ride' };
+    // (the library is for reading, so the exploring music just carries on there)
+    for (const { unlocks } of SIDE_QUESTS) if (unlocks !== 'library') expect(GAMES, unlocks).toContain(named[unlocks] ?? unlocks);
+    expect(new Set(GAMES.map((g) => GAME_MUSIC[g].key)).size).toBe(GAMES.length);
+    for (const g of GAMES) expect(existsSync(`public/assets/audio/${GAME_MUSIC[g].key}.mp3`), g).toBe(true);
+  });
+
+  it('is not loaded at the start of the game', () => {
+    for (const g of GAMES) expect(AUDIO_KEYS).not.toContain(GAME_MUSIC[g].key);
+  });
+
+  it('listens for events that the game really sends', () => {
+    const hud = readFileSync('src/scenes/hud.ts', 'utf8');
+    const world = readFileSync('src/scenes/world.ts', 'utf8');
+    for (const g of GAMES) {
+      if (WORLD_GAMES.includes(g)) expect(world, g).toContain(`bus.emit('${g}', `);
+      else {
+        expect(world, g).toContain(`'${g}-open'`);
+        expect(hud, g).toContain(`bus.emit('${g}-close')`);
+      }
+    }
+  });
+
+  it('repeats the same stretch of each tune that the music script made', () => {
+    const script = readFileSync('tools/audio/make_minigame_music.py', 'utf8');
+    const loops = /^LOOPS = \{(.+)\}$/m.exec(script)![1]!;
+    const tail = Number(/^LOOP_TAIL = ([\d.]+)$/m.exec(readFileSync('tools/audio/make_audio.py', 'utf8'))![1]);
+    expect(LOOP_START).toBeLessThan(tail);
+    for (const g of GAMES) expect(GAME_MUSIC[g].seconds, g).toBe(Number(new RegExp(`"${GAME_MUSIC[g].key}": ([\\d.]+)`).exec(loops)![1]));
+  });
+
+  it('plays the newest game when one starts in the middle of another, then goes back', () => {
+    const on = new GamesOn();
+    expect(on.current).toBeUndefined();
+    on.set('family-ride', true);
+    on.set('trampoline', true);
+    on.set('trampoline', true); // told twice: still one game
+    expect(on.current).toBe('trampoline');
+    on.set('trampoline', false);
+    expect(on.current).toBe('family-ride');
+    on.set('golf', false); // a game that couldn't open says it closed
+    expect(on.current).toBe('family-ride');
+    on.clear();
+    expect(on.current).toBeUndefined();
   });
 });
 

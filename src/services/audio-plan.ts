@@ -3,7 +3,8 @@
  * are easy to test (tests/unit/audio.test.ts). The AudioDirector (src/audio/audio-director.ts)
  * listens to the event bus and asks these functions what to play.
  *
- * Files live in public/assets/audio/<key>.mp3 and are made by tools/audio/make_audio.py.
+ * Files live in public/assets/audio/<key>.mp3 and are made by tools/audio/make_audio.py (the
+ * minigames' tunes by tools/audio/make_minigame_music.py).
  */
 import type { Stage } from './quest';
 import { isBasket, type ShotResult } from './hoops';
@@ -62,6 +63,56 @@ export function jingleFor(scenarioId: string): SoundKey {
   return PET_MUSIC[scenarioId]?.jingle ?? 'jingle-reunion';
 }
 
+/**
+ * Each minigame's own tune, and how many seconds of its file repeat (LOOPS in
+ * tools/audio/make_minigame_music.py; LOOP_START below says why it isn't the whole file).
+ *
+ * These are not in AUDIO_KEYS: the Boot scene doesn't load them, so they don't slow down the start.
+ * The audio director fetches a tune when its game opens and forgets it when the game closes, because
+ * unpacked music is big (a 50-second tune is about 10 MB of the iPad's memory).
+ */
+export const GAME_MUSIC = {
+  hoops: { key: 'music-hoops', seconds: 53 },
+  archery: { key: 'music-archery', seconds: 36 },
+  'horse-ride': { key: 'music-horse-ride', seconds: 48 },
+  golf: { key: 'music-golf', seconds: 51 },
+  'bird-chase': { key: 'music-bird-chase', seconds: 49 },
+  fishing: { key: 'music-fishing', seconds: 46 },
+  lava: { key: 'music-lava', seconds: 38 },
+  drone: { key: 'music-drone', seconds: 51 },
+  pancakes: { key: 'music-pancakes', seconds: 44 },
+  snowball: { key: 'music-snowball', seconds: 40 },
+  trampoline: { key: 'music-trampoline', seconds: 30 },
+  'family-ride': { key: 'music-family-ride', seconds: 50 },
+} as const;
+export type GameId = keyof typeof GAME_MUSIC;
+export const GAMES = Object.keys(GAME_MUSIC) as GameId[];
+/** These two are played out in the world and say so with one event each; the others open and close a screen (`<game>-open`, `<game>-close`). */
+export const WORLD_GAMES: readonly GameId[] = ['trampoline', 'family-ride'];
+
+/**
+ * The games going on now, newest last. Usually there is one or none, but a twin can jump on the
+ * trampoline in the middle of the family bike ride: the newest game's tune plays, and when that game
+ * ends the ride's tune comes back.
+ */
+export class GamesOn {
+  private readonly on: GameId[] = [];
+
+  get current(): GameId | undefined {
+    return this.on[this.on.length - 1];
+  }
+
+  set(game: GameId, playing: boolean): void {
+    const i = this.on.indexOf(game);
+    if (playing && i < 0) this.on.push(game);
+    if (!playing && i >= 0) this.on.splice(i, 1);
+  }
+
+  clear(): void {
+    this.on.length = 0;
+  }
+}
+
 /** Mixing levels (0 to 1). Music sits under the dialogue; effects are a little louder. */
 export const VOLUME = {
   music: 0.45,
@@ -78,14 +129,17 @@ export const VOLUME = {
   creek: 0.3,
 } as const;
 
+/** Where the repeating stretch of a looping file starts, in seconds (see AMBIENCE_LOOP). */
+export const LOOP_START = 0.1;
+
 /**
  * The stretch of each ambience file that repeats, in seconds (LOOPS in tools/audio/make_audio.py).
  * An mp3 starts and ends with a sliver of silence, so repeating the whole file would leave a gap.
  * The files run a little past the loop instead, and only this middle part is repeated.
  */
 export const AMBIENCE_LOOP: Record<AmbienceKey, { start: number; duration: number }> = {
-  'amb-birds': { start: 0.1, duration: 24 },
-  'amb-creek': { start: 0.1, duration: 8 },
+  'amb-birds': { start: LOOP_START, duration: 24 },
+  'amb-creek': { start: LOOP_START, duration: 8 },
 };
 
 /** The dogs: talking to one gets a bark instead of the talk blip. The rate makes little Biscuit's bark higher. */
