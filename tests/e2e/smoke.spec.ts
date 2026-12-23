@@ -2542,6 +2542,39 @@ for (const [device, width, height] of [['phone', 844, 390], ['iPad', 1194, 834]]
   });
 }
 
+test('golf for two: the other twin watches with Dad, and big words say whose turn it is', async ({ page }) => {
+  const { errors } = await levelGame(page);
+  const golf = () => page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').golf;
+    return {
+      phase: g.phase as string, who: g.course.who as number, words: g.word.text as string, seen: g.word.alpha > 0 as boolean,
+      lean: g.golfer.angle as number, golfer: g.golfer.texture.key as string, buddy: g.buddy?.texture.key as string | undefined,
+    };
+  });
+  await page.evaluate(() => (window as any).game.scene.getScene('world').startMinigame('golf-open', 0));
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').golf.phase)).toBe('aim');
+  const first = await golf();
+  expect(first.buddy).toBeDefined();
+  expect(first.buddy).not.toBe(first.golfer);
+  // the first twin's last putt
+  await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').golf;
+    g.course.ball = { x: g.course.current.pin.x - 6, y: g.course.current.pin.y + 4 };
+    g.startSwing();
+    g.press('shoot');
+    g.clock = g.course.targetPower * 850; // the meter fills in 850 ms
+    g.press('shoot');
+  });
+  await expect.poll(golf, { timeout: 8_000 }).toMatchObject({ phase: 'aim', who: 1, words: "Madison's turn!", seen: true });
+  await page.screenshot({ path: 'test-results/golf-second.png' });
+  // they have swapped places, the golfer stands straight again after her swing, and the words go away by themselves
+  expect(await golf()).toMatchObject({ golfer: first.buddy, buddy: first.golfer, lean: 0 });
+  await expect.poll(async () => (await golf()).seen).toBe(false);
+  await page.keyboard.press('Escape');
+  await page.waitForTimeout(800); // long enough for any leftover tween to fire
+  expect(errors).toEqual([]);
+});
+
 test('a round of golf: a scorecard after the hole, stop for now, and carry on later', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
