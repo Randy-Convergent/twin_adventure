@@ -75,8 +75,10 @@ and side quests unlock the minigames.
 
 1. WHEN the title screen's player button (or key 2, or controller Y) is switched to 2 players THE system SHALL give player 1 one twin and player 2 the other, and remember the choice on the device. (Built)
 2. THE system SHALL support one keyboard split in half (P1: WASD, E, Space; P2: arrows, Enter or /, Right Shift or .) and game controllers through the Gamepad API (stick or d-pad walks, A Action, B Jump, Start menu). A lone controller belongs to player 2. (Built)
+   - WHERE a controller is an Xbox one, a Pro Controller, one Joy-Con held sideways or a joined pair THE system SHALL give the button printed A (or the bottom one of a sideways Joy-Con) the same job, Action. (Built, not yet tried with real ones)
+   - WHEN a controller disconnects THE other twin SHALL keep hers, a note SHALL say whose is asleep, touch SHALL steer the twin without one, and the controller SHALL go back to the same twin when it returns. (Built)
 3. WHILE two players play THE camera SHALL follow their midpoint and a leash SHALL keep both twins on screen. (Built)
-4. WHILE two players play on an iPad THE touch controls SHALL steer player 1, so player 2 needs a controller. (Built)
+4. WHILE two players play on an iPad THE touch controls SHALL steer player 1, or player 2 while only player 1 has a controller. (Built)
 5. WHEN a minigame is played by two players THE system SHALL let the twins take turns and name the winner, with ties allowed. (Built)
 6. THE system SHALL let two players on two devices play together, using a small server (Cloudflare Durable Objects). (Planned)
 

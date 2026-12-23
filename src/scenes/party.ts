@@ -8,7 +8,8 @@ import { christmasLook } from '../objects/christmas-look';
 import { PARTY_COLORS, type PartyLook, type PartyProps } from '../objects/party-look';
 import { bus } from '../services/event-bus';
 import { faceFor, family } from '../services/family';
-import { KEYS, PAD, PadReader, connectedPads, keyButton, padsForTwo, playerCount } from '../services/players';
+import { readPads } from '../services/pads';
+import { KEYS, PAD, PadReader, keyButton, playerCount } from '../services/players';
 import { startNight } from '../services/daylight';
 import { setAllLooks } from '../services/looks';
 import { latestSave, setResume } from '../services/save';
@@ -160,9 +161,8 @@ export class PartyScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ input
   private readPads(): void {
-    const pads = connectedPads(navigator.getGamepads?.() ?? []);
     const two = playerCount() === 2;
-    const mine = two ? padsForTwo(pads) : [pads[0], pads[1]];
+    const mine = readPads(playerCount());
     this.pads.forEach((r, i) => {
       r.read(mine[i]);
       const a = `pad${i}`;

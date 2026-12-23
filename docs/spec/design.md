@@ -67,7 +67,9 @@ Vitest file in `tests/unit/`:
 | `stickers.ts` | The sticker book: which stickers there are (made from the quest data, so a new minigame gets one), how each is earned, hints for missing ones, and keeping them. |
 | `fresh-start.ts` | Erasing everything the game keeps: saving is switched off, other open tabs are told, the page loads again. |
 | `save.ts`, `storage.ts` | The autosave document, the save file, versioning and `newer` (last write wins, ready for cloud saves). |
-| `players.ts`, `input-state.ts` | 2P keys, gamepads, who steers whom, the leash. |
+| `players.ts`, `input-state.ts` | 2P keys, a controller's presses and pushes, the leash. |
+| `pads.ts` | Game controllers: one button layout for every kind and browser, one Joy-Con held sideways, splitting a joined pair, and which twin has which. Every scene reads controllers with `readPads`. |
+| `keep-awake.ts` | Keeps the screen on while controllers are used (Screen Wake Lock). |
 | `grid.ts`, `teleport.ts`, `map-view.ts` | Walkable grid, path finding, snapping to open ground, double-tap teleport, map framing. |
 | `fences.ts`, `gates.ts`, `depth.ts`, `facing.ts`, `jump.ts` | Fence collision strips, gate rules, draw order, facing, hops. |
 | `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `golf-view.ts` (which part of a hole is in view), `golf-round.ts` (stopping a round and carrying on, best rounds), `bird-chase.ts`, `lava.ts`, `fishing.ts`, `drone.ts`, `pancakes.ts`, `snowball.ts`, `garden.ts` (strawberry tag: the maze, who runs where, picking who to be) | One file per minigame or activity. |
@@ -205,7 +207,8 @@ button.
 - **End to end** (Playwright, `tests/e2e/smoke.spec.ts`): plays the intro start to finish and
   tests teleport, in WebKit on CI (Chromium locally with `PW_BROWSER=chromium`). The e2e setup
   turns "Unlock all games" on by default.
-- **CI** (GitHub Actions `test` job): typecheck, unit tests, build, WebKit e2e on every PR and on
+- **CI** (GitHub Actions; `test` is the overall result): typecheck, unit tests, build, WebKit e2e
+  (split over four machines) on every PR and on
   `main`. Cloudflare Pages builds a preview for every PR.
 
 ## 11. How work is done

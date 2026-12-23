@@ -12,6 +12,8 @@ import { createUpdateGate } from './services/update-gate';
 import { createFreshStart } from './services/fresh-start';
 import { eraseAll } from './services/save';
 import { closeStorage } from './services/storage';
+import { inUse } from './services/pads';
+import { KeepAwake } from './services/keep-awake';
 
 // Text is drawn at UI_ZOOM resolution so it stays sharp under the zoomed UI camera.
 type TextFactory = (x: number, y: number, text: string | string[], style?: Phaser.Types.GameObjects.Text.TextStyle) => Phaser.GameObjects.Text;
@@ -42,6 +44,12 @@ const game = new Phaser.Game({
 
 // Exposed for the Playwright smoke test and for poking around in the browser console.
 (window as unknown as { game: Phaser.Game }).game = game;
+
+// A tablet dims its screen when nobody touches it, even while controllers are played (services/keep-awake.ts).
+const keepAwake = new KeepAwake(navigator.wakeLock as WakeLock | undefined);
+const pads = () => (navigator.getGamepads?.() ?? []).filter((p) => p !== null);
+game.events.on(Phaser.Core.Events.STEP, () => keepAwake.tick(pads().some(inUse), performance.now()));
+window.addEventListener('pointerup', () => keepAwake.touched(performance.now(), pads().length > 0));
 
 // "Fresh start" on the pause menu's Save file page (see services/fresh-start.ts). The page loads
 // again without anything after the ? in its address, so it opens on the title screen.
