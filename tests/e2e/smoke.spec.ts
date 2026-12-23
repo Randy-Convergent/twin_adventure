@@ -2281,13 +2281,13 @@ test('a round of golf: a scorecard after the hole, stop for now, and carry on la
 test("Dad's lucky golf balls: find all three, bring them back, and Dad takes the twins golfing", async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  // the switch off, and a save where the story and Dad's other quests are done (he offers the drone right after golf)
+  // the switch off, and a save where the story and Dad's other quests are done (he offers the drone and the cat tree right after golf)
   await page.addInitScript(() => {
     localStorage.setItem('twin-adventure.unlock-all', '0');
     if (!sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
       localStorage.setItem('twin-adventure.save', JSON.stringify({
-        version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, archery: { state: 'done' }, horses: { state: 'done' }, drone: { state: 'done' } },
+        version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, archery: { state: 'done' }, horses: { state: 'done' }, drone: { state: 'done' }, cattree: { state: 'done' } },
       }));
     }
   });
