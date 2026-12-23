@@ -295,7 +295,8 @@ export class HudScene extends Phaser.Scene {
     };
     const onLights = (dark: boolean, on: boolean) => {
       this.dark = dark;
-      (this.lightUi[0] as Phaser.GameObjects.Arc).setFillStyle(on ? LIGHT_ON : LIGHT_OFF, 0.85);
+      // no button on a computer without a touch screen
+      (this.lightUi[0] as Phaser.GameObjects.Arc | undefined)?.setFillStyle(on ? LIGHT_ON : LIGHT_OFF, 0.85);
       this.showLight();
     };
     const onSticker = (names: string[]) => this.stickerNote(names);

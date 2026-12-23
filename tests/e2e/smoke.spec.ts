@@ -3252,3 +3252,26 @@ test('B on either controller skips the credits, and A only rolls them faster', a
   await hold(1);
   await expect.poll(phase).toBe('end');
 });
+
+test('a computer without a touch screen: no touch buttons, and F still switches the flashlights at night', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: false, isMobile: false, viewport: { width: 1280, height: 720 } });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.traffic', 'off');
+    localStorage.setItem('twin-adventure.time-of-day', 'night');
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'active', step: 'find_clue1' } } }));
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  const beams = () => page.evaluate(() => (window as any).game.scene.getScene('world').night.flashlights.map((f: any) => f.beam[0].visible));
+  await expect.poll(beams).toEqual([true, true]);
+  expect(await page.evaluate(() => !!(window as any).game.scene.getScene('hud').children.getByName('btn-light'))).toBe(false);
+  await page.keyboard.press('f');
+  await expect.poll(beams).toEqual([false, false]);
+  expect(errors).toEqual([]);
+  await context.close();
+});
