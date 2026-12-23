@@ -38,7 +38,7 @@ changes what the game does, update its status there and in the spec.
   the one side quest with no giver: the found pet starts it, and it opens the sticker book.
   The pause menu's "Unlock all games" switch (Quests page) opens everything.
 - **A minigame with a score remembers the best one**: a line in `BEST_GAMES` (`src/services/bests.ts`), and
-  `keepRound` and `showBest` (`src/ui/best-score.ts`) where it draws its end panel.
+  a `RoundKeeper` and `showBest` (`src/ui/best-score.ts`) where it draws its end panel.
 
 ## How work is done (the parent's standing instructions)
 

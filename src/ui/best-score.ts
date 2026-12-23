@@ -12,9 +12,30 @@ const COLORS = [0xffd166, 0xe8618c, 0x3fb8a0, 0x6fb7ff, 0xff9f5a, 0xffffff];
 const PIECES = 44;
 const STRIP_H = 24;
 
-/** Keep a round's scores (once a round: call it when the round ends, not when a panel is drawn again). */
-export function keepRound(game: BestGame, round: readonly RoundScore[]): Best[] {
-  return keepBests(storage(), game, round);
+/**
+ * Keeps a minigame's scores, once for each round. The end panel comes up a moment after a round is
+ * over, and somebody may press Done before it does, so a minigame asks when the panel comes up and
+ * again when it closes; whichever is first counts.
+ */
+export class RoundKeeper {
+  private bests?: Best[];
+
+  constructor(private readonly game: BestGame) {}
+
+  /** Has this round been kept already? */
+  get kept(): boolean {
+    return !!this.bests;
+  }
+
+  keep(round: readonly RoundScore[]): Best[] {
+    return (this.bests ??= keepBests(storage(), this.game, round));
+  }
+
+  /** The next round starts, or the minigame closes. `round` is one that is over but may not be kept yet. */
+  reset(round?: readonly RoundScore[]): void {
+    if (round) this.keep(round);
+    this.bests = undefined;
+  }
 }
 
 /**

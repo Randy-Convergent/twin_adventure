@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import { PERSON } from '../objects/character';
 import { SNOWBALL, SNOW_HAT, makeSnowTextures, snowWall } from '../objects/snow-fort';
-import { teamOf } from '../services/bests';
+import { teamOf, type RoundScore } from '../services/bests';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import { lookOn } from '../services/looks';
@@ -10,7 +10,7 @@ import {
   FRIENDS, LOB_AFTER_MS, ROUND_MS, SPOTS, SnowballGame, rise, roundMessage, snowballKey, stickMove,
   type Ball, type Friend, type SnowballEvent, type SnowballMove, type Thrower,
 } from '../services/snowball';
-import { keepRound, showBest } from './best-score';
+import { RoundKeeper, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -95,6 +95,7 @@ export class SnowballFight {
   private endPanel?: Phaser.GameObjects.Container;
   /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
   choices?: ChoiceButtons;
+  private readonly best = new RoundKeeper('snowball');
   /** Which way each controller's stick was pushed last frame, so one push is one move. */
   private sticks: (SnowballMove | undefined)[] = [];
   /** The rings that show the aim appear with the first key or controller press: a finger needs none. */
@@ -121,8 +122,20 @@ export class SnowballFight {
     this.startRound();
   }
 
+  /** Is the last turn over (even if its end panel isn't up yet)? */
+  private get roundOver(): boolean {
+    const g = this.game!;
+    return g.phase === 'over';
+  }
+
+  private scores(): RoundScore[] {
+    const g = this.game!;
+    return [{ who: teamOf(g.twins), score: g.hats }];
+  }
+
   close(): void {
     if (!this.root) return;
+    this.best.reset(this.roundOver ? this.scores() : undefined);
     this.wait?.remove();
     this.wait = undefined;
     // stop every tween on the game's pictures first: a tween that finishes after its picture is
@@ -360,6 +373,7 @@ export class SnowballFight {
 
   private playAgain(): void {
     if (!lookOn('snow')) return this.close(); // it melted while the panel was up
+    this.best.reset();
     this.endPanel!.destroy();
     this.endPanel = undefined;
     this.choices = undefined;
@@ -390,7 +404,7 @@ export class SnowballFight {
       { label: 'Done', run: () => this.press('quit') },
     ]);
     showBest(s, panel, {
-      game: 'snowball', bests: keepRound('snowball', [{ who: teamOf(g.twins), score: g.hats }]), height: 150,
+      game: 'snowball', bests: this.best.keep(this.scores()), height: 150,
       won: g.won,
     });
     this.endPanel = panel;

@@ -1258,7 +1258,8 @@ test('best scores: seven minigames remember them, a better one gets a badge and 
   }, [game, closed, result, runners] as const);
   const again = (game: string) => page.evaluate((game) => {
     const m = (window as any).game.scene.getScene('hud')[game];
-    if (game === 'drone') m.flyAgain(); // (its button ignores the first moment)
+    if (game === 'drone') m.flyAgain(); // (this one's button and the next one's ignore the first moment)
+    else if (game === 'lava') m.playAgain();
     else m.choices.buttons[0].run();
   }, game);
   const close = (game: string) => page.evaluate((game) => (window as any).game.scene.getScene('hud')[game].close(), game);
@@ -1284,6 +1285,25 @@ test('best scores: seven minigames remember them, a better one gets a badge and 
     await close(game); // while the confetti is still falling
   }
   await page.waitForTimeout(500);
+
+  // Done pressed after the last shot, before the end panel is up, still counts
+  await page.evaluate(() => {
+    const hud = (window as any).game.scene.getScene('hud');
+    hud.openGame(hud.archery, 'archery-close', 0);
+    Object.assign(hud.archery.game, { scores: [40, 30], turn: 1, arrowsLeft: 0, phase: 'flying' });
+    hud.archery.close();
+    hud.openGame(hud.lava, 'lava-close', 0);
+    hud.lava.game.runners[1].finishedAt = 25_000;
+    hud.lava.game.phase = 'over';
+    hud.lava.close();
+    // but leaving in the middle doesn't
+    hud.openGame(hud.hoops, 'hoops-close', 0);
+    hud.hoops.game.scores = [5, 5];
+    hud.hoops.close();
+  });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('twin-adventure.bests')!))).toMatchObject({
+    archery: { 0: 40, 1: 30 }, lava: { 0: 30_000, 1: 25_000 }, hoops: { 0: 3, 1: 3 },
+  });
 
   // they are still there next time, and a worse round changes nothing
   await start();

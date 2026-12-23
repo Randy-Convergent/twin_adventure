@@ -1,11 +1,12 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
+import type { RoundScore } from '../services/bests';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
   HIGH_APPLE, HOP_MS, RideGame, TRAIL_LENGTH, apples, applesOn, ridingHorses, rideKey, rideWords, roundMessage, type HorseKey, type RideEvent, type RideInput,
 } from '../services/horse-ride';
-import { keepRound, showBest } from './best-score';
+import { RoundKeeper, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -80,6 +81,7 @@ export class RidingTrail {
   private endPanel?: Phaser.GameObjects.Container;
   /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
   choices?: ChoiceButtons;
+  private readonly best = new RoundKeeper('horses');
   private wait?: Phaser.Time.TimerEvent;
 
   constructor(
@@ -105,8 +107,20 @@ export class RidingTrail {
     this.startRider();
   }
 
+  /** Is the last turn over (even if its end panel isn't up yet)? */
+  private get roundOver(): boolean {
+    const g = this.game!;
+    return g.phase === 'over' || (g.phase === 'finished' && g.turn === g.riders.length - 1);
+  }
+
+  private scores(): RoundScore[] {
+    const g = this.game!;
+    return g.riders.map((who, i) => ({ who, score: g.scores[i] }));
+  }
+
   close(): void {
     if (!this.root) return;
+    this.best.reset(this.roundOver ? this.scores() : undefined);
     this.wait?.remove();
     this.wait = undefined;
     // stop every tween on the ride's pictures first: a tween that finishes after its picture is
@@ -227,6 +241,7 @@ export class RidingTrail {
   }
 
   private playAgain(): void {
+    this.best.reset();
     this.game!.again(Math.floor(Math.random() * 1_000_000));
     this.endPanel?.destroy();
     this.endPanel = undefined;
@@ -255,7 +270,7 @@ export class RidingTrail {
       { label: 'Done', run: () => this.press('quit') },
     ]);
     showBest(s, panel, {
-      game: 'horses', bests: keepRound('horses', g.riders.map((who, i) => ({ who, score: g.scores[i] }))), height: 150,
+      game: 'horses', bests: this.best.keep(this.scores()), height: 150,
       won: g.scores.includes(applesOn(g.trail)),
     });
     this.endPanel = panel;
