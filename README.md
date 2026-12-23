@@ -71,7 +71,9 @@ device and opens it like the first time.
 | `npm run map:placeholder` | Rebuilds the made-up placeholder map (no private data needed) |
 
 CI (GitHub Actions) runs typecheck, unit tests, build and the WebKit e2e test on every PR and on
-`main`.
+`main`. The e2e tests are split over four machines, and the `test` check is green only when every
+part passed. The test browser and its system packages are cached between runs
+(`tools/ci/install-webkit.sh` explains why).
 
 ### Architecture in one page
 
