@@ -227,6 +227,42 @@ test('the twins choose which clue to follow first, and a reload keeps the choice
   expect(errors).toEqual([]);
 });
 
+test('the sticker book: opens once the pet is home, fills up as the twins meet and play, and is remembered', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (localStorage.getItem('twin-adventure.save')) return;
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, hoops: { state: 'done' } } }));
+  });
+  const enter = async () => {
+    await page.goto('/');
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => stage(page), { timeout: 10_000 }).toBe('done');
+    await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud')?.stickerButton?.visible)).toBe(true);
+  };
+  const words = () => page.evaluate(() => ((window as any).game.scene.getScene('hud').stickers.root?.list ?? [])
+    .filter((o: any) => o.type === 'Text').map((o: any) => o.text as string));
+  await enter();
+  await page.keyboard.press('b');
+  // everyone in the story is in it already; the pages count what is still to find
+  await expect.poll(words).toEqual(expect.arrayContaining(['Friends 5/8', 'Animals 1/6', '???']));
+  expect(await page.evaluate(() => (window as any).game.scene.isPaused('world'))).toBe(true);
+  await page.keyboard.press('Tab');
+  await page.keyboard.press('Escape');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.isPaused('world'))).toBe(false);
+  // say hi to a goat over the fence
+  await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    w.talk('goat');
+  });
+  await talkThrough(page);
+  await enter();
+  await page.keyboard.press('b');
+  await expect.poll(words).toContain('Animals 2/6');
+  expect(errors).toEqual([]);
+});
+
 test('footsteps, birds and the creek are heard outdoors, and stop on the title screen', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

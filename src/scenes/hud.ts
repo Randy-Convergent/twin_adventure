@@ -17,6 +17,8 @@ import { downloadText, pickTextFile } from '../ui/save-file';
 import { addMuteButton } from '../audio/mute-button';
 import { addMapButton } from '../ui/map-button';
 import { addMenuButton } from '../ui/menu-button';
+import { addStickerButton } from '../ui/sticker-button';
+import { StickerBookView } from '../ui/sticker-book';
 import { PauseMenu } from '../ui/pause-menu';
 import { HintCard } from '../ui/hint-card';
 import { LibraryShelf } from '../ui/library-shelf';
@@ -75,6 +77,9 @@ export class HudScene extends Phaser.Scene {
   private mapButton!: Phaser.GameObjects.Container;
   private menuButton!: Phaser.GameObjects.Container;
   private menu!: PauseMenu;
+  /** The sticker book, and the button that opens it once the lost pet is home. */
+  private stickers!: StickerBookView;
+  private stickerButton!: Phaser.GameObjects.Container;
   /** The little free library's shelf and book reader. */
   private library!: LibraryShelf;
   /** The frame the library opened in: the press that opened it (Action) does nothing in it. */
@@ -235,10 +240,20 @@ export class HudScene extends Phaser.Scene {
       bus.emit('pancakes-close');
     });
     this.menuButton = addMenuButton(this, 0, 0, () => {
-      if (this.library.isOpen || this.minigame) return; // they have their own Close and Done buttons
+      if (this.library.isOpen || this.minigame || this.stickers.isOpen) return; // they have their own Close and Done buttons
       if (this.menu.isOpen) this.closeMenu();
       else this.openMenu();
     });
+    this.stickers = new StickerBookView(this, {
+      quests: () => this.questLines,
+      fill: (t) => fillNames(t, nameVars(this.leader)),
+      closed: () => {
+        this.menuClosedFrame = this.game.loop.frame;
+        this.setTouchVisible(!this.inDialogue && !this.mapOpen);
+        bus.emit('menu-open', false);
+      },
+    });
+    this.stickerButton = addStickerButton(this, () => this.openStickers()).setVisible(false);
     this.mapOverlay = this.add.container(0, 0).setDepth(150).setVisible(false);
     this.mapOpen = false;
     this.buildDialogueBox();
@@ -254,6 +269,7 @@ export class HudScene extends Phaser.Scene {
         sl.setVisible(stage !== 'done');
         (this.children.getByName(`slotbg${i}`) as Phaser.GameObjects.Rectangle | null)?.setVisible(stage !== 'done');
       });
+      this.stickerButton.setVisible(stage === 'done');
       this.updateGoal();
     };
     const onGoal = (goal: string, lines: QuestLine[]) => {
@@ -261,6 +277,7 @@ export class HudScene extends Phaser.Scene {
       this.questLines = lines;
       this.updateGoal();
     };
+    const onSticker = (names: string[]) => this.stickerNote(names);
     const onHint = (knot: string, vars: Record<string, string>) => this.showHint(knot, vars);
     const onQuestDone = (title: string, unlocked: string) => this.questBanner(title, unlocked);
     const onClue = (key: ClueSlot) => {
@@ -296,6 +313,7 @@ export class HudScene extends Phaser.Scene {
     bus.on('quest-updated', onQuest);
     bus.on('quest-goal', onGoal);
     bus.on('hint', onHint);
+    bus.on('sticker', onSticker);
     bus.on('quest-done', onQuestDone);
     bus.on('clue-collected', onClue);
     bus.on('leader-changed', onLeader);
@@ -316,13 +334,15 @@ export class HudScene extends Phaser.Scene {
       bus.off('quest-updated', onQuest);
       bus.off('quest-goal', onGoal);
       bus.off('hint', onHint);
+      bus.off('sticker', onSticker);
       bus.off('quest-done', onQuestDone);
       bus.off('clue-collected', onClue);
       bus.off('leader-changed', onLeader);
       bus.off('map-changed', onMap);
       this.scale.off('resize', this.layout, this);
       inputState.stickX = inputState.stickY = 0;
-      if (this.menu.isOpen) bus.emit('menu-open', false);
+      if (this.menu.isOpen || this.stickers.isOpen) bus.emit('menu-open', false);
+      this.stickers.destroy();
     });
     bus.emit('hud-ready'); // World answers with the stage and found clues (a saved game starts partway)
 
@@ -336,6 +356,14 @@ export class HudScene extends Phaser.Scene {
       }
       if (this.library.isOpen) {
         if (this.game.loop.frame !== this.libraryOpenedFrame) this.library.key(e);
+        return;
+      }
+      if (this.stickers.isOpen) {
+        this.stickers.key(e);
+        return;
+      }
+      if ((e.key === 'b' || e.key === 'B') && !this.menu.isOpen) {
+        this.openStickers();
         return;
       }
       if (this.menuClosedFrame === this.game.loop.frame) return; // the key that just closed the library
@@ -403,9 +431,29 @@ export class HudScene extends Phaser.Scene {
     this.setTouchVisible(false);
   }
 
+  /** Pause the game and open the sticker book (the button under the menu button, or B). */
+  private openStickers(): void {
+    if (!this.stickerButton.visible || this.stickers.isOpen || this.menu.isOpen || this.library.isOpen || this.minigame || this.inDialogue || this.mapOpen) return;
+    this.hint.close();
+    this.stickers.open();
+    this.setTouchVisible(false);
+    bus.emit('menu-open', true);
+  }
+
+  /** "New sticker: Goats!" beside the sticker button for a moment. */
+  private stickerNote(names: string[]): void {
+    const { x, y } = this.stickerButton;
+    const t = this.add.text(x - 26, y, `New sticker: ${fillNames(names.join(' and '), nameVars(this.leader))}!`, {
+      fontFamily: FONT, fontSize: '14px', color: '#ffd166', fontStyle: 'bold', backgroundColor: '#1d1b2ee6', padding: { x: 8, y: 5 },
+    }).setOrigin(1, 0.5).setDepth(95).setAlpha(0);
+    this.tweens.add({ targets: t, alpha: 1, x: { from: x, to: x - 26 }, duration: 250, ease: 'Back.Out' });
+    this.tweens.add({ targets: t, alpha: 0, delay: 2800, duration: 400, onComplete: () => t.destroy() });
+    this.tweens.add({ targets: this.stickerButton, scale: { from: 1.25, to: 1 }, duration: 400, ease: 'Back.Out' });
+  }
+
   /** Pause the game and show the menu. World pauses itself when it hears 'menu-open'. */
   private openMenu(): void {
-    if (this.menu.isOpen) return;
+    if (this.menu.isOpen || this.stickers.isOpen) return;
     this.menu.open();
     this.setTouchVisible(false);
     bus.emit('menu-open', true);
@@ -422,7 +470,7 @@ export class HudScene extends Phaser.Scene {
 
   /** Game controllers work the dialogue and the pause menu too: A or B moves on, the stick or d-pad picks, Start pauses. */
   update(_time: number, delta: number): void {
-    if (!this.menu.isOpen) this.hint.tick(delta);
+    if (!this.menu.isOpen && !this.stickers.isOpen) this.hint.tick(delta);
     this.hoops.tick(delta);
     this.archery.tick(delta);
     this.ride.tick(delta);
@@ -464,6 +512,12 @@ export class HudScene extends Phaser.Scene {
         if (p.has(PAD.b) || p.has(PAD.start)) this.library.press('back');
         else if (p.has(PAD.a)) this.library.press('ok');
         else if (r.push) this.library.press(choicePush(r.push) === 'prev' ? 'prev' : 'next');
+        return;
+      }
+      if (this.stickers.isOpen) {
+        const key = p.has(PAD.a) || p.has(PAD.b) || p.has(PAD.start) ? 'Escape' : p.has(PAD.up) ? 'ArrowUp' : p.has(PAD.down) ? 'ArrowDown'
+          : p.has(PAD.left) ? 'ArrowLeft' : p.has(PAD.right) ? 'ArrowRight' : undefined;
+        if (key) this.stickers.key({ key });
         return;
       }
       if (p.has(PAD.start)) {
@@ -538,6 +592,8 @@ export class HudScene extends Phaser.Scene {
     this.mute.setPosition(width - 24, 62);
     this.mapButton.setPosition(width - 24, 104);
     this.menuButton.setPosition(width - 24, 146);
+    this.stickerButton.setPosition(width - 24, 188);
+    this.stickers.layout();
     this.hint.layout();
     const bw = Math.min(width - 16, 620);
     this.box.setPosition(width / 2, height - 8);
@@ -562,7 +618,7 @@ export class HudScene extends Phaser.Scene {
       .setDepth(100).setVisible(false);
     // tap anywhere advances; choice buttons and the box handle their own taps
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (this.menu.isOpen) return;
+      if (this.menu.isOpen || this.stickers.isOpen) return;
       if (this.mapOpen && !over.includes(this.mapButton) && !over.includes(this.mute) && !over.includes(this.menuButton)) {
         // a tap on the map picks a spot, a quick second tap goes there; a tap outside closes it
         const f = this.mapView && popoutFraction(p.worldX, p.worldY, this.mapView);
