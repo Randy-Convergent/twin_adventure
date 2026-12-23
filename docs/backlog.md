@@ -12,6 +12,9 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 
 | Bug | Status | Notes |
 |---|---|---|
+| A tap still going when a minigame ended picked "Play again", "Level" or "Done" by accident | **Done** (#133) | Taps on the end buttons now wait 0.7 seconds, as keys and controllers already did. |
+| Tapping an answer in a conversation skipped the first line of the reply (with "all at once" text) or cut its typing short | **Done** (#133) | The tap that picks an answer no longer also moves the talk on. |
+| Tapping Snap pulled the drone toward the button; holding Space or E shot every ball or arrow at once; the players button covered two names on the title screen | **Done** (#133) | |
 | On a touch screen, touching the golf course started the swing, so nobody could aim | **Done** (#131) | Touching or dragging on the course now turns the aim that way, as in Lobb Golf. Only "Aim it!" moves on to the swing, and then a tap anywhere swings. |
 | Front-facing cars: the roof's perspective still looks off | **Done** (#72) | Redrawn from in front and a little above, the same tilt as the side-facing cars: the roof is on top, the windshield leans in, and the back window and trunk are hidden behind it (`front_view` in `tools/art/cars.py`, test in `tests/unit/cars.test.ts`). |
 | Dad still talks about the lost pet after every game is unlocked | **Done** (#69, #70) | With "Unlock all games" on, Dad invites the twins golfing even during the intro quest, except at its very start and when the pet comes home, where the story needs him (`parentGolfKnot`). Once the pet is home, Mom and Dad have new lines (#70). Rechecked in the running game in a desktop browser on December 22; still to recheck on the iPad. |

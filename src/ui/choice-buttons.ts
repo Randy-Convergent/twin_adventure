@@ -43,7 +43,8 @@ export class ChoiceButtons {
       t.setScale(Math.min(1, (w - 10) / t.width)); // fonts are wider on some devices
       const box = scene.add.container((i - (buttons.length - 1) / 2) * (w + GAP), y, [bg, t])
         .setSize(w, BTN_H).setInteractive({ useHandCursor: true });
-      box.on('pointerdown', b.run);
+      // the buttons can appear right under a finger that is still tapping at the game
+      box.on('pointerdown', () => { if (this.choice.ready) b.run(); });
       return box;
     });
     panel.add(this.boxes);
