@@ -184,6 +184,8 @@ export type PartyEvent =
 export const SETTLE: Record<Phase, number> = { surprise: 1500, song: 1500, wish: 500, cheer: 1200, letter: 1000, credits: 1000, end: 2000, over: 0 };
 /** The cheering after the last candle (or light) goes on by itself after this long. */
 export const CHEER_MS = 3800;
+/** The credits can be skipped once they have been up this long (ms), so presses left over from the letter never do it. */
+export const SKIP_AFTER = 2500;
 /** A twin can do one more this often (ms). */
 export const PUFF_MS = 140;
 
@@ -220,7 +222,7 @@ export class PartyShow {
   /**
    * A press. `twin` is whose it was; with one player leave it out, and each press is for
    * the side with more left. The credits don't answer presses: the scene scrolls them
-   * and calls creditsDone().
+   * and calls creditsDone(), or skipCredits() when someone asks to.
    */
   press(twin?: number): PartyEvent[] {
     if (this.phase === 'over' || this.phase === 'credits' || this.t < SETTLE[this.phase]) return [];
@@ -231,6 +233,16 @@ export class PartyShow {
       return [{ kind: 'page', page: this.page }];
     }
     return this.next();
+  }
+
+  /** Whether the credits have been up long enough to skip. */
+  get canSkip(): boolean {
+    return this.phase === 'credits' && this.t >= SKIP_AFTER;
+  }
+
+  /** The Skip button (or Escape, or B or Start on a controller): on to where the credits end. */
+  skipCredits(): PartyEvent[] {
+    return this.canSkip ? this.next() : [];
   }
 
   creditsDone(): PartyEvent[] {

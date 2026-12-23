@@ -6,6 +6,7 @@ import {
   ARROWS_PER_TURN, ArcheryGame, RINGS, archeryKey, arrowWords, points, roundMessage, sightAt, type ArcheryInput, type Arrow,
   type Point,
 } from '../services/archery';
+import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
 const SKY = 0x9fd3f0;
@@ -60,6 +61,8 @@ export class ArcheryRange {
   private word!: Phaser.GameObjects.Text;
   private shootButton!: Phaser.GameObjects.Container;
   private endPanel?: Phaser.GameObjects.Container;
+  /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
+  choices?: ChoiceButtons;
   private flight?: Phaser.Tweens.Tween;
 
   constructor(
@@ -91,6 +94,7 @@ export class ArcheryRange {
     this.root.destroy();
     this.root = undefined;
     this.endPanel = undefined;
+    this.choices = undefined;
     this.game = undefined;
     this.onClose();
   }
@@ -189,6 +193,7 @@ export class ArcheryRange {
     this.game!.again();
     this.endPanel?.destroy();
     this.endPanel = undefined;
+    this.choices = undefined;
     this.stuck.removeAll(true);
     this.startArrow();
   }
@@ -209,8 +214,10 @@ export class ArcheryRange {
     panel.add(s.add.text(0, -10, this.names.map((n, i) => `${n}: ${points(g.scores[i]!)}`).join('   ·   '), {
       fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center',
     }).setOrigin(0.5));
-    panel.add(this.button(-80, 40, 140, 'Play again', () => this.press('shoot'), true));
-    panel.add(this.button(80, 40, 140, 'Done', () => this.press('quit')));
+    this.choices = new ChoiceButtons(s, panel, 40, 140, [
+      { label: 'Play again', run: () => this.press('shoot') },
+      { label: 'Done', run: () => this.press('quit') },
+    ]);
     this.endPanel = panel;
     this.root!.add(panel);
   }

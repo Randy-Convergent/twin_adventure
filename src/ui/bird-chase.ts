@@ -7,6 +7,7 @@ import {
 } from '../services/bird-chase';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
+import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
 const SKY_TOP = 0x8f8fe0;
@@ -80,6 +81,8 @@ export class BirdChase {
   private word!: Phaser.GameObjects.Text;
   private flapButton!: Phaser.GameObjects.Container;
   private endPanel?: Phaser.GameObjects.Container;
+  /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
+  choices?: ChoiceButtons;
   private wait?: Phaser.Time.TimerEvent;
 
   constructor(
@@ -111,6 +114,7 @@ export class BirdChase {
     this.root.destroy();
     this.root = undefined;
     this.endPanel = undefined;
+    this.choices = undefined;
     this.starPics = [];
     this.wings = [];
     this.game = undefined;
@@ -263,6 +267,7 @@ export class BirdChase {
     this.game!.again(newSeed(), role);
     this.endPanel?.destroy();
     this.endPanel = undefined;
+    this.choices = undefined;
     this.startTurn();
   }
 
@@ -281,9 +286,11 @@ export class BirdChase {
     panel.add(s.add.text(0, -10, this.names.map((n, i) => `${n}: ${stars(g.scores[i]!)}`).join('   ·   '), {
       fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center',
     }).setOrigin(0.5));
-    panel.add(this.button(-134, 40, 124, 'Fly again', () => this.press('shoot'), true));
-    panel.add(this.button(0, 40, 124, g.role === 'cubby' ? 'Be the bird' : `Be ${family.cat2}`, () => this.press('switch')));
-    panel.add(this.button(134, 40, 124, 'Done', () => this.press('quit')));
+    this.choices = new ChoiceButtons(s, panel, 40, 124, [
+      { label: 'Fly again', run: () => this.press('shoot') },
+      { label: g.role === 'cubby' ? 'Be the bird' : `Be ${family.cat2}`, run: () => this.press('switch') },
+      { label: 'Done', run: () => this.press('quit') },
+    ]);
     this.endPanel = panel;
     this.root!.add(panel);
     this.drawBoard();

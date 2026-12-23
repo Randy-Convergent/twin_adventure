@@ -123,6 +123,24 @@ describe('neighborhood map', () => {
     expect(gates).toBeGreaterThan(0);
   });
 
+  it('hangs the pasture gate right beside the fence corner by the home, clear of the little library', () => {
+    const solid = layer('solid');
+    const pasture = map.layers
+      .find((l: { name: string }) => l.name === 'markers')
+      .objects.find((o: { type: string; name: string }) => o.type === 'area' && o.name === 'pasture');
+    // the pasture's top right corner post: the area is the inside of the fence
+    const cx = (pasture.x + pasture.width) / map.tilewidth;
+    const cy = pasture.y / map.tileheight - 1;
+    expect(TILE_NAMES[solid[cy * W + cx]! - map.tilesets[0].firstgid], 'corner post').toMatch(/^wire_fence_j/);
+    expect(solid[(cy + 1) * W + cx], 'gate under the corner post').toBe(gid('farm_gate'));
+    expect(solid[(cy + 2) * W + cx], 'fence carries on below the gate').toBe(gid('wire_fence_v'));
+    const library = solid.indexOf(gid('library_1_0'));
+    expect(cy + 1, 'gate not level with the library').not.toBe(Math.floor(library / W));
+    // both sides can be reached from the front door
+    const seen = reachable(() => false);
+    expect(seen.has((cy + 1) * W + cx - 1) && seen.has((cy + 1) * W + cx + 1)).toBe(true);
+  });
+
   it('runs the electric pasture fence from beside the home out to the tree line', () => {
     // The wire fence beside the house keeps going straight back past the yard, all the way to the
     // trees by the creek (the satellite view): one long run of wire fence posts.

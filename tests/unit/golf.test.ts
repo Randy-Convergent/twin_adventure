@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AIM_MAX, BALLS_PER_TURN, CLUBS, CUP, CourseGame, FLAGS, GIMME, MAX_OVER, RangeGame, TOO_FAST, angleTo, clubFor, distanceToPath,
+  AIM_MAX, BALLS_PER_TURN, CLUBS, CUP, CourseGame, FLAGS, GIMME, MAX_OVER, RangeGame, TOO_FAST, angleTo, clubAt, clubFor, distanceToPath,
   courseMessage, distance, flagAt, golfKey, hit, lieAt, powerAt, powerTo, rangeMessage, rangePoints, rangeShot, scoreName, shotWords,
   strokesFor, targetFor, turnAim, type Hole,
 } from '../../src/services/golf';
@@ -24,6 +24,17 @@ const TEST: Hole = {
 };
 const UP = -Math.PI / 2;
 
+/** A straight, level par 3 of 110 yards with a creek in front of the green. */
+const SHORT: Hole = {
+  name: 'Short', par: 3, width: 80, height: 150, tee: { x: 40, y: 136 }, pin: { x: 40, y: 26 }, tip: '',
+  areas: [
+    { lie: 'fairway', x: 40, y: 92, rx: 16, ry: 32 },
+    { lie: 'tee', x: 40, y: 136, rx: 7, ry: 5, box: true },
+    { lie: 'water', x: 40, y: 56, rx: 40, ry: 4, box: true },
+    { lie: 'green', x: 40, y: 26, rx: 15, ry: 12 },
+  ],
+};
+
 /** The power that carries the club `yards` (from a clean lie). */
 const powerFor = (club: keyof typeof CLUBS, yards: number) => yards / CLUBS[club].max;
 
@@ -38,8 +49,16 @@ describe('golf ground', () => {
     expect(lieAt(TEST, { x: 50, y: 201 })).toBe('out');
   });
 
+  it('the course has nine holes, par 36, each as long as its scorecard says', () => {
+    expect(HOLES.map((h) => h.par)).toEqual([5, 4, 3, 5, 4, 3, 5, 3, 4]);
+    for (const h of HOLES) {
+      const line = [h.tee, ...(h.route ?? []), h.pin];
+      const yards = line.slice(1).reduce((sum, p, i) => sum + distance(line[i]!, p), 0);
+      expect(Math.abs(yards - h.yards!), h.name).toBeLessThan(h.yards! * 0.03);
+    }
+  });
+
   it('every course hole has its tee on the tee box, its flag on the green, and a par of 3 to 5', () => {
-    expect(HOLES.length).toBeGreaterThanOrEqual(3);
     for (const h of HOLES) {
       expect(lieAt(h, h.tee)).toBe('tee');
       expect(lieAt(h, h.pin)).toBe('green');
@@ -113,7 +132,7 @@ describe('where to aim', () => {
     const near = { x: 50, y: 60 };
     expect(hit({ ...TEST, areas: TEST.areas.slice(0, 3) }, near, UP, powerTo({ ...TEST, areas: TEST.areas.slice(0, 3) }, near, TEST.pin)).holed).toBe(true);
     // a ball that has to come down in the long grass rolls less than on the green: the mark knows
-    const creek = HOLES[0]!;
+    const creek = SHORT;
     expect(distance(hit(creek, creek.tee, UP, powerTo(creek, creek.tee, creek.pin)).rest, creek.pin)).toBeLessThan(2);
     const putt = { x: 50, y: 30 };
     expect(hit(TEST, putt, UP, powerTo(TEST, putt, TEST.pin)).holed).toBe(true);
@@ -124,6 +143,62 @@ describe('where to aim', () => {
     expect(clubFor('sand', 50).id).toBe('iron');
     expect(clubFor('rough', 50).id).toBe('iron');
     expect(clubFor('fairway', 50).id).toBe('wedge');
+  });
+});
+
+describe('hills', () => {
+  it('a ball flies shorter uphill and further downhill, and the club and the mark allow for it', () => {
+    const from = { x: 50, y: 85 };
+    const far = (hill?: 'up' | 'down') => distance(from, hit({ ...TEST, hill }, from, UP, 0.4).landed);
+    expect(far('up')).toBeLessThan(far());
+    expect(far('down')).toBeGreaterThan(far());
+    for (const hill of ['up', 'down'] as const) {
+      const h = { ...SHORT, hill };
+      expect(hit(h, h.tee, UP, powerTo(h, h.tee, h.pin)).lie).toBe('green');
+    }
+    expect(clubAt({ ...TEST, hill: 'up' }, { x: 50, y: 70 }).id).toBe('iron'); // 50 yards plays like 57
+    expect(clubAt(TEST, { x: 50, y: 70 }).id).toBe('wedge');
+  });
+});
+
+/** A steady pretend random number, so the test plays the same rounds every time. */
+function dice(seed: number) {
+  return () => {
+    seed = (seed * 16807) % 2147483647;
+    return seed / 2147483647;
+  };
+}
+
+describe('playing the nine holes', () => {
+  it("Dad's way, hit on the mark, gets around in par or better with no splashes", () => {
+    const g = new CourseGame([0], HOLES);
+    while (g.phase !== 'over') {
+      g.lockAim(g.baseAim);
+      const s = g.swing(g.targetPower)!;
+      expect(s.penalty, `${g.current.name}: ${JSON.stringify(s)}`).toBe(false);
+      g.landed();
+    }
+    HOLES.forEach((h, i) => expect(g.cards[0]![i], h.name).toBeLessThanOrEqual(h.par));
+  });
+
+  it('a wobbly beginner still finishes most holes without being picked up', () => {
+    const roll = dice(7);
+    const over = HOLES.map(() => 0);
+    let picked = 0;
+    const rounds = 60;
+    for (let n = 0; n < rounds; n++) {
+      const g = new CourseGame([0], HOLES);
+      while (g.phase !== 'over') {
+        const i = g.hole;
+        g.lockAim(g.baseAim + (roll() - 0.5) * 0.12);
+        g.swing(g.targetPower + (roll() - 0.5) * 0.24);
+        if (g.pickedUp) picked++;
+        if (g.holeDone) over[i]! += g.strokes - HOLES[i]!.par;
+        g.landed();
+      }
+    }
+    expect(picked / (rounds * 9)).toBeLessThan(0.15);
+    over.forEach((o, i) => expect(o / rounds, HOLES[i]!.name).toBeLessThan(2)); // no hole is far harder than its par
   });
 });
 
@@ -187,7 +262,7 @@ describe('a shot', () => {
   });
 
   it('a hole in one on the par 3 with the right aim and power', () => {
-    const h = HOLES[0]!;
+    const h = SHORT;
     const d = distance(h.tee, h.pin);
     const s = hit(h, h.tee, angleTo(h.tee, h.pin), d / CLUBS.iron.max);
     expect(s.club).toBe('iron');
@@ -196,7 +271,7 @@ describe('a shot', () => {
   });
 
   it('a ball that lands short of the cup and rolls through it drops', () => {
-    const s = hit(HOLES[0]!, { x: 40, y: 66 }, UP, 38 / CLUBS.wedge.max); // lands 2 yards short, rolls on
+    const s = hit(SHORT, { x: 40, y: 66 }, UP, 38 / CLUBS.wedge.max); // lands 2 yards short, rolls on
     expect(s.club).toBe('wedge');
     expect(s.holed).toBe(true);
     expect(s.gimme).toBe(false);
@@ -228,7 +303,7 @@ function aceFromTee(g: CourseGame) {
 
 describe('a round on the course', () => {
   it('one player plays every hole and the round ends', () => {
-    const g = new CourseGame([0], [HOLES[0]!, HOLES[0]!]);
+    const g = new CourseGame([0], [SHORT, SHORT]);
     aceFromTee(g);
     expect(g.hole).toBe(1);
     expect(g.cards[0]).toEqual([1, undefined]);
@@ -239,20 +314,20 @@ describe('a round on the course', () => {
   });
 
   it('nobody takes more than par + 3: Dad picks the ball up', () => {
-    const g = new CourseGame([1], [HOLES[0]!]);
+    const g = new CourseGame([1], [SHORT]);
     for (let i = 0; i < 10 && g.phase !== 'over'; i++) swing(g, Math.PI / 2, 0.05); // little taps backward
     expect(g.phase).toBe('over');
-    expect(g.cards[0]![0]).toBe(HOLES[0]!.par + MAX_OVER);
+    expect(g.cards[0]![0]).toBe(SHORT.par + MAX_OVER);
     expect(courseMessage(g, ['Madison'])).toMatch(/Madison finished in 6 strokes/);
   });
 
   it('with two players each plays the hole in turn, and they take turns teeing off first', () => {
-    const g = new CourseGame([1, 0], [HOLES[0]!, HOLES[0]!]);
+    const g = new CourseGame([1, 0], [SHORT, SHORT]);
     expect(g.player).toBe(1);
     aceFromTee(g);
     expect(g.hole).toBe(0);
     expect(g.player).toBe(0);
-    expect(g.ball).toEqual(HOLES[0]!.tee); // back on the tee for the other twin
+    expect(g.ball).toEqual(SHORT.tee); // back on the tee for the other twin
     swing(g, Math.PI / 2, 0.05); // a little tap: still playing
     expect(g.player).toBe(0);
     while (g.hole === 0) swing(g, Math.PI / 2, 0.05);
@@ -267,14 +342,14 @@ describe('a round on the course', () => {
   });
 
   it('a tie is a tie, and Play again starts over', () => {
-    const g = new CourseGame([0, 1], [HOLES[0]!]);
+    const g = new CourseGame([0, 1], [SHORT]);
     aceFromTee(g);
     aceFromTee(g);
     expect(courseMessage(g, ['Amelia', 'Madison'])).toMatch(/tie/);
     g.again();
     expect(g.phase).toBe('aim');
     expect(g.totals).toEqual([0, 0]);
-    expect(g.ball).toEqual(HOLES[0]!.tee);
+    expect(g.ball).toEqual(SHORT.tee);
   });
 
   it('only swings in the power phase, and only keeps an aim while aiming', () => {
@@ -286,8 +361,8 @@ describe('a round on the course', () => {
     expect(g.swing(0.5)).toBeUndefined();
   });
 
-  it('the full course is par 11', () => {
-    expect(new CourseGame([0], HOLES).par).toBe(11);
+  it('the full course is par 36', () => {
+    expect(new CourseGame([0], HOLES).par).toBe(36);
   });
 });
 

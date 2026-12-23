@@ -47,6 +47,8 @@ export function paintHole(ctx: CanvasRenderingContext2D, hole: Hole, frame: Fram
     ctx.strokeRect(0, 0, hole.width, hole.height);
     ctx.setLineDash([]);
     treetops(ctx, hole, frame);
+    if (hole.deadPine) deadPine(ctx, hole.deadPine.x, hole.deadPine.y);
+    if (hole.clubhouse) clubhouse(ctx, hole.clubhouse.x, hole.clubhouse.y);
   }
   flag(ctx, hole, detail ? 2 / k : 1.2 / k);
 }
@@ -103,7 +105,7 @@ function ripples(ctx: CanvasRenderingContext2D, hole: Hole, frame: Frame): void 
   grid(frame, 5, (x, y) => {
     const px = x + noise(x, y) * 3;
     const py = y + noise(y, x) * 3;
-    const wet = (dx: number) => water.some((a) => inArea(a, { x: px + dx, y: py })) && lieAt(hole, { x: px + dx, y: py }) === 'water';
+    const wet = (dx: number) => water.some((a) => inArea(a, { x: px + dx, y: py })) && ['water', 'out'].includes(lieAt(hole, { x: px + dx, y: py }));
     if (wet(-1.6) && wet(1.6)) {
       ctx.moveTo(px - 1.2, py);
       ctx.quadraticCurveTo(px, py - 0.7, px + 1.2, py);
@@ -114,9 +116,12 @@ function ripples(ctx: CanvasRenderingContext2D, hole: Hole, frame: Frame): void 
 
 /** Fir trees from above, wherever the ground is trees, and thick forest all around the hole. */
 function treetops(ctx: CanvasRenderingContext2D, hole: Hole, frame: Frame): void {
+  const water = hole.areas.filter((a) => a.lie === 'water');
   grid(frame, TREE_STEP, (x, y) => {
     const lie = lieAt(hole, { x, y });
     if (lie !== 'trees' && lie !== 'out') return;
+    if (water.some((a) => inArea(a, { x, y }))) return; // a creek runs on into the forest
+    if (hole.deadPine && Math.hypot(x - hole.deadPine.x, y - hole.deadPine.y) < TREE_STEP) return; // it stands alone
     const n = noise(x, y);
     const r = TREE_STEP * (0.5 + n * 0.14);
     const cx = x + (n - 0.5) * 2;
@@ -128,6 +133,39 @@ function treetops(ctx: CanvasRenderingContext2D, hole: Hole, frame: Frame): void
     ctx.fillStyle = 'rgba(150,205,130,0.28)';
     star(ctx, cx - r * 0.12, cy - r * 0.15, r * 0.62, r * 0.36, n * 6 + 0.4);
   });
+}
+
+/** An old pine with no needles left: gray branches around a trunk, and their shadow. */
+function deadPine(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  for (const [dx, dy, color] of [[1.2, 1.5, 'rgba(10,30,15,0.4)'], [0, 0, '#b9ab98']] as const) {
+    ctx.strokeStyle = ctx.fillStyle = color;
+    ctx.lineWidth = 0.9;
+    ctx.beginPath();
+    for (let i = 0; i < 9; i++) {
+      const a = (i * Math.PI * 2) / 9 + noise(i, 3) * 0.4;
+      const r = 4.5 + noise(i, 7) * 2.5;
+      ctx.moveTo(x + dx, y + dy);
+      ctx.lineTo(x + dx + Math.cos(a) * r, y + dy + Math.sin(a) * r);
+    }
+    ctx.stroke();
+    disc(ctx, x + dx, y + dy, 1.5);
+  }
+}
+
+/** The clubhouse from above: a brown roof with its ridge, and a patio with round tables. */
+function clubhouse(ctx: CanvasRenderingContext2D, x: number, y: number): void {
+  ctx.fillStyle = '#c9b79a';
+  ctx.fillRect(x - 24, y - 12, 14, 26);
+  ctx.fillStyle = '#f4e9c8';
+  for (const dy of [-6, 1, 8]) disc(ctx, x - 17, y + dy, 2.2);
+  ctx.fillStyle = 'rgba(10,30,15,0.35)';
+  ctx.fillRect(x - 8.5, y - 14.5, 32, 34);
+  ctx.fillStyle = '#8a5a3c';
+  ctx.fillRect(x - 10, y - 16, 16, 34);
+  ctx.fillStyle = '#74492f';
+  ctx.fillRect(x + 6, y - 16, 16, 34);
+  ctx.fillStyle = '#a87350';
+  ctx.fillRect(x + 5.2, y - 16, 1.6, 34);
 }
 
 function disc(ctx: CanvasRenderingContext2D, x: number, y: number, r: number): void {
