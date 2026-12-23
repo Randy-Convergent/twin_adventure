@@ -39,7 +39,7 @@ export const CONTROLS: readonly [string, string][] = [
   ['Sound on/off', 'N  ·  the speaker button'],
   ['Menu', 'Esc or P  ·  the menu button'],
   ['Controller', 'Stick walk · A Action · B Jump · Y Swap · Start Menu'],
-  ['One Joy-Con', 'Sideways: bottom button Action, sides Jump, + or − Menu'],
+  ['One Joy-Con', 'Hold sideways: bottom button Action, sides Jump'],
   ['2 players', 'P1: WASD, E, Space  ·  P2: arrows, Enter, Right Shift'],
 ];
 
