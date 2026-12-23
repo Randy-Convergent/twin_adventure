@@ -2342,7 +2342,7 @@ test('day and night: the sun goes down, the windows and Christmas lights glow, a
     const n = w.night;
     return {
       dark: n.dark as number, shade: n.shade.visible as boolean, windows: n.windows[0].image.visible as boolean,
-      twin: n.lights[0].light.visible as boolean, glow: w.holiday.glow.visible as boolean,
+      twin: n.flashlights.every((f: any) => f.beam[0].visible && f.stick.visible) as boolean, glow: w.holiday.glow.visible as boolean,
     };
   });
   /** Let this many minutes go by at once. */
@@ -2355,6 +2355,19 @@ test('day and night: the sun goes down, the windows and Christmas lights glow, a
   expect(await sky()).toEqual(day);
   await wait(4); // past sunset
   await expect.poll(sky).toEqual(night);
+  // each twin's flashlight points where she walks, and goes on pointing there when she stands still
+  const beam = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const { rotation } = w.night.flashlights[w.leader].beam[0];
+    return { x: Math.round(Math.cos(rotation)) + 0, y: Math.round(Math.sin(rotation)) + 0 };
+  });
+  for (const [key, x, y] of [['ArrowLeft', -1, 0], ['ArrowDown', 0, 1]] as const) {
+    await page.keyboard.down(key);
+    await expect.poll(beam).toEqual({ x, y });
+    await page.keyboard.up(key);
+    await page.waitForTimeout(300);
+    expect(await beam()).toEqual({ x, y });
+  }
   // the map is drawn as by day: its camera leaves out the shade and everything that shines
   expect(await page.evaluate(() => {
     const w = (window as any).game.scene.getScene('world');

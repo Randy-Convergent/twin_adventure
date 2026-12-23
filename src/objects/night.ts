@@ -3,6 +3,8 @@ import tileNames from '../../tools/art/tile_names.json';
 import { isWindow } from '../services/holiday-lights';
 import { pictures } from '../services/snow';
 import type { Sky } from '../services/daylight';
+import { BEAM, beamAt, held, swing } from '../services/flashlight';
+import type { Character } from './character';
 
 const LIGHT = 'night-light';
 const LIGHT_SIZE = 256;
@@ -43,7 +45,63 @@ function litWindows(scene: Phaser.Scene, d: Uint8ClampedArray, name: string): st
   return key;
 }
 
-/** Something that shines a little after dark, so it is easy to find: the twins, a clue. */
+const BEAM_KEY = 'flashlight-beam';
+const STICK = 'flashlight';
+/**
+ * How much a flashlight brightens red, green and blue. Night (NIGHT in services/daylight.ts) takes away most of the red and
+ * least of the blue, so this gives back the most red: in the light things have their colors of the day, a little warm.
+ */
+const WARM = 0x8c630a;
+/** How much of that there is where a twin stands: enough to see her, too little to look like a lamp. */
+const NEAR = { width: 110, height: 150, up: 46, strength: 0.4 } as const;
+
+/** The light of a flashlight, pointing right, and the flashlight itself. */
+function makeFlashlight(scene: Phaser.Scene): void {
+  if (scene.textures.exists(BEAM_KEY)) return;
+  const canvas = document.createElement('canvas');
+  canvas.width = BEAM.length;
+  canvas.height = BEAM.half * 2;
+  const ctx = canvas.getContext('2d')!;
+  const out = ctx.createImageData(canvas.width, canvas.height);
+  for (let y = 0; y < canvas.height; y++) {
+    for (let x = 0; x < canvas.width; x++) out.data.set([255, 255, 255, Math.round(beamAt(x, y + 0.5 - BEAM.half) * 255)], (y * canvas.width + x) * 4);
+  }
+  ctx.putImageData(out, 0, 0);
+  scene.textures.addCanvas(BEAM_KEY, canvas);
+
+  const g = scene.make.graphics({}, false);
+  g.fillStyle(0x1d1b2e, 1).fillRect(0, 2, 15, 8).fillRect(13, 0, 7, 12);
+  g.fillStyle(0xe4574c, 1).fillRect(2, 4, 11, 4).fillStyle(0xc9ccd6, 1).fillRect(14, 2, 3, 8).fillStyle(0xfff6c8, 1).fillRect(17, 2, 2, 8);
+  g.generateTexture(STICK, 20, 12);
+  g.destroy();
+}
+
+/**
+ * Phaser idea: a blend mode of our own. ADD lays the light's color over everything like fog. Real
+ * light makes what it falls on brighter and leaves black things black, so this one multiplies: a
+ * pixel becomes itself times (1 + the light). Snow turns bright, a road stays dark.
+ */
+const litBy = new WeakMap<object, number>();
+function lightBlend(scene: Phaser.Scene): number {
+  const r = scene.sys.renderer;
+  if (!(r instanceof Phaser.Renderer.WebGL.WebGLRenderer)) return Phaser.BlendModes.ADD;
+  let mode = litBy.get(r);
+  if (mode === undefined) {
+    mode = r.addBlendMode([r.gl.DST_COLOR, r.gl.ONE], r.gl.FUNC_ADD);
+    litBy.set(r, mode);
+  }
+  return mode;
+}
+
+interface Flashlight {
+  who: Character;
+  beam: Phaser.GameObjects.Image[];
+  near: Phaser.GameObjects.Image;
+  stick: Phaser.GameObjects.Image;
+  angle: number;
+}
+
+/** Something that shines a little after dark, so it is easy to find: a clue. */
 export interface Shining {
   of: { x: number; y: number; visible: boolean };
   /** How far the light reaches (pixels), how strong it is, and how far above the feet its middle is. */
@@ -65,11 +123,13 @@ export class Night {
   /** The lit windows, and whatever addGlow() added. */
   private windows: { image: Phaser.GameObjects.Image; strength: number }[];
   private lights: { s: Shining; light: Phaser.GameObjects.Image }[];
+  private flashlights: Flashlight[];
   /** How dark it is now, 0 to 1. */
   dark = 0;
 
-  constructor(private readonly scene: Phaser.Scene, depth: number, houses: readonly { name: string; x: number; y: number }[], pixels: Uint8ClampedArray, shining: readonly Shining[]) {
+  constructor(private readonly scene: Phaser.Scene, depth: number, houses: readonly { name: string; x: number; y: number }[], pixels: Uint8ClampedArray, shining: readonly Shining[], twins: readonly Character[]) {
     makeLight(scene);
+    makeFlashlight(scene);
     this.shade = scene.add.rectangle(0, 0, 1, 1, 0xffffff).setOrigin(0).setDepth(depth).setBlendMode(Phaser.BlendModes.MULTIPLY).setVisible(false);
     // each house's lit windows twice: on the house, under anyone who stands in front, and faintly over the shade to shine
     this.windows = houses.flatMap((h) => {
@@ -79,6 +139,19 @@ export class Night {
     this.lights = shining.map((s) => ({
       s, light: scene.add.image(0, 0, LIGHT).setDepth(depth + 1).setTint(0xffe2ae).setBlendMode(Phaser.BlendModes.ADD).setDisplaySize(s.size * 2, s.size * 2).setVisible(false),
     }));
+    const blend = lightBlend(scene);
+    const lit = (key: string) => scene.add.image(0, 0, key).setDepth(depth + 1).setTint(WARM).setBlendMode(blend).setVisible(false);
+    this.flashlights = twins.map((who) => ({
+      who, angle: held(who.dir).angle,
+      // twice, because once can only double what is there, and red needs more
+      beam: [0, 1].map(() => lit(BEAM_KEY).setOrigin(0, 0.5)),
+      near: lit(LIGHT).setDisplaySize(NEAR.width, NEAR.height),
+      stick: scene.add.image(0, 0, STICK).setOrigin(0.3, 0.5).setVisible(false),
+    }));
+    // after everyone has moved, so the light doesn't trail a frame behind
+    const point = (_time: number, dtMs: number) => this.pointFlashlights(dtMs);
+    scene.events.on(Phaser.Scenes.Events.POST_UPDATE, point);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.events.off(Phaser.Scenes.Events.POST_UPDATE, point));
   }
 
   /** Something else that shines after dark: a picture of only its light, drawn over the shade for as long as `of` is there. */
@@ -95,7 +168,7 @@ export class Night {
 
   /** What the map popout leaves out: the map is always drawn as by day. */
   get hidden(): Phaser.GameObjects.GameObject[] {
-    return [this.shade, ...this.windows.map((w) => w.image), ...this.lights.map((l) => l.light)];
+    return [this.shade, ...this.windows.map((w) => w.image), ...this.lights.map((l) => l.light), ...this.flashlights.flatMap((f) => [...f.beam, f.near, f.stick])];
   }
 
   /** Call every frame. */
@@ -109,6 +182,26 @@ export class Night {
     for (const { s, light } of this.lights) {
       light.setVisible(dark > 0 && s.of.visible);
       if (light.visible) light.setPosition(s.of.x, s.of.y - s.up).setAlpha(dark * s.strength);
+    }
+    this.pointFlashlights(0);
+  }
+
+  /** Each twin's flashlight follows her hand and swings to where she faces. */
+  private pointFlashlights(dtMs: number): void {
+    for (const f of this.flashlights) {
+      const { sprite, dir } = f.who;
+      const { hand, from, angle } = held(dir);
+      f.angle = swing(f.angle, angle, dtMs);
+      const on = this.dark > 0 && sprite.visible;
+      for (const o of [...f.beam, f.near]) o.setVisible(on);
+      // on a bike she sits higher (her picture's origin moves), and the light is the bike's
+      const lift = (sprite.originY - 1) * sprite.height;
+      f.stick.setVisible(on && lift === 0);
+      if (!on) continue;
+      const [x, y] = [sprite.x, sprite.y - lift];
+      for (const b of f.beam) b.setPosition(x + from.x, y + from.y).setRotation(f.angle).setAlpha(this.dark);
+      f.near.setPosition(x, y - NEAR.up).setAlpha(this.dark * NEAR.strength);
+      f.stick.setPosition(x + hand.x, y + hand.y).setRotation(f.angle).setAlpha(Math.min(1, this.dark * 3)).setDepth(sprite.depth + (dir === 'up' ? -0.2 : 0.2));
     }
   }
 }
