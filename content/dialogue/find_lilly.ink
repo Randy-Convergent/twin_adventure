@@ -31,6 +31,11 @@ VAR hint = "1"
 VAR route = "field"
 // set by the choice at the end of the opening talk, for the game to act on: "field" or "street"
 VAR outcome = ""
+// what the world looks like, so that no line argues with the screen: sky is "day" or "night", snow and
+// lights (the Christmas lights and decorations) are "yes" or "no". The way to the pet never changes
+VAR sky = "day"
+VAR snow = "no"
+VAR lights = "no"
 
 === intro ===
 # speaker: {parent2_name}
@@ -67,7 +72,7 @@ Where should we look first?
 - "done":
   { shuffle:
   - Best {dog}-finders in the whole neighborhood. # speaker: {parent_name}
-  - The whole neighborhood is yours to explore. Just be home for dinner! # speaker: {parent_name}
+  - The whole neighborhood is yours to explore. { sky == "night":Stay together in the dark!|Just be home for dinner!} # speaker: {parent_name}
   - Have you tried the trampoline yet? Or the bikes? # speaker: {parent_name}
   }
 - else:
@@ -126,7 +131,7 @@ She went this way. Let's ask {friend1_name} across the street. She sees everythi
     # speaker: {friend1_name}
     YES! A big golden dog zoomed past, chasing a squirrel!
     # speaker: {friend1_name}
-    They ran up the street. Watch out, the grass is muddy!
+    They ran up the street. Watch out, it's muddy!
   }
   -> choice
 - "done":
@@ -312,7 +317,7 @@ Wait. What is {pet} holding?
 - else:
   { shuffle:
   - Meeeh! (The goat saw a squirrel zoom by. And a big golden dog zoom after it!) # speaker: Goat
-  - Mehh? (The goat chews some grass and thinks. Your friends might know more.) # speaker: Goat
+  - Mehh? (The goat chews some { snow == "yes":hay|grass} and thinks. Your friends might know more.) # speaker: Goat
   - Meh-eh-eh! (The goat would like a snack, please.) # speaker: Goat
   }
 }
@@ -375,7 +380,7 @@ Our bikes go back in the garage. Yours can stay out for more riding!
   Hey, there's {pet}! Better get home, your family will be so happy! # speaker: Jogger
 - else:
   { shuffle:
-  - Hi there! Just doing my morning jog. Three more laps to go! # speaker: Jogger
+  - Hi there! Just doing my { sky == "night":evening|daily} jog. Three more laps to go! # speaker: Jogger
   - Whew! Hi, {leader}! Hi, {other}! Running is fun, but I need a little break. # speaker: Jogger
   - Looking for {pet}? I haven't seen {pet} on my run. Try asking your friends! # speaker: Jogger
   - Did you know running makes your heart strong? Want to race to the next driveway? Ha ha, just kidding! # speaker: Jogger
@@ -394,8 +399,8 @@ Our bikes go back in the garage. Yours can stay out for more riding!
   Well hello, {pet}! Off you go home now, all of you. # speaker: Mail carrier
 - else:
   { shuffle:
-  - Good day, {leader}! Rain or shine, the mail gets delivered. # speaker: Mail carrier
-  - My bag is full of letters and birthday cards today. Somebody's going to be happy! # speaker: Mail carrier
+  - { sky == "night":Good evening|Good day}, {leader}! Rain or shine, the mail gets delivered. # speaker: Mail carrier
+  - My bag is full of letters and { lights == "yes":Christmas|birthday} cards today. Somebody's going to be happy! # speaker: Mail carrier
   - Lost {pet}? Oh no! I'll keep my eyes open on my route. Your friends might know something too. # speaker: Mail carrier
   - Hi, {other}! I know every mailbox on this street. Some of them even have flags! # speaker: Mail carrier
   }
@@ -429,7 +434,7 @@ Our bikes go back in the garage. Yours can stay out for more riding!
 - "ask_friend1":
   { hint == "1":{friend1_name} sees everything from her front yard. Go say hi!|Cross our street and take the side road. {friend1_name} is on the left. Press Action to talk.} # speaker: {parent2_name}
 - "find_clue2":
-  { hint == "1":{dog} ran up the street. Watch for muddy grass!|Go up your street to the red car. The paw prints are in the mud next to it.} # speaker: {friend1_name}
+  { hint == "1":{dog} ran up the street. Watch for a muddy spot!|Go up your street to the red car. The paw prints are in the mud next to it.} # speaker: {friend1_name}
 - "ask_friend2":
   { hint == "1":Those paw prints go to {friend2_name}'s house. Maybe she saw {dog}!|{friend2_name} is up our street, near the circle at the end. Press Action to talk.} # speaker: {parent_name}
 - "find_clue3":

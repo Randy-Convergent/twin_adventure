@@ -17,6 +17,7 @@ import * as Phaser from 'phaser';
  *   library-open (a twin pressed Action at the little library: the HUD shows the bookshelf)
  *   library-close (the bookshelf closed: World lets the twins walk again)
  *   book-read ({ newStar, trophy }: a book was read to the end and its prize shows, for its sound)
+ *   dialogue-start may carry a third value, opener: a knot of small talk to say first (services/small-talk.ts)
  *   hoops-open (twin: a twin pressed Action on the basketball court: the HUD starts the game)
  *   hoops-close (the basketball game closed: World lets the twins walk again)
  *   hoops-shot (result: a shot landed, for its sound)   hoops-over (a round of shots ended)

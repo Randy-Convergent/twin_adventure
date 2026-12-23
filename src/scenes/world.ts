@@ -30,7 +30,8 @@ import { STICKERS, gameSticker, loadStickers, stickerBook, stickersForQuests, st
 import { lookOn, setAllLooks } from '../services/looks';
 import { SNOWY_TILES, Snowfall, grassPatch, snowyTiles } from '../objects/snow';
 import { HolidayLights } from '../objects/holiday-lights';
-import { passTime, setClock } from '../services/daylight';
+import { isNight, passTime, setClock } from '../services/daylight';
+import { SmallTalk, smallTalkFits, speakerOf, worldVars, type Chat } from '../services/small-talk';
 import { Night } from '../objects/night';
 import { storage } from '../services/storage';
 import { HOME_SPOTS, PETS, PET_IDS, goalFor, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
@@ -139,6 +140,9 @@ export class WorldScene extends Phaser.Scene {
   private snowfall?: Snowfall;
   private holiday!: HolidayLights;
   private night!: Night;
+  /** Is it dark out? People talk about it, and about the snow and the lights (services/small-talk.ts). */
+  private dark = false;
+  private smallTalk = new SmallTalk();
   /** The bare patches in the snow under clues and lost things: each shows while what lies on it does. */
   private patches: { of: Phaser.GameObjects.Sprite | Phaser.GameObjects.Image; patch: Phaser.GameObjects.Image }[] = [];
   private herd?: Herd;
@@ -288,6 +292,7 @@ export class WorldScene extends Phaser.Scene {
     this.bikeSprites = [];
     this.bikeHints = [];
     this.looks = { snow: false, lights: false };
+    this.smallTalk = new SmallTalk();
     this.fencePictures = [];
     this.snowfall = undefined;
     this.patches = [];
@@ -1306,6 +1311,13 @@ export class WorldScene extends Phaser.Scene {
     return (x, y) => taken.has(`${x},${y}`);
   }
 
+  /** Does this person talk about the night, the snow or the lights now? Not while the story is waiting for them. */
+  private chat(who: string, knot: string): Chat | undefined {
+    const { stage, info } = this.quest;
+    if (!smallTalkFits(who, knot, stage === 'done') || stage === 'intro' || stage === 'go_home' || (stage !== 'done' && info.target === who)) return undefined;
+    return this.smallTalk.next(who, { night: this.dark, ...this.looks }, knot === who);
+  }
+
   /** Start a conversation, with a person or (`who`) someone else a quest step waits for. */
   private talk(knot: string, npc?: Npc, who: string | undefined = npc?.id): void {
     if (this.talking) return;
@@ -1324,7 +1336,10 @@ export class WorldScene extends Phaser.Scene {
       (t.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
       t.animate(0, 0);
     }
-    bus.emit('dialogue-start', knot, { ...nameVars(this.leader), stage: this.quest.stage, route: this.quest.route });
+    const chat = this.chat(npc?.id ?? speakerOf(knot), knot);
+    const vars = { ...nameVars(this.leader), ...worldVars({ night: this.dark, ...this.looks }), stage: this.quest.stage, route: this.quest.route };
+    if (chat?.alone) bus.emit('dialogue-start', chat.knot, vars);
+    else bus.emit('dialogue-start', knot, vars, chat?.knot);
   }
 
   /** Stop the twins and ask the HUD to open the library's shelf. Like a conversation, it holds the game still. */
@@ -2314,6 +2329,7 @@ export class WorldScene extends Phaser.Scene {
   /** The sun goes on its way, and what glows after dark with it. */
   private passTime(time: number, dtMs: number): void {
     const sky = passTime(dtMs);
+    this.dark = isNight(sky);
     this.night.update(sky);
     this.holiday.update(time, sky.dark);
   }
