@@ -15,6 +15,7 @@
  * Distances are world pixels (a tile is 64). The drone's position is the middle of the screen.
  */
 import { TILE } from '../config';
+import type { Difficulty } from './difficulty';
 import { seeded } from './horse-ride';
 import type { Spot } from './scenarios';
 
@@ -120,6 +121,12 @@ export const TOP_SPEED = 1150;
 export const EASE_MS = 260;
 /** No new photo for this long (ms) and a pointer shows the way to the nearest thing left. */
 export const POINTER_MS = 12_000;
+/** What each level changes: how long the battery lasts, and how soon the pointer helps (ms). */
+export const LEVELS: Record<Difficulty, { battery: number; pointer: number }> = {
+  easy: { battery: 180_000, pointer: 7_000 },
+  medium: { battery: BATTERY_MS, pointer: POINTER_MS },
+  hard: { battery: 80_000, pointer: 18_000 },
+};
 /** After the last photo there is a moment to look before the flight ends (ms). */
 export const DONE_MS = 1600;
 /** The longest step taken at once (ms), so a slow frame doesn't jump the drone across the street. */
@@ -178,7 +185,7 @@ export class DroneGame {
   list: Subject[] = [];
   /** The best stars so far, by subject id. */
   photos = new Map<string, Stars>();
-  battery = BATTERY_MS;
+  battery: number;
   private vel: Point = { x: 0, y: 0 };
   private riseMs = 0;
   private sincePhoto = 0;
@@ -192,7 +199,7 @@ export class DroneGame {
    * `twins` are twin numbers (0 or 1); with two, the first flies first. `half` is half of what the
    * screen shows at cruising height (px).
    */
-  constructor(readonly twins: readonly number[], private readonly map: FlightMap, private half: Point, seed = 1) {
+  constructor(readonly twins: readonly number[], private readonly map: FlightMap, private half: Point, seed = 1, public difficulty: Difficulty = 'medium') {
     if (!twins.length) throw new Error('DroneGame needs at least one twin');
     const rand = seeded(seed);
     this.deck = map.subjects.filter((s) => reachable(s, map, half));
@@ -201,6 +208,7 @@ export class DroneGame {
       [this.deck[i], this.deck[j]] = [this.deck[j]!, this.deck[i]!];
     }
     this.pos = { ...map.start };
+    this.battery = LEVELS[difficulty].battery;
     this.lineUp();
   }
 
@@ -210,14 +218,15 @@ export class DroneGame {
     for (let i = 0; i < Math.min(LIST_SIZE, this.deck.length); i++) this.list.push(this.deck[(this.next + i) % this.deck.length]!);
     this.next += LIST_SIZE;
     this.photos = new Map();
-    this.battery = BATTERY_MS;
+    this.battery = LEVELS[this.difficulty].battery;
     this.riseMs = this.sincePhoto = this.doneMs = 0;
     this.vel = { x: 0, y: 0 };
     this.pos = this.clamp(this.map.start);
   }
 
   /** Another flight with the next list. With two players the other twin flies first. */
-  again(): void {
+  again(difficulty = this.difficulty): void {
+    this.difficulty = difficulty;
     this.flown += 1;
     this.lineUp();
   }
@@ -262,7 +271,7 @@ export class DroneGame {
 
   /** The way to the nearest thing still to photograph (radians), once the twins have looked for a while. */
   pointer(): number | undefined {
-    if (this.phase !== 'flying' || this.sincePhoto < POINTER_MS) return undefined;
+    if (this.phase !== 'flying' || this.sincePhoto < LEVELS[this.difficulty].pointer) return undefined;
     const got = this.inFinder(); // (inFinder gives something still needed before something already photographed)
     if (got && !this.photos.has(got.subject.id)) return undefined;
     let best: Point | undefined;

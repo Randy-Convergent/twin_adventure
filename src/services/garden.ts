@@ -19,6 +19,7 @@
  * its mirror image, and dead ends are opened up so there is always a way out. When the players' side
  * wins, the next garden is a little harder. When players are on both sides it stays the same.
  */
+import type { Difficulty } from './difficulty';
 import { hoopsKey } from './hoops';
 import { seeded } from './horse-ride';
 import { KEYS, keyButton } from './players';
@@ -79,6 +80,15 @@ const KEEN_STEP = 0.1;
 const WATCHFUL = 5;
 const DREAMY = 0.45;
 const DREAMY_STEP = 0.08;
+/**
+ * What each level adds to the side the game plays: to the friends' speed and the most it gets, and how often they head for
+ * Mom; or to Mom's speed and the most that gets, and how often she isn't looking. With players on both sides nothing changes, so it stays fair.
+ */
+export const LEVELS: Record<Difficulty, { friend: number; keen: number; mom: number; dreamy: number }> = {
+  easy: { friend: -0.6, keen: -0.1, mom: -0.5, dreamy: 0.15 },
+  medium: { friend: 0, keen: 0, mom: 0, dreamy: 0 },
+  hard: { friend: 0.6, keen: 0.15, mom: 0.2, dreamy: -0.15 },
+};
 /** How far (steps) she goes after a chaser at bath time. */
 const HUNT = 8;
 /** How long bath time lasts (ms). */
@@ -270,7 +280,7 @@ export class GardenGame {
   private rand: () => number = Math.random;
 
   /** `roles`: who each player is, player 1 first. The game plays the rest. */
-  constructor(readonly roles: readonly Who[], seed: number) {
+  constructor(readonly roles: readonly Who[], seed: number, public difficulty: Difficulty = 'medium') {
     const player = (who: Who) => {
       const i = roles.indexOf(who);
       return i < 0 ? undefined : i;
@@ -290,9 +300,16 @@ export class GardenGame {
     return this.versus ? undefined : this.level - 1 + (this.playersWon ? 1 : 0);
   }
 
-  /** The next round, a bit harder if the players' side just won. */
-  again(seed: number): void {
-    if (this.playersWon) this.level += 1;
+  /** This level's numbers. */
+  private get rules(): (typeof LEVELS)[Difficulty] {
+    return LEVELS[this.versus ? 'medium' : this.difficulty];
+  }
+
+  /** The next round, a bit harder if the players' side just won. Another difficulty starts over at the first garden. */
+  again(seed: number, difficulty = this.difficulty): void {
+    if (difficulty !== this.difficulty && !this.versus) this.level = 1;
+    else if (this.playersWon) this.level += 1;
+    this.difficulty = difficulty;
     this.rounds += 1;
     this.plant(seed);
   }
@@ -412,14 +429,14 @@ export class GardenGame {
   private chaserSpeed(c: Chaser): number {
     const momPlays = this.mom.player !== undefined;
     const harder = momPlays && !this.versus ? FRIEND_STEP * (this.level - 1) : 0;
-    const speed = c.player !== undefined ? (this.versus ? RIVAL_SPEED : PLAYER_SPEED) : momPlays ? Math.min(FRIEND_MAX, FRIEND_SPEED + harder) : HELPER_SPEED;
+    const speed = c.player !== undefined ? (this.versus ? RIVAL_SPEED : PLAYER_SPEED) : momPlays ? this.rules.friend + Math.min(FRIEND_MAX, FRIEND_SPEED + harder) : HELPER_SPEED;
     return this.bath > 0 ? speed * SLIPPERY : speed;
   }
 
   // ------------------------------------------------------------------ Mom
   private moveMom(ms: number, events: GardenEvent[]): void {
     const m = this.mom;
-    const speed = m.player === undefined ? Math.min(MOM_MAX, MOM_SPEED + MOM_STEP * (this.level - 1)) : MOM_SPEED;
+    const speed = m.player === undefined ? this.rules.mom + Math.min(MOM_MAX, MOM_SPEED + MOM_STEP * (this.level - 1)) : MOM_SPEED;
     if (m.player !== undefined) this.turn(m, false);
     advance(m, (speed * ms) / 1000, () => {
       this.pick(m.cell, events);
@@ -447,7 +464,7 @@ export class GardenGame {
     const buckets = stepsFrom(this.garden, this.garden.buckets.filter((b) => this.hasBucket(b)));
     const here = near[index(m.cell)]!;
     const hunting = this.bath > 1500 && here <= HUNT;
-    const dreaming = this.rand() < Math.max(0.04, DREAMY - DREAMY_STEP * (this.level - 1));
+    const dreaming = this.rand() < Math.max(0.04, DREAMY + this.rules.dreamy - DREAMY_STEP * (this.level - 1));
     const badness = (w: Way): number => {
       const i = index(stepTo(m.cell, w));
       if (hunting) return near[i]!;
@@ -493,7 +510,7 @@ export class GardenGame {
     const steps = stepsFrom(this.garden, [this.mom.cell]);
     const far = (w: Way) => steps[index(stepTo(c.cell, w))]!;
     if (this.bath > 0) return ways.reduce((a, b) => (far(b) > far(a) ? b : a));
-    const keen = KEEN[CHASERS.indexOf(c.who)]! + (this.mom.player !== undefined && !this.versus ? KEEN_STEP * (this.level - 1) : 0);
+    const keen = KEEN[CHASERS.indexOf(c.who)]! + (this.mom.player !== undefined && !this.versus ? this.rules.keen + KEEN_STEP * (this.level - 1) : 0);
     if (this.rand() >= keen) return ways[Math.floor(this.rand() * ways.length)];
     return ways.reduce((a, b) => (far(b) < far(a) ? b : a));
   }

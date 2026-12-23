@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { DIFFICULTIES } from '../../src/services/difficulty';
 import {
   BATH_MS, BLANKET, CHASERS, COLS, EVERYONE, GardenGame, GardenPicks, HUGS, HUG_MS, MOM_START, READY_MS, ROWS, THEMES, WAYS,
   gardenKey, makeGarden, roundMessage, spot, stepsFrom, wayOf, type Cell, type GardenEvent, type Way, type Who,
@@ -264,6 +265,56 @@ describe('Mom', () => {
     }
     expect(won).toBeGreaterThan(0);
     expect(won).toBeLessThan(12);
+  });
+});
+
+describe('easy, medium and hard', () => {
+  /** How a simple player does in the first garden, over many: how often she wins, and the berries nobody picked. A twin runs straight at Mom, and Mom goes for the nearest berry with nobody near it. */
+  const played = (role: Who, d: (typeof DIFFICULTIES)[number]) => {
+    let won = 0;
+    let left = 0;
+    for (let seed = 0; seed < 16; seed++) {
+      const g = new GardenGame([role], seed, d);
+      for (let t = 0; g.phase !== 'over'; t += 33) {
+        if (g.phase === 'playing' && t % 132 === 0) {
+          const me = role === 'mom' ? g.mom : g.chasers.find((c) => c.player === 0)!;
+          const steps = stepsFrom(g.garden, role === 'mom' ? g.garden.berries.filter((b) => g.hasBerry(b)) : [g.mom.cell]);
+          const near = role === 'mom' ? g.chasers.filter((c) => c.mode === 'chasing').map((c) => stepsFrom(g.garden, [c.cell])) : [];
+          const cost = (w: Way) => {
+            const n = at(beside(me.cell, w));
+            return (steps[n] ?? Infinity) + near.reduce((sum, s) => sum + Math.max(0, 7 - (s[n] ?? 7)) ** 2 * 2, 0);
+          };
+          const best = ways.reduce((a, b) => (cost(b) < cost(a) ? b : a));
+          if (cost(best) < Infinity) g.steer(0, best);
+        }
+        g.step(33);
+      }
+      if (g.playersWon) won++;
+      left += g.garden.berries.filter((b) => g.hasBerry(b)).length;
+    }
+    return { won, left };
+  };
+
+  it('the same player does better on easy than on hard, as a twin and as Mom', () => {
+    expect(played('twin1', 'easy').won).toBeGreaterThan(played('twin1', 'hard').won);
+    expect(played('mom', 'easy').left).toBeLessThan(played('mom', 'hard').left);
+  });
+
+  it('change nothing when there is a player on each side, so it stays fair', () => {
+    const play = (d: (typeof DIFFICULTIES)[number]) => {
+      const g = new GardenGame(['mom', 'twin1'], 4, d);
+      run(g, 20_000);
+      return JSON.stringify([g.mom, g.chasers, g.hugs]);
+    };
+    expect(play('easy')).toBe(play('medium'));
+    expect(play('hard')).toBe(play('medium'));
+  });
+
+  it('start over at the first garden when the next one is on another', () => {
+    const g = playing(['twin1']);
+    g.level = 3;
+    g.again(2, 'hard');
+    expect([g.difficulty, g.level]).toEqual(['hard', 1]);
   });
 });
 

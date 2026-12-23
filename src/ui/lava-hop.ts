@@ -3,10 +3,11 @@ import tileNames from '../../tools/art/tile_names.json';
 import { FONT } from '../config';
 import { PERSON } from '../objects/character';
 import type { RoundScore } from '../services/bests';
+import { difficultyOf } from '../services/difficulty';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
-  BARK_MS, BARK_SHAKE_MS, HOPS, HOP_MS, HOT_MS, LavaGame, ROWS, isSteady, lavaKey, result, roundMessage, stickDir, tireAt,
+  HOPS, HOP_MS, HOT_MS, LEVELS, LavaGame, ROWS, isSteady, lavaKey, result, roundMessage, stickDir, tireAt,
   type HopDir, type LavaEvent, type LavaSpot, type Runner,
 } from '../services/lava';
 import { RoundKeeper, showBest } from './best-score';
@@ -99,6 +100,8 @@ export class LavaHop {
     private readonly scene: Phaser.Scene,
     /** Called once the game closes, so the scene can hand the controls back. */
     private readonly onClose: () => void,
+    /** 'Level' on the end panel: pick how hard it is, then play again. */
+    private readonly pickLevel: () => void,
   ) {}
 
   get isOpen(): boolean {
@@ -108,7 +111,7 @@ export class LavaHop {
   /** Open with these twins (0 or 1). With two, the first twin always has the top lane, whoever pressed Action. */
   open(twins: number[]): void {
     if (this.root) return;
-    this.game = new LavaGame([...twins].sort(), newSeed());
+    this.game = new LavaGame([...twins].sort(), newSeed(), difficultyOf('lava'));
     this.draw();
     this.startRound();
   }
@@ -300,10 +303,11 @@ export class LavaHop {
         tire.setAlpha(Phaser.Math.Linear(tire.alpha, under ? 0 : 1, 0.3)).setScale(Phaser.Math.Linear(tire.scale, under ? 0.6 : 1, 0.3));
       } else if (s.kind === 'bark') {
         const stood = s === on ? r.stoodMs : 0;
-        const shake = stood > BARK_SHAKE_MS ? Math.sin(this.clock / 32) * 2 * lane.k : 0;
+        const { bark } = LEVELS[this.game!.difficulty];
+        const shake = stood > bark / 2 ? Math.sin(this.clock / 32) * 2 * lane.k : 0;
         const chips = pic.getAt(1) as Phaser.GameObjects.Graphics;
         pic.setPosition(x0 + shake, y0);
-        chips.setScale(1 - 0.45 * Math.min(1, stood / BARK_MS)); // it shrinks as it sinks
+        chips.setScale(1 - 0.45 * Math.min(1, stood / bark)); // it shrinks as it sinks
         if (r.hot && r.hot.from === s) chips.setScale(Math.min(1, r.hot.t / HOT_MS));
       }
     }
@@ -346,7 +350,7 @@ export class LavaHop {
     this.endPanel!.destroy();
     this.endPanel = undefined;
     this.choices = undefined;
-    this.game!.again(newSeed());
+    this.game!.again(newSeed(), difficultyOf('lava'));
     this.startRound();
   }
 
@@ -365,8 +369,9 @@ export class LavaHop {
     panel.add(s.add.text(0, -8, g.runners.map((r) => `${names[r.twin]}: ${result(r)}`).join('   ·   '), {
       fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center',
     }).setOrigin(0.5));
-    this.choices = new ChoiceButtons(s, panel, 42, 138, [
+    this.choices = new ChoiceButtons(s, panel, 42, 116, [
       { label: g.madeIt ? 'Next round' : 'Try again', run: () => this.press('shoot') },
+      { label: 'Level', run: this.pickLevel },
       { label: 'Done', run: () => this.press('quit') },
     ]);
     showBest(s, panel, {

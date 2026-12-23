@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { DIFFICULTIES } from '../../src/services/difficulty';
 import {
-  BARK_MS, HOPS, HOP_MS, HOT_MS, LavaGame, READY_MS, TABLE_EVERY, TIME_MIN, TIME_START, TIRE_DOWN_MS, TIRE_UP_MS, TIRE_WOBBLE_MS,
+  BARK_MS, HOPS, HOP_MS, HOT_MS, LEVELS, LavaGame, READY_MS, TABLE_EVERY, TIME_MIN, TIME_START, TIRE_DOWN_MS, TIRE_UP_MS, TIRE_WOBBLE_MS,
   canReach, inPlayground, isSteady, lavaKey, makeCourse, result, roundMessage, stickDir, tireAt, timeFor,
   type LavaEvent, type LavaSpot,
 } from '../../src/services/lava';
@@ -76,6 +77,38 @@ describe('the course', () => {
       expect(g.runners[0]!.splashes, `seed ${seed}`).toBe(0);
       expect(g.runners[0]!.finishedAt, `seed ${seed}`).toBeLessThan(TIME_MIN);
     }
+  });
+});
+
+describe('easy, medium and hard', () => {
+  it.each(DIFFICULTIES)('%s: anyone quick enough makes it, even in the shortest round', (d) => {
+    for (const seed of SEEDS) {
+      const g = new LavaGame([0], seed, d);
+      g.level = 20;
+      g.step(READY_MS);
+      play(g, 400);
+      expect(g.runners[0]!.finishedAt, `seed ${seed}`).toBeDefined();
+    }
+  });
+
+  it('give more or less time, and bark that holds longer or shorter', () => {
+    const [easy, medium, hard] = DIFFICULTIES.map((d) => LEVELS[d]);
+    for (const level of [1, 2, 9]) {
+      expect(timeFor(level, 'easy')).toBeGreaterThan(timeFor(level));
+      expect(timeFor(level, 'hard')).toBeLessThan(timeFor(level));
+    }
+    expect(easy!.bark).toBeGreaterThan(medium!.bark);
+    expect(hard!.bark).toBeLessThan(medium!.bark);
+    expect(hard!.bark).toBeGreaterThan(TIRE_DOWN_MS + 2 * HOP_MS); // it still holds until any tire is back up
+  });
+
+  it('start over at the first round when the next one is on another', () => {
+    const g = started();
+    g.level = 4;
+    g.again(6);
+    expect(g.level).toBe(4);
+    g.again(7, 'easy');
+    expect([g.difficulty, g.level, timeFor(g.level, g.difficulty)]).toEqual(['easy', 1, LEVELS.easy.start]);
   });
 });
 

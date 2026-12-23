@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import { DIFFICULTIES } from '../../src/services/difficulty';
 import {
-  COUNT_MS, DUCK_MS, FRIENDS, GIGGLE_MS, LOB_AFTER_MS, LOB_MS, PACK_MS, QUIET_MS, ROUND_MS, SPOTS, SnowballGame, THROW_MS, TWIN_GIGGLE_MS,
+  COUNT_MS, DUCK_MS, FRIENDS, GIGGLE_MS, LEVELS, LOB_AFTER_MS, LOB_MS, PACK_MS, QUIET_MS, ROUND_MS, SPOTS, SnowballGame, THROW_MS, TWIN_GIGGLE_MS,
   goalFor, rise, roundMessage, snowballKey, stickMove, upFor, type SnowballEvent,
 } from '../../src/services/snowball';
 
@@ -158,6 +159,28 @@ describe('a round', () => {
         expect(g.won, `level ${level}, seed ${seed}: ${g.hats} of ${g.goal}`).toBe(true);
       }
     }
+  });
+
+  it.each([['easy', 2800], ['medium', 2000], ['hard', 1300]] as const)('on %s, the first round can be won with a throw every %i ms', (d, every) => {
+    for (let seed = 0; seed < 10; seed++) {
+      const g = new SnowballGame([0], seed, d);
+      play(g, every);
+      expect(g.won, `seed ${seed}: ${g.hats} of ${g.goal}`).toBe(true);
+    }
+  });
+
+  it('is slower with fewer hats on easy and quicker on hard, and another difficulty starts at its first round', () => {
+    for (let level = 1; level < 12; level++) {
+      expect(upFor(level, 'easy')).toBeGreaterThan(upFor(level));
+      expect(upFor(level, 'hard')).toBeLessThan(upFor(level));
+      expect(goalFor(level, 1, 'easy')).toBeLessThan(goalFor(level, 1));
+      for (const d of DIFFICULTIES) expect(Number.isInteger(goalFor(level, 2, d))).toBe(true);
+    }
+    expect(LEVELS.hard.lob).toBeGreaterThan(DUCK_MS); // time to see one coming and duck
+    const g = playing();
+    g.level = 3;
+    g.again(2, 'easy');
+    expect([g.difficulty, g.level, g.goal]).toEqual(['easy', 1, goalFor(1, 1, 'easy')]);
   });
 
   it('ends when the time is up, and "Play again" is the same round; a win makes the next one a little harder', () => {

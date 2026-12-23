@@ -7,6 +7,7 @@ import {
   CatTreeGame, H, ROWS, TOP_ROW, TOYS, TUMBLE_MS, W, WINDUP_MS, steerOf, treeKey, treeMessage,
   type Climber, type Room, type Spot, type Toy, type TreeEvent,
 } from '../services/cat-tree';
+import { difficultyOf } from '../services/difficulty';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import { RoundKeeper, showBest } from './best-score';
@@ -32,6 +33,9 @@ const CREAM = 0xf4e9c8;
 const PLAYER_COLORS = [0xd9468f, 0x1f9e8f];
 /** Buttons are 44 points tall, the touch size Apple recommends. */
 const BTN_H = 44;
+/** From one paw to the next in the top bar (points). */
+const PAW_GAP = 13;
+const PAW_GAP_MANY = 11;
 /** Half size is one picture pixel per screen pixel, so the characters stay sharp. */
 const PEOPLE_SCALE = 0.5;
 /** From a climber's feet up to the middle of her picture. */
@@ -103,6 +107,7 @@ export class CatTree {
   private snack!: Phaser.GameObjects.Image;
   private help!: Phaser.GameObjects.Text;
   private bellCount!: Phaser.GameObjects.Text;
+  private bell!: Phaser.GameObjects.Image;
   private paws: Phaser.GameObjects.Image[] = [];
   private big!: Phaser.GameObjects.Text;
   private endPanel?: Phaser.GameObjects.Container;
@@ -121,6 +126,8 @@ export class CatTree {
     private readonly scene: Phaser.Scene,
     /** Called once the game closes, so the scene can hand the controls back. */
     private readonly onClose: () => void,
+    /** 'Level' on the end panel: pick how hard it is, then play again. */
+    private readonly pickLevel: () => void,
   ) {
     scene.input.keyboard?.on('keyup', (e: KeyboardEvent) => this.keys.delete(e.code));
     scene.input.on(Phaser.Input.Events.POINTER_MOVE, (p: Phaser.Input.Pointer) => this.moved(p));
@@ -139,7 +146,7 @@ export class CatTree {
     if (this.root) return;
     this.players = twins.length === 2 ? 2 : 1;
     this.twins = this.players === 2 ? [0, 1] : twins;
-    this.game = new CatTreeGame(this.players, Math.floor(Math.random() * 1_000_000));
+    this.game = new CatTreeGame(this.players, Math.floor(Math.random() * 1_000_000), 1, difficultyOf('cattree'));
     this.clock = 0;
     this.draw();
     this.build();
@@ -258,6 +265,7 @@ export class CatTree {
     const s = this.scene;
     this.drawRoom();
     this.drawTree();
+    this.drawCounts();
     s.tweens.killTweensOf(this.things.getAll());
     this.things.removeAll(true);
     this.toys.clear();
@@ -345,6 +353,19 @@ export class CatTree {
       this.things.add(h);
       this.scene.tweens.add({ targets: h, y: h.y - 26 - (i % 3) * 8, alpha: 0, delay: 100 + i * 80, duration: 1000, onComplete: () => h.destroy() });
     }
+  }
+
+  /** The bells found so far, and a paw for each bump this level allows, clear of the Done button. */
+  private drawCounts(): void {
+    const s = this.scene;
+    const n = this.game!.maxBumps;
+    const gap = n > 9 ? PAW_GAP_MANY : PAW_GAP; // a long row must not reach the words on the left
+    const x = Math.min(this.x0 + W - 68, viewSize(s).width - 92 - (n - 1) * gap);
+    this.bell.setX(x - 56);
+    this.bellCount.setX(x - 42);
+    this.paws.forEach((p) => p.destroy());
+    this.paws = Array.from({ length: n }, (_, i) => s.add.image(x + i * gap, this.bell.y, PAW).setScale(0.52));
+    this.root!.add(this.paws);
   }
 
   private refresh(): void {
@@ -449,7 +470,7 @@ export class CatTree {
     this.wait?.remove();
     this.wait = undefined;
     this.fingers.clear();
-    this.game!.again();
+    this.game!.again(difficultyOf('cattree'));
     this.build();
   }
 
@@ -458,13 +479,14 @@ export class CatTree {
     const s = this.scene;
     bus.emit('cat-tree-over');
     const panel = s.add.container(this.x0 + W / 2, this.y0 + H / 2 + 14);
-    panel.add(s.add.rectangle(0, 0, 380, 150, PANEL, 0.95).setStrokeStyle(3, CREAM));
+    panel.add(s.add.rectangle(0, 0, 400, 150, PANEL, 0.95).setStrokeStyle(3, CREAM));
     panel.add(s.add.text(0, -44, treeMessage(g, family.cat), {
       fontFamily: FONT, fontSize: '17px', color: '#ffd166', fontStyle: 'bold', align: 'center', wordWrap: { width: 350 },
     }).setOrigin(0.5).setStroke('#000000', 3));
     panel.add(s.add.text(0, -10, [`Tree ${g.level}`, `Bumps: ${g.bumps}`, `In a row: ${g.streak}`].join('   ·   '), { fontFamily: FONT, fontSize: '14px', color: '#ffffff' }).setOrigin(0.5));
-    this.choices = new ChoiceButtons(s, panel, 38, 130, [
+    this.choices = new ChoiceButtons(s, panel, 38, 116, [
       { label: g.won ? 'Next tree' : 'Try again', run: () => this.press('shoot') },
+      { label: 'Level', run: this.pickLevel },
       { label: 'Done', run: () => this.press('quit') },
     ]);
     showBest(s, panel, { game: 'cattree', bests: this.best.keep(this.scores()), height: 150, won: g.won });
@@ -486,7 +508,6 @@ export class CatTree {
     const { width, height } = viewSize(s);
     this.x0 = Math.round((width - W) / 2);
     this.y0 = Math.round((height - TOP - H) / 2) + TOP;
-    const right = this.x0 + W;
     const mid = this.y0 - TOP / 2;
 
     const shade = s.add.rectangle(0, 0, width, height, PANEL, 1).setOrigin(0, 0).setInteractive();
@@ -508,16 +529,15 @@ export class CatTree {
     this.root = s.add.container(0, 0, [shade, this.roomArt, this.treeArt, this.stormy, this.things, this.held, this.snack, this.people]).setDepth(300);
 
     this.help = s.add.text(10, mid, '', { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold', lineSpacing: 2 }).setOrigin(0, 0.5);
-    const bell = s.add.image(right - 124, mid, BELL).setScale(0.7);
-    this.bellCount = s.add.text(right - 110, mid, '', { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0, 0.5);
-    this.paws = Array.from({ length: this.game!.maxBumps }, (_, i) => s.add.image(right - 68 + i * 13, mid, PAW).setScale(0.52));
+    this.bell = s.add.image(0, mid, BELL).setScale(0.7);
+    this.bellCount = s.add.text(0, mid, '', { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0, 0.5);
     this.big = s.add.text(this.x0 + W / 2, this.y0 + 118, '', { fontFamily: FONT, fontSize: '26px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 6).setAlpha(0);
     const bg = s.add.rectangle(0, 0, 70, BTN_H, BTN_IDLE).setStrokeStyle(3, 0xffffff);
     const t = s.add.text(0, 0, 'Done', { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
     const done = s.add.container(width - 40, mid, [bg, t]).setSize(70, BTN_H).setInteractive({ useHandCursor: true });
     done.on('pointerdown', () => this.press('quit'));
-    this.root.add([this.help, bell, this.bellCount, ...this.paws, done]);
+    this.root.add([this.help, this.bell, this.bellCount, done]);
     if (s.sys.game.device.input.touch) this.drawButtons(width, height);
     this.root.add(this.big);
   }

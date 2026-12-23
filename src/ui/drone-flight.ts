@@ -1,9 +1,10 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import {
-  BATTERY_MS, DroneGame, FINDER_H, FINDER_W, HIGH_ZOOM, LOW_MS, wallMessage, type DroneEvent, type FlightMap, type Point, type Subject,
+  DroneGame, FINDER_H, FINDER_W, HIGH_ZOOM, LEVELS, LOW_MS, wallMessage, type DroneEvent, type FlightMap, type Point, type Subject,
 } from '../services/drone';
 import { teamOf, type RoundScore } from '../services/bests';
+import { difficultyOf } from '../services/difficulty';
 import { bus } from '../services/event-bus';
 import { family, nameVars } from '../services/family';
 import { hoopsKey } from '../services/hoops';
@@ -86,6 +87,8 @@ export class DroneFlight {
     private readonly scene: Phaser.Scene,
     /** Called once the game closes, so the scene can hand the controls back. */
     private readonly onClose: () => void,
+    /** 'Level' on the end panel: pick how hard it is, then play again. */
+    private readonly pickLevel: () => void,
   ) {
     const release = (e: KeyboardEvent) => void this.held.delete(e.code);
     const releaseAll = () => this.held.clear(); // a key let go in another window sends no keyup here
@@ -101,7 +104,7 @@ export class DroneFlight {
   /** Open with these twins (0 or 1), the first one flying first. */
   open(twins: number[], map: FlightMap): void {
     if (this.root) return;
-    this.game = new DroneGame(twins, map, this.halfView(), Math.floor(Math.random() * 1_000_000));
+    this.game = new DroneGame(twins, map, this.halfView(), Math.floor(Math.random() * 1_000_000), difficultyOf('drone'));
     this.held.clear();
     this.hidden = this.scene.children.list.filter((o) => (o as unknown as { visible?: boolean }).visible);
     for (const o of this.hidden) (o as unknown as Phaser.GameObjects.Components.Visible).setVisible(false);
@@ -269,7 +272,7 @@ export class DroneFlight {
     this.best.reset();
     this.erase();
     this.clearPrints();
-    this.game!.again();
+    this.game!.again(difficultyOf('drone'));
     this.draw();
     this.startFlight();
   }
@@ -314,7 +317,7 @@ export class DroneFlight {
       this.arrow.setPosition(width / 2 + Math.cos(a) * reach, height / 2 + Math.sin(a) * reach).setRotation(a);
     }
     const low = g.battery <= LOW_MS;
-    this.battery.setSize(Math.max(1, (this.barWidth * g.battery) / BATTERY_MS), 12).setFillStyle(low ? ORANGE : GREEN);
+    this.battery.setSize(Math.max(1, (this.barWidth * g.battery) / LEVELS[g.difficulty].battery), 12).setFillStyle(low ? ORANGE : GREEN);
     if (g.twins.length === 2) {
       const names = family.twins.map((t) => t.name);
       this.crew.setText(`${names[g.crew.pilot]} flies  ·  ${names[g.crew.photographer]} snaps`);
@@ -416,6 +419,7 @@ export class DroneFlight {
     });
     this.choices = new ChoiceButtons(s, wall, 102, 150, [
       { label: 'Fly again', run: () => this.press('shoot') },
+      { label: 'Level', run: this.pickLevel },
       { label: 'Done', run: () => this.press('quit') },
     ]);
     // the wall is drawn again when the screen changes shape: the flight counts (and is cheered for) once

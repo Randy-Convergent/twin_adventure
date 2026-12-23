@@ -3,6 +3,7 @@ import { FONT } from '../config';
 import { PERSON } from '../objects/character';
 import { SNOWBALL, SNOW_HAT, makeSnowTextures, snowWall } from '../objects/snow-fort';
 import { teamOf, type RoundScore } from '../services/bests';
+import { difficultyOf } from '../services/difficulty';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import { lookOn } from '../services/looks';
@@ -106,6 +107,8 @@ export class SnowballFight {
     private readonly scene: Phaser.Scene,
     /** Called once the game closes, so the scene can hand the controls back. */
     private readonly onClose: () => void,
+    /** 'Level' on the end panel: pick how hard it is, then play again. */
+    private readonly pickLevel: () => void,
   ) {}
 
   get isOpen(): boolean {
@@ -115,7 +118,7 @@ export class SnowballFight {
   /** Open with these twins (0 or 1). With two, the first twin always stands on the left, whoever pressed Action. */
   open(twins: number[]): void {
     if (this.root) return;
-    this.game = new SnowballGame([...twins].sort(), newSeed());
+    this.game = new SnowballGame([...twins].sort(), newSeed(), difficultyOf('snowball'));
     this.showAim = !this.scene.sys.game.device.input.touch;
     this.clock = 0;
     this.draw();
@@ -377,7 +380,7 @@ export class SnowballFight {
     this.endPanel!.destroy();
     this.endPanel = undefined;
     this.choices = undefined;
-    this.game!.again(newSeed());
+    this.game!.again(newSeed(), difficultyOf('snowball'));
     this.scene.tweens.killTweensOf(this.help);
     this.startRound();
   }
@@ -399,8 +402,8 @@ export class SnowballFight {
     panel.add(s.add.text(0, -8, `Good ducks: ${g.dodged}   ·   Snowy hats on you: ${g.splats}`, {
       fontFamily: FONT, fontSize: '14px', color: '#ffffff',
     }).setOrigin(0.5));
-    this.choices = new ChoiceButtons(s, panel, 42, 138, [
-      ...(snow ? [{ label: g.won ? 'Next round' : 'Play again', run: () => this.press('shoot') }] : []),
+    this.choices = new ChoiceButtons(s, panel, 42, 120, [
+      ...(snow ? [{ label: g.won ? 'Next round' : 'Play again', run: () => this.press('shoot') }, { label: 'Level', run: this.pickLevel }] : []),
       { label: 'Done', run: () => this.press('quit') },
     ]);
     showBest(s, panel, {

@@ -172,7 +172,7 @@ and side quests unlock the minigames.
 
 5. The turn-based "Grumpy meter" challenges with critters and bosses. (Dropped: replaced by minigames)
 6. WHEN a round of basketball, archery, the horse ride, the bird chase, floor-is-lava, the drone, the snowball fight, strawberry tag or Stormy's cat tree ends THE system SHALL keep the best score on the device (each twin's own; one for the team in 2P for the last four), show it, and celebrate a new best. (Built)
-7. WHEN a minigame with levels starts THE system SHALL let the players pick easy, medium or hard, with their last choice picked already, and SHALL keep best scores apart for each level. Both players share one level; golf has none. (Partly built: basketball, archery, the horse ride, the bird chase, fishing and the pancake stack)
+7. WHEN a minigame with levels starts THE system SHALL let the players pick easy, medium or hard, with their last choice picked already, and SHALL keep best scores apart for each level. Both players share one level; golf has none. (Built)
 8. More minigames from the backlog, each with its own unlock quest. (Planned)
 
 ### R9. Items (Partly built)

@@ -250,12 +250,12 @@ export class HudScene extends Phaser.Scene {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('lava-close');
-    });
+    }, () => this.changeLevel());
     this.drone = new DroneFlight(this, () => {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('drone-close');
-    });
+    }, () => this.changeLevel());
     this.pancakes = new PancakeStack(this, () => {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
@@ -265,17 +265,17 @@ export class HudScene extends Phaser.Scene {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('snowball-close');
-    });
+    }, () => this.changeLevel());
     this.garden = new GardenMaze(this, () => {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('garden-close');
-    });
+    }, () => this.changeLevel());
     this.catTree = new CatTree(this, () => {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('cat-tree-close');
-    });
+    }, () => this.changeLevel());
     this.menuButton = addMenuButton(this, 0, 0, () => {
       if (this.library.isOpen || this.minigame || this.levels.isOpen || this.stickers.isOpen) return; // they have their own Close and Done buttons
       if (this.menu.isOpen) this.closeMenu();
@@ -503,6 +503,7 @@ export class HudScene extends Phaser.Scene {
   private leveled(mini: Minigame): LeveledGame | undefined {
     const games = {
       hoops: this.hoops, archery: this.archery, horses: this.ride, bird: this.chase, fishing: this.fishing, pancakes: this.pancakes,
+      lava: this.lava, drone: this.drone, snowball: this.snowball, garden: this.garden, cattree: this.catTree,
     } satisfies Record<LeveledGame, Minigame>;
     return Object.keys(games).filter(isLeveled).find((g) => games[g] === mini);
   }

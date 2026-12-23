@@ -24,7 +24,12 @@ const SAYS = {
   horses: { easy: 'A slow, easy trot.', medium: 'A happy trot.', hard: 'A fast ride! Hop in time.' },
   bird: { easy: 'Slow flying and lots of room.', medium: 'Just right for a good flight.', hard: 'Fast flying and tight spots.' },
   fishing: { easy: 'The fish are sleepy and slow.', medium: 'The fish swim along.', hard: 'The fish are quick today!' },
+  lava: { easy: 'Lots of time to hop.', medium: 'Just right for a good race.', hard: 'Quick! The clock is short.' },
+  drone: { easy: 'A big battery and more help.', medium: 'Just right for a good flight.', hard: 'A small battery. Find them fast!' },
   pancakes: { easy: 'A short, steady tower.', medium: 'A taller tower that sways.', hard: 'A tall, wobbly tower.' },
+  snowball: { easy: 'Friends pop up for a long time.', medium: 'Just right for a good fight.', hard: 'Friends pop up and duck fast!' },
+  garden: { easy: 'The others run slowly.', medium: 'Just right for a good chase.', hard: 'The others are quick and clever.' },
+  cattree: { easy: 'Fewer toys, and they roll slowly.', medium: 'Just right for a good climb.', hard: 'Lots of toys, and they zoom!' },
 } as const satisfies Partial<Record<Minigame, Record<Difficulty, string>>>;
 
 /** The minigames that have levels. */
