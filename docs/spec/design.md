@@ -74,7 +74,7 @@ Vitest file in `tests/unit/`:
 | `birthday.ts`, `christmas.ts` | One party each: its quest, place, song and lines. |
 | `strollers.ts`, `grazing.ts` | Walking neighbors and grazing animals. |
 | `streets.ts`, `traffic.ts` | The drives cars can take, found from the map's road tiles, and the cars on them: driving, stopping for people, beeping, turning around. |
-| `looks.ts`, `snow.ts`, `holiday-lights.ts` | Seasonal looks: when each is on, painting snow onto pictures and moving the flakes, where the bulbs and wreaths go. |
+| `daylight.ts`, `looks.ts`, `snow.ts`, `holiday-lights.ts` | Day and night; seasonal looks: when each is on, painting snow onto pictures and moving the flakes, where the bulbs and wreaths go. |
 | `menu.ts`, `settings.ts`, `audio-plan.ts`, `footsteps.ts`, `update-gate.ts`, `cast.ts`, `family.ts`, `painted-ground.ts` | Menu items and volume, text speed and the arrow setting, which sound for which event, footfalls and surfaces, when an update may take over, cast order, names, ground chunks. |
 
 `src/ui/` holds the HUD widgets (pause menu, library shelf, basketball court, archery range,
@@ -145,7 +145,7 @@ button.
 - **Save** (`localStorage` key `twin-adventure.save`): `{ version, scenario, quests: { [id]: {
   state, step?, count? } }, position, savedAt }`. The intro quest's id is `lost_pet` and its steps
   are the story stages. Other keys: `twin-adventure.books-read`, `twin-adventure.unlock-all`,
-  sound settings, `twin-adventure.text-speed`, `twin-adventure.guide-arrow`, `twin-adventure.look-*` (the seasonal looks), the 1P/2P choice, the next scenario. The save file is all `twin-adventure.*`
+  sound settings, `twin-adventure.text-speed`, `twin-adventure.guide-arrow`, `twin-adventure.look-*` (the seasonal looks), `twin-adventure.time-of-day`, the 1P/2P choice, the next scenario. The save file is all `twin-adventure.*`
   keys as one JSON document.
 - **Scenario:** pet, clues (icon and place), hiding place, which pet guides, music and jingle.
 - **Book** (`content/books.json`): title, cover, pages; a page is a string or `{ text, picture }`.

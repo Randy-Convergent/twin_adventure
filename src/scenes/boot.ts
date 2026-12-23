@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { loadSettings } from '../services/settings';
 import { loadLooks } from '../services/looks';
+import { loadTimeOfDay } from '../services/daylight';
 import { storage } from '../services/storage';
 import { preview } from '../services/party';
 import { PARTIES, setParty } from '../services/parties';
@@ -73,6 +74,7 @@ export class BootScene extends Phaser.Scene {
     }
     loadSettings(storage());
     loadLooks(storage());
+    loadTimeOfDay(storage());
     new AudioDirector(this.game, new AudioSettings(storage())).start();
     const party = PARTIES.find((p) => preview(p) === 'now');
     if (party) setParty(party);

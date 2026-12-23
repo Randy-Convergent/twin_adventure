@@ -35,6 +35,9 @@ export function roofBulbs(d: Uint8ClampedArray, p: Picture): Point[] {
   return out;
 }
 
+/** The dark blue of the window glass. */
+export const isWindow = (r: number, g: number, b: number): boolean => r >= 64 && r <= 76 && g >= 84 && g <= 96 && b >= 104 && b <= 116;
+
 /** The middle of the front door, a little above halfway, if the picture shows one. */
 export function doorOf(d: Uint8ClampedArray, p: Picture): Point | undefined {
   if (!/^(home|nb\d)$/.test(p.name)) return undefined; // the others show their back or side
