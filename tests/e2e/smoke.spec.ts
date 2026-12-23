@@ -40,6 +40,12 @@ async function talkThrough(p: Page) {
     await p.keyboard.press('Space');
     await p.waitForTimeout(80);
   }
+  // a slow machine (WebKit in CI) can miss presses: keep going while someone is still talking
+  const talking = () => p.evaluate(() => Boolean((window as any).game.scene.getScene('world')?.talking));
+  for (let i = 0; i < 60 && (await talking()); i++) {
+    await p.keyboard.press('Space');
+    await p.waitForTimeout(80);
+  }
 }
 
 /** Which button is picked on a minigame's end panel (`game` is its name in the HUD scene), or undefined while there is no panel. */
