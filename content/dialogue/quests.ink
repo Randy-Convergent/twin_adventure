@@ -35,7 +35,7 @@ VAR giver = ""
 VAR sky = "day"
 VAR snow = "no"
 VAR lights = "no"
-// is Topgolf open? Dad's golf invite takes the twins there, or says what he still needs
+// is Lobb Golf open? Dad's golf invite takes the twins there, or says what he still needs
 VAR topgolf = "no"
 
 // ---------------------------------------------------------------- the little library
@@ -437,7 +437,7 @@ Grab your clubs. Talk to me any time and we'll go play the course!
   ~ outcome = "course"
   # speaker: {parent_name}
   Nine holes at Wildwood, and watch out for the creeks! Stop whenever you like. I'll keep your scorecard.
-+ [Topgolf]
++ [Lobb Golf]
   { topgolf == "yes":
     ~ outcome = "topgolf"
     # speaker: {parent_name}
@@ -450,10 +450,10 @@ Grab your clubs. Talk to me any time and we'll go play the course!
   Okay! Just ask when you want to play.
 - -> END
 
-// ---------------------------------------------------------------- a night out at Topgolf
+// ---------------------------------------------------------------- a night out at Lobb Golf
 === q_topgolf_offer ===
 # speaker: {parent_name}
-You two are getting so good at golf. I want to take you somewhere special. It's called Topgolf!
+You two are getting so good at golf. I want to take you somewhere special. It's called Lobb Golf!
 # speaker: {parent_name}
 You hit balls from way up high at giant targets. They glow in the dark!
 # speaker: {other}
@@ -471,7 +471,7 @@ We'll be out late. We should ask {parent2_name} first!
 
 === q_topgolf_ask_mom ===
 # speaker: {leader}
-{parent2_name}, can we stay up late? {parent_name} wants to take us to Topgolf!
+{parent2_name}, can we stay up late? {parent_name} wants to take us to Lobb Golf!
 # speaker: {parent2_name}
 A night out with {parent_name}? That sounds so fun. Yes, you can!
 # speaker: {parent2_name}
@@ -482,7 +482,7 @@ Go tell him. And eat some nachos for me!
 # speaker: {other}
 {parent2_name} said yes! And here's your glove.
 # speaker: {parent_name}
-Hooray! Talk to me any time and pick Topgolf. Let's go hit those targets!
+Hooray! Talk to me any time and pick Lobb Golf. Let's go hit those targets!
 -> END
 
 === q_topgolf_stuck ===
@@ -502,7 +502,7 @@ Hooray! Talk to me any time and pick Topgolf. Let's go hit those targets!
   Soon! Bring me my golf glove, and get a yes from {parent2_name} to stay up late.
 - else:
   # speaker: {leader}
-  Topgolf later! First we have to find {pet}.
+  Lobb Golf later! First we have to find {pet}.
 }
 -> END
 

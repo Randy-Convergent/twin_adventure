@@ -58,7 +58,7 @@ const PUSH_KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 
 /** The flashlight button while the light is on, and while it is off. */
 const LIGHT_ON = 0xb07d1a;
 const LIGHT_OFF = 0x5b5f73;
-/** A minigame the HUD can open: basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag, Stormy's cat tree or Topgolf. */
+/** A minigame the HUD can open: basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag, Stormy's cat tree or Lobb Golf. */
 type Minigame = HoopsCourt | ArcheryRange | RidingTrail | GolfCourse | BirdChase | FishingCreek | LavaHop | DroneFlight | PancakeStack | SnowballFight | GardenMaze | CatTree | TopgolfBay;
 
 export class HudScene extends Phaser.Scene {
@@ -473,7 +473,7 @@ export class HudScene extends Phaser.Scene {
     this.setTouchVisible(false);
   }
 
-  /** The minigame that is open (basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag, Stormy's cat tree or Topgolf), if any. */
+  /** The minigame that is open (basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag, Stormy's cat tree or Lobb Golf), if any. */
   private get minigame(): Minigame | undefined {
     return [this.hoops, this.archery, this.ride, this.golf, this.chase, this.fishing, this.lava, this.drone, this.pancakes, this.snowball, this.garden, this.catTree, this.topgolf].find((g) => g?.isOpen);
   }
@@ -677,7 +677,7 @@ export class HudScene extends Phaser.Scene {
         else if (p.has(PAD.a)) this.pickChoice(this.selected);
       } else if (p.has(PAD.a) || p.has(PAD.b)) this.advance();
     });
-    // golf and Topgolf: a held d-pad or stick turns the aim (only while held, so the keyboard's own turning isn't cut off)
+    // golf and Lobb Golf: a held d-pad or stick turns the aim (only while held, so the keyboard's own turning isn't cut off)
     if (steer || this.padSteer) {
       if (this.golf.isOpen) this.golf.hold(steer);
       if (this.topgolf.isOpen) this.topgolf.hold(steer);

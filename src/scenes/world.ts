@@ -1612,7 +1612,7 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Stop the twins and ask the HUD to start a minigame (hoops, archery, the horse ride, golf, the bird
-   * chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag, Stormy's cat tree or Topgolf), with twin i going first. `extra` is the horse to ride, or
+   * chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag, Stormy's cat tree or Lobb Golf), with twin i going first. `extra` is the horse to ride, or
    * who to be in the chase ('cubby' or 'bird'), or the drone's map.
    */
   private startMinigame(event: keyof typeof GAME_OF, i: number, extra?: string | FlightMap): void {
@@ -2071,7 +2071,7 @@ export class WorldScene extends Phaser.Scene {
     const who = this.talkingTo;
     this.talkingTo = undefined;
     if (knot === questKnot('golf', 'invite')) {
-      // Dad's golf invite: off to the course or to Topgolf (or "maybe later")
+      // Dad's golf invite: off to the course or to Lobb Golf (or "maybe later")
       if (outcome === 'course') this.startMinigame('golf-open', this.leader);
       if (outcome === 'topgolf') this.startMinigame('topgolf-open', this.leader);
       return;

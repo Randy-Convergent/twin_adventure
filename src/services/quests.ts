@@ -35,7 +35,7 @@ export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 't
 export const UNLOCK_NAMES: Record<Minigame, string> = {
   library: 'The little library', hoops: 'Basketball', archery: 'Archery', trampoline: 'The trampoline', bikes: 'Bike riding', horses: 'Horse riding',
   golf: 'Golf with Dad', bird: 'The bird chase', lava: 'The floor is lava', fishing: 'Fishing at the creek', drone: 'The drone', pancakes: "Mom's pancake stack",
-  snowball: 'The snowball fight', garden: 'Strawberry tag with Mom', cattree: "Stormy's cat tree", topgolf: 'Topgolf with Dad',
+  snowball: 'The snowball fight', garden: 'Strawberry tag with Mom', cattree: "Stormy's cat tree", topgolf: 'Lobb Golf with Dad',
 };
 
 /** Something a quest asks the twins to find: drawn in code (objects/quest-items.ts), shown only while it is wanted. */
@@ -166,7 +166,7 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
     ],
   },
   {
-    // Dad wants to take the twins to Topgolf, at night. He left his golf glove at Marge's when he showed
+    // Dad wants to take the twins to Lobb Golf, at night. He left his golf glove at Marge's when he showed
     // her his swing, and Mom has to say yes to staying up late. It comes after golf, whose invite then
     // offers both.
     id: 'topgolf', title: 'A night out with Dad', kind: 'side', giver: 'parent', after: [INTRO_QUEST, 'golf'], unlocks: 'topgolf',

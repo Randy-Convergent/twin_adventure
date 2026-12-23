@@ -27,11 +27,11 @@ const FACING_DOWN = 0;
 /** The bay's floor starts this far up from the bottom (points); taps above it aim. */
 const FLOOR = 62;
 
-/** What a moment at Topgolf sounds like (the audio director listens for 'topgolf-shot'). */
+/** What a moment at Lobb Golf sounds like (the audio director listens for 'topgolf-shot'). */
 export type TopgolfSound = 'hit' | 'target' | 'bullseye' | 'miss';
 
 /**
- * The night out at Topgolf on screen: the bay upstairs, the dark field with its glowing targets,
+ * The night out at Lobb Golf on screen: the bay upstairs, the dark field with its glowing targets,
  * and a scoreboard. The rules, and the camera's perspective, are in services/topgolf.ts.
  *
  * Phaser ideas used here (the same build as the archery range, ui/archery-range.ts):
