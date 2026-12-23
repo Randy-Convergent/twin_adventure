@@ -37,6 +37,25 @@ export type Who = 'mom' | 'twin1' | 'twin2' | 'friend1' | 'friend2' | 'friend3';
 export const CHASERS = ['twin1', 'twin2', 'friend1', 'friend2', 'friend3'] as const;
 export const EVERYONE: readonly Who[] = ['mom', ...CHASERS];
 
+/** What a garden looks like, with the words that go with it. Each is one round, in this order, then around again. */
+export interface GardenTheme {
+  id: 'strawberry' | 'pumpkin' | 'snow' | 'night';
+  /** One of the things Mom gathers, and more than one. */
+  one: string;
+  many: string;
+  /** What Mom does to them ("Pick every berry!") and has done ("Every berry picked!"). */
+  gather: string;
+  gathered: string;
+  /** What she does with them once she has them all. */
+  treat: string;
+}
+export const THEMES: readonly GardenTheme[] = [
+  { id: 'strawberry', one: 'berry', many: 'berries', gather: 'Pick', gathered: 'picked', treat: 'She made strawberry shortcake for everyone!' },
+  { id: 'pumpkin', one: 'pumpkin', many: 'pumpkins', gather: 'Pick', gathered: 'picked', treat: 'She made pumpkin pie for everyone!' },
+  { id: 'snow', one: 'candy cane', many: 'candy canes', gather: 'Find', gathered: 'found', treat: 'She made hot cocoa for everyone!' },
+  { id: 'night', one: 'firefly', many: 'fireflies', gather: 'Catch', gathered: 'caught', treat: 'Then she let them all fly free!' },
+];
+
 /** How fast everyone goes, in cells a second. */
 export const MOM_SPEED = 4.4;
 /** A chaser steered by a player: after the game's Mom, and after a Mom who is a player too. */
@@ -236,6 +255,8 @@ export class GardenGame {
   /** "3, 2, 1", running, everyone in a hug, or done. */
   phase: 'ready' | 'playing' | 'hug' | 'over' = 'ready';
   level = 1;
+  /** Rounds finished, won or not. */
+  private rounds = 0;
   /** Mom picked every berry (else the chasers got their last hug). */
   momWon = false;
   hugs = 0;
@@ -259,9 +280,20 @@ export class GardenGame {
     this.plant(seed);
   }
 
+  /** Every garden won leads to a new kind of garden. Two players against each other get a new kind every round. */
+  get theme(): GardenTheme {
+    return THEMES[(this.versus ? this.rounds : this.level - 1) % THEMES.length]!;
+  }
+
+  /** How many gardens the players have won since they picked who to be. Undefined when they are on different sides. */
+  get gardensWon(): number | undefined {
+    return this.versus ? undefined : this.level - 1 + (this.playersWon ? 1 : 0);
+  }
+
   /** The next round, a bit harder if the players' side just won. */
   again(seed: number): void {
     if (this.playersWon) this.level += 1;
+    this.rounds += 1;
     this.plant(seed);
   }
 
@@ -539,9 +571,10 @@ function advance(w: Walker, by: number, choose: () => Way | undefined): void {
 
 /** The words on the end panel. `mom` is her name. */
 export function roundMessage(g: GardenGame, mom: string): string {
-  if (g.momWon) return `${mom} picked every berry! She made strawberry shortcake for everyone!`;
+  const t = g.theme;
+  if (g.momWon) return `${mom} ${t.gathered} every ${t.one}! ${t.treat}`;
   const n = g.total - g.left;
-  return `${HUGS} big hugs! ${mom} shares her ${n} ${n === 1 ? 'berry' : 'berries'} with everyone!`;
+  return `${HUGS} big hugs! ${mom} shares her ${n} ${n === 1 ? t.one : t.many} with everyone!`;
 }
 
 // ---------------------------------------------------------------- picking who to be

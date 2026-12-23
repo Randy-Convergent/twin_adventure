@@ -1,13 +1,15 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import { PERSON } from '../objects/character';
-import { BERRY, BUBBLES, SOAP, makeGardenTextures } from '../objects/garden-pictures';
+import { BUBBLES, SOAP, TREATS, makeGardenTextures } from '../objects/garden-pictures';
+import { teamOf, type RoundScore } from '../services/bests';
 import { bus } from '../services/event-bus';
 import { faceFor, family } from '../services/family';
 import {
   BATH_MS, BLANKET, CHASERS, COLS, EVERYONE, GardenGame, GardenPicks, HUGS, HUG_MS, ROWS, gardenKey, roundMessage, spot, wayOf,
-  type Cell, type Chaser, type GardenEvent, type Runner, type Way, type Who,
+  type Cell, type Chaser, type GardenEvent, type GardenTheme, type Runner, type Way, type Who,
 } from '../services/garden';
+import { RoundKeeper, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -17,12 +19,14 @@ const W = COLS * CELL;
 const H = ROWS * CELL;
 /** The strip above the maze: what to do, the hugs, the berries and Done. */
 const TOP = 46;
-const GRASS = 0x9bd487;
-const PATH = 0xecd9a8;
-const PATH_EDGE = 0xd5bd84;
-const HEDGE = 0x3f8f45;
-const HEDGE_TOP = 0x58ad55;
-const HEDGE_DARK = 0x2d6b38;
+/** The colors of each kind of garden: the ground, the paths and their specks, and the hedges with their leaves, front and what is dotted on them. */
+interface Colors { grass: number; path: number; speck: number; hedge: number; leaves: number; front: number; dots?: number }
+const COLORS: Record<GardenTheme['id'], Colors> = {
+  strawberry: { grass: 0x9bd487, path: 0xecd9a8, speck: 0xd5bd84, hedge: 0x3f8f45, leaves: 0x58ad55, front: 0x2d6b38 },
+  pumpkin: { grass: 0xb9b26a, path: 0xd9c094, speck: 0xb8895a, hedge: 0x9c4a2a, leaves: 0xc4682f, front: 0x6e3220, dots: 0xe8b04a },
+  snow: { grass: 0xdcebf5, path: 0xdde9f4, speck: 0xb4cce0, hedge: 0x3b7a62, leaves: 0xf7fbff, front: 0x2a5a4a },
+  night: { grass: 0x26395c, path: 0x4a5a86, speck: 0x6474a0, hedge: 0x16304a, leaves: 0x21455a, front: 0x0d1d33, dots: 0xa9b8f0 },
+};
 const CLOTH = 0xffffff;
 const CLOTH_CHECK = 0xe8606a;
 const PICKET = 0xf6efe0;
@@ -82,6 +86,8 @@ export class GardenMaze {
   private root?: Phaser.GameObjects.Container;
   private game?: GardenGame;
   private players = 1;
+  /** Which twins are playing (0 or 1). */
+  private twins: number[] = [];
   private roles: Who[] = [];
   private picks?: GardenPicks;
   private pickPanel?: Phaser.GameObjects.Container;
@@ -99,12 +105,14 @@ export class GardenMaze {
   private help!: Phaser.GameObjects.Text;
   private bathBar!: Phaser.GameObjects.Rectangle;
   private count!: Phaser.GameObjects.Text;
+  private countPic!: Phaser.GameObjects.Image;
   private hearts: Phaser.GameObjects.Text[] = [];
   private big!: Phaser.GameObjects.Text;
   private doneButton!: Phaser.GameObjects.Container;
   private endPanel?: Phaser.GameObjects.Container;
   /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
   choices?: ChoiceButtons;
+  private readonly best = new RoundKeeper('garden');
   /** Which way each controller's stick was pushed last frame, so one push is one move along the cards. 'held': left over from before, until it is let go. */
   private sticks: (Way | 'held' | undefined)[] = [];
   /** The direction keys held down now, the newest last. */
@@ -131,6 +139,7 @@ export class GardenMaze {
   open(twins: number[]): void {
     if (this.root) return;
     this.players = twins.length;
+    this.twins = twins;
     // someone who played before starts on who they were last time
     if (this.roles.length !== this.players) this.roles = this.players === 1 ? [CHASERS[twins[0]!]!] : [CHASERS[0], CHASERS[1]];
     this.game = new GardenGame(this.roles, newSeed());
@@ -140,8 +149,14 @@ export class GardenMaze {
     this.choose();
   }
 
+  /** The gardens won, for the best score: the players' together, and none when they are on different sides. */
+  private scores(): RoundScore[] {
+    return [{ who: teamOf(this.twins), score: this.game!.gardensWon }];
+  }
+
   close(): void {
     if (!this.root) return;
+    this.best.reset(this.game!.phase === 'over' ? this.scores() : undefined);
     this.wait?.remove();
     this.wait = undefined;
     // stop every tween on the game's pictures first: a tween that finishes after its picture is
@@ -295,8 +310,8 @@ export class GardenMaze {
     const touch = this.scene.sys.game.device.input.touch;
     const how = touch ? this.players === 2 ? 'Swipe on your side of the screen.' : 'Swipe to run.' : this.players === 2 ? 'Run: W A S D or arrows.' : 'Run with the arrow keys.';
     const mom = nameOf('mom');
-    const what = g.versus ? `${nameOf(g.roles.find((r) => r !== 'mom')!)}, hug ${mom} before the berries are gone!`
-      : g.mom.player !== undefined ? 'Pick every berry! Soap helps you chase them.' : `Hug ${mom} ${HUGS} times! Watch out for the soap.`;
+    const what = g.versus ? `${nameOf(g.roles.find((r) => r !== 'mom')!)}, hug ${mom} before the ${g.theme.many} are gone!`
+      : g.mom.player !== undefined ? `${g.theme.gather} every ${g.theme.one}! Soap helps you chase them.` : `Hug ${mom} ${HUGS} times! Watch out for the soap.`;
     this.help.setText(`${what}\n${how}`);
     this.say(String(g.count), 600);
     this.refresh();
@@ -314,8 +329,9 @@ export class GardenMaze {
       this.things.add(pic);
       return { cell, pic };
     };
-    this.berries = g.garden.berries.map((c) => put(c, BERRY));
+    this.berries = g.garden.berries.map((c) => put(c, TREATS[g.theme.id]));
     this.soap = g.garden.buckets.map((c) => put(c, SOAP));
+    this.countPic.setTexture(TREATS[g.theme.id]);
     this.hugging = 0;
 
     for (const l of this.looks.values()) for (const o of [l.sprite, l.bubbles, l.ring, l.arrow]) o?.destroy();
@@ -446,7 +462,7 @@ export class GardenMaze {
   /** The round is over: a moment to cheer, then the end panel. */
   private finish(): void {
     const g = this.game!;
-    if (g.momWon) this.say('Every berry picked!', 1500, '#ffd166');
+    if (g.momWon) this.say(`Every ${g.theme.one} ${g.theme.gathered}!`, 1500, '#ffd166');
     this.wait = this.scene.time.delayedCall(g.momWon ? 1900 : 700, () => {
       this.wait = undefined;
       if (this.root && this.game === g) this.showEnd();
@@ -460,6 +476,7 @@ export class GardenMaze {
   }
 
   private playAgain(): void {
+    this.best.reset();
     this.closeEnd();
     this.game!.again(newSeed());
     this.plant();
@@ -483,12 +500,14 @@ export class GardenMaze {
       { label: 'Switch', run: () => this.switchRoles() },
       { label: 'Done', run: () => this.press('quit') },
     ]);
+    if (!g.versus) showBest(s, panel, { game: 'garden', bests: this.best.keep(this.scores()), height: 156, won: g.playersWon });
     this.endPanel = panel;
     this.root!.add(panel);
   }
 
   /** Back to the cards, to be someone else. */
   private switchRoles(): void {
+    this.best.reset();
     this.closeEnd();
     this.choose();
   }
@@ -551,33 +570,36 @@ export class GardenMaze {
     this.bathBar = s.add.rectangle(this.x0 + 4, this.y0 - 3, 200, 4, WATER).setOrigin(0, 0.5).setVisible(false);
     this.hearts = Array.from({ length: HUGS }, (_, i) => s.add.text(right - 226 + i * 20, mid, '♥', { fontFamily: FONT, fontSize: '22px', color: '#4a4d6b' }).setOrigin(0.5));
     this.count = s.add.text(right - 134, mid, '', { fontFamily: FONT, fontSize: '17px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0, 0.5);
+    this.countPic = s.add.image(right - 148, mid, TREATS.strawberry).setScale(0.7);
     this.big = s.add.text(this.x0 + W / 2, this.y0 + H / 2 + 26, '', { fontFamily: FONT, fontSize: '30px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 6).setAlpha(0);
     const bg = s.add.rectangle(0, 0, 76, BTN_H, BTN_IDLE).setStrokeStyle(3, 0xffffff);
     const t = s.add.text(0, 0, 'Done', { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
     this.doneButton = s.add.container(right - 40, mid - 1, [bg, t]).setSize(76, BTN_H).setInteractive({ useHandCursor: true });
     this.doneButton.on('pointerdown', () => this.press('quit'));
-    this.root.add([this.help, this.bathBar, ...this.hearts, s.add.image(right - 146, mid, BERRY).setScale(0.7), this.count, this.big, this.doneButton]);
+    this.root.add([this.help, this.bathBar, ...this.hearts, this.countPic, this.count, this.big, this.doneButton]);
   }
 
-  /** The garden from above: sandy paths between hedges, and the blanket behind its low white gates. */
+  /** The garden from above, in its own colors: paths between hedges, and the blanket behind its low white gates. */
   private drawGround(): void {
     const g = this.ground.clear();
     const map = this.game!.garden.ground;
     const { x0, y0 } = this;
-    g.fillStyle(GRASS, 1).fillRect(x0, y0, W, H);
+    const colors = COLORS[this.game!.theme.id];
+    g.fillStyle(colors.grass, 1).fillRect(x0, y0, W, H);
     for (let y = 0; y < ROWS; y++) {
       for (let x = 0; x < COLS; x++) {
         const left = x0 + x * CELL;
         const top = y0 + y * CELL;
         if (map[y]![x] === 'path') {
-          g.fillStyle(PATH, 1).fillRect(left, top, CELL, CELL);
-          g.fillStyle(PATH_EDGE, 1).fillRect(left + ((x * 7 + y * 3) % 17) + 2, top + ((x * 5 + y * 11) % 17) + 2, 2, 2);
+          g.fillStyle(colors.path, 1).fillRect(left, top, CELL, CELL);
+          g.fillStyle(colors.speck, 1).fillRect(left + ((x * 7 + y * 3) % 17) + 2, top + ((x * 5 + y * 11) % 17) + 2, 2, 2);
         } else if (map[y]![x] === 'hedge') {
-          g.fillStyle(HEDGE, 1).fillRect(left, top, CELL, CELL);
-          g.fillStyle(HEDGE_TOP, 1).fillCircle(left + 7, top + 7, 5).fillCircle(left + 17, top + 9, 5).fillCircle(left + 11, top + 16, 5);
+          g.fillStyle(colors.hedge, 1).fillRect(left, top, CELL, CELL);
+          g.fillStyle(colors.leaves, 1).fillCircle(left + 7, top + 7, 5).fillCircle(left + 17, top + 9, 5).fillCircle(left + 11, top + 16, 5);
+          if (colors.dots) g.fillStyle(colors.dots, 1).fillRect(left + ((x * 5 + y * 7) % 15) + 3, top + ((x * 11 + y * 3) % 13) + 3, 2, 2);
           // the hedge's front, where a path runs below it
-          if (map[y + 1]?.[x] && map[y + 1]![x] !== 'hedge') g.fillStyle(HEDGE_DARK, 1).fillRect(left, top + CELL - 6, CELL, 6);
+          if (map[y + 1]?.[x] && map[y + 1]![x] !== 'hedge') g.fillStyle(colors.front, 1).fillRect(left, top + CELL - 6, CELL, 6);
         }
       }
     }

@@ -3776,6 +3776,22 @@ test("Mom's tag quest: invite every friend, then pick who to be, hug her, and sw
   await page.keyboard.press('ArrowLeft');
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').garden.game.mom.cell.x as number)).toBeLessThan(12);
 
+  // she picks the last berry, and the next garden is a pumpkin patch
+  await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').garden.game;
+    const [last, ...rest] = g.garden.berries.filter((c: { x: number; y: number }) => g.hasBerry(c));
+    for (const c of rest) g.berries.delete(c.y * g.garden.ground[0].length + c.x);
+    Object.assign(g.mom, { cell: { ...last }, along: 0, way: undefined, want: undefined });
+  });
+  await endButtons(page, 'garden');
+  await page.screenshot({ path: 'test-results/garden-best.png' });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('twin-adventure.bests')!).garden)).toEqual({ 0: 1 });
+  await page.keyboard.press('Enter');
+  await expect.poll(() => page.evaluate(() => {
+    const m = (window as any).game.scene.getScene('hud').garden;
+    return [m.game.theme.id, m.berries[0].pic.texture.key, m.countPic.texture.key];
+  })).toEqual(['pumpkin', 'garden-pumpkin', 'garden-pumpkin']);
+
   await page.keyboard.press('Escape'); // Done: back to the game, without opening the pause menu
   await expect.poll(async () => (await garden()).open).toBe(false);
   await expect.poll(talking).toBe(false);

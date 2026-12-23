@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  BATH_MS, BLANKET, CHASERS, COLS, EVERYONE, GardenGame, GardenPicks, HUGS, HUG_MS, MOM_START, READY_MS, ROWS, WAYS,
+  BATH_MS, BLANKET, CHASERS, COLS, EVERYONE, GardenGame, GardenPicks, HUGS, HUG_MS, MOM_START, READY_MS, ROWS, THEMES, WAYS,
   gardenKey, makeGarden, roundMessage, spot, stepsFrom, wayOf, type Cell, type GardenEvent, type Way, type Who,
 } from '../../src/services/garden';
 
@@ -191,6 +191,50 @@ describe('the chasers', () => {
     expect(g.chasers[0]!).toMatchObject({ mode: 'waiting', bubbly: true });
     expect(run(g, 1100).map((e) => e.kind)).toContain('bath-over');
     expect(g.chasers[0]!.bubbly).toBe(false);
+  });
+});
+
+describe('the kinds of garden', () => {
+  const ids = (g: GardenGame, rounds: number, momWins: boolean) => Array.from({ length: rounds }, (_, i) => {
+    const id = g.theme.id;
+    Object.assign(g, { phase: 'over', momWon: momWins });
+    g.again(i);
+    return id;
+  });
+
+  it('change with every garden the players win, and come around again', () => {
+    expect(ids(new GardenGame(['mom'], 1), 5, true)).toEqual(['strawberry', 'pumpkin', 'snow', 'night', 'strawberry']);
+    expect(ids(new GardenGame(['mom'], 1), 3, false)).toEqual(['strawberry', 'strawberry', 'strawberry']);
+  });
+
+  it('change every round when the players are on different sides', () => {
+    expect(ids(new GardenGame(['mom', 'twin2'], 1), 4, false)).toEqual(['strawberry', 'pumpkin', 'snow', 'night']);
+  });
+
+  it('are counted for the best score: only the ones won, and none when the players are on different sides', () => {
+    const g = new GardenGame(['twin1', 'twin2'], 1);
+    Object.assign(g, { phase: 'over', momWon: false });
+    expect(g.gardensWon).toBe(1);
+    g.again(1);
+    Object.assign(g, { phase: 'over', momWon: true });
+    expect(g.gardensWon).toBe(1);
+    expect(new GardenGame(['mom', 'twin2'], 1).gardensWon).toBeUndefined();
+  });
+
+  it('have their own words at the end', () => {
+    const g = new GardenGame(['mom'], 1);
+    const ends = THEMES.map(() => {
+      Object.assign(g, { phase: 'over', momWon: true });
+      const words = roundMessage(g, 'Mom');
+      g.again(1);
+      return words;
+    });
+    expect(ends).toEqual([
+      'Mom picked every berry! She made strawberry shortcake for everyone!',
+      'Mom picked every pumpkin! She made pumpkin pie for everyone!',
+      'Mom found every candy cane! She made hot cocoa for everyone!',
+      'Mom caught every firefly! Then she let them all fly free!',
+    ]);
   });
 });
 
