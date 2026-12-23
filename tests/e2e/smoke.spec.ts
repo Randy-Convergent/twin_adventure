@@ -896,7 +896,7 @@ test('two girls play with nothing but controllers: a Joy-Con each, then an Xbox 
   expect(await world('h.menu.isOpen')).toBe(false);
 
   // the top button of the right Joy-Con (printed Y) opens the sticker book, and the left one's closes it
-  await page.evaluate(() => (window as any).game.scene.getScene('hud').stickerButton.setVisible(true));
+  await page.evaluate(() => void (window as any).game.scene.getScene('hud').stickerButton.setVisible(true));
   await tap(2);
   await expect.poll(() => world('h.stickers.isOpen')).toBe(true);
   await tap(15);
