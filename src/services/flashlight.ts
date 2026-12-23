@@ -24,6 +24,23 @@ const HELD: Readonly<Record<Dir, Held>> = {
 
 export const held = (dir: Dir): Held => HELD[dir];
 
+/** Whose flashlight is on. They start on, so the first night needs no button. */
+const on = [true, true];
+
+export const flashlightOn = (twin: number): boolean => on[twin]!;
+
+/** Someone pressed the flashlight button: with two players it is for their own twin, with one it is for both. */
+export function switchFlashlight(twin: number, players: 1 | 2): void {
+  const now = !on[twin];
+  if (players === 2) on[twin] = now;
+  else on.fill(now);
+}
+
+/** Both on again, for a new adventure. */
+export function resetFlashlights(): void {
+  on.fill(true);
+}
+
 /** How fast it swings around when she turns: the part of the way left after this long (ms) is a third. */
 const SWING_MS = 55;
 

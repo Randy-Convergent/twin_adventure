@@ -27,11 +27,11 @@ plays the deployed copy (see "Deploying" below).
 
 **Keyboard.** Arrows or WASD walk. E or Enter is the Action key: it talks to whoever is near, or
 opens and closes a yard gate. Space or E continues a conversation. Q or
-Tab swaps twins. Space or J jumps. M opens the map, and M, Esc or a tap outside it closes it. N
+Tab swaps twins. Space or J jumps. F switches the flashlights on and off at night. M opens the map, and M, Esc or a tap outside it closes it. N
 turns sound off and on. Esc or P opens the pause menu.
 
 **iPad.** Put a thumb anywhere on the left half to walk. Action, Swap and Jump buttons are on
-the right. Tap to continue talking. The round buttons at the top right are sound, map and the menu
+the right, and after dark a Light button for the flashlights. Tap to continue talking. The round buttons at the top right are sound, map and the menu
 (☰). A yellow arrow points to the next place to go
 (the Settings page can turn it off).
 
@@ -41,11 +41,12 @@ the walkie-talkie with a hint. Tap it to put it away.
 **Two players (same screen).** On the title screen, tap the "1 player" button (or press 2) to
 switch to 2 players; the choice is remembered on the device. Amelia is player 1 and Madison is
 player 2. On a keyboard, player 1 uses WASD, E for Action and Space to jump; player 2 uses the
-arrows, Enter or / for Action and Right Shift or . to jump. Game controllers (Joy-Con, Pro
+arrows, Enter or / for Action and Right Shift or . to jump. At night F is player 1's flashlight
+and , (comma) is player 2's. Game controllers (Joy-Con, Pro
 Controller, Xbox or PlayStation pads, through the browser's Gamepad API) take one twin each (a
 lone controller is player 2's):
-the stick or d-pad walks, A is Action, B jumps, Start opens the menu. On the title screen the
-d-pad picks the pet, Y switches 1 or 2 players and A starts. The camera follows the midpoint and a
+the stick or d-pad walks, A is Action, B jumps, the left shoulder button (ZL on a single Joy-Con) is
+the flashlight, Start opens the menu. On the title screen the d-pad picks the pet, Y switches 1 or 2 players and A starts. The camera follows the midpoint and a
 leash keeps both twins on screen. Either twin can talk or pick up a clue. Swapping is off in
 2-player mode. On an iPad the touch controls steer player 1 (or player 2, while only player 1 has a controller), so
 two players need at least one controller. A single Joy-Con is held sideways: the bottom button is

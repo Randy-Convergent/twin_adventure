@@ -620,7 +620,18 @@ for (const players of [1, 2]) {
       const dpad = way === 'up' ? 12 : 13;
       if (by === 'keys') await page.keyboard.down(key);
       else await pad(dpad);
-      await page.waitForTimeout(500); // up against the wire
+      // up against the wire: walking, but no longer getting anywhere
+      const y = () => page.evaluate((two) => {
+        const w = (window as any).game.scene.getScene('world');
+        return w.twins[w.playerCount === 1 ? w.leader : two].sprite.y as number;
+      }, by === 'pad' ? 1 : 0);
+      await page.waitForTimeout(300);
+      let last = NaN;
+      await expect.poll(async () => {
+        const was = last;
+        last = await y();
+        return Math.abs(last - was) < 1;
+      }, { intervals: [200], timeout: 10_000 }).toBe(true);
       if (jump) {
         if (by === 'keys') await page.keyboard.press('Space');
         else await pad(dpad, 1);
@@ -631,16 +642,25 @@ for (const players of [1, 2]) {
       await expect.poll(landed).toBe(true);
     };
 
+    // One player: the twin behind only moves while the leader walks, and she trails further back on a
+    // slow machine, so walk on until she is over too.
+    const walkUntil = async (key: string, want: string[]) => {
+      await page.keyboard.down(key);
+      await expect.poll(sides, { message: 'the twin behind comes along', intervals: [100] }).toEqual(want);
+      await page.keyboard.up(key);
+      await expect.poll(landed).toBe(true);
+    };
+
     await cross('down', 'keys', false);
     expect(await sides(), 'walking into the wire still stops them').toEqual(['out', 'out']);
     if (players === 1) {
       await cross('down', 'keys');
-      await expect.poll(sides, { message: 'the twin behind comes along' }).toEqual(['in', 'in']);
+      await walkUntil('KeyS', ['in', 'in']);
       const before = await leader();
       await page.keyboard.press('KeyQ'); // and the other twin can lead the way back
       await expect.poll(leader).toBe(1 - before);
       await cross('up', 'keys');
-      await expect.poll(sides).toEqual(['out', 'out']);
+      await walkUntil('KeyW', ['out', 'out']);
     } else {
       await cross('down', 'keys');
       expect(await sides(), 'only the twin who jumped is over').toEqual(['in', 'out']);
@@ -2642,6 +2662,15 @@ test('day and night: the sun goes down, the windows and Christmas lights glow, a
     await page.waitForTimeout(300);
     expect(await beam()).toEqual({ x, y });
   }
+  // F switches the flashlights off and on, and leaves the faint light that shows where the twins are
+  const lamps = () => page.evaluate(() => (window as any).game.scene.getScene('world').night.flashlights
+    .map((f: any) => [f.beam[0].visible, f.stick.visible, f.near.visible]));
+  const button = () => page.evaluate(() => (window as any).game.scene.getScene('hud').children.getByName('btn-light').visible as boolean);
+  await expect.poll(button).toBe(true);
+  await page.keyboard.press('f');
+  await expect.poll(lamps).toEqual([[false, false, true], [false, false, true]]);
+  await page.keyboard.press('f');
+  await expect.poll(lamps).toEqual([[true, true, true], [true, true, true]]);
   // the map is drawn as by day: its camera leaves out the shade and everything that shines
   expect(await page.evaluate(() => {
     const w = (window as any).game.scene.getScene('world');
@@ -2652,6 +2681,7 @@ test('day and night: the sun goes down, the windows and Christmas lights glow, a
   })).toEqual({ seen: 0, deer: true });
   await wait(5); // and past sunrise
   await expect.poll(sky).toEqual(day);
+  await expect.poll(button).toBe(false); // the Light button is there only after dark
 
   const time = async () => {
     await page.keyboard.press('Escape');
@@ -3549,6 +3579,75 @@ test('people talk about the night, the snow and the Christmas lights first, and 
   }).toPass({ timeout: 10_000 });
   await talkThrough(page);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').quests.state('library'))).toBe('active');
+  expect(errors).toEqual([]);
+});
+
+test('a computer without a touch screen: no touch buttons, and F still switches the flashlights at night', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: false, isMobile: false, viewport: { width: 1280, height: 720 } });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.traffic', 'off');
+    localStorage.setItem('twin-adventure.time-of-day', 'night');
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'active', step: 'find_clue1' } } }));
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  const beams = () => page.evaluate(() => (window as any).game.scene.getScene('world').night.flashlights.map((f: any) => f.beam[0].visible));
+  await expect.poll(beams).toEqual([true, true]);
+  expect(await page.evaluate(() => !!(window as any).game.scene.getScene('hud').children.getByName('btn-light'))).toBe(false);
+  await page.keyboard.press('f');
+  await expect.poll(beams).toEqual([false, false]);
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('flashlights with two players: the shoulder button is for her own, and the touch button for whoever the touch controls steer', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.players', '2');
+    localStorage.setItem('twin-adventure.time-of-day', 'night');
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'active', step: 'find_clue1' } } }));
+    const w = window as any;
+    w.hold = (down: number[], how = 1) => {
+      w.fakePads = Array.from({ length: how }, (_, index) => ({ connected: true, id: 'Xbox', index, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: index === 0 && down.includes(i), value: 0 })) }));
+    };
+    w.hold([], 2);
+    Object.defineProperty(navigator, 'getGamepads', { value: () => w.fakePads });
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  const beams = () => page.evaluate(() => (window as any).game.scene.getScene('world').night.flashlights.map((f: any) => f.beam[0].visible));
+  const color = () => page.evaluate(() => (window as any).game.scene.getScene('hud').children.getByName('btn-light').fillColor as number);
+  await expect.poll(beams).toEqual([true, true]);
+  const gold = await color();
+  // player 2's controller goes away, so the touch controls are hers. Player 1's left shoulder button leaves her flashlight and the touch button alone
+  await page.evaluate(() => (window as any).hold([]));
+  await page.waitForTimeout(300);
+  await page.evaluate(() => (window as any).hold([4]));
+  await expect.poll(beams).toEqual([false, true]);
+  await page.evaluate(() => (window as any).hold([]));
+  expect(await color()).toBe(gold);
+  await page.evaluate(() => (window as any).game.scene.getScene('hud').children.getByName('btn-light').emit('pointerdown'));
+  await expect.poll(beams).toEqual([false, false]);
+  await expect.poll(color).not.toBe(gold);
+  // the Controls page, with its line about the flashlight, fits inside its panel
+  await page.keyboard.press('Escape');
+  const controls = await page.evaluate(() => {
+    const menu = (window as any).game.scene.getScene('hud').menu;
+    menu.showControls();
+    const panel = menu.root.list[1].getBounds();
+    const right = Math.max(...menu.root.list.filter((o: any) => o.type === 'Text').map((o: any) => o.getBounds().right));
+    return { room: panel.right - right, below: panel.bottom - menu.buttons[0].box.getBounds().bottom };
+  });
+  expect(controls.room).toBeGreaterThan(0);
+  expect(controls.below).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });
 

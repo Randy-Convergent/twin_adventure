@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { BEAM, beamAt, held, swing } from '../../src/services/flashlight';
+import { BEAM, beamAt, flashlightOn, held, resetFlashlights, swing, switchFlashlight } from '../../src/services/flashlight';
 
 describe('the flashlights', () => {
   it('point the way the twin faces, and shine from in front of her', () => {
@@ -8,6 +8,23 @@ describe('the flashlights', () => {
       expect(Math.cos(angle) * x + Math.sin(angle) * y, dir).toBeGreaterThan(0.99);
       expect((from.x - hand.x) * x + (from.y - hand.y) * y, dir).toBeGreaterThan(0);
     }
+  });
+
+  it('start on; one player switches both, and with two each switches her own', () => {
+    resetFlashlights();
+    const on = () => [flashlightOn(0), flashlightOn(1)];
+    expect(on()).toEqual([true, true]);
+    switchFlashlight(1, 1);
+    expect(on()).toEqual([false, false]);
+    switchFlashlight(0, 1);
+    expect(on()).toEqual([true, true]);
+    switchFlashlight(1, 2);
+    expect(on()).toEqual([true, false]);
+    switchFlashlight(1, 1); // back to one player, leading with the one that is off: both come on
+    expect(on()).toEqual([true, true]);
+    switchFlashlight(0, 2);
+    resetFlashlights();
+    expect(on()).toEqual([true, true]);
   });
 
   it('swing quickly to a new direction, the short way around', () => {

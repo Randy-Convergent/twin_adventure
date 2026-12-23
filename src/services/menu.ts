@@ -35,6 +35,7 @@ export const CONTROLS: readonly [string, string][] = [
   ['Action', 'E or Enter (talk, open, read)  ·  iPad: Action button'],
   ['Jump', 'Space or J  ·  iPad: Jump button'],
   ['Swap twins', 'Q or Tab  ·  iPad: Swap button'],
+  ['Flashlight', 'F (P2: comma)  ·  iPad: Light button  ·  LB or ZL'],
   ['Map, stickers', 'M, B  ·  the map and star buttons'],
   ['Sound on/off', 'N  ·  the speaker button'],
   ['Menu', 'Esc or P  ·  the menu button'],

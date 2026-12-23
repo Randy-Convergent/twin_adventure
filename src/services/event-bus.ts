@@ -64,6 +64,7 @@ import * as Phaser from 'phaser';
  *   fresh-start (failed: erase everything the game keeps and load the page again; `failed` runs if it can't; see services/fresh-start.ts)
  *   settings-loaded (a save file replaced the stored settings: the audio director reads them again)
  *   look-changed (the snow, the Christmas lights or the time of day was changed on the Settings page: World dresses the neighborhood)
+ *   flashlights (dark, on: it got dark or light, or the flashlight steered by the touch buttons was switched: the HUD shows its button at night)
  *   quest-goal (goal, lines: the HUD's goal line and the Quests page's list, names still in {braces})
  *   quest-done (title, unlocked: a side quest finished and the minigame it opened, for the banner)
  *   quest-follow-next (the Quests page asks to follow the next active side quest)
