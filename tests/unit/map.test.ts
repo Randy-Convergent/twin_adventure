@@ -171,6 +171,25 @@ describe('neighborhood map', () => {
     expect(Math.abs(best.bottom - hy)).toBeLessThanOrEqual(6);
   });
 
+  it('leaves nobody stuck after a jump over the electric fence: all the open ground beside it can be walked to', () => {
+    const wire = new Set(TILE_NAMES.filter((n) => n === 'wire_fence' || n.startsWith('wire_fence_')).map(gid));
+    const seen = reachable();
+    let beside = 0;
+    layer('solid').forEach((g, i) => {
+      if (!wire.has(g)) return;
+      const [x, y] = cell(i);
+      // two tiles out on every side: as far as a jump and its glide come down
+      for (let dy = -2; dy <= 2; dy++) {
+        for (let dx = -2; dx <= 2; dx++) {
+          if (x + dx < 0 || x + dx >= W || y + dy < 0 || y + dy >= H || blocked(x + dx, y + dy)) continue;
+          beside++;
+          expect(seen.has((y + dy) * W + x + dx), `walk to ${x + dx},${y + dy}`).toBe(true);
+        }
+      }
+    });
+    expect(beside).toBeGreaterThan(100);
+  });
+
   it('fences the home yard on its own, with the path to the neighbor outside it', () => {
     // There's a path between the home and the next house, so they don't share a side fence: each
     // yard has its own, and the path runs between them.

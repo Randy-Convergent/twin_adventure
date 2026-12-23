@@ -270,7 +270,7 @@ export class HudScene extends Phaser.Scene {
     this.layout();
     this.scale.on('resize', this.layout, this);
 
-    const onStart = (knot: string, vars: Record<string, string>) => this.startDialogue(knot, vars);
+    const onStart = (knot: string, vars: Record<string, string>, opener?: string) => this.startDialogue(knot, vars, opener);
     const onQuest = (stage: Stage) => {
       this.stage = stage;
       // once the lost pet is home, the clue slots make way for the quests
@@ -660,7 +660,7 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
-  private startDialogue(knot: string, vars: Record<string, string>): void {
+  private startDialogue(knot: string, vars: Record<string, string>, opener?: string): void {
     if (!this.dialogue.hasKnot(knot)) {
       bus.emit('dialogue-end', knot);
       return;
@@ -669,7 +669,7 @@ export class HudScene extends Phaser.Scene {
     this.inDialogue = true;
     this.hint.close();
     this.dialogue.setVars(vars);
-    this.dialogue.start(knot);
+    this.dialogue.start(knot, opener);
     this.box.setVisible(true);
     this.setTouchVisible(false);
     this.show(this.dialogue.next());

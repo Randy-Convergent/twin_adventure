@@ -1,5 +1,5 @@
 import { Story } from 'inkjs';
-import { QUEST_STORY, STORIES } from './stories';
+import { QUEST_STORY, SMALL_TALK_STORY, STORIES } from './stories';
 import { scenario } from '../services/scenarios';
 import { parseTags } from './tags';
 
@@ -20,25 +20,31 @@ export interface Step {
  * Thin wrapper over inkjs: start a knot, then pull lines and answer choices one at a time.
  * Each lost-pet scenario has its own .ink file; this plays the one for the scenario being played.
  * The side quests share one more file (content/dialogue/quests.ink): knots named `q_...` come
- * from it.
+ * from it. Small talk about the night, the snow and the Christmas lights (`talk_...`) has its own
+ * file too (small_talk.ink).
  */
 export class DialogueService {
   private readonly scenarioStory: Story;
   private readonly questStory: Story;
+  private readonly smallTalkStory: Story;
   private story: Story;
+  /** The knot to go on with after the small talk that opened the conversation. */
+  private then?: string;
 
-  constructor(json: string = STORIES[scenario().id], quests: string = QUEST_STORY) {
+  constructor(json: string = STORIES[scenario().id], quests: string = QUEST_STORY, smallTalk: string = SMALL_TALK_STORY) {
     this.scenarioStory = new Story(json);
     this.questStory = new Story(quests);
+    this.smallTalkStory = new Story(smallTalk);
     this.story = this.scenarioStory;
   }
 
   private storyFor(knot: string): Story {
+    if (knot.startsWith('talk_')) return this.smallTalkStory;
     return knot.startsWith('q_') ? this.questStory : this.scenarioStory;
   }
 
   setVars(vars: Record<string, string>): void {
-    for (const story of [this.scenarioStory, this.questStory]) {
+    for (const story of [this.scenarioStory, this.questStory, this.smallTalkStory]) {
       for (const [k, v] of Object.entries(vars)) {
         // only variables the .ink file declares; others are ignored
         if (story.variablesState.GetVariableWithName(k) !== null) story.variablesState.$(k, v);
@@ -60,7 +66,14 @@ export class DialogueService {
     return typeof v === 'string' ? v : '';
   }
 
-  start(knot: string): void {
+  /** Start a conversation, after the lines of `opener` when there is one. */
+  start(knot: string, opener?: string): void {
+    this.then = undefined;
+    if (opener && this.hasKnot(opener)) {
+      this.start(opener);
+      this.then = knot;
+      return;
+    }
     this.story = this.storyFor(knot);
     this.story.ChoosePathString(knot);
   }
@@ -74,6 +87,10 @@ export class DialogueService {
     }
     if (this.story.currentChoices.length) {
       return { choices: this.story.currentChoices.map((c) => c.text), done: false };
+    }
+    if (this.then) {
+      this.start(this.then);
+      return this.next();
     }
     return { done: true };
   }

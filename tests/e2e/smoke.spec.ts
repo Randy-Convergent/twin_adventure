@@ -62,7 +62,7 @@ async function endButtons(p: Page, game: string) {
   }, game), { timeout: 10_000 }).toBeGreaterThan(700);
 }
 
-/** One step of the lost-pet story, talking until the stage has moved on and everyone is quiet (a clue may have a near miss first). */
+/** One step of the lost-pet story, talking until the stage has moved on and everyone is quiet. */
 async function storyStep(p: Page, marker: string, talk: boolean, next: string) {
   await warp(p, marker);
   await p.waitForTimeout(300);
@@ -152,53 +152,41 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('near misses: the lost pet sits on a clue, dashes off when the twins come close, and turns up along the last walk', async ({ page }) => {
+test('the lost pet stays out of sight until the twins reach its hiding place, also in a game saved partway', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/');
-  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight'); // Cubby, who turns up twice on the long walk
-  await page.keyboard.press('Enter');
-  await expect.poll(() => activeScenes(page)).toContain('world');
-  await talkThrough(page);
+  // Cubby's story, saved on the way to the second clue
+  await page.addInitScript(() => {
+    if (localStorage.getItem('twin-adventure.save')) return;
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'cubby', quests: { lost_pet: { state: 'active', step: 'find_clue2' } } }));
+  });
+  const resume = async (at: string) => {
+    await page.goto('/');
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => stage(page), { timeout: 10_000 }).toBe(at);
+  };
   const look = () => page.evaluate(() => {
     const w = (window as any).game.scene.getScene('world');
     const pet = w.pets.cubby.sprite;
-    const at = (k: string) => {
-      const p = w.spots.get(k);
-      return !!p && Math.hypot(pet.x - p.x, pet.y - 16 - p.y) < 8;
-    };
-    return {
-      visible: pet.visible as boolean, talking: w.talking as boolean, clue2: w.clues.get('clue2').visible as boolean,
-      where: ['clue2', 'seen_pet1', 'seen_pet2', 'hide'].find(at) ?? '',
-    };
+    const hide = w.spots.get('hide');
+    return { visible: pet.visible as boolean, hiding: Math.hypot(pet.x - hide.x, pet.y - 16 - hide.y) < 8, clue: ['clue1', 'clue2', 'clue3'].find((c) => w.clues.get(c).visible) };
   });
-  const quiet = async () => {
-    await expect(async () => {
-      await page.keyboard.press('Space');
-      expect((await look()).talking).toBe(false);
-    }).toPass({ timeout: 20_000, intervals: [80] });
-  };
-  expect((await look()).visible).toBe(false); // no sign of her at first
-  await storyStep(page, 'clue1', false, 'ask_friend1');
-  await storyStep(page, 'friend1', true, 'find_clue2');
-  // she sits on the clue, which only shows once she has run off
-  expect(await look()).toMatchObject({ visible: true, clue2: false, where: 'clue2' });
+  await resume('find_clue2');
+  expect(await look()).toMatchObject({ visible: false, clue: 'clue2' }); // the clue shows, and no pet sits on it
   await storyStep(page, 'clue2', false, 'ask_friend2');
-  await expect.poll(async () => (await look()).visible).toBe(false);
   await storyStep(page, 'friend2', true, 'find_clue3');
+  expect(await look()).toMatchObject({ visible: false, clue: 'clue3' });
   await storyStep(page, 'clue3', false, 'ask_friend3');
   await storyStep(page, 'friend3', true, 'find_pet');
-  for (const [seen, then] of [['seen_pet1', 'seen_pet2'], ['seen_pet2', 'hide']] as const) {
-    expect((await look()).where).toBe(seen);
-    await warp(page, seen);
-    await expect.poll(async () => (await look()).talking).toBe(true);
-    await quiet();
-    expect(await stage(page)).toBe('find_pet');
-    await expect.poll(async () => (await look()).where, { timeout: 15_000 }).toBe(then);
-  }
+  expect(await look()).toEqual({ visible: true, hiding: true, clue: undefined });
+  await resume('find_pet'); // the last walk, saved and carried on
+  expect(await look()).toEqual({ visible: true, hiding: true, clue: undefined });
   await storyStep(page, 'hide', false, 'go_home');
+  await warp(page, 'home_door');
+  await page.waitForTimeout(300);
+  await talkThrough(page);
+  await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toContain('end');
   expect(errors).toEqual([]);
 });
 
@@ -217,7 +205,7 @@ test('the twins choose which clue to follow first, and a reload keeps the choice
   await page.keyboard.press('2'); // up the street
   await talkThrough(page);
   expect(await stage(page)).toBe('find_clue2');
-  // no near miss at the first clue, whichever one it is
+  // no sign of the pet yet
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').pets.lilly.sprite.visible)).toBe(false);
   await storyStep(page, 'clue2', false, 'ask_friend2');
   await page.reload();
@@ -573,6 +561,98 @@ test('a jump clears a fence or bush, but walking into one is still blocked', asy
   expect(c.air).toEqual([false, false]);
   expect(errors).toEqual([]);
 });
+
+for (const players of [1, 2]) {
+  test(`the twins jump over the electric fence, both ways, with ${players === 1 ? 'one player' : 'two players'}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      const w = window as any;
+      w.fakePads = [];
+      Object.defineProperty(navigator, 'getGamepads', { value: () => w.fakePads });
+    });
+    await page.goto('/');
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await page.keyboard.press(String(players));
+    await page.keyboard.press('Enter');
+    await expect.poll(() => activeScenes(page)).toContain('world');
+    await page.waitForTimeout(1500);
+    const talking = () => page.evaluate(() => (window as any).game.scene.getScene('world').talking as boolean);
+    await talkThrough(page);
+    for (let i = 0; i < 60 && (await talking()); i++) {
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(100);
+    }
+    expect(await talking()).toBe(false);
+    await page.waitForTimeout(1000);
+
+    // the middle of the fence along the top of the pasture, and its row (in tiles)
+    const fence = await page.evaluate(() => {
+      const w = (window as any).game.scene.getScene('world');
+      const a = w.herd.area;
+      return { x: Math.floor((a.x + a.width / 2) / 64), row: Math.round(a.y / 64) - 1 };
+    });
+    // which side of the fence each twin's feet are on
+    const sides = () => page.evaluate((row) => {
+      const w = (window as any).game.scene.getScene('world');
+      return w.twins.map((t: any, i: number) => (t.sprite.y + w.heights[i] > row * 64 + 58 ? 'in' : 'out')) as string[];
+    }, fence.row);
+    const landed = () => page.evaluate(() => {
+      const w = (window as any).game.scene.getScene('world');
+      // on the ground, and not inside anything solid
+      return w.jumps.every((j: any) => !j.airborne) && [0, 1].every((i) => (w.playerCount === 1 && i !== w.leader) || !w.underFeet(i, () => true));
+    });
+    const leader = () => page.evaluate(() => (window as any).game.scene.getScene('world').leader as number);
+    await page.evaluate(({ x, row }) => {
+      const w = (window as any).game.scene.getScene('world');
+      w.twins.forEach((t: any, i: number) => t.sprite.body.reset((x + i * 2) * 64 + 32, row * 64 - 20));
+      if (w.playerCount === 1) w.trail.reset({ x: x * 64 + 32, y: row * 64 - 20 }, { x: x * 64 + 32, y: row * 64 - 100 });
+    }, fence);
+    await page.waitForTimeout(300);
+
+    const pad = (...pressed: number[]) => page.evaluate((on) => {
+      const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: on.includes(i), value: on.includes(i) ? 1 : 0 }));
+      (window as any).fakePads = [{ connected: true, axes: [0, 0, 0, 0], buttons }];
+    }, pressed);
+    // twin 1 (or the leader) on the keyboard; with two players, twin 2 on a controller (12 up, 13 down, 1 is B)
+    const cross = async (way: 'up' | 'down', by: 'keys' | 'pad', jump = true) => {
+      const key = way === 'up' ? 'KeyW' : 'KeyS';
+      const dpad = way === 'up' ? 12 : 13;
+      if (by === 'keys') await page.keyboard.down(key);
+      else await pad(dpad);
+      await page.waitForTimeout(500); // up against the wire
+      if (jump) {
+        if (by === 'keys') await page.keyboard.press('Space');
+        else await pad(dpad, 1);
+      }
+      await page.waitForTimeout(900);
+      if (by === 'keys') await page.keyboard.up(key);
+      else await pad();
+      await expect.poll(landed).toBe(true);
+    };
+
+    await cross('down', 'keys', false);
+    expect(await sides(), 'walking into the wire still stops them').toEqual(['out', 'out']);
+    if (players === 1) {
+      await cross('down', 'keys');
+      await expect.poll(sides, { message: 'the twin behind comes along' }).toEqual(['in', 'in']);
+      const before = await leader();
+      await page.keyboard.press('KeyQ'); // and the other twin can lead the way back
+      await expect.poll(leader).toBe(1 - before);
+      await cross('up', 'keys');
+      await expect.poll(sides).toEqual(['out', 'out']);
+    } else {
+      await cross('down', 'keys');
+      expect(await sides(), 'only the twin who jumped is over').toEqual(['in', 'out']);
+      await cross('down', 'pad');
+      expect(await sides(), 'the other one follows on her own controller').toEqual(['in', 'in']);
+      await cross('up', 'keys');
+      await cross('up', 'pad');
+      expect(await sides()).toEqual(['out', 'out']);
+    }
+    expect(errors).toEqual([]);
+  });
+}
 
 test('the twins walk right up to a fence and along behind it, drawn behind the boards', async ({ page }) => {
   const errors: string[] = [];
@@ -3331,4 +3411,39 @@ test('B on either controller skips the credits, and A only rolls them faster', a
   await hold();
   await hold(1);
   await expect.poll(phase).toBe('end');
+});
+
+test('people talk about the night, the snow and the Christmas lights first, and then say what they always say', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.unlock-all', '0');
+    for (const look of ['snow', 'lights']) localStorage.setItem(`twin-adventure.look-${look}`, '1');
+    localStorage.setItem('twin-adventure.time-of-day', 'night');
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' } } }));
+    }
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('done');
+  const hud = () => page.evaluate(() => {
+    const h = (window as any).game.scene.getScene('hud');
+    return { knot: h.knot as string, text: h.fullText as string, talking: h.inDialogue as boolean };
+  });
+  await warp(page, 'friend2');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await hud()).talking).toBe(true);
+  // the snow first, on the way to the quest she was going to offer anyway
+  expect(await hud()).toMatchObject({ knot: 'q_library_offer', text: expect.stringMatching(/snow/i) });
+  await expect(async () => {
+    await page.keyboard.press('Space');
+    await expect.poll(async () => (await hud()).text, { timeout: 300 }).toMatch(/library book/);
+  }).toPass({ timeout: 10_000 });
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').quests.state('library'))).toBe('active');
+  expect(errors).toEqual([]);
 });
