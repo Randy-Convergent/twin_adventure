@@ -82,9 +82,11 @@ World.
 - [ ] 11. iPad soak test (two hours of play, background and resume, controllers) and a privacy
   audit of `dist/` before the birthday release. — _R5, R15_
 - [x] 12. Mom's pancake stack; unlock quest (#86). — _R8.4_
-- [x] 13. The Christmas look: snow, and lights with decorations, each with a switch. — _R20.5, R20.6_
-- [x] 14. Day and night. — _R20.7_
-- [x] 15. Snowball fight, there only while the snow is on; unlock quest that rests without snow. — _R8.4_
+- [x] 13. The Christmas look: snow, and lights with decorations, each with a switch (#95). — _R20.5, R20.6_
+- [x] 14. Day and night (#100). — _R20.7_
+- [x] 15. Snowball fight, there only while the snow is on; unlock quest that rests without snow
+  (#101). — _R8.4_
+- [x] 16. Music for each minigame (#91). — _R13.1_
 
 ## Later (after the birthday)
 
@@ -94,4 +96,6 @@ World.
 - [ ] The grocery store with money and an inventory; the school by bus. — _R3.8, R9.2_
 - [ ] A Halloween look, other dogs, walking Lilly on a leash. — _R20.4_
 - [ ] Street crossing, laser tag, play-fighting, creek swimming. — _R8.6_
+- [ ] A feedback and bug report option in the menu, sent to the parent. Low priority, on hold until
+  the parent asks. — _R12.4, R5.5_
 - [ ] Parent mode; voice lines; the twins' drawings as art. — _R16.3, R7.7, R18_
