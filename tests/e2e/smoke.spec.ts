@@ -1967,12 +1967,15 @@ test('snow and Christmas lights: each has its own switch in Settings, shows behi
   await page.reload();
   await start();
   await expect.poll(look, { timeout: 10_000 }).toEqual({ ...snowy, decorations: true });
-  // (wait for each: a slow browser may take a few frames, and Escape would only close a map still open)
+  // (the frame that closes the map ignores Escape, so wait for the next one: a slow browser puts both keys in one frame)
   const mapOpen = () => page.evaluate(() => !!(window as any).game.scene.getScene('world').mapCam);
   await page.keyboard.press('m');
   await expect.poll(mapOpen).toBe(true);
   await page.keyboard.press('m');
   await expect.poll(mapOpen).toBe(false);
+  const frame = () => page.evaluate(() => (window as any).game.loop.frame as number);
+  const closedAt = await frame();
+  await expect.poll(frame).toBeGreaterThan(closedAt);
 
   // the snow melts and the lights stay
   await openSettings();
