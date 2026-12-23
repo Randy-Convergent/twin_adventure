@@ -7,7 +7,7 @@ export const TILE = 64;
 
 /** Walking speed in pixels per second (1 tile = 64 px). Tune on the iPad. */
 export const WALK_SPEED = 240;
-/** How far behind the leader the second twin and Lilly walk, in trail samples. */
+/** How far behind the leader the second twin and Lilly walk, in trail points (4 px apart when walking, so 56 px). */
 export const FOLLOW_GAP = 14;
 /** How close (px) the leader must be to talk to someone or pick something up. */
 export const REACH = 80;

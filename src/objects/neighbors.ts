@@ -129,7 +129,7 @@ export class Neighbors {
   /** Biscuit trots along the walker's trail a little behind, on a leash, and sits when they stop. */
   private walkDog(w: Walker, p: { x: number; y: number }, moving: boolean): void {
     const { ch, trail, leash } = w.dog!;
-    trail.push(p, 3);
+    trail.push(p, 4);
     const spot = trail.at(14);
     const s = ch.sprite;
     const dx = spot.x - s.x;

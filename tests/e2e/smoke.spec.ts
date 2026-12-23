@@ -614,40 +614,37 @@ for (const players of [1, 2]) {
       const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: on.includes(i), value: on.includes(i) ? 1 : 0 }));
       (window as any).fakePads = [{ connected: true, axes: [0, 0, 0, 0], buttons }];
     }, pressed);
+    // how far below the fence's foot (px) the feet of the twin steered that way are
+    const past = (by: 'keys' | 'pad') => page.evaluate(({ row, second }) => {
+      const w = (window as any).game.scene.getScene('world');
+      const i = second ? 1 : w.playerCount === 2 ? 0 : w.leader;
+      return w.twins[i].sprite.y + w.heights[i] - (row * 64 + 58);
+    }, { row: fence.row, second: by === 'pad' });
     // twin 1 (or the leader) on the keyboard; with two players, twin 2 on a controller (12 up, 13 down, 1 is B)
     const cross = async (way: 'up' | 'down', by: 'keys' | 'pad', jump = true) => {
       const key = way === 'up' ? 'KeyW' : 'KeyS';
       const dpad = way === 'up' ? 12 : 13;
       if (by === 'keys') await page.keyboard.down(key);
       else await pad(dpad);
-      // up against the wire: walking, but no longer getting anywhere
-      const y = () => page.evaluate((two) => {
-        const w = (window as any).game.scene.getScene('world');
-        return w.twins[w.playerCount === 1 ? w.leader : two].sprite.y as number;
-      }, by === 'pad' ? 1 : 0);
-      await page.waitForTimeout(300);
-      let last = NaN;
+      // up against the wire: walking, but not getting any further
+      let was = Infinity;
       await expect.poll(async () => {
-        const was = last;
-        last = await y();
-        return Math.abs(last - was) < 1;
-      }, { intervals: [200], timeout: 10_000 }).toBe(true);
+        const now = await past(by);
+        const still = Math.abs(now) < 60 && now === was;
+        was = now;
+        return still;
+      }, { intervals: [250], timeout: 10_000 }).toBe(true);
       if (jump) {
         if (by === 'keys') await page.keyboard.press('Space');
         else await pad(dpad, 1);
+        // walk on until well clear of the fence (a slow machine covers less ground in a set time):
+        // further than the 56 px between the leader and the twin behind
+        await expect.poll(async () => (await past(by)) * (way === 'down' ? 1 : -1), { timeout: 10_000 }).toBeGreaterThan(90);
+      } else {
+        await page.waitForTimeout(900);
       }
-      await page.waitForTimeout(900);
       if (by === 'keys') await page.keyboard.up(key);
       else await pad();
-      await expect.poll(landed).toBe(true);
-    };
-
-    // One player: the twin behind only moves while the leader walks, and she trails further back on a
-    // slow machine, so walk on until she is over too.
-    const walkUntil = async (key: string, want: string[]) => {
-      await page.keyboard.down(key);
-      await expect.poll(sides, { message: 'the twin behind comes along', intervals: [100] }).toEqual(want);
-      await page.keyboard.up(key);
       await expect.poll(landed).toBe(true);
     };
 
@@ -655,12 +652,12 @@ for (const players of [1, 2]) {
     expect(await sides(), 'walking into the wire still stops them').toEqual(['out', 'out']);
     if (players === 1) {
       await cross('down', 'keys');
-      await walkUntil('KeyS', ['in', 'in']);
+      await expect.poll(sides, { message: 'the twin behind comes along' }).toEqual(['in', 'in']);
       const before = await leader();
       await page.keyboard.press('KeyQ'); // and the other twin can lead the way back
       await expect.poll(leader).toBe(1 - before);
       await cross('up', 'keys');
-      await walkUntil('KeyW', ['out', 'out']);
+      await expect.poll(sides, { message: 'and back again' }).toEqual(['out', 'out']);
     } else {
       await cross('down', 'keys');
       expect(await sides(), 'only the twin who jumped is over').toEqual(['in', 'out']);
@@ -1803,7 +1800,16 @@ test('cars drive by, stop for a twin in the road, are solid, and drive on when t
   await page.screenshot({ path: 'test-results/car-waits.png' });
   // she walks right up to it and bumps into it, like a parked car
   await page.keyboard.down(waiting.y < waiting.twin.y ? 'ArrowUp' : 'ArrowDown');
-  await page.waitForTimeout(900);
+  // until she gets no further (a slow machine covers less ground in a set time)
+  let was = Infinity;
+  await expect.poll(async () => {
+    const { y, twin } = (await car())!;
+    const gap = Math.abs(y - twin.y);
+    const still = gap < 80 && gap === was;
+    was = gap;
+    return still;
+  }, { intervals: [250], timeout: 10_000 }).toBe(true);
+  await page.waitForTimeout(700); // and she keeps pushing, with her twin close behind: still no way through
   const bumped = (await car())!;
   expect(bumped.id).toBe(waiting.id);
   expect(bumped.y).toBe(waiting.y);
