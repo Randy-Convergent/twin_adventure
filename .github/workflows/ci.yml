@@ -5,8 +5,10 @@ on:
     branches: [main]
   pull_request:
 
+# Three kinds of job: `unit` (types, rules and the build), `e2e` (the browser tests, split over four
+# machines that each play a quarter of them) and `test`, which passes only when all the others did.
 jobs:
-  test:
+  unit:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
@@ -18,8 +20,56 @@ jobs:
       - run: npm run typecheck
       - run: npm test
       - run: npm run build
+
+  e2e:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false # one failing quarter doesn't hide what the others find
+      matrix:
+        part: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
       # The runner image's Microsoft apt source can answer 403, which makes the WebKit
       # system-deps install fail. This game doesn't need it, so drop it first.
       - run: sudo rm -f /etc/apt/sources.list.d/*microsoft*
-      - run: npx playwright install --with-deps webkit
-      - run: npm run test:e2e
+      # The test browser and its system packages are kept between runs, because downloading them can
+      # take minutes on a bad night. The key names the runner image and package-lock.json, so a new
+      # image or a new Playwright downloads a fresh set.
+      - id: image
+        run: echo "name=$ImageOS-$ImageVersion" >> "$GITHUB_OUTPUT"
+      - id: webkit
+        uses: actions/cache/restore@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/webkit-debs
+          key: webkit-${{ steps.image.outputs.name }}-${{ hashFiles('package-lock.json') }}
+      - run: DEBS="$HOME/.cache/webkit-debs" tools/ci/install-webkit.sh
+        timeout-minutes: 15
+      # saved before the tests, so a failing test doesn't throw the download away
+      - if: steps.webkit.outputs.cache-hit != 'true'
+        continue-on-error: true
+        uses: actions/cache/save@v4
+        with:
+          path: |
+            ~/.cache/ms-playwright
+            ~/.cache/webkit-debs
+          key: ${{ steps.webkit.outputs.cache-primary-key }}
+      # --fully-parallel lets Playwright split one file's tests between machines; each machine still
+      # plays its share one at a time
+      - run: npm run test:e2e -- --fully-parallel --workers=1 --shard=${{ matrix.part }}/4
+
+  # The one result to look at.
+  test:
+    if: always()
+    needs: [unit, e2e]
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          echo "unit: ${{ needs.unit.result }}, browser tests: ${{ needs.e2e.result }}"
+          [ "${{ needs.unit.result }}" = success ] && [ "${{ needs.e2e.result }}" = success ]
