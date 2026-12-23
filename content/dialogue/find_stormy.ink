@@ -201,11 +201,11 @@ That's {cat}'s fur! She squeezed through here. Let's ask {friend3_name}. She kno
 { stage:
 - "ask_friend3":
   # speaker: {friend3_name}
-  Was that {cat}? A gray ball of fluff just zoomed past me!
+  {cat} is lost?! Oh no, she's the fluffiest cat in the whole world!
   # speaker: {leader}
   We found her fur on the goat fence.
   # speaker: {friend3_name}
-  After all that running, a cat looks for somewhere warm and cozy. Like a big pile of hay!
+  When cats get cold, they look for somewhere warm and cozy. Like a big pile of hay!
   # speaker: {other}
   The barn! It's full of hay.
   # speaker: {friend3_name}
@@ -265,39 +265,6 @@ That's {cat}'s fur! She squeezed through here. Let's ask {friend3_name}. She kno
   - Prrrrr... ({cat} bumps her head on {leader}'s hand. Cat for "thank you".) # speaker: {cat}
   }
 }
--> END
-
-=== seen_clue1 ===
-// Near misses (src/services/near-miss.ts): the twins see {cat}, and she dashes off
-# speaker: {other}
-{cat}! She's right there, by the library box!
-# speaker: {cat}
-Mrrp! (A butterfly lands on her tail. She spins around and around, then runs after it!)
--> END
-
-=== seen_clue2 ===
-# speaker: {leader}
-It's {cat}! She's sneaking up on a butterfly.
-# speaker: {cat}
-Mrrp! (Pounce! Miss! The butterfly flies off, and so does {cat}!)
--> END
-
-=== seen_clue3 ===
-# speaker: {other}
-Shh! {cat} is right there. Tiptoe...
-# speaker: Goat
-MEEEH!
-# speaker: {cat}
-Mrrow?! ({cat} jumps straight up and zooms away!)
--> END
-
-=== seen_pet1 ===
-# speaker: {cat}
-Mew? (The butterfly is sitting on {cat}'s nose. She can't see a thing!)
-# speaker: {leader}
-Now's our chance!
-# speaker: {cat}
-Achoo! (The butterfly takes off, and {cat} runs after it, to the barn!)
 -> END
 
 === reunion ===

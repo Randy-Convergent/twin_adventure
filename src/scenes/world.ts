@@ -35,7 +35,6 @@ import { SmallTalk, smallTalkFits, worldVars, type Chat } from '../services/smal
 import { Night } from '../objects/night';
 import { storage } from '../services/storage';
 import { HOME_SPOTS, PETS, PET_IDS, goalFor, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
-import { CLUE_DELAY, Dash, alongPath, SEEN_REACH, wentPast } from '../services/near-miss';
 import { corners, findPath, nearestSpot, reachable, type Grid } from '../services/grid';
 import { Jump, LOW_TILES } from '../services/jump';
 import { canClose, gateInReach, groupGates, shouldClose, type Gate, type GateCell } from '../services/gates';
@@ -125,11 +124,6 @@ export class WorldScene extends Phaser.Scene {
   /** Corners of the guiding pet's walk to the hiding place, and the next one it heads for. */
   private guidePath: Phaser.Math.Vector2[] = [];
   private guideStep = 0;
-  /** Near misses still to come in this stage (services/near-miss.ts): the lost pet waits at the first one. */
-  private sightings: { knot: string; at: Phaser.Math.Vector2; away?: Phaser.Math.Vector2 }[] = [];
-  private sightingStage?: Stage;
-  /** The lost pet running off after a near miss: `to` is where it waits next, if anywhere. */
-  private dash?: { run: Dash; to?: Phaser.Math.Vector2 };
   private npcs: Npc[] = [];
   /** While Mom and Dad stand next to the twins to start the snowball fight: each with their place at home. */
   private visiting?: { n: Npc; home: { x: number; y: number } }[];
@@ -265,9 +259,6 @@ export class WorldScene extends Phaser.Scene {
     this.petFollowing = false;
     this.guidePath = [];
     this.guideStep = 0;
-    this.sightings = [];
-    this.sightingStage = undefined;
-    this.dash = undefined;
     this.spots.clear();
     this.npcs = [];
     this.visiting = undefined;
@@ -399,11 +390,6 @@ export class WorldScene extends Phaser.Scene {
     if (sc.guide) {
       this.spots.set('guide_from', place(sc.guide.from, false));
       this.spots.set('guide_to', place(sc.guide.to, false));
-    }
-    // near misses: those part of the way along the guide's walk are worked out when it sets off (startGuide)
-    for (const s of sc.sightings) {
-      if (s.spot) this.spots.set(s.knot, place(s.spot, true));
-      if (s.away) this.spots.set(`${s.knot}_away`, place(s.away, true));
     }
 
     // a "!" over the library box when a twin is close enough to open it
@@ -770,7 +756,6 @@ export class WorldScene extends Phaser.Scene {
     this.closeGatesBehind();
     if (!this.talking) this.checkProximity();
     if (this.quest.stage === 'find_pet') this.leadTheWay(dtMs);
-    this.updateDash(dtMs);
     this.watchForStuck(dtMs);
     this.drawGuide();
   }
@@ -910,18 +895,6 @@ export class WorldScene extends Phaser.Scene {
 
   /** Walk-over events: clues, finding the lost pet, getting home. Also shows "!" over people in reach. */
   private checkProximity(): void {
-    const seen = this.sightings[0];
-    if (seen && !this.dash) {
-      if (this.near(seen.at.x, seen.at.y, SEEN_REACH)) {
-        this.nearMiss(seen.knot);
-        return;
-      }
-      const hide = this.spots.get('hide')!;
-      if (this.quest.stage === 'find_pet' && this.twins.some((t) => wentPast(t.sprite, seen.at, hide))) {
-        this.sightings = [];
-        this.dashOff();
-      }
-    }
     for (const [key, s] of this.clues) {
       if (s.visible && this.near(s.x, s.y, REACH - 16)) {
         s.setVisible(false);
@@ -932,7 +905,7 @@ export class WorldScene extends Phaser.Scene {
       }
     }
     const pet = this.pets[this.scenario.pet].sprite;
-    if (this.quest.stage === 'find_pet' && !this.sightings.length && !this.dash && this.near(pet.x, pet.y - 24, REACH + 16)) {
+    if (this.quest.stage === 'find_pet' && this.near(pet.x, pet.y - 24, REACH + 16)) {
       // the lost pet bounds out of its hiding place to the twins
       const lead = this.twins[this.leader].sprite;
       const side = pet.x <= lead.x ? -44 : 44;
@@ -1988,10 +1961,6 @@ export class WorldScene extends Phaser.Scene {
       if (isChaseRole(outcome)) this.startMinigame('bird-chase-open', this.leader, outcome);
       return;
     }
-    if (knot.startsWith('seen_')) {
-      this.dashOff(this.sightings.shift()?.away);
-      return;
-    }
     if (knot.startsWith('q_')) {
       // a side quest: an offer starts it; a "talk to" step is done once the talk is over
       const offered = /^q_(.+)_offer$/.exec(knot);
@@ -2037,12 +2006,12 @@ export class WorldScene extends Phaser.Scene {
   private refreshStage(): void {
     const stage: Stage = this.quest.stage;
     this.earnStickers(this.questStickers());
-    if (this.sightingStage !== stage) {
-      this.sightingStage = stage;
-      if (stage === 'find_pet') this.startGuide();
-      this.planSightings(stage);
+    for (const [key, s] of this.clues) s.setVisible(this.quest.canPick(key));
+    const lost = this.pets[this.scenario.pet].sprite;
+    if (stage === 'find_pet' && !lost.visible) {
+      lost.setVisible(true).setFrame(PETS[this.scenario.pet].restFrame);
+      this.startGuide();
     }
-    this.showClues();
     for (const [id, { quest, sprite }] of this.questItemSprites) {
       const st = this.quest.log.step(quest);
       sprite.setVisible(st?.when.type === 'picked' && st.when.item === id);
@@ -2051,81 +2020,6 @@ export class WorldScene extends Phaser.Scene {
     bus.emit('quest-updated', stage);
     this.sendGoal();
     this.save();
-  }
-
-  /** The clue being looked for sparkles, unless the lost pet is still sitting on it. */
-  private showClues(): void {
-    for (const [key, s] of this.clues) s.setVisible(this.quest.canPick(key) && !this.sightings.length);
-  }
-
-  // ------------------------------------------------------------------ near misses
-  /** Work out where the lost pet turns up in this stage, and put it at the first place (or its hiding place). */
-  private planSightings(stage: Stage): void {
-    // the first clue is a mystery: the pet isn't seen until the second one
-    const first = stage !== 'find_pet' && !this.quest.clues.size;
-    this.sightings = (first ? [] : this.scenario.sightings).filter((s) => s.stage === stage).flatMap((s) => {
-      const at = this.spots.get(stage === 'find_pet' ? s.knot : stage.slice('find_'.length));
-      return at ? [{ knot: s.knot, at, away: this.spots.get(`${s.knot}_away`) }] : [];
-    });
-    const wait = this.sightings[0]?.at ?? (stage === 'find_pet' ? this.spots.get('hide') : undefined);
-    if (wait) {
-      this.dash = undefined;
-      this.restLostPet(wait);
-    }
-  }
-
-  /** The lost pet sits down at a place, facing the twins. */
-  private restLostPet(at: Phaser.Math.Vector2): void {
-    const look = PETS[this.scenario.pet];
-    const pet = this.pets[this.scenario.pet].sprite;
-    this.tweens.killTweensOf(pet);
-    pet.anims.stop();
-    pet.setPosition(at.x, at.y + 16).setAngle(0).setVisible(true).setFrame(look.restFrame);
-  }
-
-  /** The twins spotted the lost pet: it hops and wiggles while they say so, then it dashes off (afterDialogue). */
-  private nearMiss(knot: string): void {
-    const look = PETS[this.scenario.pet];
-    const pet = this.pets[this.scenario.pet].sprite;
-    pet.anims.play(look.restAnim);
-    this.tweens.add({ targets: pet, y: pet.y - 28, duration: 180, yoyo: true, repeat: 2, ease: 'Quad.Out' });
-    this.tweens.add({ targets: pet, angle: { from: -10, to: 10 }, duration: 140, yoyo: true, repeat: 3, onComplete: () => pet.setAngle(0) });
-    bus.emit('near-miss', look.kind);
-    this.talk(knot);
-  }
-
-  /**
-   * Off it goes, along open ground: to the next near miss or its hiding place while a pet leads the
-   * way, otherwise toward the friend to ask next, which shows the twins where to go.
-   */
-  private dashOff(away?: Phaser.Math.Vector2): void {
-    const pet = this.pets[this.scenario.pet].sprite;
-    const clue = CLUE_SLOTS.find((c) => this.quest.canPick(c));
-    const to = clue ? undefined : this.sightings[0]?.at ?? this.spots.get('hide');
-    const goal = to ?? away ?? this.markers.get(`friend${clue?.slice(-1)}`);
-    this.tweens.killTweensOf(pet);
-    pet.setAngle(0);
-    const tile = (x: number, y: number): TilePos => ({ x: Math.floor(x / TILE), y: Math.floor(y / TILE) });
-    const path = goal ? corners(findPath(this.walkGrid(), tile(pet.x, pet.y - 16), tile(goal.x, goal.y))) : [];
-    this.dash = { run: new Dash(path.map((t) => ({ x: t.x * TILE + TILE / 2, y: t.y * TILE + TILE / 2 + 16 }))), to };
-    if (clue) this.time.delayedCall(CLUE_DELAY, () => this.showClues());
-  }
-
-  /** One frame of the lost pet's dash. Once it is out of sight it skips the rest of the run. */
-  private updateDash(dtMs: number): void {
-    const d = this.dash;
-    if (!d) return;
-    const pet = this.pets[this.scenario.pet];
-    const s = pet.sprite;
-    const p = d.run.update(s, dtMs);
-    s.setPosition(p.x, p.y);
-    pet.animate(p.dx, p.dy);
-    const v = this.cameras.main.worldView;
-    const seen = Phaser.Geom.Rectangle.Overlaps(v, new Phaser.Geom.Rectangle(s.x - 48, s.y - 96, 96, 96));
-    if (seen && !d.run.done) return;
-    this.dash = undefined;
-    if (d.to) this.restLostPet(d.to);
-    else s.setVisible(false);
   }
 
   /** Tell the HUD the goal line and the quest list (names still in braces; the HUD fills them in). */
@@ -2165,12 +2059,7 @@ export class WorldScene extends Phaser.Scene {
     sprite.anims.stop();
     sprite.setPosition(from.x, from.y + 16).setVisible(true);
     const tile = (v: Phaser.Math.Vector2): TilePos => ({ x: Math.floor(v.x / TILE), y: Math.floor(v.y / TILE) });
-    const walk = findPath(this.walkGrid(), tile(from), tile(to));
-    for (const s of this.scenario.sightings) {
-      const t = s.along === undefined ? undefined : alongPath(walk, s.along);
-      if (t) this.spots.set(s.knot, new Phaser.Math.Vector2(t.x * TILE + TILE / 2, t.y * TILE + TILE / 2));
-    }
-    const path = corners(walk);
+    const path = corners(findPath(this.walkGrid(), tile(from), tile(to)));
     this.guidePath = (path.length ? path : [tile(to)]).map((t) => new Phaser.Math.Vector2(t.x * TILE + TILE / 2, t.y * TILE + TILE / 2 + 16));
     this.guideStep = 0;
   }

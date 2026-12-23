@@ -62,7 +62,7 @@ async function endButtons(p: Page, game: string) {
   }, game), { timeout: 10_000 }).toBeGreaterThan(700);
 }
 
-/** One step of the lost-pet story, talking until the stage has moved on and everyone is quiet (a clue may have a near miss first). */
+/** One step of the lost-pet story, talking until the stage has moved on and everyone is quiet. */
 async function storyStep(p: Page, marker: string, talk: boolean, next: string) {
   await warp(p, marker);
   await p.waitForTimeout(300);
@@ -152,53 +152,41 @@ test('Find Lilly can be played from start to finish', async ({ page }) => {
   expect(errors).toEqual([]);
 });
 
-test('near misses: the lost pet sits on a clue, dashes off when the twins come close, and turns up along the last walk', async ({ page }) => {
+test('the lost pet stays out of sight until the twins reach its hiding place, also in a game saved partway', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  await page.goto('/');
-  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
-  await page.keyboard.press('ArrowRight');
-  await page.keyboard.press('ArrowRight'); // Cubby, who turns up twice on the long walk
-  await page.keyboard.press('Enter');
-  await expect.poll(() => activeScenes(page)).toContain('world');
-  await talkThrough(page);
+  // Cubby's story, saved on the way to the second clue
+  await page.addInitScript(() => {
+    if (localStorage.getItem('twin-adventure.save')) return;
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'cubby', quests: { lost_pet: { state: 'active', step: 'find_clue2' } } }));
+  });
+  const resume = async (at: string) => {
+    await page.goto('/');
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => stage(page), { timeout: 10_000 }).toBe(at);
+  };
   const look = () => page.evaluate(() => {
     const w = (window as any).game.scene.getScene('world');
     const pet = w.pets.cubby.sprite;
-    const at = (k: string) => {
-      const p = w.spots.get(k);
-      return !!p && Math.hypot(pet.x - p.x, pet.y - 16 - p.y) < 8;
-    };
-    return {
-      visible: pet.visible as boolean, talking: w.talking as boolean, clue2: w.clues.get('clue2').visible as boolean,
-      where: ['clue2', 'seen_pet1', 'seen_pet2', 'hide'].find(at) ?? '',
-    };
+    const hide = w.spots.get('hide');
+    return { visible: pet.visible as boolean, hiding: Math.hypot(pet.x - hide.x, pet.y - 16 - hide.y) < 8, clue: ['clue1', 'clue2', 'clue3'].find((c) => w.clues.get(c).visible) };
   });
-  const quiet = async () => {
-    await expect(async () => {
-      await page.keyboard.press('Space');
-      expect((await look()).talking).toBe(false);
-    }).toPass({ timeout: 20_000, intervals: [80] });
-  };
-  expect((await look()).visible).toBe(false); // no sign of her at first
-  await storyStep(page, 'clue1', false, 'ask_friend1');
-  await storyStep(page, 'friend1', true, 'find_clue2');
-  // she sits on the clue, which only shows once she has run off
-  expect(await look()).toMatchObject({ visible: true, clue2: false, where: 'clue2' });
+  await resume('find_clue2');
+  expect(await look()).toMatchObject({ visible: false, clue: 'clue2' }); // the clue shows, and no pet sits on it
   await storyStep(page, 'clue2', false, 'ask_friend2');
-  await expect.poll(async () => (await look()).visible).toBe(false);
   await storyStep(page, 'friend2', true, 'find_clue3');
+  expect(await look()).toMatchObject({ visible: false, clue: 'clue3' });
   await storyStep(page, 'clue3', false, 'ask_friend3');
   await storyStep(page, 'friend3', true, 'find_pet');
-  for (const [seen, then] of [['seen_pet1', 'seen_pet2'], ['seen_pet2', 'hide']] as const) {
-    expect((await look()).where).toBe(seen);
-    await warp(page, seen);
-    await expect.poll(async () => (await look()).talking).toBe(true);
-    await quiet();
-    expect(await stage(page)).toBe('find_pet');
-    await expect.poll(async () => (await look()).where, { timeout: 15_000 }).toBe(then);
-  }
+  expect(await look()).toEqual({ visible: true, hiding: true, clue: undefined });
+  await resume('find_pet'); // the last walk, saved and carried on
+  expect(await look()).toEqual({ visible: true, hiding: true, clue: undefined });
   await storyStep(page, 'hide', false, 'go_home');
+  await warp(page, 'home_door');
+  await page.waitForTimeout(300);
+  await talkThrough(page);
+  await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toContain('end');
   expect(errors).toEqual([]);
 });
 
@@ -217,7 +205,7 @@ test('the twins choose which clue to follow first, and a reload keeps the choice
   await page.keyboard.press('2'); // up the street
   await talkThrough(page);
   expect(await stage(page)).toBe('find_clue2');
-  // no near miss at the first clue, whichever one it is
+  // no sign of the pet yet
   expect(await page.evaluate(() => (window as any).game.scene.getScene('world').pets.lilly.sprite.visible)).toBe(false);
   await storyStep(page, 'clue2', false, 'ask_friend2');
   await page.reload();

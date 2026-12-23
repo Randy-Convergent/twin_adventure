@@ -6,7 +6,6 @@ import * as Phaser from 'phaser';
  *   quest-updated (stage)        clue-collected (item)
  *   dialogue-start (knot, vars, opener: a knot of small talk to say first, if any)
  *   dialogue-end (knot, outcome: what a choice decided, or '')
- *   near-miss (kind: the twins spotted the lost pet, a 'dog' or 'cat', and it is about to dash off, for its sound)
  *   swap                         leader-changed (index)
  *   mute-toggle (asks the AudioDirector to flip the sound on or off)
  *   update-safe (bool: whether a new version may reload the page now)

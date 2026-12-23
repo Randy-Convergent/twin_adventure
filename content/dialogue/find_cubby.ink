@@ -103,9 +103,9 @@ Look! {cat2}'s toy mouse! It still squeaks.
 - "ask_friend1":
   { route == "street":
     # speaker: {friend1_name}
-    {friend2_name} just called me on the walkie-talkie. {cat2} is on the run! {cat2}?!
+    {friend2_name} just called me on the walkie-talkie. She saw {cat2} out for a walk!
     # speaker: {leader}
-    We know! Did she come this way?
+    Did she come this way?
     # speaker: {friend1_name}
     YES! She was rolling a ball of yarn. She took the path by your house, up to the court!
   - else:
@@ -259,59 +259,13 @@ A ball of yarn, all unraveled!
 }
 -> END
 
-=== seen_clue1 ===
-// Near misses (src/services/near-miss.ts): the twins see {cat2}, and she dashes off
-# speaker: {leader}
-Look! {cat2} is taking a nap with her toy mouse.
-# speaker: {cat2}
-Zzz... (SQUEAK! She rolls on the mouse, jumps up and runs away!)
-# speaker: {other}
-Wait. {cat2} can RUN?
--> END
-
-=== seen_clue2 ===
-# speaker: {leader}
-It's {cat2}! She's asleep on her feather toy.
-# speaker: {cat2}
-Zzz... (Jingle! She rolls on the bell, jumps up and runs away!)
-# speaker: {other}
-Wait. {cat2} can RUN?
--> END
-
-=== seen_clue3 ===
-# speaker: {other}
-{cat2} is all wrapped up in yarn! She looks like a meatball in spaghetti.
-# speaker: {leader}
-Hold still, {cat2}. We'll help you!
-# speaker: {cat2}
-Mrrow! (Wiggle, wiggle, POP! She's free, and off she goes!)
--> END
-
-=== seen_pet1 ===
-# speaker: {other}
-There! {cat2} found a sunny spot for a nap.
-# speaker: {cat2}
-Mrow? (A cloud hides the sun. {cat2} gets up to find a better spot.)
-# speaker: {leader}
-She's going the same way as {cat}. Keep going!
--> END
-
-=== seen_pet2 ===
-# speaker: {leader}
-She's asleep again! Tiptoe... tiptoe...
-# speaker: {cat2}
-Ah... ah... ACHOO! (She sneezes so hard that she wakes herself up!)
-# speaker: {other}
-There she goes, to the playground! We almost had her!
--> END
-
 === reunion ===
 # speaker: {cat2}
 Prrrrrrrr... ({cat2} stretches and yawns a big yawn.)
 # speaker: {leader}
-{cat2}!!! You found the sunniest spot of all!
+{cat2}!!! You were napping under the slide!
 # speaker: {other}
-You silly, sleepy cat. We ran all over for you!
+You sleepy cat. We were so worried!
 # speaker: {cat}
 Mrrp! ({cat} bumps noses with {cat2}.)
 # speaker: {leader}

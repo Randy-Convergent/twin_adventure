@@ -2,7 +2,7 @@
 //
 // How the game uses this file:
 //  - Each character or clue has a knot (=== name ===). Every scenario's file has the same knots:
-//    intro, parent, parent2, friend1-3, clue1-3, seen_... (near misses, listed in scenarios.ts), a knot per pet (lilly, stormy, cubby; the lost
+//    intro, parent, parent2, friend1-3, clue1-3, a knot per pet (lilly, stormy, cubby; the lost
 //    pet's knot is used once she is found), goat and horse (the pasture animals), reunion, home_end, and bike_ride and bike_ride_end (the family bike ride).
 //    The game jumps to a knot when the twins talk to that character or pick up that clue.
 //  - {stage} is the quest stage (src/services/quest.ts): intro, find_clue1, ask_friend1, ...,
@@ -268,39 +268,6 @@ She must be close. {friend3_name} is shooting hoops at the court. Maybe she saw 
   - Hrrrumph. ({dog} flops over for a tummy rub. She earned it.) # speaker: {dog}
   }
 }
--> END
-
-=== seen_clue1 ===
-// Near misses (src/services/near-miss.ts): the twins see {dog}, and she dashes off
-# speaker: {leader}
-There's {dog}! She's digging a hole. Dirt is flying everywhere!
-# speaker: {dog}
-WOOF! (She sees you. She thinks it's a game, and off she runs!)
--> END
-
-=== seen_clue2 ===
-# speaker: {other}
-Look! There's {dog}! She's rolling in the mud!
-# speaker: {dog}
-WOOF! (Shake, shake, SPLAT! {dog} zooms away!)
--> END
-
-=== seen_clue3 ===
-# speaker: {leader}
-There she is, and she has her ball! Here, {dog}!
-# speaker: {dog}
-Woof? (A squirrel! Plop goes the ball, and off she runs.)
-# speaker: {other}
-Aww! We were so close!
--> END
-
-=== seen_pet1 ===
-# speaker: {dog}
-Woof! Woof! ({dog} barks at a big round target. It does not bark back.)
-# speaker: {leader}
-Got you, {dog}! ...Oh no, there she goes again!
-# speaker: {other}
-She's running to the creek. Come on!
 -> END
 
 === reunion ===
