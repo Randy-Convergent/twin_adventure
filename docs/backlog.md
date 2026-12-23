@@ -1,6 +1,6 @@
 # Backlog
 
-Every idea the family parked and every bug reported, with its status. Updated December 22, 2026.
+Every idea the family parked and every bug reported, with its status. Updated December 23, 2026.
 New ideas go at the end of their section. Any new minigame needs its own unlock quest (see
 [CLAUDE.md](../CLAUDE.md)), and bug fixes come before new features.
 
@@ -20,6 +20,7 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 | On a slow device the twin behind (and Lilly) trailed much too far back | **Done** (#120) | The trail laid one point per frame, so fewer frames a second meant a longer gap. Points now lie a fixed distance apart (`src/objects/trail.ts`). |
 | A twin could sometimes walk right through a stopped car | **Done** (#120) | It happened when the twin behind stood at her usual distance: the car took her for someone inside it and stopped being solid. |
 | In one-player mode the twin behind walked straight through a fence the leader jumped | **Done** (#123) | She now hops over fences, hedges and bushes herself, and so does the pet on its way home (`src/services/follow-hop.ts`). |
+| The home's fence and its spacing to the path didn't match the neighbor's | **Done** (#124) | The path ran right along the house and the back fence stopped at the roof. Now both sides match: grass, a fence, and a side yard closed by a gate against the house wall. The path bends a little behind the yards, the neighbor's house stands two tiles further right, and the bikes wait on the grass by the driveway (tested in `map.test.ts`). |
 | The cats sat so close to the little library that Action picked a cat, and the library blocked too much ground behind it | **Done** (#125) | Stormy now waits beside the house and Cubby in front of the door, both out of reach of the library (tested in `scenarios.test.ts`). Only the foot of the library's post blocks, and a twin behind it is drawn behind it (`src/services/fences.ts`). |
 | The twins don't start at the house | **Open** | Reported once, not reproduced: a new adventure starts at the family's front door for every pet, with one or two players, and tests now hold it there (#103). "Tap to continue" puts the twins back where the last save left them, which may be what was seen. Waiting on the parent to say which it was, and whether Continue should start at the house. |
 
@@ -55,6 +56,11 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 | Horse ride side by side | **Open** | After Christmas. Both twins ride at the same time instead of taking turns, and each round is a little faster. |
 | Trampoline tricks | **Open** | After Christmas. Spins and star jumps, and an extra-high bounce when the twins land together. |
 | A timed bike loop | **Open** | After Christmas. A course around the neighborhood with things to collect and a best time. |
+| Golf improvements | **Open** | After Christmas. Four parts: choose a club; add the back nine at Wildwood; play the front nine, the back nine or all 18; and turn the driving range into a Topgolf-style visit. |
+| Dad's golf cart | **Idea** | A new minigame for Dad: driving the golf cart. Needs its own unlock quest and tune. |
+| Skateboarding, and a game at the local skate park | **Idea** | Skateboards for the twins, and a minigame at the skate park. Needs its own unlock quest and tune. |
+| Roller blading, and a roller derby game at a roller rink | **Idea** | Roller blades for the twins, and a derby at the rink with playful bumping, as in real roller derby (the parent said some hitting and bumping is fine here). Needs its own unlock quest and tune. |
+| Kayaking | **Idea** | A kayaking minigame. Needs its own unlock quest and tune. |
 | More stages for Cubby and the bird | **Open** | After Christmas. More stages to fly through in the bird chase. |
 
 ## Quests and story
