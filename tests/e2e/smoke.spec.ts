@@ -2533,6 +2533,14 @@ test('after the Christmas ending Mom and Dad come over and start the snowball fi
   });
 
   await start();
+  // before the ending Mom and Dad talk about the tree, but with the snow switched on by hand they offer the snowball fight
+  const says = (snow: boolean) => page.evaluate((on) => {
+    (window as any).game.scene.getScene('hud').menu.handlers.setLook('snow', on);
+    const w = (window as any).game.scene.getScene('world');
+    return ['parent', 'parent2'].map((id) => w.knotFor(id) as string);
+  }, snow);
+  expect(await says(true)).toEqual(['q_snowball_offer', 'q_snowball_offer']);
+  expect(await says(false)).toEqual(['q_christmas_parent', 'q_christmas_parent2']);
   await warp(page, 'christmas');
   await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toEqual(['party']);
   // straight to the end of the ending, as if the credits were skipped
