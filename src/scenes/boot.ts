@@ -47,6 +47,7 @@ export class BootScene extends Phaser.Scene {
     // dialogue portraits made from family photos (tools/photo_pipeline/make_portraits.py)
     for (const k of portraitKeys()) this.load.image(`portrait-${k}`, `portraits/${k}.png`);
     // pictures a friend shows during a dialogue line (`# show: drawing` in the .ink file)
+    this.load.image('golf-logo', 'pictures/golf-logo.png'); // the golf course's own logo
     for (const k of PICTURES) this.load.image(`picture-${k}`, `pictures/${k}.png`);
     // pictures in the little library's books (tools/art/make_book_pictures.py)
     for (const k of bookPictures()) this.load.image(`book-${k}`, `pictures/books/${k}.png`);
