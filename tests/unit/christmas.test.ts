@@ -95,6 +95,14 @@ describe('the Christmas quest', () => {
 });
 
 describe('the Christmas party', () => {
+  it('has a finished card, short enough for its paper, signed by the parent', () => {
+    const pages = letterPages(false, christmas);
+    expect(pages).toHaveLength(christmas.letter.pages.length);
+    expect(pages.length).toBeGreaterThan(0);
+    for (const p of pages) expect(p.split(/\s+/).length, p).toBeLessThanOrEqual(45);
+    expect(pages.at(-1)).toContain(`Love, ${named('{parent_name}')}`);
+  });
+
   it('shows no unfinished line, and knows everyone in the credits', () => {
     const all = [...letterPages(false, christmas), ...credits(false, christmas).flatMap((c) => [c.heading, ...c.lines]), named(christmas.banner), named(christmas.theEnd), named(christmas.keepPlaying)];
     for (const l of all) expect(l).not.toMatch(/TODO|[{}]/);

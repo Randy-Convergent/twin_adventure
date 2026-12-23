@@ -44,7 +44,7 @@
 - [x] Basketball (#48), archery (#51), trampoline (#53) — _R8.4_
 - [x] Bikes (#54) and the family bike ride (#59, #63) — _R8.4_
 - [x] Horse ride (#55, #60) — _R8.4_
-- [x] Golf: rules (#64), screen (#67), unlock quest and Dad's invite (#69), a view that follows the ball and a power mark (#84), nine holes with a scorecard and carrying on later — _R8.4_
+- [x] Golf: rules (#64), screen (#67), unlock quest and Dad's invite (#69), a view that follows the ball and a power mark (#84), nine holes with a scorecard and carrying on later (#89), the Wildwood name and logo — _R8.4_
 - [x] Original music, effects, mute (#3); volume steps in the pause menu (#19) — _R13_
 - [x] A tune for each minigame — _R13.5_
 
@@ -76,12 +76,13 @@ World.
 - [x] 8. Moving cars on the streets. — _R20.3_
 - [x] 9. The birthday ending and credits (kept a surprise). Still to write: the letter and what each
   twin added, in `content/birthday.json`. — _R14.4, R18.2_
-- [x] 9a. The Christmas ending, on the same scene. Still to write: the card's message, in
+- [x] 9a. The Christmas ending, on the same scene. Its words are in
   `content/christmas.json`. — _R14.5_
 - [x] 10. Settings: text speed, hint arrow on or off. — _R12.6_
 - [ ] 11. iPad soak test (two hours of play, background and resume, controllers) and a privacy
   audit of `dist/` before the birthday release. — _R5, R15_
 - [x] 12. Mom's pancake stack; unlock quest (#86). — _R8.4_
+- [x] 13. The Christmas look: snow, and lights with decorations, each with a switch. — _R20.5, R20.6_
 
 ## Later (after the birthday)
 
@@ -89,6 +90,6 @@ World.
   it adds a network call). — _R2.6, R11.5_
 - [ ] Friends who join the group; friends' houses. — _R17.3, R17.5_
 - [ ] The grocery store with money and an inventory; the school by bus. — _R3.8, R9.2_
-- [ ] Day and night, seasonal looks, other dogs, walking Lilly on a leash. — _R20.4_
+- [ ] Day and night, a Halloween look, other dogs, walking Lilly on a leash. — _R20.4_
 - [ ] Street crossing, laser tag, play-fighting, creek swimming. — _R8.6_
 - [ ] Parent mode; voice lines; the twins' drawings as art. — _R16.3, R7.7, R18_

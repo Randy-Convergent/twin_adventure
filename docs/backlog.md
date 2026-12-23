@@ -52,7 +52,7 @@ in the notes).
 | Quest tracker for several quests at once | **Done** (#68) | The HUD goal line tracks one quest; the pause menu's Quests page lists them all and "Follow next quest" switches which one the goal line and arrow follow. |
 | A hint from a friendly character when the twins are stuck | **Done** (#74) | After two minutes with no progress on a quest, someone calls on the walkie-talkie: a nudge first, then exactly where to go. It never stops the game. The waits are at the top of `src/services/hints.ts`. |
 | A personal birthday ending, with credits | **Built, needs words** | A surprise party in the backyard: a song, candles, a letter and the credits. Hidden until its day. Still to write in `content/birthday.json`: the letter and what each twin added. How to preview it: [party-endings.md](party-endings.md). Keep it a surprise for the twins. |
-| A Christmas ending, like the birthday one | **Built, needs words** | From December 24 through January 6, once the lost pet is home: a big tree on the street, a carol, lights for the twins to turn on, and the credits. It can be played again at the tree until it is put away. Still to write in `content/christmas.json`: the card's message (skipped until then). Dates, words and preview: [party-endings.md](party-endings.md). |
+| A Christmas ending, like the birthday one | **Done** (#85, #90) | From December 24 through January 6, once the lost pet is home: a big tree on the street, a carol, lights for the twins to turn on, Dad's card, and the credits. It can be played again at the tree until it is put away. Dates, words and preview: [party-endings.md](party-endings.md). |
 | A way to skip the credits | **Built** | A Skip button in both party endings, or Escape, or B or Start on a controller. It shows after a moment, so tapping along never skips by accident. |
 | More storylines after the side quests | **Open** | |
 
@@ -77,7 +77,8 @@ in the notes).
 | More sound effects: footsteps, doors, gates, the dog, ambient sounds | **Built** | Footsteps on grass, hard ground and dirt, the front door and the little library's door, a gate shutting, a bark for Lilly and Biscuit, birds, and the creek when it is near. Not yet: sounds for the cats, goats and horses. |
 | Music for each minigame | **Built** | Eleven looping tunes, one per game, the trampoline and the family bike ride included. The little library keeps the exploring music, so it stays calm for reading. |
 | Day and night cycle | **Idea** | |
-| Seasonal looks: holiday lights, Halloween decorations | **Idea** | The Christmas ending has its tree and a snowy scene; the neighborhood itself has no snow or lights yet. |
+| A Christmas look: snow, lights and decorations | **Built** | Falling snow and snow on the ground, roofs, trees and parked cars; lights on every house and some trees, wreaths, candy canes, reindeer and snowmen. Each has its own switch in Settings and is on by itself from December 1 to January 6. Not yet: footsteps in the snow, snow on the title screen and inside the minigames. |
+| More seasonal looks: Halloween decorations | **Idea** | `src/services/looks.ts` is ready for more: a look has a name, its days and a switch. |
 
 ## Saves and multiplayer
 
@@ -95,6 +96,6 @@ in the notes).
 | Volume control | **Done** (#19) | Volume steps in the pause menu (now on its Settings page). |
 | Settings for text speed and the yellow arrow | **Done** (#79) | The pause menu's Settings page: text slow, normal, fast or all at once, and the arrow on or off. Both are remembered. The walkie-talkie hints still come with the arrow off. |
 | Drawn character art that looks like the real people | **Done** (#27) | Image-model drawings, used as they are. |
-| Ellie's sprite and portrait, updated from new pictures | **On hold** | Waiting on the parent's new pictures of Ellie, which stay out of the repo. Then redo her drawn sheet and portrait and import them with `tools/art/import_sheets.py`. |
+| Ellie's sprite and portrait, updated to look more like her | **Done** | A new image-model sheet and portrait: long straight dark hair, a gray sweater and pink sneakers. Imported with `tools/art/import_sheets.py`; the big drawings stay in the private folder. |
 | Handoff docs for a new developer account | **Done** (#26 and this spec) | The private bundle is handed over separately, never in the repo. |
 | Fill the little library from PDFs of real books | **Idea** | Only books the family owns, kept out of the public repo. |

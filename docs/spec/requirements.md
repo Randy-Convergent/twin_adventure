@@ -157,7 +157,7 @@ and side quests unlock the minigames.
 | Trampoline | the neighbor's backyard | "Can we bounce?" (Ellie) | Timed jumps bounce higher, four levels |
 | Bikes | past the home driveway | "Helmets first" (Mom) | Ride faster; Mom and Dad can lead a family ride to the roundabout and back |
 | Horse ride | inside the pasture | "An apple for the horses" (Dad, after archery) | Side-view trail, hop logs, collect apples |
-| Golf | from Dad's invite | "Dad's lucky golf balls" (Dad) | A driving range, or nine holes modeled on the front nine of Wildwood Golf Course; aim then power, with a mark on the meter. A round can be stopped after any swing and carried on later |
+| Golf | from Dad's invite | "Dad's lucky golf balls" (Dad) | A driving range, or nine holes modeled on the front nine of Wildwood Golf Course; aim then power, with a mark on the meter. A round can be stopped after any swing and carried on later. The course is called Wildwood in the game, with the real course's Bigfoot logo |
 | Bird chase | Cubby, by the front door | "The little blue feather" (Marge, after the library) | Cubby dreams she can fly: tap to flap as Cubby or as the bird, collect stars; the bird always gets away |
 | Fishing | the fish sign on the creek bank | "The fish with a mustache" (Olivia, after basketball) | Drop a cracker (no hook), bring up a silly fish, let it go; deeper fish are worth more stars; a fish book of ten kinds |
 | The floor is lava | the playground | "Ellie's lost stopwatch" (Ellie, after the trampoline) | Hop from the picnic table to the slide before time runs out; bark chips sink and tires bob; a 2P race in two lanes |
@@ -195,7 +195,7 @@ and side quests unlock the minigames.
 3. THE game SHALL play in landscape only and have no hover-only interface. (Built)
 4. THE pause menu SHALL offer Resume, Map, Quests, Controls, Settings (volume steps, mute, text speed, guide arrow), Save file, Start over and Title screen; Start over asks first. (Built)
 5. THE game SHALL never need reading under time pressure. (Built)
-6. THE Settings page SHALL offer a text speed (slow, normal, fast, all at once) and turn the yellow guide arrow on or off, both remembered between visits; walkie-talkie hints come either way. (Built)
+6. THE Settings page SHALL offer a text speed (slow, normal, fast, all at once) and turn the yellow guide arrow, the snow and the Christmas lights on or off, all remembered between visits; walkie-talkie hints come either way. (Built)
 7. Settings for easy mode and read aloud. (Planned)
 
 ### R13. Audio (Built)
@@ -212,7 +212,7 @@ and side quests unlock the minigames.
 2. WHEN the intro quest ends THE system SHALL show an ending screen that invites more exploring. (Built)
 3. THE game SHALL install to the iPad Home Screen with its own icon and open full screen. (Built)
 4. FROM the birthday on, WHEN the lost pet is home THE system SHALL lead the twins to a surprise party in the backyard, with a song, candles to blow out, the parent's letter, and credits that list the twins as stars. Before that day nothing in the game SHALL give it away. (Built; the parent's words go in `content/birthday.json`)
-5. FROM December 24 through January 6, WHEN the lost pet is home THE system SHALL lead the twins to a big Christmas tree on their street, with a carol, lights each twin turns on, the parent's card, and the credits. After that THE tree SHALL be put away. It SHALL NOT give away the birthday party. (Built; the parent's words go in `content/christmas.json`)
+5. FROM December 24 through January 6, WHEN the lost pet is home THE system SHALL lead the twins to a big Christmas tree on their street, with a carol, lights each twin turns on, the parent's card, and the credits. After that THE tree SHALL be put away. It SHALL NOT give away the birthday party. (Done; the words are in `content/christmas.json`)
 
 ### R15. Platform, offline and updates (Built)
 
@@ -253,7 +253,9 @@ and side quests unlock the minigames.
 1. THE goats and horses SHALL graze and wander inside the pasture. (Built)
 2. THE family cars SHALL be parked where they really park, drawn from in front and a little above. (Built)
 3. Cars SHALL drive the streets near the twins now and then, at most two at a time. WHEN anyone (a twin, a pet, a neighbor) or a parked bike is in the way THE car SHALL stop short of them, beep, and turn around if the way stays blocked; a car SHALL never move onto a spot where someone stands. The streets are empty during the family bike ride. (Built)
-4. A day and night cycle, and seasonal looks (holiday lights, Halloween). (Planned)
+4. A day and night cycle, and a Halloween look. (Planned)
+5. THE neighborhood SHALL have a Christmas look in two parts, snow and Christmas lights with decorations. Each SHALL be on by itself from December 1 to January 6, and the Settings page SHALL switch each on or off at any time. (Built)
+6. WHILE there is snow THE roads, sidewalks and trails SHALL stay clear, and each clue or lost thing SHALL lie on a bare patch, so they are as easy to see as on grass. (Built)
 
 ### R21. Map from public data (Built)
 
