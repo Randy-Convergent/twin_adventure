@@ -1751,7 +1751,7 @@ test('a fresh start erases everything the game keeps, here and in another open t
   for (const p of [page, other]) {
     await expect.poll(() => activeScenes(p).catch(() => []), { timeout: 20_000 }).toEqual(['title']);
   }
-  await page.waitForTimeout(6000); // longer than the autosave takes to come around
+  await page.waitForTimeout(11_000); // longer than the 10 seconds between autosaves
   expect(await keys(page)).toEqual([]);
   // a new adventure, with nothing carried over
   await begin(page);
