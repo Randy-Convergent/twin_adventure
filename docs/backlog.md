@@ -74,6 +74,7 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 
 | Idea | Status | Notes |
 |---|---|---|
+| Jump over the electric fence too | **Done** (#111) | The same Jump that clears yard fences. The farm gate still works. |
 | Neighbors who walk around | **Done** (#56) | A jogger, the mail carrier and a dog walker with Biscuit. They are drawn in code and could be redrawn to match the family's art. |
 | Moving cars on the streets | **Done** (#80) | Now and then a car drives by, sometimes two. They stop for anyone in the road, beep, and turn around if nobody moves, so they never hit anyone. How often they come and how fast they go are at the top of `src/services/traffic.ts`. |
 | Friends who join the group and follow the twins | **Open** | |
