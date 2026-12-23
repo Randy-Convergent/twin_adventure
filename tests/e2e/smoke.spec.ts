@@ -1223,6 +1223,75 @@ test('archery in the field: Action at the target starts the game, an arrow stick
   expect(errors).toEqual([]);
 });
 
+test('best scores: seven minigames remember them, a better one gets a badge and confetti, and a reload keeps them', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const start = async () => {
+    await page.goto('/');
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await page.keyboard.press('2');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('hud');
+    await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.handlers.setLook('snow', true)); // for the snowball fight
+  };
+  await start();
+
+  /** End a round of a game with this result (its rules' own fields), and read the words on the panel, and how much confetti fell. */
+  const end = (game: string, closed: string, result: object, runners?: object[]) => page.evaluate(([game, closed, result, runners]) => {
+    const w = (window as any).game.scene.getScene('world');
+    const hud = (window as any).game.scene.getScene('hud');
+    const m = hud[game as string];
+    if (!m.isOpen) hud.openGame(m, closed, 0, undefined, undefined, undefined, game === 'drone' ? { start: { x: w.deck.x, y: w.deck.y }, width: w.physics.world.bounds.width, height: w.physics.world.bounds.height, subjects: w.droneSubjects } : undefined);
+    const g = m.game;
+    Object.assign(g, result, { phase: 'over' });
+    if (runners) g.runners.forEach((r: any, i: number) => Object.assign(r, (runners as object[])[i]));
+    if (game === 'drone') g.photos = new Map(g.list.map((s: any) => [s.id, (result as any).each]));
+    if (game === 'drone') m.showWall();
+    else m.showEnd();
+    const panel = (game === 'drone' ? m.wall : m.endPanel).list as any[];
+    const words = (list: any[]): string[] => list.flatMap((o) => (o.type === 'Text' ? [o.text] : o.list ? words(o.list) : []));
+    const said = words(panel);
+    return {
+      best: said.find((t) => t.startsWith('Best so far')), news: said.find((t) => t.includes('★ New')),
+      confetti: Math.max(0, ...panel.map((o) => (o.list && o.list.every((c: any) => c.type === 'Rectangle') ? o.list.length : 0))),
+    };
+  }, [game, closed, result, runners] as const);
+  const again = (game: string) => page.evaluate((game) => {
+    const m = (window as any).game.scene.getScene('hud')[game];
+    if (game === 'drone') m.flyAgain(); // (its button ignores the first moment)
+    else m.choices.buttons[0].run();
+  }, game);
+  const close = (game: string) => page.evaluate((game) => (window as any).game.scene.getScene('hud')[game].close(), game);
+
+  const rounds: [string, string, object, object, string, object[]?, object[]?][] = [
+    ['hoops', 'hoops-close', { scores: [2, 3] }, { scores: [3, 1] }, 'Amelia 3 baskets   ·   Madison 3 baskets'],
+    ['archery', 'archery-close', { scores: [20, 30] }, { scores: [22, 30] }, 'Amelia 22 points   ·   Madison 30 points'],
+    ['ride', 'horse-ride-close', { scores: [4, 5] }, { scores: [6, 5] }, 'Amelia 6 apples   ·   Madison 5 apples'],
+    ['chase', 'bird-chase-close', { scores: [4, 5] }, { scores: [6, 5] }, 'Amelia 6 stars   ·   Madison 5 stars'],
+    ['lava', 'lava-close', {}, {}, 'Amelia 30.0 seconds   ·   Madison 40.0 seconds', [{ finishedAt: 31_000 }, { finishedAt: 40_000 }], [{ finishedAt: 30_000 }, { finishedAt: undefined }]],
+    ['snowball', 'snowball-close', { hats: 3 }, { hats: 5 }, '5 snowy hats'],
+    ['drone', 'drone-close', { each: 1 }, { each: 2 }, '10 stars'],
+  ];
+  for (const [game, closed, first, better, line, run1, run2] of rounds) {
+    expect((await end(game, closed, first, run1)).news, game).toBeUndefined(); // a first score beats nothing
+    await again(game);
+    const r = await end(game, closed, better, run2);
+    expect(r.best, game).toBe(`Best so far: ${line}`);
+    expect(r.news, game).toBe(game === 'snowball' || game === 'drone' ? '★ New team best! ★' : '★ New best, Amelia! ★');
+    expect(r.confetti, game).toBeGreaterThan(20);
+    await page.waitForTimeout(1300);
+    await page.screenshot({ path: `test-results/best-${game}.png` });
+    await close(game); // while the confetti is still falling
+  }
+  await page.waitForTimeout(500);
+
+  // they are still there next time, and a worse round changes nothing
+  await start();
+  const r = await end('hoops', 'hoops-close', { scores: [1, 1] });
+  expect(r).toEqual({ best: 'Best so far: Amelia 3 baskets   ·   Madison 3 baskets', news: undefined, confetti: 0 });
+  expect(errors).toEqual([]);
+});
+
 test('the trampoline in the neighbor\'s backyard: the twins hop on it, and timed jumps bounce higher and higher', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
@@ -1719,6 +1788,7 @@ test('a fresh start erases everything the game keeps, here and in another open t
     put('unlock-all', '1');
     put('fish-book', '["queen"]');
     put('pancakes', '8');
+    put('bests', '{"hoops":{"0":5}}');
     put('volume', '0.25');
     put('text-speed', 'fast');
   });
@@ -1758,7 +1828,7 @@ test('a fresh start erases everything the game keeps, here and in another open t
   await expect.poll(() => stage(page)).toBe('intro');
   await expect.poll(async () => JSON.parse(await page.evaluate(() => localStorage.getItem('twin-adventure.save') ?? '{}')).quests?.lost_pet?.state, { timeout: 15_000 }).toBe('active');
   expect(await page.evaluate(() => (window as any).game.sound.volume)).toBe(1);
-  for (const k of ['stickers', 'unlock-all', 'fish-book', 'pancakes', 'volume', 'text-speed']) {
+  for (const k of ['stickers', 'unlock-all', 'fish-book', 'pancakes', 'bests', 'volume', 'text-speed']) {
     expect([null, '[]'], k).toContain(await page.evaluate((k) => localStorage.getItem(`twin-adventure.${k}`), k));
   }
   expect(errors).toEqual([]);

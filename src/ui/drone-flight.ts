@@ -3,11 +3,13 @@ import { FONT } from '../config';
 import {
   BATTERY_MS, DroneGame, FINDER_H, FINDER_W, HIGH_ZOOM, LOW_MS, wallMessage, type DroneEvent, type FlightMap, type Point, type Subject,
 } from '../services/drone';
+import { teamOf, type Best } from '../services/bests';
 import { bus } from '../services/event-bus';
 import { family, nameVars } from '../services/family';
 import { hoopsKey } from '../services/hoops';
 import { KEYS, keyAxes } from '../services/players';
 import { fillNames } from '../services/quest';
+import { keepRound, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -72,6 +74,8 @@ export class DroneFlight {
   private sticks: Point[] = [];
   private snappedAt = -SHUTTER_MS;
   private endedAt = 0;
+  /** The best scores after this flight, once it is over. */
+  private bests?: Best[];
   /** Goes up with each flight, so a photo that is still being saved can't land in the next one. */
   private flight = 0;
   /** The texture of the best photo of each subject. */
@@ -241,6 +245,7 @@ export class DroneFlight {
 
   private startFlight(): void {
     this.flight += 1;
+    this.bests = undefined;
     this.sticks = [];
     this.help.setAlpha(1);
     this.scene.tweens.add({ targets: this.help, alpha: 0, delay: 9000, duration: 500 });
@@ -402,6 +407,13 @@ export class DroneFlight {
       { label: 'Fly again', run: () => this.press('shoot') },
       { label: 'Done', run: () => this.press('quit') },
     ]);
+    // the wall is drawn again when the screen changes shape: the flight counts (and is cheered for) once
+    const fresh = !this.bests;
+    this.bests ??= keepRound('drone', [{ who: teamOf(g.twins), score: g.stars }]);
+    showBest(s, wall, {
+      game: 'drone', bests: fresh ? this.bests : this.bests.map((b) => ({ ...b, beat: false })), height: 270,
+      won: fresh && g.complete, behind: 2,
+    });
     this.wall = wall;
     this.root!.add(wall);
   }

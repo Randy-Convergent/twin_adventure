@@ -146,7 +146,7 @@ button.
 
 - **Save** (`localStorage` key `twin-adventure.save`): `{ version, scenario, quests: { [id]: {
   state, step?, count? } }, position, savedAt }`. The intro quest's id is `lost_pet` and its steps
-  are the story stages. Other keys: `twin-adventure.books-read`, `twin-adventure.unlock-all`,
+  are the story stages. Other keys: `twin-adventure.books-read`, `twin-adventure.bests` (the best score in each minigame), `twin-adventure.unlock-all`,
   sound settings, `twin-adventure.text-speed`, `twin-adventure.guide-arrow`, `twin-adventure.look-*` (the seasonal looks), `twin-adventure.time-of-day`, the 1P/2P choice, the next scenario. The save file is all `twin-adventure.*`
   keys as one JSON document. A fresh start (`fresh-start.ts`) erases all of them and loads the page again, so nothing
   is left in memory either.

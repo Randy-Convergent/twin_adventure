@@ -8,6 +8,7 @@ import {
   BARK_MS, BARK_SHAKE_MS, HOPS, HOP_MS, HOT_MS, LavaGame, ROWS, isSteady, lavaKey, result, roundMessage, stickDir, tireAt,
   type HopDir, type LavaEvent, type LavaSpot, type Runner,
 } from '../services/lava';
+import { keepRound, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -353,6 +354,10 @@ export class LavaHop {
       { label: g.madeIt ? 'Next round' : 'Try again', run: () => this.press('shoot') },
       { label: 'Done', run: () => this.press('quit') },
     ]);
+    showBest(s, panel, {
+      game: 'lava', bests: keepRound('lava', g.runners.map((r) => ({ who: r.twin, score: r.finishedAt }))), height: 150,
+      won: g.madeIt,
+    });
     this.endPanel = panel;
     this.root!.add(panel);
   }

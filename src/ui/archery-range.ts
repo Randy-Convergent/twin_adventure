@@ -3,9 +3,10 @@ import { FONT } from '../config';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
-  ARROWS_PER_TURN, ArcheryGame, RINGS, archeryKey, arrowWords, points, roundMessage, sightAt, type ArcheryInput, type Arrow,
+  ARROWS_PER_TURN, ArcheryGame, PERFECT, RINGS, archeryKey, arrowWords, points, roundMessage, sightAt, type ArcheryInput, type Arrow,
   type Point,
 } from '../services/archery';
+import { keepRound, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -218,6 +219,10 @@ export class ArcheryRange {
       { label: 'Play again', run: () => this.press('shoot') },
       { label: 'Done', run: () => this.press('quit') },
     ]);
+    showBest(s, panel, {
+      game: 'archery', bests: keepRound('archery', g.shooters.map((who, i) => ({ who, score: g.scores[i] }))), height: 150,
+      won: g.scores.includes(PERFECT),
+    });
     this.endPanel = panel;
     this.root!.add(panel);
   }

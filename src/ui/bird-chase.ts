@@ -7,6 +7,7 @@ import {
 } from '../services/bird-chase';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
+import { keepRound, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -291,6 +292,10 @@ export class BirdChase {
       { label: g.role === 'cubby' ? 'Be the bird' : `Be ${family.cat2}`, run: () => this.press('switch') },
       { label: 'Done', run: () => this.press('quit') },
     ]);
+    showBest(s, panel, {
+      game: 'bird', bests: keepRound('bird', g.players.map((who, i) => ({ who, score: g.scores[i] }))), height: 150,
+      won: g.scores.includes(g.sky.stars.length),
+    });
     this.endPanel = panel;
     this.root!.add(panel);
     this.drawBoard();

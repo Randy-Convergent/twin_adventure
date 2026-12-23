@@ -6,6 +6,7 @@ import {
   HoopsGame, SHOT_WORDS, SHOTS_PER_TURN, TARGET, WINDOW, baskets, hoopsKey, isBasket, meterAt, roundMessage, type HoopsInput,
   type ShotResult,
 } from '../services/hoops';
+import { keepRound, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -195,6 +196,10 @@ export class HoopsCourt {
       { label: 'Play again', run: () => this.press('shoot') },
       { label: 'Done', run: () => this.press('quit') },
     ]);
+    showBest(s, panel, {
+      game: 'hoops', bests: keepRound('hoops', g.shooters.map((who, i) => ({ who, score: g.scores[i] }))), height: 150,
+      won: g.scores.includes(SHOTS_PER_TURN),
+    });
     this.endPanel = panel;
     this.root!.add(panel);
   }

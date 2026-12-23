@@ -2,6 +2,7 @@ import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import { PERSON } from '../objects/character';
 import { SNOWBALL, SNOW_HAT, makeSnowTextures, snowWall } from '../objects/snow-fort';
+import { teamOf } from '../services/bests';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import { lookOn } from '../services/looks';
@@ -9,6 +10,7 @@ import {
   FRIENDS, LOB_AFTER_MS, ROUND_MS, SPOTS, SnowballGame, rise, roundMessage, snowballKey, stickMove,
   type Ball, type Friend, type SnowballEvent, type SnowballMove, type Thrower,
 } from '../services/snowball';
+import { keepRound, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -387,6 +389,10 @@ export class SnowballFight {
       ...(snow ? [{ label: g.won ? 'Next round' : 'Play again', run: () => this.press('shoot') }] : []),
       { label: 'Done', run: () => this.press('quit') },
     ]);
+    showBest(s, panel, {
+      game: 'snowball', bests: keepRound('snowball', [{ who: teamOf(g.twins), score: g.hats }]), height: 150,
+      won: g.won,
+    });
     this.endPanel = panel;
     this.root!.add(panel);
   }

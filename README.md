@@ -232,6 +232,12 @@ and start it (`snowTalkDue` in `quests.ts`, `parentsVisit` in World). The
 numbers to tune are at the top of `services/snowball.ts`; the screen is `ui/snowball-fight.ts` and
 the pictures are drawn in code (`objects/snow-fort.ts`).
 
+**Best scores.** Basketball, archery, the horse ride, the bird chase, floor-is-lava (the quickest time),
+the drone and the snowball fight keep the best score on the device (`twin-adventure.bests`): each twin's
+own, and one for the team in the last two. The end panel shows it, and beating it brings a "New best!"
+badge and confetti. A perfect round (or a won one) gets the confetti too. Rules in `services/bests.ts`, the
+badge and confetti in `ui/best-score.ts`.
+
 **Mom's pancake stack.** Talk to Mom once her quest is done: she cooks at a griddle outside and the twins
 stack. A pancake slides back and forth over the plate, and Action, Space or a tap drops it. The tower
 really balances: when the middle of everything above a pancake is no longer over it, the tower tips

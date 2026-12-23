@@ -3,8 +3,9 @@ import { FONT } from '../config';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
-  HIGH_APPLE, HOP_MS, RideGame, TRAIL_LENGTH, apples, ridingHorses, rideKey, rideWords, roundMessage, type HorseKey, type RideEvent, type RideInput,
+  HIGH_APPLE, HOP_MS, RideGame, TRAIL_LENGTH, apples, applesOn, ridingHorses, rideKey, rideWords, roundMessage, type HorseKey, type RideEvent, type RideInput,
 } from '../services/horse-ride';
+import { keepRound, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -253,6 +254,10 @@ export class RidingTrail {
       { label: 'Ride again', run: () => this.press('shoot') },
       { label: 'Done', run: () => this.press('quit') },
     ]);
+    showBest(s, panel, {
+      game: 'horses', bests: keepRound('horses', g.riders.map((who, i) => ({ who, score: g.scores[i] }))), height: 150,
+      won: g.scores.includes(applesOn(g.trail)),
+    });
     this.endPanel = panel;
     this.root!.add(panel);
     this.drawBoard();

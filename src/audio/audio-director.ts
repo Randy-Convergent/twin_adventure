@@ -203,6 +203,7 @@ export class AudioDirector {
       if (e.phase === 'song') this.song = this.overMusic(currentParty().song.key);
       else this.song?.stop(); // the twins skipped ahead
     });
+    bus.on('new-best', () => this.sfx('sfx-bell'));
     bus.on('book-read', () => this.sfx('sfx-goal'));
     window.addEventListener('keydown', (e) => {
       if (e.key === MUTE_KEY || e.key === MUTE_KEY.toUpperCase()) this.toggleMute();
