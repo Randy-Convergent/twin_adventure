@@ -1486,6 +1486,32 @@ test('a family bike ride: on bikes, Action by Dad sets Mom and Dad off on their 
   expect(errors).toEqual([]);
 });
 
+test('a new adventure starts at the front door, for every lost pet and one or two players, even after walking far away', async ({ page }) => {
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  /** How far each twin stands from the front door, in tiles. */
+  const fromDoor = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const door = w.markers.get('home_door');
+    return w.twins.map((t: any) => Math.hypot(t.sprite.x - door.x, t.sprite.y - door.y) / 64) as number[];
+  });
+  // each start picks the next pet, so it is a new adventure even though the one before was saved far from home
+  for (const [players, pet] of [[1, 'lilly'], [2, 'stormy'], [1, 'cubby'], [2, 'lilly']] as const) {
+    await page.keyboard.press(String(players));
+    if (pet !== 'lilly' || players === 2) await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => activeScenes(page)).toContain('world');
+    await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(true);
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('world').scenario.id)).toBe(pet);
+    for (const d of await fromDoor()) expect(d, `${pet}, ${players} player(s)`).toBeLessThan(1.5);
+    await warp(page, 'friend2');
+    await expect.poll(async () => (await fromDoor())[0]).toBeGreaterThan(20);
+    // leaving for the title screen saves where they stand
+    await page.evaluate(() => { const w = (window as any).game.scene.getScene('world'); w.save(); w.scene.start('title'); });
+    await expect.poll(() => activeScenes(page)).toContain('title');
+  }
+});
+
 test('the adventure is saved: a reload offers to continue where the twins were', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
