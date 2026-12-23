@@ -23,7 +23,13 @@ root() { sudo env "PATH=$PATH" DEBIAN_FRONTEND=noninteractive timeout -k 10 "$LI
 from_cache() {
   compgen -G "$DEBS/*.deb" > /dev/null || return 1
   echo "Installing the system packages from the cache"
-  root apt-get install -y --no-download --no-install-recommends "$DEBS"/*.deb
+  # dpkg and not apt-get: `apt-get install --no-download` still wants to fetch these files
+  root dpkg -i "$DEBS"/*.deb && return 0
+  # say so, because the step still passes by downloading everything
+  echo "::warning::The cached system packages did not install, so they are downloaded again"
+  sudo dpkg --configure -a
+  sudo apt-get install -y --fix-broken
+  return 1
 }
 
 from_network() {
