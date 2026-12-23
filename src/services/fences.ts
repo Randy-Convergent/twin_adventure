@@ -11,6 +11,8 @@
  *    down the middle of the tile, around the boards' top edge and posts.
  *  - Corners and T pieces ("fence_j<mask>") block the foot strip on the sides that have fence and
  *    the edge-on strip above and/or below (mask: 1 left, 2 right, 4 above, 8 below).
+ *  - The little library is a box on a post, so it works the same way: only the foot of its post
+ *    blocks, and a twin right behind it is hidden by the box.
  */
 
 export interface Box {
@@ -30,6 +32,9 @@ export const SIDE_RIGHT = 40;
 const BASES = ['fence', 'tall_fence', 'wire_fence'];
 const FACE = new Set([...BASES, 'gate']);
 const SIDE = new Set([...BASES.map((b) => `${b}_v`), 'gate_v']);
+/** The little library's bottom tile (its post), and the tile above it (the box of books). */
+export const LIBRARY_POST = 'library_1_0';
+export const LIBRARY_BOX = 'library_0_0';
 const JOINT = /^(fence|tall_fence|wire_fence)_j(\d+)$/;
 
 /** True for a fence drawn face-on (boards standing up toward the viewer), corners included. */
@@ -42,11 +47,18 @@ export function isFence(name: string): boolean {
   return FACE.has(name) || SIDE.has(name) || JOINT.test(name);
 }
 
-/** The parts of a fence tile that block walking, in pixels inside the tile; undefined if not a fence. */
+/** True for a tile that stands up from the ground and blocks only at its foot: a fence, a gate or the little library's post. */
+export function isThin(name: string): boolean {
+  return isFence(name) || name === LIBRARY_POST;
+}
+
+/** The parts of a thin tile (see isThin) that block walking, in pixels inside the tile; undefined for any other tile. */
 export function fenceShape(name: string, tile = 64): Box[] | undefined {
   const k = tile / 64;
   const foot = (x0: number, x1: number): Box => ({ x: x0 * k, y: FOOT_TOP * k, w: (x1 - x0) * k, h: (FOOT_BOTTOM - FOOT_TOP) * k });
   const side = (y0: number, y1: number): Box => ({ x: SIDE_LEFT * k, y: y0 * k, w: (SIDE_RIGHT - SIDE_LEFT) * k, h: (y1 - y0) * k });
+  // down to the tile's bottom edge, so no gap is left between the post and the barricade in front of it
+  if (name === LIBRARY_POST) return [{ x: 16 * k, y: FOOT_TOP * k, w: 32 * k, h: (64 - FOOT_TOP) * k }];
   if (FACE.has(name)) return [foot(0, 64)];
   if (SIDE.has(name)) return [side(0, 64)];
   const m = JOINT.exec(name);
