@@ -28,6 +28,10 @@ test.beforeEach(async ({ page }) => {
   await page.addInitScript(() => localStorage.setItem('twin-adventure.unlock-all', '1'));
   // and no cars drive by, so none can stop in a test's way (the test about cars turns them on again)
   await page.addInitScript(() => localStorage.setItem('twin-adventure.traffic', 'off'));
+  // and no snow or Christmas lights, whatever today's date is (the test about them turns them on)
+  await page.addInitScript(() => {
+    for (const look of ['snow', 'lights']) if (localStorage.getItem(`twin-adventure.look-${look}`) === null) localStorage.setItem(`twin-adventure.look-${look}`, '0');
+  });
 });
 
 async function talkThrough(p: Page) {
@@ -1951,7 +1955,7 @@ test('the Settings page: text shows all at once, the yellow arrow turns off, and
   await expect.poll(arrow).toBe(true);
   await page.keyboard.press('Escape');
   await tap('Settings');
-  expect(await labels()).toEqual(['Sound: on', '−', '+', 'Text speed: normal', 'Yellow arrow: on', 'Back']);
+  expect(await labels()).toEqual(['Sound: on', '−', '+', 'Text speed: normal', 'Yellow arrow: on', 'Snow: off', 'Christmas lights: off', 'Back']);
   await tap('Text speed');
   expect(await labels()).toContain('Text speed: fast');
   await tap('Text speed');
@@ -1975,6 +1979,105 @@ test('the Settings page: text shows all at once, the yellow arrow turns off, and
   // one press goes on to the next line: there is no typing to finish first
   await page.keyboard.press('Space');
   await expect.poll(async () => (await words()).full).not.toBe(line.full);
+  expect(errors).toEqual([]);
+});
+
+test('snow and Christmas lights: each has its own switch in Settings, shows behind the menu, and is remembered', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (localStorage.getItem('twin-adventure.save')) return; // the reload below keeps its own save
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'active', step: 'find_clue1' } } }));
+  });
+  const start = async () => {
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+    await expect.poll(() => stage(page)).toBe('find_clue1');
+    await expect.poll(() => activeScenes(page)).toContain('hud');
+  };
+  /** What the neighborhood wears right now. */
+  const look = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return {
+      tiles: w.tileset.image.key as string,
+      fences: [...new Set(w.fencePictures.map((f: any) => f.texture.key))] as string[],
+      flakes: !!w.snowfall, snowmen: w.holiday.snowmen.some((s: any) => s.visible) as boolean,
+      decorations: w.holiday.decor.some((s: any) => s.visible) as boolean,
+      // a clue lies on a patch without snow
+      patch: w.patches.some((p: any) => p.patch.visible && p.of.visible) as boolean,
+    };
+  });
+  const bulbs = () => page.evaluate(() => (window as any).game.scene.getScene('world').holiday.bulbs as number);
+  const ground = () => page.evaluate(() => (window as any).game.textures.getTextureKeys().filter((k: string) => /^ground-\d+/.test(k)) as string[]);
+  /** Tap the menu button whose label starts with `label`. */
+  const tap = async (label: string) => {
+    const at = await page.evaluate((label) => {
+      const hud = (window as any).game.scene.getScene('hud');
+      const b = hud.menu.buttons.find((b: any) => b.box.list[1].text.startsWith(label));
+      return { x: (b.box.x * 2) / hud.scale.width, y: (b.box.y * 2) / hud.scale.height };
+    }, label);
+    const box = (await page.locator('canvas').boundingBox())!;
+    await page.mouse.click(box.x + box.width * at.x, box.y + box.height * at.y);
+    await page.waitForTimeout(100);
+  };
+  const openSettings = async () => {
+    await page.keyboard.press('Escape');
+    await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen as boolean)).toBe(true);
+    await tap('Settings');
+  };
+  const plain = { tiles: 'tiles', fences: ['tiles'], flakes: false, snowmen: false, decorations: false, patch: false };
+  const snowy = { tiles: 'tiles-snow', fences: ['tiles-snow'], flakes: true, snowmen: true, decorations: false, patch: true };
+
+  await page.goto('/');
+  await start();
+  expect(await look()).toEqual(plain);
+  expect(await bulbs()).toBe(0);
+
+  await openSettings();
+  await tap('Snow');
+  expect((await look()).tiles).toBe('tiles-snow'); // at once, behind the menu
+  await tap('Back');
+  await tap('Resume');
+  await expect.poll(look).toEqual(snowy);
+  // the painted ground comes back with its snow on, and the plain pictures are let go
+  await expect.poll(async () => {
+    const keys = await ground();
+    return keys.length > 0 && keys.every((k) => k.endsWith('-snow'));
+  }, { timeout: 20_000 }).toBe(true);
+
+  await openSettings();
+  await tap('Christmas lights');
+  expect(await bulbs()).toBeGreaterThan(50); // at once, behind the menu
+  await tap('Back');
+  await tap('Resume');
+  await expect.poll(look).toEqual({ ...snowy, decorations: true });
+  await expect.poll(bulbs).toBeGreaterThan(50);
+
+  // both are still on after a reload, and the map opens over them
+  await page.reload();
+  await start();
+  await expect.poll(look, { timeout: 10_000 }).toEqual({ ...snowy, decorations: true });
+  // (the frame that closes the map ignores Escape, so wait for the next one: a slow browser puts both keys in one frame)
+  const mapOpen = () => page.evaluate(() => !!(window as any).game.scene.getScene('world').mapCam);
+  await page.keyboard.press('m');
+  await expect.poll(mapOpen).toBe(true);
+  await page.keyboard.press('m');
+  await expect.poll(mapOpen).toBe(false);
+  const frame = () => page.evaluate(() => (window as any).game.loop.frame as number);
+  const closedAt = await frame();
+  await expect.poll(frame).toBeGreaterThan(closedAt);
+
+  // the snow melts and the lights stay
+  await openSettings();
+  await tap('Snow');
+  await tap('Back');
+  await tap('Resume');
+  await expect.poll(look).toEqual({ ...plain, decorations: true });
+  await expect.poll(async () => {
+    const keys = await ground();
+    return keys.length > 0 && keys.every((k) => !k.endsWith('-snow'));
+  }, { timeout: 20_000 }).toBe(true);
+  expect(await bulbs()).toBeGreaterThan(50);
   expect(errors).toEqual([]);
 });
 

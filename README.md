@@ -102,6 +102,10 @@ Vitest tests:
 - `stickers.ts`: the sticker book (`ui/sticker-book.ts`): a sticker per friend, animal and minigame, with a hint for each one still missing. A new minigame gets its sticker by itself.
 - `menu.ts`: menu items and volume steps.
 - `settings.ts`: the text speed and the yellow arrow setting, remembered between visits.
+- `looks.ts`: the seasonal looks (snow, Christmas lights): the days each is on by itself, and the
+  switches on the Settings page. `snow.ts` paints the snow onto copies of the tiles and ground
+  pictures while the game runs, and `holiday-lights.ts` finds the roof edges and front doors, so
+  a new house or a redrawn map needs no extra art.
 - `teleport.ts`: the double-tap rule and snapping to open ground.
 - `map-view.ts`, `jump.ts`, `update-gate.ts`, `cast.ts`, `grazing.ts` and others.
 
@@ -350,7 +354,7 @@ See [docs/parent-setup.md](docs/parent-setup.md).
   invited, a grocery store with shopping (needs money and an inventory), and the school by
   school bus.
 - A livelier neighborhood: more neighbors out walking, and friends who join the group.
-- Settings: a day/night cycle, and seasonal looks (holiday lights, Halloween).
+- Settings: a day/night cycle, and more seasonal looks (Halloween).
 - Multi-device multiplayer, which needs a server.
 
 **Birthday target (March 21):** a decent playable version; feature freeze around March 7.

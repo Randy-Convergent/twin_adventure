@@ -55,6 +55,7 @@ import * as Phaser from 'phaser';
  *   save-now (write the autosave now, e.g. before the pause menu downloads a save file)
  *   load-save (a save file was loaded: World starts again from it; see services/save.ts)
  *   settings-loaded (a save file replaced the stored settings: the audio director reads them again)
+ *   look-changed (the snow or the Christmas lights were switched on or off on the Settings page: World dresses the neighborhood)
  *   quest-goal (goal, lines: the HUD's goal line and the Quests page's list, names still in {braces})
  *   quest-done (title, unlocked: a side quest finished and the minigame it opened, for the banner)
  *   quest-follow-next (the Quests page asks to follow the next active side quest)
