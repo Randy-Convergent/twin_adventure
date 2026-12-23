@@ -2535,7 +2535,7 @@ test('a round of golf: a scorecard after the hole, stop for now, and carry on la
 test("Dad's lucky golf balls: find all three, bring them back, and Dad takes the twins golfing", async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  // the switch off, and a save where the story and Dad's other quests are done (he offers Topgolf, the drone and the cat tree right after golf)
+  // the switch off, and a save where the story and Dad's other quests are done (he offers Lobb Golf, the drone and the cat tree right after golf)
   await page.addInitScript(() => {
     localStorage.setItem('twin-adventure.unlock-all', '0');
     if (!sessionStorage.getItem('seeded')) {
@@ -2593,7 +2593,7 @@ test("Dad's lucky golf balls: find all three, bring them back, and Dad takes the
   expect(errors).toEqual([]);
 });
 
-test("Dad's Topgolf quest: his glove, a yes from Mom, then glowing targets, gold ones worth double, and a best score", async ({ page }) => {
+test("Dad's Lobb Golf quest: his glove, a yes from Mom, then glowing targets, gold ones worth double, and a best score", async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   // the switch off, and a save where the story, golf and Dad's other quests are done
@@ -2630,7 +2630,7 @@ test("Dad's Topgolf quest: his glove, a yes from Mom, then glowing targets, gold
       await page.keyboard.press('Space');
       expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').choiceButtons.length)).toBe(3);
     }).toPass({ timeout: 10_000, intervals: [100] });
-    if (label === 'Topgolf') await page.keyboard.press('ArrowDown');
+    if (label === 'Lobb Golf') await page.keyboard.press('ArrowDown');
     await page.keyboard.press('Space');
   };
 
@@ -2638,10 +2638,10 @@ test("Dad's Topgolf quest: his glove, a yes from Mom, then glowing targets, gold
   await expect.poll(knot).toBe('q_topgolf_offer');
   await talkThrough(page);
   await expect.poll(step).toBe('find_glove');
-  // asking for Topgolf too early only says what Dad still needs
+  // asking for Lobb Golf too early only says what Dad still needs
   await talkTo('parent');
   await expect.poll(knot).toBe('q_golf_invite');
-  await pick('Topgolf');
+  await pick('Lobb Golf');
   await talkThrough(page);
   expect((await bay()).open).toBe(false);
   await warp(page, 'golf_glove');
@@ -2657,7 +2657,7 @@ test("Dad's Topgolf quest: his glove, a yes from Mom, then glowing targets, gold
   await expect.poll(step).toBe('done');
   await talkTo('parent');
   await expect.poll(knot).toBe('q_golf_invite');
-  await pick('Topgolf');
+  await pick('Lobb Golf');
   await expect(async () => {
     if (!(await bay()).open) await page.keyboard.press('Space');
     expect((await bay()).open).toBe(true);
@@ -2715,7 +2715,7 @@ test("Dad's Topgolf quest: his glove, a yes from Mom, then glowing targets, gold
   expect(errors).toEqual([]);
 });
 
-test('Topgolf for two: five balls each in turn, with a controller or by touch, and leaving in the middle is fine', async ({ page }) => {
+test('Lobb Golf for two: five balls each in turn, with a controller or by touch, and leaving in the middle is fine', async ({ page }) => {
   const { errors, look, start, walking, pad, tap } = await levelGame(page);
   const bay = () => page.evaluate(() => {
     const b = (window as any).game.scene.getScene('hud').topgolf;

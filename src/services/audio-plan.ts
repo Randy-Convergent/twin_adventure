@@ -201,7 +201,7 @@ export function cueForGolf(e: string): SoundKey | null {
   return e === 'hit' ? 'sfx-tap' : null;
 }
 
-/** The sound for a ball at Topgolf: a tap for the swing, a bell for a target, a sparkle for a bullseye, nothing for a miss. */
+/** The sound for a ball at Lobb Golf: a tap for the swing, a bell for a target, a sparkle for a bullseye, nothing for a miss. */
 export function cueForTopgolf(e: string): SoundKey | null {
   if (e === 'bullseye') return 'sfx-clue';
   if (e === 'target') return 'sfx-bell';

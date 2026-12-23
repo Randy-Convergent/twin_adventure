@@ -215,7 +215,7 @@ describe('archery sounds', () => {
   });
 });
 
-describe('Topgolf sounds', () => {
+describe('Lobb Golf sounds', () => {
   it('taps for a swing, rings for a target, sparkles for a bullseye, and stays quiet for a miss', () => {
     expect(['hit', 'target', 'bullseye', 'miss'].map(cueForTopgolf)).toEqual(['sfx-tap', 'sfx-bell', 'sfx-clue', null]);
   });

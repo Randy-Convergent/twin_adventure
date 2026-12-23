@@ -1,6 +1,7 @@
 /**
- * The night out at Topgolf with Dad, in plain TypeScript so the rules are easy to test
+ * The night out at Lobb Golf with Dad, in plain TypeScript so the rules are easy to test
  * (tests/unit/topgolf.test.ts). The HUD scene draws it (src/ui/topgolf-bay.ts).
+ * ("Lobb" has two b's on purpose.) The code calls it `topgolf`, its first name: saved games, best scores and stickers use that id.
  *
  * The twins hit golf balls from an upstairs bay out over a field with five big round targets that
  * glow in the dark. A target farther away is worth more, and so is a ball nearer its middle: the

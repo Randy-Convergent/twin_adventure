@@ -252,7 +252,7 @@ describe('minigame quests', () => {
     expect(isUnlocked('lava', (q) => l.state(q))).toBe(true);
   });
 
-  it("plays Dad's Topgolf quest, right after golf: his glove, a yes from Mom, then back to Dad", () => {
+  it("plays Dad's Lobb Golf quest, right after golf: his glove, a yes from Mom, then back to Dad", () => {
     const l = log({ [INTRO_QUEST]: { state: 'done' } });
     expect(l.start('topgolf')).toBe(false);
     l.complete('golf');
@@ -412,17 +412,17 @@ describe('content/dialogue/quests.ink', () => {
     }
   });
 
-  it("Dad's golf invite sets the outcome the game acts on: the course, Topgolf, or nothing", () => {
+  it("Dad's golf invite sets the outcome the game acts on: the course, Lobb Golf, or nothing", () => {
     const picks: string[] = [];
     // The game reuses one story without resetting it, so each choice must stay on offer
-    // (sticky `+` choices): pick the course twice, then Topgolf, then "Maybe later".
+    // (sticky `+` choices): pick the course twice, then Lobb Golf, then "Maybe later".
     story.ResetState();
     story.variablesState.$('stage', 'done');
     story.variablesState.$('topgolf', 'yes');
     for (const choice of [0, 0, 1, 2]) {
       story.ChoosePathString(questKnot('golf', 'invite'));
       while (story.canContinue) story.Continue();
-      expect(story.currentChoices.map((c) => c.text)).toEqual(['The golf course', 'Topgolf', 'Maybe later']);
+      expect(story.currentChoices.map((c) => c.text)).toEqual(['The golf course', 'Lobb Golf', 'Maybe later']);
       story.ChooseChoiceIndex(choice);
       while (story.canContinue) {
         const text = story.Continue()!.trim();
@@ -432,7 +432,7 @@ describe('content/dialogue/quests.ink', () => {
     }
     expect(picks).toEqual(['course', 'course', 'topgolf', '']);
 
-    // before his quest is done, Topgolf only says what he still needs
+    // before his quest is done, Lobb Golf only says what he still needs
     story.variablesState.$('topgolf', 'no');
     story.ChoosePathString(questKnot('golf', 'invite'));
     while (story.canContinue) story.Continue();
