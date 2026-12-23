@@ -94,6 +94,6 @@ in the notes).
 | Volume control | **Done** (#19) | Volume steps in the pause menu (now on its Settings page). |
 | Settings for text speed and the yellow arrow | **Done** (#79) | The pause menu's Settings page: text slow, normal, fast or all at once, and the arrow on or off. Both are remembered. The walkie-talkie hints still come with the arrow off. |
 | Drawn character art that looks like the real people | **Done** (#27) | Image-model drawings, used as they are. |
-| Ellie's sprite and portrait, updated from new pictures | **On hold** | Waiting on the parent's new pictures of Ellie, which stay out of the repo. Then redo her drawn sheet and portrait and import them with `tools/art/import_sheets.py`. |
+| Ellie's sprite and portrait, updated to look more like her | **Done** | A new image-model sheet and portrait: long straight dark hair, a gray sweater and pink sneakers. Imported with `tools/art/import_sheets.py`; the big drawings stay in the private folder. |
 | Handoff docs for a new developer account | **Done** (#26 and this spec) | The private bundle is handed over separately, never in the repo. |
 | Fill the little library from PDFs of real books | **Idea** | Only books the family owns, kept out of the public repo. |
