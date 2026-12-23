@@ -130,7 +130,9 @@ export class PauseMenu {
     CONTROLS.forEach(([what, how], i) => {
       const y = 82 + i * 17.5; // close together, so the last row and Back fit inside the panel
       this.add(this.scene.add.text(width / 2 - 200, y, what, { fontFamily: FONT, fontSize: '14px', color: '#ffd166', fontStyle: 'bold' }).setOrigin(0, 0.5));
-      this.add(this.scene.add.text(width / 2 - 90, y, how, { fontFamily: FONT, fontSize: '13px', color: '#ffffff' }).setOrigin(0, 0.5));
+      const line = this.scene.add.text(width / 2 - 90, y, how, { fontFamily: FONT, fontSize: '13px', color: '#ffffff' }).setOrigin(0, 0.5);
+      // fonts are wider on some devices: a line too long for the panel is drawn a little smaller
+      this.add(line.setScale(Math.min(1, 320 / line.width)));
     });
     this.button(width / 2, 82 + CONTROLS.length * 17.5 + 22, 180, 'Back', () => this.showMain());
     this.highlight(0);
