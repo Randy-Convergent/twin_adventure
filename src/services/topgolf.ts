@@ -174,6 +174,15 @@ export function makePlan(d: Difficulty, random: () => number = Math.random): Pla
 export interface Ball extends Score {
   landed: Point;
   yards: number;
+  /** How it was hit, and the wind it was hit in (the game's own wind has moved on to the next ball by then). */
+  aim: number;
+  power: number;
+  wind: number;
+}
+
+/** The place under a flying ball, t (0..1) of the way there: it starts along the aim and the wind bends it more and more. */
+export function flightAt(b: Pick<Ball, 'aim' | 'power' | 'wind'>, t: number): Point {
+  return land(b.aim, b.power * t, b.wind * t);
 }
 
 export type TopgolfPhase = 'aim' | 'power' | 'flying' | 'over';
@@ -229,8 +238,9 @@ export class TopgolfGame {
   /** Swing with this much power (0..1) along the kept aim. */
   swing(power: number): Ball | undefined {
     if (this.phase !== 'power') return undefined;
-    const landed = land(this.aim, power, this.wind);
-    const b: Ball = { landed, yards: Math.round(distance(MAT, landed)), ...scoreAt(landed, this.difficulty, this.gold) };
+    const { aim, wind } = this;
+    const landed = land(aim, power, wind);
+    const b: Ball = { aim, power, wind, landed, yards: Math.round(distance(MAT, landed)), ...scoreAt(landed, this.difficulty, this.gold) };
     this.last = b;
     this.balls[this.turn]!.push(b);
     this.scores[this.turn]! += b.points;

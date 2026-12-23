@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { DIFFICULTIES } from '../../src/services/difficulty';
 import {
-  AIM_MAX, BALLS_PER_SET, BALLS_PER_TWIN, LEVELS, MAX_CARRY, RINGS, SETS, STRAIGHT, TARGETS, TopgolfGame, aimAt, ballWords, crossed, infoFor,
+  AIM_MAX, BALLS_PER_SET, BALLS_PER_TWIN, LEVELS, MAX_CARRY, RINGS, SETS, STRAIGHT, TARGETS, TopgolfGame, aimAt, ballWords, crossed, flightAt, infoFor,
   land, makeCamera, makePlan, perfectRound, powerAt, powerFor, ringOf, roundMessage, scoreAt, steer, targetSpot, windWords,
 } from '../../src/services/topgolf';
 
@@ -127,6 +127,22 @@ describe('the levels', () => {
 });
 
 describe('a round', () => {
+  it('every ball flies to the place it scored, whatever the wind is for the next one', () => {
+    const g = new TopgolfGame([0, 1], 'hard', dice(7));
+    let changes = 0;
+    while (g.phase !== 'over') {
+      const { wind } = g;
+      g.lockAim(STRAIGHT + 0.2);
+      const b = g.swing(0.8)!;
+      if (g.wind !== wind) changes++;
+      expect(b.wind).toBe(wind);
+      expect(flightAt(b, 1)).toEqual(b.landed);
+      expect(flightAt(b, 0).x).toBeCloseTo(0);
+      g.landed();
+    }
+    expect(changes).toBeGreaterThan(0); // the wind really did change between balls
+  });
+
   it('lights up a gold target for each ball of the last set, never the same twice running', () => {
     for (let seed = 1; seed < 50; seed++) {
       const { gold } = makePlan('medium', dice(seed));

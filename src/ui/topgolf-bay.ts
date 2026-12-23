@@ -6,7 +6,7 @@ import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import type { Point } from '../services/golf';
 import {
-  AIM_SPEED, AIM_STEP, BALLS_PER_SET, FIELD_END, FIELD_TOP, MAX_CARRY, RINGS, SETS, STRAIGHT, TARGETS, TopgolfGame, aimAt, ballWords, crossed,
+  AIM_SPEED, AIM_STEP, BALLS_PER_SET, FIELD_END, FIELD_TOP, MAX_CARRY, RINGS, SETS, STRAIGHT, TARGETS, TopgolfGame, aimAt, ballWords, crossed, flightAt,
   infoFor, land, makeCamera, perfectRound, points, powerAt, powerFor, roundMessage, sizeOf, steer, targetSpot, topgolfKey, windWords, type Ball,
   type Camera, type TopgolfInput,
 } from '../services/topgolf';
@@ -309,16 +309,14 @@ export class TopgolfBay {
 
   // ------------------------------------------------------------------ the ball's flight
   private fly(b: Ball, done: () => void): void {
-    // the ball starts straight along the aim and the wind bends it on the way, a little more all the time
-    const { aim, wind } = this.game!;
-    const power = -b.landed.y / (MAX_CARRY * Math.sin(-aim));
+    const { power } = b;
     const lift = 10 + 34 * power; // yards, at the top of its arc
     const trail: Point[] = [];
     this.flight = this.scene.tweens.addCounter({
       from: 0, to: 1, duration: 350 + 1050 * power, ease: 'Sine.Out',
       onUpdate: (tw) => {
         const t = tw.getValue() ?? 0;
-        const p = land(aim, power * t, wind * t);
+        const p = flightAt(b, t);
         const ground = this.camera.toScreen(p);
         const big = Math.max(0.5, this.camera.scaleAt(p.y) / this.camera.scaleAt(0));
         const at = { x: ground.x, y: ground.y - lift * 4 * t * (1 - t) * this.camera.scaleAt(p.y) * 0.8 };
