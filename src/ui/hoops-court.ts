@@ -1,11 +1,13 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
+import type { RoundScore } from '../services/bests';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
   HoopsGame, SHOT_WORDS, SHOTS_PER_TURN, TARGET, WINDOW, baskets, hoopsKey, isBasket, meterAt, roundMessage, type HoopsInput,
   type ShotResult,
 } from '../services/hoops';
+import { RoundKeeper, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -60,6 +62,7 @@ export class HoopsCourt {
   private endPanel?: Phaser.GameObjects.Container;
   /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
   choices?: ChoiceButtons;
+  private readonly best = new RoundKeeper('hoops');
   private flight?: Phaser.Tweens.Tween;
 
   constructor(
@@ -81,8 +84,20 @@ export class HoopsCourt {
     this.startShot();
   }
 
+  /** Is the last turn over (even if its end panel isn't up yet)? */
+  private get roundOver(): boolean {
+    const g = this.game!;
+    return g.phase === 'over' || (g.phase === 'flying' && !g.shotsLeft && g.turn === g.shooters.length - 1);
+  }
+
+  private scores(): RoundScore[] {
+    const g = this.game!;
+    return g.shooters.map((who, i) => ({ who, score: g.scores[i] }));
+  }
+
   close(): void {
     if (!this.root) return;
+    this.best.reset(this.roundOver ? this.scores() : undefined);
     this.flight?.stop();
     this.flight = undefined;
     // stop every tween on the court's pictures (the shooter's hop, the friend's cheer, the net, the
@@ -168,6 +183,7 @@ export class HoopsCourt {
   }
 
   private playAgain(): void {
+    this.best.reset();
     this.game!.again();
     this.endPanel?.destroy();
     this.endPanel = undefined;
@@ -195,6 +211,10 @@ export class HoopsCourt {
       { label: 'Play again', run: () => this.press('shoot') },
       { label: 'Done', run: () => this.press('quit') },
     ]);
+    showBest(s, panel, {
+      game: 'hoops', bests: this.best.keep(this.scores()), height: 150,
+      won: g.scores.includes(SHOTS_PER_TURN),
+    });
     this.endPanel = panel;
     this.root!.add(panel);
   }

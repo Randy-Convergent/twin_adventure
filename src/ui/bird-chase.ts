@@ -5,8 +5,10 @@ import {
   ChaseGame, FLIGHT_LENGTH, GAP_HALF, GATE_HALF, SKY_HEIGHT, chaseKey, getawayWords, otherRole, pathAt, roundMessage, stars,
   type ChaseEvent, type ChaseInput, type ChaseRole,
 } from '../services/bird-chase';
+import type { RoundScore } from '../services/bests';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
+import { RoundKeeper, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -83,6 +85,7 @@ export class BirdChase {
   private endPanel?: Phaser.GameObjects.Container;
   /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
   choices?: ChoiceButtons;
+  private readonly best = new RoundKeeper('bird');
   private wait?: Phaser.Time.TimerEvent;
 
   constructor(
@@ -104,8 +107,20 @@ export class BirdChase {
     this.startTurn();
   }
 
+  /** Is the last turn over (even if its end panel isn't up yet)? */
+  private get roundOver(): boolean {
+    const g = this.game!;
+    return g.phase === 'over' || (g.phase === 'finished' && g.turn === g.players.length - 1);
+  }
+
+  private scores(): RoundScore[] {
+    const g = this.game!;
+    return g.players.map((who, i) => ({ who, score: g.scores[i] }));
+  }
+
   close(): void {
     if (!this.root) return;
+    this.best.reset(this.roundOver ? this.scores() : undefined);
     this.wait?.remove();
     this.wait = undefined;
     // stop every tween on the game's pictures first: a tween that finishes after its picture is
@@ -264,6 +279,7 @@ export class BirdChase {
   }
 
   private playAgain(role: ChaseRole): void {
+    this.best.reset();
     this.game!.again(newSeed(), role);
     this.endPanel?.destroy();
     this.endPanel = undefined;
@@ -291,6 +307,10 @@ export class BirdChase {
       { label: g.role === 'cubby' ? 'Be the bird' : `Be ${family.cat2}`, run: () => this.press('switch') },
       { label: 'Done', run: () => this.press('quit') },
     ]);
+    showBest(s, panel, {
+      game: 'bird', bests: this.best.keep(this.scores()), height: 150,
+      won: g.scores.includes(g.sky.stars.length),
+    });
     this.endPanel = panel;
     this.root!.add(panel);
     this.drawBoard();

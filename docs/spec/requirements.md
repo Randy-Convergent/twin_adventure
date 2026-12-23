@@ -169,7 +169,8 @@ and side quests unlock the minigames.
 | Mom's pancake stack | from Mom's invite | "A pancake breakfast" (Mom, after the bikes) | Drop sliding pancakes onto a tower that sways and can tip over; reach the goal for syrup; in 2P the twins share one tower |
 
 5. The turn-based "Grumpy meter" challenges with critters and bosses. (Dropped: replaced by minigames)
-6. More minigames from the backlog, each with its own unlock quest. (Planned)
+6. WHEN a round of basketball, archery, the horse ride, the bird chase, floor-is-lava, the drone or the snowball fight ends THE system SHALL keep the best score on the device (each twin's own; one for the team in 2P for the last two), show it, and celebrate a new best. (Built)
+7. More minigames from the backlog, each with its own unlock quest. (Planned)
 
 ### R9. Items (Partly built)
 

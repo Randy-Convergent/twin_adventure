@@ -67,6 +67,7 @@ import * as Phaser from 'phaser';
  *   hint (knot, vars: the twins seem stuck, so the HUD shows the hint this knot says; see services/hints.ts)
  *   party (PartyEvent: a moment at a party ending, for its sound; see services/party.ts)
  *   sticker (names: the twins got new stickers, names in {braces}, for the note that pops up)
+ *   new-best (a "New best!" badge popped up at the end of a minigame, for its sound)
  *   unlock-all (on: the pause menu's "Unlock all games" switch changed)
  */
 export const bus = new Phaser.Events.EventEmitter();

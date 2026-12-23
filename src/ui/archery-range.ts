@@ -1,11 +1,13 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
+import type { RoundScore } from '../services/bests';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
-  ARROWS_PER_TURN, ArcheryGame, RINGS, archeryKey, arrowWords, points, roundMessage, sightAt, type ArcheryInput, type Arrow,
+  ARROWS_PER_TURN, ArcheryGame, PERFECT, RINGS, archeryKey, arrowWords, points, roundMessage, sightAt, type ArcheryInput, type Arrow,
   type Point,
 } from '../services/archery';
+import { RoundKeeper, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -63,6 +65,7 @@ export class ArcheryRange {
   private endPanel?: Phaser.GameObjects.Container;
   /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
   choices?: ChoiceButtons;
+  private readonly best = new RoundKeeper('archery');
   private flight?: Phaser.Tweens.Tween;
 
   constructor(
@@ -84,8 +87,20 @@ export class ArcheryRange {
     this.startArrow();
   }
 
+  /** Is the last turn over (even if its end panel isn't up yet)? */
+  private get roundOver(): boolean {
+    const g = this.game!;
+    return g.phase === 'over' || (g.phase === 'flying' && !g.arrowsLeft && g.turn === g.shooters.length - 1);
+  }
+
+  private scores(): RoundScore[] {
+    const g = this.game!;
+    return g.shooters.map((who, i) => ({ who, score: g.scores[i] }));
+  }
+
   close(): void {
     if (!this.root) return;
+    this.best.reset(this.roundOver ? this.scores() : undefined);
     this.flight?.stop();
     this.flight = undefined;
     // stop every tween on the range's pictures first: a tween that finishes after its picture is
@@ -190,6 +205,7 @@ export class ArcheryRange {
   }
 
   private playAgain(): void {
+    this.best.reset();
     this.game!.again();
     this.endPanel?.destroy();
     this.endPanel = undefined;
@@ -218,6 +234,10 @@ export class ArcheryRange {
       { label: 'Play again', run: () => this.press('shoot') },
       { label: 'Done', run: () => this.press('quit') },
     ]);
+    showBest(s, panel, {
+      game: 'archery', bests: this.best.keep(this.scores()), height: 150,
+      won: g.scores.includes(PERFECT),
+    });
     this.endPanel = panel;
     this.root!.add(panel);
   }
