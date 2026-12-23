@@ -139,7 +139,7 @@ and side quests unlock the minigames.
 5. WHEN story progress changes THE system SHALL pick people's lines from it, so Mom and Dad say new things once the pet is home. (Built)
 6. THE dialogue SHALL never call the twins "detectives" (a test checks the Ink). (Built)
 7. WHERE a recorded voice clip exists THE system SHALL play it with the line. (Planned)
-8. WHILE it is night, snowy, or the Christmas lights are up THE family, friends and neighbors SHALL talk about it, AND quest directions SHALL stay the same. (Built)
+8. WHILE it is night, snowy, or the Christmas lights are up THE family, friends, neighbors and animals SHALL talk about it, AND quest directions SHALL stay the same. (Built)
 
 ### R8. Minigames instead of combat (Built)
 

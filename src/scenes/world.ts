@@ -31,7 +31,7 @@ import { lookOn, setAllLooks } from '../services/looks';
 import { SNOWY_TILES, Snowfall, grassPatch, snowyTiles } from '../objects/snow';
 import { HolidayLights } from '../objects/holiday-lights';
 import { isNight, passTime, setClock } from '../services/daylight';
-import { SmallTalk, smallTalkFits, worldVars, type Chat } from '../services/small-talk';
+import { SmallTalk, smallTalkFits, speakerOf, worldVars, type Chat } from '../services/small-talk';
 import { Night } from '../objects/night';
 import { storage } from '../services/storage';
 import { HOME_SPOTS, PETS, PET_IDS, goalFor, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
@@ -1315,7 +1315,7 @@ export class WorldScene extends Phaser.Scene {
   /** Does this person talk about the night, the snow or the lights now? Not while the story is waiting for them. */
   private chat(who: string, knot: string): Chat | undefined {
     const { stage, info } = this.quest;
-    if (!smallTalkFits(who, knot) || stage === 'intro' || stage === 'go_home' || (stage !== 'done' && info.target === who)) return undefined;
+    if (!smallTalkFits(who, knot, stage === 'done') || stage === 'intro' || stage === 'go_home' || (stage !== 'done' && info.target === who)) return undefined;
     return this.smallTalk.next(who, { night: this.dark, ...this.looks }, knot === who);
   }
 
@@ -1337,7 +1337,7 @@ export class WorldScene extends Phaser.Scene {
       (t.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
       t.animate(0, 0);
     }
-    const chat = this.chat(npc?.id ?? knot, knot);
+    const chat = this.chat(npc?.id ?? speakerOf(knot), knot);
     const vars = { ...nameVars(this.leader), ...worldVars({ night: this.dark, ...this.looks }), stage: this.quest.stage, route: this.quest.route };
     if (chat?.alone) bus.emit('dialogue-start', chat.knot, vars);
     else bus.emit('dialogue-start', knot, vars, chat?.knot);

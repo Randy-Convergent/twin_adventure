@@ -4,7 +4,7 @@ import { Compiler } from 'inkjs/full';
 import type { Story } from 'inkjs';
 import { DialogueService } from '../../src/dialogue/dialogue-service';
 import { isNight, PARTS, skyAt, START_MS } from '../../src/services/daylight';
-import { SmallTalk, SUBJECTS, TALKERS, smallTalkFits, subjectsNow, talkKnot, worldVars, type WorldNow } from '../../src/services/small-talk';
+import { SmallTalk, SUBJECTS, TALKERS, smallTalkFits, speakerOf, subjectsNow, talkKnot, worldVars, type WorldNow } from '../../src/services/small-talk';
 
 const PLAIN: WorldNow = { night: false, snow: false, lights: false };
 const read = (file: string) => readFileSync(`content/dialogue/${file}.ink`, 'utf8');
@@ -73,7 +73,22 @@ describe('when people talk about the world', () => {
   it('leaves scenes, clues, and the talks that bring up the snow or Christmas themselves alone', () => {
     for (const knot of ['parent', 'q_golf_offer', 'q_golf_invite', 'q_golf_give_balls']) expect(smallTalkFits('parent', knot), knot).toBe(true);
     for (const knot of ['intro', 'home_end', 'bike_ride', 'q_snowball_offer', 'q_christmas_parent', 'q_party_parent']) expect(smallTalkFits('parent', knot), knot).toBe(false);
-    for (const knot of ['clue1', 'reunion', 'stormy', 'q_hoops_locked', 'goat']) expect(smallTalkFits(knot, knot), knot).toBe(false);
+    for (const knot of ['clue1', 'reunion', 'q_hoops_locked']) expect(smallTalkFits(knot, knot), knot).toBe(false);
+  });
+});
+
+describe('the animals', () => {
+  it('have small talk only once the lost pet is home, so their hints are never held back', () => {
+    for (const who of ['lilly', 'stormy', 'cubby', 'goat', 'horse']) {
+      expect(smallTalkFits(who, who, false), who).toBe(false);
+      expect(smallTalkFits(who, who, true), who).toBe(true);
+    }
+  });
+
+  it("Cubby's bird chase counts as Cubby talking", () => {
+    expect(speakerOf('q_bird_invite')).toBe('cubby');
+    expect(smallTalkFits(speakerOf('q_bird_invite'), 'q_bird_invite')).toBe(true);
+    expect(speakerOf('goat')).toBe('goat');
   });
 });
 
@@ -114,6 +129,33 @@ describe('content/dialogue/small_talk.ink', () => {
 
   it('never calls the twins "detectives", and never counts on the guide arrow', () => {
     expect(src.toLowerCase()).not.toMatch(/detective|arrow/);
+  });
+});
+
+describe('the lost-pet stories', () => {
+  const STAGES = ['intro', 'find_clue1', 'ask_friend1', 'find_clue2', 'ask_friend2', 'find_clue3', 'ask_friend3', 'find_pet', 'go_home', 'done'];
+  const KNOTS = ['intro', 'parent', 'parent2', 'friend1', 'friend2', 'friend3', 'clue1', 'clue2', 'clue3', 'lilly', 'stormy', 'cubby', 'goat', 'horse', 'reunion', 'home_end', 'jogger', 'mail_carrier', 'dog_walker'];
+
+  it.each(['lilly', 'stormy', 'cubby'])('find_%s.ink never argues with the screen, and keeps every line in every kind of weather', (pet) => {
+    const story = new Compiler(read(`find_${pet}`)).Compile();
+    for (const stage of STAGES) {
+      for (const route of ['field', 'street']) {
+        for (const knot of KNOTS) {
+          const count = said(story, knot, PLAIN, { stage, route }).length;
+          for (const w of WORLDS) {
+            const lines = said(story, knot, w, { stage, route });
+            const all = lines.join(' ');
+            const where = `${knot} ${stage} ${JSON.stringify(w)}: ${all}`;
+            expect(lines, where).toHaveLength(count);
+            if (w.night || w.snow) expect(all, where).not.toMatch(/sunny|sunnier|in the sun\b/i);
+            if (w.night) expect(all, where).not.toMatch(/morning jog|good day|dinner/i);
+            if (w.snow) expect(all, where).not.toMatch(/butterfl|grass|flower/i);
+            else expect(all, where).not.toMatch(/snow/i);
+            if (!w.lights) expect(all, where).not.toMatch(/christmas/i);
+          }
+        }
+      }
+    }
   });
 });
 

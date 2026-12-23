@@ -21,8 +21,11 @@ export interface WorldNow {
 export type Subject = 'snow' | 'lights' | 'night' | 'day';
 export const SUBJECTS: readonly Subject[] = ['snow', 'lights', 'night', 'day'];
 
-/** Everyone who has small talk: Mom and Dad, the friends, and the neighbors who walk by. */
-export const TALKERS: readonly string[] = ['parent', 'parent2', 'friend1', 'friend2', 'friend3', 'jogger', 'mail_carrier', 'dog_walker'];
+/** The pets and the pasture animals. They wait until the lost pet is home, because before that they drop hints. */
+const ANIMALS: readonly string[] = ['lilly', 'stormy', 'cubby', 'goat', 'horse'];
+
+/** Everyone who has small talk: Mom and Dad, the friends, the neighbors who walk by, and the animals. */
+export const TALKERS: readonly string[] = [...ANIMALS, 'parent', 'parent2', 'friend1', 'friend2', 'friend3', 'jogger', 'mail_carrier', 'dog_walker'];
 
 /** What there is to talk about now, the biggest surprise first. A plain day only when there is nothing else. */
 export function subjectsNow(w: WorldNow): Subject[] {
@@ -40,8 +43,14 @@ export function worldVars(w: WorldNow): Record<string, string> {
 /** Moments that bring up the snow or Christmas themselves, or that the story shouldn't be kept waiting for. */
 const NO_SMALL_TALK = [...['offer', 'locked', 'find_mittens', 'to_fort'].map((m) => questKnot(SNOW_QUEST, m)), ...['parent', 'parent2'].map((who) => questKnot(CHRISTMAS_QUEST, who)), 'q_party_parent', 'q_party_parent2'];
 
+/** Who is talking, when it isn't one of the people: a neighbor or an animal has a knot of its own, and Cubby also has her bird. */
+export function speakerOf(knot: string): string {
+  return knot === questKnot('bird', 'invite') || knot === questKnot('bird', 'locked') ? 'cubby' : knot;
+}
+
 /** May small talk come before this conversation? Yes for someone's usual lines and for their side quests; never for a scene. */
-export function smallTalkFits(who: string, knot: string): boolean {
+export function smallTalkFits(who: string, knot: string, petHome = true): boolean {
+  if (ANIMALS.includes(who) && !petHome) return false;
   return TALKERS.includes(who) && (knot === who || (knot.startsWith('q_') && !NO_SMALL_TALK.includes(knot)));
 }
 
