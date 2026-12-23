@@ -2,9 +2,10 @@ import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import { Compiler } from 'inkjs/full';
 import { INTRO_QUEST, ORDER, Quest, introQuest } from '../../src/services/quest';
-import { QuestLog } from '../../src/services/quest-log';
+import { QuestLog, type SavedQuest } from '../../src/services/quest-log';
+import { christmasParty } from '../../src/services/christmas';
 import {
-  HOME_PET, MINIGAMES, SIDE_QUESTS, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, stickerBookOpen, unlockAllOn, unlockName,
+  HOME_PET, MINIGAMES, SIDE_QUESTS, allQuests, cubbyKnot, giverNames, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, snowTalkDue, stickerBookOpen, unlockAllOn, unlockName,
 } from '../../src/services/quests';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -119,11 +120,15 @@ describe('minigame quests', () => {
     expect(l.offeredBy('parent')?.id).toBe('golf');
   });
 
-  it("plays Olivia's snowball quest while there is snow, before her others: the mittens, then the snow fort", () => {
+  it("plays Mom and Dad's snowball quest while there is snow, before their others: the mittens, then the snow fort", () => {
     const l = log({ [INTRO_QUEST]: { state: 'done' } }, true);
-    expect(l.offeredBy('friend3')?.id).toBe('snowball');
+    // either of them can offer it
+    expect(l.offeredBy('parent2')?.id).toBe('snowball');
+    expect(l.offeredBy('parent')?.id).toBe('snowball');
+    expect(giverNames(l.def('snowball')!)).toBe('{parent2_name} or {parent_name}');
     expect(l.start('snowball')).toBe(true);
-    expect(l.offeredBy('friend3')?.id).toBe('hoops');
+    expect(l.offeredBy('parent2')?.id).toBe('bikes');
+    expect(l.offeredBy('parent')?.id).toBe('archery');
     expect(l.handle({ type: 'reached', place: 'snowfort' })).toEqual([]); // the mittens first
     l.handle({ type: 'picked', item: 'mittens' });
     expect(l.step('snowball')?.target).toBe('snowfort');
@@ -156,10 +161,30 @@ describe('minigame quests', () => {
   it('never offers the snowball quest without snow, even when it becomes ready then', () => {
     const l = log();
     l.complete(INTRO_QUEST);
-    expect(l.offeredBy('friend3')?.id).toBe('hoops');
+    expect(l.offeredBy('parent2')?.id).toBe('bikes');
     expect(l.start('snowball')).toBe(false);
     l.rest('snowball', false);
-    expect(l.offeredBy('friend3')?.id).toBe('snowball');
+    expect(l.offeredBy('parent2')?.id).toBe('snowball');
+  });
+
+  it('sends Mom and Dad over to start it once the Christmas ending has brought the snow, until they have', () => {
+    const home = { [INTRO_QUEST]: { state: 'done' as const } };
+    const withTree = (saved: Record<string, SavedQuest>, snow = true) => {
+      const l = new QuestLog([...allQuests(SCENARIOS[0]!), christmasParty.quest], saved);
+      l.rest('snowball', !snow);
+      return l;
+    };
+    // the tree hasn't been lit yet, or there is no snow: they stay at home
+    expect(snowTalkDue(withTree(home), true)).toBe(false);
+    const seen = { ...home, christmas: { state: 'done' as const } };
+    expect(snowTalkDue(withTree(seen, false), false)).toBe(false);
+    const l = withTree(seen);
+    expect(snowTalkDue(l, true)).toBe(true);
+    // the game was closed before they finished: they come again next time
+    expect(snowTalkDue(withTree(l.toSave()), true)).toBe(true);
+    l.start('snowball');
+    expect(snowTalkDue(l, true)).toBe(false);
+    expect(snowTalkDue(withTree(l.toSave()), true)).toBe(false);
   });
 
   it('keeps the snowball fight closed without snow, even with "Unlock all games" on', () => {

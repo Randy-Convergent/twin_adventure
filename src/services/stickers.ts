@@ -8,7 +8,7 @@
  * gets its sticker by itself. Stickers are kept in localStorage under their own key, which goes in
  * the save file like everything else. An empty space says how to get its sticker.
  */
-import { MINIGAMES, SIDE_QUESTS, UNLOCK_NAMES, questFor, type Minigame } from './quests';
+import { MINIGAMES, SIDE_QUESTS, UNLOCK_NAMES, giverNames, questFor, type Minigame } from './quests';
 
 export type StickerPage = 'friends' | 'animals' | 'games';
 export const PAGES: readonly { id: StickerPage; label: string }[] = [
@@ -95,14 +95,11 @@ export function howToGet(s: Sticker, quests: readonly QuestNote[]): string {
     if (!before) break;
     q = before;
   }
-  if (!q?.giver) return 'Keep exploring!';
-  const talk = `alk to {${giverName(q.giver)}} to find out more.`;
+  const who = q && giverNames(q);
+  if (!q || !who) return 'Keep exploring!';
+  const talk = `alk to ${who} to find out more.`;
   // a snow game's quest isn't listed while there is no snow
   return q.look && !quests.some((l) => l.id === q!.id) ? `This one needs ${q.look}! Then t${talk}` : `T${talk}`;
-}
-
-function giverName(giver: string): string {
-  return giver === 'parent' ? 'parent_name' : giver === 'parent2' ? 'parent2_name' : giver;
 }
 
 // ---------------------------------------------------------------- keeping them

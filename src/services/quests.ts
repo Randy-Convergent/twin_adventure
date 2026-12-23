@@ -21,7 +21,8 @@
  *
  * Plain TypeScript: tested in tests/unit/quests.test.ts.
  */
-import type { QuestDef } from './quest-log';
+import type { QuestDef, QuestLog } from './quest-log';
+import { CHRISTMAS_QUEST } from './christmas';
 import { INTRO_QUEST, introQuest, type Route } from './quest';
 import type { LookId } from './looks';
 import type { Scenario, Spot } from './scenarios';
@@ -68,12 +69,14 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
     steps: [{ id: 'return_book', goal: "Put {friend2}'s book in the little library", target: 'library', when: { type: 'reached', place: 'library' } }],
   },
   {
-    // Only while the snow is on. It comes before Olivia's other quests, because snow doesn't last.
-    // The fort is on the open snow between her and the creek (FORT_SPOT in snowball.ts).
-    id: 'snowball', title: 'Warm mittens first', kind: 'side', giver: 'friend3', after: [INTRO_QUEST], unlocks: 'snowball', look: 'snow',
+    // Only while the snow is on. It comes before Mom's and Dad's other quests, because snow doesn't
+    // last. When the Christmas ending has brought the snow they come over and start it themselves
+    // (snowTalkDue); any other time either of them offers it. Olivia's fort is on the open snow
+    // between her and the creek (FORT_SPOT in snowball.ts).
+    id: 'snowball', title: 'Warm mittens first', kind: 'side', giver: 'parent2', alsoGiver: 'parent', after: [INTRO_QUEST], unlocks: 'snowball', look: 'snow',
     items: [{ id: 'mittens', spot: { marker: 'friend1', dx: 1, dy: -2 } }],
     steps: [
-      { id: 'find_mittens', goal: "Find {friend3}'s mittens by {friend1}'s house", target: 'mittens', when: { type: 'picked', item: 'mittens' } },
+      { id: 'find_mittens', goal: "Find the mittens by {friend1}'s house", target: 'mittens', when: { type: 'picked', item: 'mittens' } },
       { id: 'to_fort', goal: 'Take the mittens to the snow fort', target: 'snowfort', when: { type: 'reached', place: 'snowfort' } },
     ],
   },
@@ -189,6 +192,9 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
   },
 ];
 
+/** The quest that opens the snowball fight. */
+export const SNOW_QUEST = 'snowball';
+
 /** The lost pet itself, once it is home: who to talk to and where the arrow points in the mystery key quest. */
 export const HOME_PET = 'home_pet';
 
@@ -216,6 +222,22 @@ export function stickerBookOpen(state: (quest: string) => string | undefined, al
 /** Every quest, for this scenario: the intro first. The mystery key is last, so a quest the twins take on is the one they follow. */
 export function allQuests(s: Scenario, route?: Route): QuestDef[] {
   return [introQuest(s.goals, route), ...SIDE_QUESTS, KEY_QUEST];
+}
+
+/** Who to talk to for a quest, with names in {braces}: "{parent2_name} or {parent_name}". Undefined when it starts by itself. */
+export function giverNames(q: QuestDef): string | undefined {
+  const name = (who: string) => `{${who === 'parent' || who === 'parent2' ? `${who}_name` : who}}`;
+  return q.giver && [q.giver, ...(q.alsoGiver ? [q.alsoGiver] : [])].map(name).join(' or ');
+}
+
+/**
+ * Is it time for Mom and Dad to come over and start the snowball fight? Yes when the Christmas
+ * ending has been seen, there is snow, and nobody has offered the quest yet. The quest log already
+ * keeps all of that in the save, so closing the game before they have finished talking only means
+ * they come over again next time.
+ */
+export function snowTalkDue(log: QuestLog, snow: boolean): boolean {
+  return snow && log.state(INTRO_QUEST) === 'done' && log.state(CHRISTMAS_QUEST) === 'done' && log.offeredBy('parent2')?.id === SNOW_QUEST;
 }
 
 /** The quest that unlocks a minigame. */

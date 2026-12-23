@@ -42,7 +42,7 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 | Play-fighting | **Idea** | Keep it gentle and silly (pillow fight, tickle tag), since there is no violence in the game. |
 | Walk Lilly on a leash | **Idea** | She stops to poop along the way, and the twins pick it up with a poop bag. |
 | Mom's pancake stack | **Done** (#86) | Talk to Mom: she cooks at a griddle outside, and a tap drops each sliding pancake onto a tower that sways and can tip into a silly pile. Reach 8 for syrup, then 10, up to 16; three misses are fine. 2P is a team on one tower. Unlock quest "A pancake breakfast" (Mom, after her bike quest): eggs by the barn, blueberries by the creek, syrup from Marge. |
-| Snowball fight, only while the snow is on | **Done** (#101) | At Olivia's snow fort by the basketball court, there only while the Snow look is on. Friends and family pop up behind snow walls; a soft snowball gives them a snowy hat and the giggles, and nobody is out. 2P is one team. Unlock quest "Warm mittens first" (Olivia), which rests when the snow goes and keeps its progress. |
+| Snowball fight, only while the snow is on | **Done** (#101) | At Olivia's snow fort by the basketball court, there only while the Snow look is on. Friends and family pop up behind snow walls; a soft snowball gives them a snowy hat and the giggles, and nobody is out. 2P is one team. Unlock quest "Warm mittens first" (Mom and Dad together, who come over and start it right after the Christmas ending), which rests when the snow goes and keeps its progress. |
 
 ## Quests and story
 

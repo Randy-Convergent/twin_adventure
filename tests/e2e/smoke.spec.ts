@@ -2585,7 +2585,68 @@ test("Olivia's fishing quest opens the creek: drop a cracker, meet a silly fish,
   expect(errors).toEqual([]);
 });
 
-test("Olivia's snowball quest comes and goes with the snow, then a snowball fight: throw, duck, get a snowy hat, win", async ({ page }) => {
+test('after the Christmas ending Mom and Dad come over and start the snowball fight, and come again if the game was closed first', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    if (sessionStorage.getItem('seeded')) return;
+    sessionStorage.setItem('seeded', '1');
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' } } }));
+  });
+  await page.clock.setSystemTime(new Date('2026-12-25T12:00:00'));
+  const start = async () => {
+    await page.goto('/');
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+    await expect.poll(() => activeScenes(page)).toContain('hud');
+  };
+  const knot = () => page.evaluate(() => (window as any).game.scene.getScene('hud').knot as string);
+  /** How far Mom and Dad are from the leader, and how the quest is going. */
+  const parents = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    const lead = w.twins[w.leader].sprite;
+    const far = ['parent', 'parent2'].map((id) => {
+      const { x, y } = w.npcs.find((n: any) => n.id === id).ch.sprite;
+      return Math.hypot(x - lead.x, y - lead.y);
+    });
+    return { near: far.every((d) => d < 260), away: far.every((d) => d > 600), quest: w.quests.state('snowball') as string, followed: w.quests.tracked()?.id as string | undefined };
+  });
+
+  await start();
+  // before the ending Mom and Dad talk about the tree, but with the snow switched on by hand they offer the snowball fight
+  const says = (snow: boolean) => page.evaluate((on) => {
+    (window as any).game.scene.getScene('hud').menu.handlers.setLook('snow', on);
+    const w = (window as any).game.scene.getScene('world');
+    return ['parent', 'parent2'].map((id) => w.knotFor(id) as string);
+  }, snow);
+  expect(await says(true)).toEqual(['q_snowball_offer', 'q_snowball_offer']);
+  expect(await says(false)).toEqual(['q_christmas_parent', 'q_christmas_parent2']);
+  await warp(page, 'christmas');
+  await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toEqual(['party']);
+  // straight to the end of the ending, as if the credits were skipped
+  await page.evaluate(() => (window as any).game.scene.getScene('party').enter('over'));
+  await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toContain('world');
+  await expect.poll(knot, { timeout: 10_000 }).toBe('q_snowball_offer');
+  expect(await parents()).toMatchObject({ near: true, quest: 'available' });
+  await page.screenshot({ path: 'test-results/snowball-parents.png' });
+
+  // the game is closed before they have finished: they are back when it is opened again
+  await start();
+  await expect.poll(knot, { timeout: 10_000 }).toBe('q_snowball_offer');
+  expect(await parents()).toMatchObject({ near: true, quest: 'available' });
+  await talkThrough(page);
+  // now the quest is on and followed, and they are at home again
+  await expect.poll(parents).toEqual({ near: false, away: true, quest: 'active', followed: 'snowball' });
+
+  // it has started, so nobody comes over the next time
+  await start();
+  await page.waitForTimeout(1500);
+  expect(await parents()).toEqual({ near: false, away: true, quest: 'active', followed: 'snowball' });
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test("Mom and Dad's snowball quest comes and goes with the snow, then a snowball fight: throw, duck, get a snowy hat, win", async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
@@ -2624,7 +2685,7 @@ test("Olivia's snowball quest comes and goes with the snow, then a snowball figh
   await actionAt('snowfort');
   await expect.poll(knot).toBe('q_snowball_locked');
   await talkThrough(page);
-  await actionAt('friend3');
+  await actionAt('parent');
   await expect.poll(knot).toBe('q_snowball_offer');
   await talkThrough(page);
   await expect.poll(quest).toEqual({ state: 'active', step: 'find_mittens', listed: true, fort: true });

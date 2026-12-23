@@ -162,7 +162,7 @@ and side quests unlock the minigames.
 | Fishing | the fish sign on the creek bank | "The fish with a mustache" (Olivia, after basketball) | Drop a cracker (no hook), bring up a silly fish, let it go; deeper fish are worth more stars; a fish book of ten kinds |
 | The floor is lava | the playground | "Ellie's lost stopwatch" (Ellie, after the trampoline) | Hop from the picnic table to the slide before time runs out; bark chips sink and tires bob; a 2P race in two lanes |
 | Drone photo hunt | the back deck | "Dad's photo list" (Dad, after golf) | Fly high over the neighborhood, frame five things on a list and snap; 1 to 3 stars each; a photo wall at the end; in 2P one flies and one snaps |
-| Snowball fight | at the snow fort by the basketball court, only while the Snow look is on | "Warm mittens first" (Olivia, right after the intro) | Throw soft snowballs at family and friends who pop up behind snow walls; each hit is a snowy hat and a giggle; duck when one comes back; in 2P the twins are one team |
+| Snowball fight | at the snow fort by the basketball court, only while the Snow look is on | "Warm mittens first" (Mom and Dad, who come over and start it when the Christmas ending has brought the snow; with the snow switched on by hand, either of them offers it) | Throw soft snowballs at family and friends who pop up behind snow walls; each hit is a snowy hat and a giggle; duck when one comes back; in 2P the twins are one team |
 | Mom's pancake stack | from Mom's invite | "A pancake breakfast" (Mom, after the bikes) | Drop sliding pancakes onto a tower that sways and can tip over; reach the goal for syrup; in 2P the twins share one tower |
 
 5. The turn-based "Grumpy meter" challenges with critters and bosses. (Dropped: replaced by minigames)

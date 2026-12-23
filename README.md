@@ -225,7 +225,9 @@ and press Action) to give them a hat of soft snow, and duck (tap yourself, the D
 when a snowball comes back. Being hit only means giggling for a moment. Two players are one team,
 throwing at the same time. A quest or minigame that needs a seasonal look says so in `quests.ts`
 (`look: 'snow'`): without the look the quest *rests* (`QuestLog.rest`), so it isn't offered, listed
-or followed but keeps its progress, and the game stays closed even with "Unlock all games". The
+or followed but keeps its progress, and the game stays closed even with "Unlock all games". Mom and
+Dad give the quest: once the Christmas ending has brought the snow they come and stand next to the twins
+and start it (`snowTalkDue` in `quests.ts`, `parentsVisit` in World). The
 numbers to tune are at the top of `services/snowball.ts`; the screen is `ui/snowball-fight.ts` and
 the pictures are drawn in code (`objects/snow-fort.ts`).
 
