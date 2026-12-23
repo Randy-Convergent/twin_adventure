@@ -143,6 +143,10 @@ quiet, check its volume and that it isn't in silent mode.
   for houses whose front is on the far side, side walls for houses facing left or right.
 - Yards: neighbors share one side fence; the gap between houses is closed by a fence with a gate a
   quarter of the way back from the front.
+- Small changes to a settled map go in the extras' `touch_ups` (another line for a path, a house moved
+  a few tiles). The wild trees, flowers and parked cars then stay where they were, instead of being
+  drawn again at random. The home's side yard was made this way: its fence, gate and strip of grass
+  match the neighbor's across the path. An optional `bikes` marker says where the bikes are parked.
 - Dialogue portraits are 192 x 192 and shown at half size, so they are sharp under the 2x UI zoom.
 
 ## The dead end, the farm and the family cars

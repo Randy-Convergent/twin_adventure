@@ -190,22 +190,36 @@ describe('neighborhood map', () => {
     expect(beside).toBeGreaterThan(100);
   });
 
-  it('fences the home yard on its own, with the path to the neighbor outside it', () => {
-    // There's a path between the home and the next house, so they don't share a side fence: each
-    // yard has its own, and the path runs between them.
+  it('gives the home the same side yard as the neighbor: house, gate, fence, grass, path, grass, fence, gate, house', () => {
     const [hx, hy] = markers.home_door!;
+    const name = (l: string, x: number, y: number) => TILE_NAMES[layer(l)[y * W + x]! - map.tilesets[0].firstgid] ?? '';
+    const isFence = (x: number, y: number) => name('solid', x, y).startsWith('fence');
     let edge = hx; // the house's right wall, along the row just above the door step
-    while (blocked(edge + 1, hy - 1)) edge++;
-    let top = hy - 1; // the back of the house
-    while (blocked(hx, top)) top--;
-    for (const y of [top, top - 1, top - 2]) {
-      let a = hx;
-      while (!blocked(a, y)) a++;
-      expect(a, `home's own side fence in row ${y}`).toBeLessThanOrEqual(edge + 1);
-      let b = a + 1;
-      while (!blocked(b, y)) b++;
-      expect(b - a - 1, `open path beside the home in row ${y}`).toBeGreaterThanOrEqual(1);
+    while (name('solid', edge + 1, hy - 1).startsWith('home_')) edge++;
+    let back = hy - 1; // the open row behind the house
+    while (blocked(hx, back)) back--;
+    // the fence stands one tile out from the wall and turns in to meet it with a gate
+    const gate = [...Array(6).keys()].map((i) => hy - 1 - i).find((y) => name('ground', edge + 1, y) === 'gate')!;
+    expect(gate, 'a gate against the house wall').toBeDefined();
+    expect(name('solid', edge, gate)).toMatch(/^home_/);
+    for (let y = back - 3; y < gate; y++) {
+      const row = `row ${y}`;
+      expect(blocked(edge + 1, y), `side yard in ${row}`).toBe(false);
+      expect(isFence(edge + 2, y), `our fence in ${row}`).toBe(true);
+      let next = edge + 3;
+      while (!blocked(next, y)) next++;
+      expect(isFence(next, y), `the neighbor's fence in ${row}`).toBe(true);
+      const between = [...Array(next - edge - 3).keys()].map((i) => name('ground', edge + 3 + i, y));
+      expect(between, `the path in ${row}`).toEqual(['path_slope', 'path_slope']);
+      expect(blocked(next + 1, y), `the neighbor's side yard in ${row}`).toBe(false);
     }
+    // on foot (no jumping): through the gate into the backyard, and up the path to the court
+    const seen = reachable();
+    expect(seen.has(gate * W + edge + 1) && seen.has((gate - 1) * W + edge + 1) && seen.has(back * W + hx)).toBe(true);
+    // the bikes stand clear of the gate, on the grass beside the driveway
+    const [bx, by] = markers.bikes!;
+    expect(by).toBeGreaterThan(gate + 1);
+    for (const y of [by, by + 1]) expect(name('ground', bx, y)).toMatch(/^grass/);
   });
 
   it('has the little playground: a playset on bark chips that the twins can walk to', () => {
