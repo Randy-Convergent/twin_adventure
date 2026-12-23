@@ -562,6 +562,98 @@ test('a jump clears a fence or bush, but walking into one is still blocked', asy
   expect(errors).toEqual([]);
 });
 
+for (const players of [1, 2]) {
+  test(`the twins jump over the electric fence, both ways, with ${players === 1 ? 'one player' : 'two players'}`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.addInitScript(() => {
+      const w = window as any;
+      w.fakePads = [];
+      Object.defineProperty(navigator, 'getGamepads', { value: () => w.fakePads });
+    });
+    await page.goto('/');
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await page.keyboard.press(String(players));
+    await page.keyboard.press('Enter');
+    await expect.poll(() => activeScenes(page)).toContain('world');
+    await page.waitForTimeout(1500);
+    const talking = () => page.evaluate(() => (window as any).game.scene.getScene('world').talking as boolean);
+    await talkThrough(page);
+    for (let i = 0; i < 60 && (await talking()); i++) {
+      await page.keyboard.press('Space');
+      await page.waitForTimeout(100);
+    }
+    expect(await talking()).toBe(false);
+    await page.waitForTimeout(1000);
+
+    // the middle of the fence along the top of the pasture, and its row (in tiles)
+    const fence = await page.evaluate(() => {
+      const w = (window as any).game.scene.getScene('world');
+      const a = w.herd.area;
+      return { x: Math.floor((a.x + a.width / 2) / 64), row: Math.round(a.y / 64) - 1 };
+    });
+    // which side of the fence each twin's feet are on
+    const sides = () => page.evaluate((row) => {
+      const w = (window as any).game.scene.getScene('world');
+      return w.twins.map((t: any, i: number) => (t.sprite.y + w.heights[i] > row * 64 + 58 ? 'in' : 'out')) as string[];
+    }, fence.row);
+    const landed = () => page.evaluate(() => {
+      const w = (window as any).game.scene.getScene('world');
+      // on the ground, and not inside anything solid
+      return w.jumps.every((j: any) => !j.airborne) && [0, 1].every((i) => (w.playerCount === 1 && i !== w.leader) || !w.underFeet(i, () => true));
+    });
+    const leader = () => page.evaluate(() => (window as any).game.scene.getScene('world').leader as number);
+    await page.evaluate(({ x, row }) => {
+      const w = (window as any).game.scene.getScene('world');
+      w.twins.forEach((t: any, i: number) => t.sprite.body.reset((x + i * 2) * 64 + 32, row * 64 - 20));
+      if (w.playerCount === 1) w.trail.reset({ x: x * 64 + 32, y: row * 64 - 20 }, { x: x * 64 + 32, y: row * 64 - 100 });
+    }, fence);
+    await page.waitForTimeout(300);
+
+    const pad = (...pressed: number[]) => page.evaluate((on) => {
+      const buttons = Array.from({ length: 17 }, (_, i) => ({ pressed: on.includes(i), value: on.includes(i) ? 1 : 0 }));
+      (window as any).fakePads = [{ connected: true, axes: [0, 0, 0, 0], buttons }];
+    }, pressed);
+    // twin 1 (or the leader) on the keyboard; with two players, twin 2 on a controller (12 up, 13 down, 1 is B)
+    const cross = async (way: 'up' | 'down', by: 'keys' | 'pad', jump = true) => {
+      const key = way === 'up' ? 'KeyW' : 'KeyS';
+      const dpad = way === 'up' ? 12 : 13;
+      if (by === 'keys') await page.keyboard.down(key);
+      else await pad(dpad);
+      await page.waitForTimeout(500); // up against the wire
+      if (jump) {
+        if (by === 'keys') await page.keyboard.press('Space');
+        else await pad(dpad, 1);
+      }
+      await page.waitForTimeout(900);
+      if (by === 'keys') await page.keyboard.up(key);
+      else await pad();
+      await expect.poll(landed).toBe(true);
+    };
+
+    await cross('down', 'keys', false);
+    expect(await sides(), 'walking into the wire still stops them').toEqual(['out', 'out']);
+    if (players === 1) {
+      await cross('down', 'keys');
+      await expect.poll(sides, { message: 'the twin behind comes along' }).toEqual(['in', 'in']);
+      const before = await leader();
+      await page.keyboard.press('KeyQ'); // and the other twin can lead the way back
+      await expect.poll(leader).toBe(1 - before);
+      await cross('up', 'keys');
+      await expect.poll(sides).toEqual(['out', 'out']);
+    } else {
+      await cross('down', 'keys');
+      expect(await sides(), 'only the twin who jumped is over').toEqual(['in', 'out']);
+      await cross('down', 'pad');
+      expect(await sides(), 'the other one follows on her own controller').toEqual(['in', 'in']);
+      await cross('up', 'keys');
+      await cross('up', 'pad');
+      expect(await sides()).toEqual(['out', 'out']);
+    }
+    expect(errors).toEqual([]);
+  });
+}
+
 test('the twins walk right up to a fence and along behind it, drawn behind the boards', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
