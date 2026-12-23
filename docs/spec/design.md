@@ -71,7 +71,7 @@ Vitest file in `tests/unit/`:
 | `pads.ts` | Game controllers: one button layout for every kind and browser, one Joy-Con held sideways, splitting a joined pair, and which twin has which. Every scene reads controllers with `readPads`. |
 | `keep-awake.ts` | Keeps the screen on while controllers are used (Screen Wake Lock). |
 | `grid.ts`, `teleport.ts`, `map-view.ts` | Walkable grid, path finding, snapping to open ground, double-tap teleport, map framing. |
-| `fences.ts`, `gates.ts`, `depth.ts`, `facing.ts`, `jump.ts` | Fence collision strips, gate rules, draw order, facing, hops. |
+| `fences.ts`, `gates.ts`, `depth.ts`, `facing.ts`, `jump.ts`, `follow-hop.ts` | Fence collision strips, gate rules, draw order, facing, hops, and followers hopping after the leader. |
 | `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `golf-view.ts` (which part of a hole is in view), `golf-round.ts` (stopping a round and carrying on, best rounds), `bird-chase.ts`, `lava.ts`, `fishing.ts`, `drone.ts`, `pancakes.ts`, `snowball.ts`, `garden.ts` (strawberry tag: the maze, who runs where, picking who to be), `cat-tree.ts` (Stormy's cat tree: the trees, climbers, toys and bells) | One file per minigame or activity. |
 | `party.ts`, `parties.ts` | The party endings: their days, words and previews, and the order of a party. |
 | `birthday.ts`, `christmas.ts` | One party each: its quest, place, song and lines. |
