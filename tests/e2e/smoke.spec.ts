@@ -1507,6 +1507,14 @@ test('a family bike ride: on bikes, Action by Dad sets Mom and Dad off on their 
   });
   await page.waitForTimeout(200);
   expect(await page.evaluate(`!!${world}.familyRide`)).toBe(true);
+  // finding the lost pet on the way: the ride's tune goes quiet under the fanfare, then comes back up
+  const tuneVolume = () => page.evaluate(() => (window as any).game.sound.getAllPlaying().find((s: any) => s.key === 'music-family-ride')?.volume as number | undefined);
+  await expect.poll(tuneVolume).toBeCloseTo(0.45);
+  await page.evaluate(() => (window as any).game.scene.getScene('world').talk('reunion'));
+  await expect.poll(tuneVolume).toBeCloseTo(0.08);
+  await talkThrough(page);
+  await expect.poll(tuneVolume, { timeout: 12_000 }).toBeCloseTo(0.45);
+  await expect.poll(talking).toBe(false);
   await page.evaluate(() => (window as any).game.scene.getScene('world').talk('parent'));
   expect(await page.evaluate(`${world}.familyRide`)).toBeUndefined();
   expect(await dadAt()).toEqual(home);

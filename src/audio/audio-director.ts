@@ -250,7 +250,7 @@ export class AudioDirector {
         const track = this.game.sound.add(key) as Track;
         track.addMarker({ name: 'loop', start: LOOP_START, duration: seconds, config: { loop: true, volume: 0 } });
         track.play('loop');
-        this.fader.fade(track, VOLUME.music, 500);
+        this.fader.fade(track, this.musicLevel, 500);
         this.tune = { key, track };
         const music = this.music;
         if (music) this.fader.fade(music, 0, 400, () => music.pause());
@@ -343,9 +343,10 @@ export class AudioDirector {
     if (this.game.sound.locked || !this.has(key)) return undefined;
     const tune = this.game.sound.add(key, { volume: VOLUME.jingle }) as Track;
     this.over = tune;
-    if (this.music) {
-      this.fader.drop(this.music); // the music may still be fading in
-      this.music.volume = VOLUME.musicDucked;
+    const under = this.tune?.track ?? this.music; // a minigame's tune, if one is on: the lost pet can be found on the bike ride
+    if (under) {
+      this.fader.drop(under); // it may still be fading in
+      under.volume = VOLUME.musicDucked;
     }
     let over = false;
     const done = () => {
@@ -355,7 +356,8 @@ export class AudioDirector {
       tune.destroy();
       if (this.over !== tune) return;
       this.over = undefined;
-      if (this.music && !this.tune) this.fader.fade(this.music, VOLUME.music, 1500);
+      const now = this.tune?.track ?? this.music;
+      if (now) this.fader.fade(now, VOLUME.music, 1500);
     };
     tune.once(Phaser.Sound.Events.COMPLETE, done);
     tune.once(Phaser.Sound.Events.STOP, done);
