@@ -164,8 +164,9 @@ the Super Reader trophy, which then stands beside the shelf's title. Clear that 
 
 **Basketball.** Action anywhere on the court behind the house (except its bottom row, where
 friends stand) starts a shooting game: a power meter slides back and forth and Action, Space or a
-tap shoots. Green goes in, gold hits the rim, and each turn is five shots. With two players the
-twins take turns and the most baskets wins the round. Rules in `services/hoops.ts`, the screen in
+tap shoots. Green goes in, gold hits the rim. Each turn is five shots from five spots, from close by the hoop to far
+out (`SPOTS`): a farther spot needs more power, so the green moves. The last ball is gold and worth two
+points. With two players the twins take turns and the most points wins the round. Rules in `services/hoops.ts`, the screen in
 `ui/hoops-court.ts`.
 
 **Archery.** A target on a wooden stand stands in the big field behind the house (the map's

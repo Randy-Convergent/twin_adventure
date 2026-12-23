@@ -155,7 +155,7 @@ and side quests unlock the minigames.
 | Minigame | Where | Unlock quest | How it plays |
 |---|---|---|---|
 | Little library | the book box by home | "A book to return" (Marge) | Read storybooks a page at a time; a gold star per book read, a trophy for all |
-| Basketball | the court behind home | "The lost basketball" (Olivia) | Power meter, 5 shots a turn |
+| Basketball | the court behind home | "The lost basketball" (Olivia) | Power meter, 5 shots a turn from five spots, each with its own power mark; the last ball is gold and worth double |
 | Archery | the target in the big field | "Arrows for the target" (Dad) | Suction-cup arrows, a drifting sight, rings 10 to 2 |
 | Trampoline | the neighbor's backyard | "Can we bounce?" (Ellie) | Timed jumps bounce higher, four levels |
 | Bikes | past the home driveway | "Helmets first" (Mom) | Ride faster; Mom and Dad can lead a family ride to the roundabout and back |

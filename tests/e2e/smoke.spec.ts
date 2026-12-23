@@ -1211,7 +1211,34 @@ test('the basketball court: Action on the court starts the game, a shot flies, a
   await expect.poll(async () => (await hoops()).left).toBe(4);
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/hoops-flying.png' });
-  await expect.poll(async () => (await hoops()).phase, { timeout: 5_000 }).toBe('aim'); // ready for the next shot
+  await expect.poll(async () => (await hoops()).phase, { timeout: 5_000 }).toBe('aim'); // ready for the next shot, from the next spot
+
+  // every shot moves the shooter and the green; the last ball is gold and worth two points
+  const court = () => page.evaluate(() => {
+    const h = (window as any).game.scene.getScene('hud').hoops;
+    return { spot: h.game.spot as number, x: h.shooter.x as number, y: h.shooter.y as number, gold: h.ball.fillColor === 0xffc93c, score: h.game.scores[0] as number };
+  });
+  const seen: string[] = [];
+  for (let spot = 1; spot < 5; spot++) {
+    await expect.poll(async () => ({ ...(await hoops()), spot: (await court()).spot }), { timeout: 8_000 }).toMatchObject({ phase: 'aim', spot });
+    const c = await court();
+    seen.push(`${c.x},${c.y}`);
+    expect(c.gold).toBe(spot === 4);
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `test-results/hoops-spot-${spot}.png` });
+    if (spot < 4) await page.keyboard.press('Space');
+  }
+  expect(new Set(seen).size).toBe(4);
+  const before = (await court()).score;
+  await page.evaluate(() => { // stop the arrow right in the green
+    const h = (window as any).game.scene.getScene('hud').hoops;
+    h.marker.x = h.meter.left + 0.8 * h.meter.width;
+    h.press('shoot');
+  });
+  expect((await court()).score).toBe(before + 2);
+  await endButtons(page, 'hoops');
+  await page.keyboard.press('Enter'); // Play again: back to the first spot
+  await expect.poll(async () => (await court()).spot).toBe(0);
 
   await page.keyboard.press('Escape'); // Done: back to the game, without opening the pause menu
   await expect.poll(async () => (await hoops()).open).toBe(false);
@@ -1449,7 +1476,7 @@ test('best scores: seven minigames remember them, a better one gets a badge and 
   const close = (game: string) => page.evaluate((game) => (window as any).game.scene.getScene('hud')[game].close(), game);
 
   const rounds: [string, string, object, object, string, object[]?, object[]?][] = [
-    ['hoops', 'hoops-close', { scores: [2, 3] }, { scores: [3, 1] }, 'Amelia 3 baskets   ·   Madison 3 baskets'],
+    ['hoops', 'hoops-close', { scores: [2, 3] }, { scores: [3, 1] }, 'Amelia 3 points   ·   Madison 3 points'],
     ['archery', 'archery-close', { scores: [20, 30] }, { scores: [22, 30] }, 'Amelia 22 points   ·   Madison 30 points'],
     ['ride', 'horse-ride-close', { scores: [4, 5] }, { scores: [6, 5] }, 'Amelia 6 apples   ·   Madison 5 apples'],
     ['chase', 'bird-chase-close', { scores: [4, 5] }, { scores: [6, 5] }, 'Amelia 6 stars   ·   Madison 5 stars'],
@@ -1492,7 +1519,7 @@ test('best scores: seven minigames remember them, a better one gets a badge and 
   // they are still there next time, and a worse round changes nothing
   await start();
   const r = await end('hoops', 'hoops-close', { scores: [1, 1] });
-  expect(r).toEqual({ best: 'Best so far: Amelia 3 baskets   ·   Madison 3 baskets', news: undefined, confetti: 0 });
+  expect(r).toEqual({ best: 'Best so far: Amelia 3 points   ·   Madison 3 points', news: undefined, confetti: 0 });
   expect(errors).toEqual([]);
 });
 

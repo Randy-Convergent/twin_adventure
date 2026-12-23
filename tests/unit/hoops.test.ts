@@ -1,8 +1,13 @@
 import { describe, expect, it } from 'vitest';
 import {
-  HoopsGame, PERIOD_MIN, PERIOD_START, SHOTS_PER_TURN, TARGET, WINDOW, baskets, courtArea, hoopsKey, isBasket, judge, meterAt,
-  onCourt, periodFor, roundMessage, shootingOrder,
+  HoopsGame, PERIOD_MIN, PERIOD_START, PERFECT, SHOTS_PER_TURN, SPOTS, WINDOW, courtArea, hoopsKey, isBasket, judge, meterAt,
+  onCourt, periodFor, points, roundMessage, shootingOrder,
 } from '../../src/services/hoops';
+
+const TARGET = 0.62;
+/** Shoot perfectly from wherever the next shot is, or far too softly. */
+const make = (g: HoopsGame) => g.shoot(SPOTS[g.spot]!.target);
+const miss = (g: HoopsGame) => g.shoot(0);
 
 describe('power meter', () => {
   it('goes from 0 up to 1 and back down once per period', () => {
@@ -32,15 +37,15 @@ describe('power meter', () => {
 
 describe('judging a shot', () => {
   it('swishes on the target and rolls in just off it', () => {
-    expect(judge(TARGET)).toBe('swish');
-    expect(judge(TARGET + WINDOW.swish)).toBe('swish');
-    expect(judge(TARGET - (WINDOW.swish + WINDOW.rimIn) / 2)).toBe('rim-in');
-    expect(judge(TARGET + (WINDOW.rimIn + WINDOW.rimOut) / 2)).toBe('rim-out');
+    expect(judge(TARGET, TARGET)).toBe('swish');
+    expect(judge(TARGET + WINDOW.swish, TARGET)).toBe('swish');
+    expect(judge(TARGET - (WINDOW.swish + WINDOW.rimIn) / 2, TARGET)).toBe('rim-in');
+    expect(judge(TARGET + (WINDOW.rimIn + WINDOW.rimOut) / 2, TARGET)).toBe('rim-out');
   });
 
   it('falls short when too soft and goes long when too hard', () => {
-    expect(judge(0)).toBe('short');
-    expect(judge(1)).toBe('long');
+    expect(judge(0, TARGET)).toBe('short');
+    expect(judge(1, TARGET)).toBe('long');
   });
 
   it('counts swishes and rim-ins as baskets', () => {
@@ -49,11 +54,45 @@ describe('judging a shot', () => {
     for (const r of ['rim-out', 'short', 'long'] as const) expect(isBasket(r)).toBe(false);
   });
 
-  it('gives a 9-year-old a fair chance: the making zone is about a quarter of the meter', () => {
-    let made = 0;
-    for (let i = 0; i <= 1000; i++) if (isBasket(judge(i / 1000))) made++;
-    expect(made / 1001).toBeGreaterThan(0.2);
-    expect(made / 1001).toBeLessThan(0.3);
+  it('gives a 9-year-old a fair chance: the making zone is about a quarter of the meter from every spot', () => {
+    for (const { target } of SPOTS) {
+      let made = 0;
+      for (let i = 0; i <= 1000; i++) if (isBasket(judge(i / 1000, target))) made++;
+      expect(made / 1001).toBeGreaterThan(0.2);
+      expect(made / 1001).toBeLessThan(0.3);
+    }
+  });
+});
+
+describe('the five spots', () => {
+  it('needs more power from each one, and always leaves room to shoot too softly or too hard', () => {
+    SPOTS.forEach((s, i) => {
+      if (i) expect(s.target).toBeGreaterThan(SPOTS[i - 1]!.target);
+      expect(judge(0, s.target)).toBe('short');
+      expect(judge(1, s.target)).toBe('long');
+    });
+  });
+
+  it('moves on after every shot, in or out, and both twins shoot from the same ones', () => {
+    const g = new HoopsGame([0, 1]);
+    const spots: number[] = [];
+    for (let i = 0; g.phase !== 'over'; i++) {
+      spots.push(g.spot);
+      (i % 2 ? make : miss)(g);
+      g.landed();
+    }
+    expect(spots).toEqual([0, 1, 2, 3, 4, 0, 1, 2, 3, 4]);
+  });
+
+  it('ends with a gold ball worth double', () => {
+    const g = new HoopsGame([0]);
+    for (let i = 0; i < SHOTS_PER_TURN - 1; i++) {
+      miss(g);
+      g.landed();
+    }
+    make(g);
+    expect(g.scores).toEqual([2]);
+    expect(PERFECT).toBe(SHOTS_PER_TURN + 1);
   });
 });
 
@@ -62,7 +101,7 @@ describe('a round', () => {
     const g = new HoopsGame([0]);
     for (let i = 0; i < SHOTS_PER_TURN; i++) {
       expect(g.phase).toBe('aim');
-      expect(g.shoot(i % 2 ? TARGET : 0)).toBeDefined();
+      expect(i % 2 ? make(g) : miss(g)).toBeDefined();
       expect(g.phase).toBe('flying');
       g.landed();
     }
@@ -73,22 +112,22 @@ describe('a round', () => {
 
   it("ignores a shot while the ball is in the air or after the round", () => {
     const g = new HoopsGame([1]);
-    g.shoot(TARGET);
-    expect(g.shoot(TARGET)).toBeUndefined();
+    make(g);
+    expect(make(g)).toBeUndefined();
     expect(g.shotsLeft).toBe(SHOTS_PER_TURN - 1);
     while (g.phase !== 'over') {
       g.landed();
-      g.shoot(TARGET);
+      make(g);
     }
-    expect(g.shoot(TARGET)).toBeUndefined();
-    expect(g.scores).toEqual([SHOTS_PER_TURN]);
+    expect(make(g)).toBeUndefined();
+    expect(g.scores).toEqual([PERFECT]);
   });
 
   it('takes turns with two players, and the streak restarts for the second', () => {
     const g = new HoopsGame([1, 0]);
     expect(g.shooter).toBe(1);
     for (let i = 0; i < SHOTS_PER_TURN; i++) {
-      g.shoot(TARGET);
+      make(g);
       g.landed();
     }
     expect(g.phase).toBe('aim');
@@ -96,23 +135,23 @@ describe('a round', () => {
     expect(g.streak).toBe(0);
     expect(g.period).toBe(PERIOD_START);
     for (let i = 0; i < SHOTS_PER_TURN; i++) {
-      g.shoot(i === 0 ? TARGET : 0);
+      (i === 0 ? make : miss)(g);
       g.landed();
     }
     expect(g.phase).toBe('over');
-    expect(g.scores).toEqual([SHOTS_PER_TURN, 1]);
+    expect(g.scores).toEqual([PERFECT, 1]);
     expect(g.leaders).toEqual([0]);
   });
 
   it('speeds the meter up during a streak and resets it on a miss', () => {
     const g = new HoopsGame([0]);
-    g.shoot(TARGET);
+    make(g);
     g.landed();
-    g.shoot(TARGET);
+    make(g);
     g.landed();
     expect(g.streak).toBe(2);
     expect(g.period).toBeLessThan(PERIOD_START);
-    g.shoot(0);
+    miss(g);
     g.landed();
     expect(g.streak).toBe(0);
     expect(g.period).toBe(PERIOD_START);
@@ -120,7 +159,7 @@ describe('a round', () => {
 
   it('starts over with Play again', () => {
     const g = new HoopsGame([0, 1]);
-    g.shoot(TARGET);
+    make(g);
     g.landed();
     g.again();
     expect(g).toMatchObject({ phase: 'aim', turn: 0, shotsLeft: SHOTS_PER_TURN, streak: 0, scores: [0, 0], shots: [[], []] });
@@ -137,7 +176,7 @@ describe('round messages', () => {
   const play = (shooters: number[], made: number[]) => {
     const g = new HoopsGame(shooters);
     for (const m of made) for (let i = 0; i < SHOTS_PER_TURN; i++) {
-      g.shoot(i < m ? TARGET : 0);
+      (i < m ? make : miss)(g);
       g.landed();
     }
     return g;
@@ -149,14 +188,14 @@ describe('round messages', () => {
   });
 
   it('cheers a single player on, whatever the score', () => {
-    expect(roundMessage(play([0], [3]), ['Amelia'])).toBe('Amelia made 3 out of 5!');
+    expect(roundMessage(play([0], [3]), ['Amelia'])).toBe('Amelia scored 3 points!');
     expect(roundMessage(play([0], [5]), ['Amelia'])).toMatch(/Perfect/);
     expect(roundMessage(play([0], [0]), ['Amelia'])).toMatch(/Nice try/);
   });
 
-  it('counts baskets in words', () => {
-    expect(baskets(1)).toBe('1 basket');
-    expect(baskets(0)).toBe('0 baskets');
+  it('counts points in words', () => {
+    expect(points(1)).toBe('1 point');
+    expect(points(0)).toBe('0 points');
   });
 });
 
