@@ -3,8 +3,8 @@
  * the device, so each twin has something to beat next time. ui/best-score.ts shows them when a round
  * ends.
  *
- * Each twin has her own best. The games the twins play as a team (the drone, the snowball fight, strawberry tag) also
- * have one best for the two of them together. A first score sets a best without beating anything, so
+ * Each twin has her own best. The games the twins play as a team (the drone, the snowball fight, strawberry tag,
+ * Stormy's cat tree) also have one best for the two of them together. A first score sets a best without beating anything, so
  * "New best!" always means better than last time.
  *
  * Golf, the pancake stack, fishing and the library keep their own records.
@@ -32,6 +32,7 @@ export const BEST_GAMES = {
   drone: { words: stars },
   snowball: { words: hats },
   garden: { words: gardens },
+  cattree: { words: trees },
 } satisfies Record<string, BestDef>;
 export type BestGame = keyof typeof BEST_GAMES;
 
@@ -62,6 +63,10 @@ function hats(n: number): string {
 
 function gardens(n: number): string {
   return `${n} ${n === 1 ? 'garden' : 'gardens'}`;
+}
+
+function trees(n: number): string {
+  return `${n} ${n === 1 ? 'tree' : 'trees'} in a row`;
 }
 
 type Saved = Record<string, Record<string, number>>;

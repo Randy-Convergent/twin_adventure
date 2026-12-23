@@ -168,14 +168,15 @@ and side quests unlock the minigames.
 | Snowball fight | at the snow fort by the basketball court, only while the Snow look is on | "Warm mittens first" (Mom and Dad, who come over and start it when the Christmas ending has brought the snow; with the snow switched on by hand, either of them offers it) | Throw soft snowballs at family and friends who pop up behind snow walls; each hit is a snowy hat and a giggle; duck when one comes back; in 2P the twins are one team |
 | Mom's pancake stack | from Mom's invite | "A pancake breakfast" (Mom, after the bikes) | Drop sliding pancakes onto a tower that sways and can tip over; reach the goal for syrup; in 2P the twins share one tower |
 | Strawberry tag with Mom | from Mom's invite | "Everyone is invited" (Mom, after the pancakes) | A hedge maze: Mom picks strawberries while the twins, Ellie, Marge and Olivia chase her. Each player picks who to be and the game plays the rest. Three hugs win for the chasers, every berry for Mom; soap lets her chase them for a moment, for a bubble bath |
+| Stormy's cat tree | next to Stormy in the front yard | "The tallest cat tree" (Dad, after golf) | A side-view climb: rope posts, shelves, five bells to find, and cat toys to hop over; pet Stormy at the top. A bump is a silly tumble, one shelf down. New shelves, room and toys on each tree; in 2P the twins climb together |
 
 5. The turn-based "Grumpy meter" challenges with critters and bosses. (Dropped: replaced by minigames)
-6. WHEN a round of basketball, archery, the horse ride, the bird chase, floor-is-lava, the drone, the snowball fight or strawberry tag ends THE system SHALL keep the best score on the device (each twin's own; one for the team in 2P for the last three), show it, and celebrate a new best. (Built)
+6. WHEN a round of basketball, archery, the horse ride, the bird chase, floor-is-lava, the drone, the snowball fight, strawberry tag or Stormy's cat tree ends THE system SHALL keep the best score on the device (each twin's own; one for the team in 2P for the last four), show it, and celebrate a new best. (Built)
 7. More minigames from the backlog, each with its own unlock quest. (Planned)
 
 ### R9. Items (Partly built)
 
-1. WHEN a twin walks over a quest item (a clue, a basketball, arrows, helmets, an apple, golf balls, a feather, a stopwatch, a fishing pole, a photo list, a basket of eggs, a bucket of blueberries, a berry basket) THE system SHALL pick it up and move the quest on. (Built)
+1. WHEN a twin walks over a quest item (a clue, a basketball, arrows, helmets, an apple, golf balls, a feather, a stopwatch, a fishing pole, a photo list, a basket of eggs, a bucket of blueberries, a berry basket, a basket of cat toys) THE system SHALL pick it up and move the quest on. (Built)
 2. THE system SHALL keep an inventory with icons, counts and descriptions, and hidden collectibles. (Planned; needed for a store with shopping)
 
 ### R10. Rewards (Partly built)

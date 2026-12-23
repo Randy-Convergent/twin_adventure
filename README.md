@@ -99,7 +99,7 @@ whose header lists every event): `dialogue-start`, `quest-updated`, `map-toggle`
 Vitest tests:
 
 - `quest.ts`: the story's state machine (parents, three clues and friends, find the pet, go home). The twins choose which of the first two clues comes first (a `Route`, kept in the save).
-- `quest-log.ts`: the quest system. Quests are data (steps with a goal, an arrow target and the event that finishes them); the log tracks each quest's state (locked, available, active, done) and saves it. `quests.ts` lists the game's quests, with the lost-pet story as the intro quest. Each minigame (library, basketball, archery, trampoline, bikes, horse riding, golf, the bird chase, floor-is-lava, fishing, the drone, the pancake stack, the snowball fight, strawberry tag) has a side quest that unlocks it, offered by a family member or friend once the pet is home; the HUD's goal line tracks the current quest and the pause menu's Quests page lists them, with an "Unlock all games" switch.
+- `quest-log.ts`: the quest system. Quests are data (steps with a goal, an arrow target and the event that finishes them); the log tracks each quest's state (locked, available, active, done) and saves it. `quests.ts` lists the game's quests, with the lost-pet story as the intro quest. Each minigame (library, basketball, archery, trampoline, bikes, horse riding, golf, the bird chase, floor-is-lava, fishing, the drone, the pancake stack, the snowball fight, strawberry tag, Stormy's cat tree) has a side quest that unlocks it, offered by a family member or friend once the pet is home; the HUD's goal line tracks the current quest and the pause menu's Quests page lists them, with an "Unlock all games" switch.
 - `save.ts`: the autosave (story step, pet, where the twins stand) in localStorage, and the save file the pause menu downloads or loads (every `twin-adventure.*` key). Versioned JSON with a `savedAt` time, ready for a cloud copy later.
 - `scenarios.ts`: the lost-pet scenarios as data: which pet is lost, its three clues (icon and
   place), where it hides and which pet leads the way. Places are a map marker or a prop (`barn`,
@@ -245,8 +245,8 @@ numbers to tune are at the top of `services/snowball.ts`; the screen is `ui/snow
 the pictures are drawn in code (`objects/snow-fort.ts`).
 
 **Best scores.** Basketball, archery, the horse ride, the bird chase, floor-is-lava (the quickest time),
-the drone, the snowball fight and strawberry tag (gardens won before Done or Switch) keep the best score on the device
-(`twin-adventure.bests`): each twin's own, and one for the team in the last three. The end panel shows it, and beating it brings a "New best!"
+the drone, the snowball fight, strawberry tag (gardens won before Done or Switch) and Stormy's cat tree (trees climbed in a row) keep the best score on the device
+(`twin-adventure.bests`): each twin's own, and one for the team in the last four. The end panel shows it, and beating it brings a "New best!"
 badge and confetti. A perfect round (or a won one) gets the confetti too. Rules in `services/bests.ts`, the
 badge and confetti in `ui/best-score.ts`.
 
@@ -269,6 +269,18 @@ win for the chasers. A soap bucket turns it around for a few seconds: whoever Mo
 the picnic blanket covered in bubbles. Every berry picked wins for Mom. Each garden is a new maze
 made from a seed, and each win leads to a new kind of garden (`THEMES`: strawberries, pumpkins, snow, night). The numbers to tune are at the top of `services/garden.ts`; the screen is
 `ui/garden-maze.ts`.
+
+**Stormy's cat tree.** Talk to Stormy in the front yard once Dad has built her tree (it then stands
+behind her). A climb seen from the side: run along gray shelves, climb the rope posts, hop over the toys
+Stormy tosses down (yarn that rolls, a ball that bounces, a wind-up mouse that dashes and stops), and
+find five jingle bells. The last bell rolls down the rope to Stormy, and petting her climbs the tree. A
+toy that bumps a twin sends her on a silly tumble to the shelf below; after six bumps (nine for two
+players) Stormy wins that tree and it starts again. A fish treat makes Stormy stop to eat. Each new tree
+has other shelves, another room (sunny, rainy, bedtime, a dream in the clouds), more toys and a little
+more speed. 2P climbs together: they share the bells and bumps, and both have to reach the top. On a
+touch screen there is a thumb pad and a Jump button (a pair on each side in 2P). The trees and the
+numbers to tune are at the top of `services/cat-tree.ts`; the screen is `ui/cat-tree.ts`, with pictures
+drawn in code (`objects/cat-tree-pictures.ts`).
 
 **Trampoline.** A round trampoline stands in the next-door neighbor's backyard (the map's
 `trampoline` marker), through the gate in their side yard. Standing on the mat, a twin hops by

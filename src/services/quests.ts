@@ -28,14 +28,14 @@ import type { LookId } from './looks';
 import type { Scenario, Spot } from './scenarios';
 
 /** The minigames a quest can unlock. */
-export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'lava' | 'fishing' | 'drone' | 'pancakes' | 'snowball' | 'garden';
-export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'lava', 'fishing', 'drone', 'pancakes', 'snowball', 'garden'];
+export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'lava' | 'fishing' | 'drone' | 'pancakes' | 'snowball' | 'garden' | 'cattree';
+export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'lava', 'fishing', 'drone', 'pancakes', 'snowball', 'garden', 'cattree'];
 
 /** How the "Quest complete" banner names each minigame it opens. */
 export const UNLOCK_NAMES: Record<Minigame, string> = {
   library: 'The little library', hoops: 'Basketball', archery: 'Archery', trampoline: 'The trampoline', bikes: 'Bike riding', horses: 'Horse riding',
   golf: 'Golf with Dad', bird: 'The bird chase', lava: 'The floor is lava', fishing: 'Fishing at the creek', drone: 'The drone', pancakes: "Mom's pancake stack",
-  snowball: 'The snowball fight', garden: 'Strawberry tag with Mom',
+  snowball: 'The snowball fight', garden: 'Strawberry tag with Mom', cattree: "Stormy's cat tree",
 };
 
 /** Something a quest asks the twins to find: drawn in code (objects/quest-items.ts), shown only while it is wanted. */
@@ -61,7 +61,7 @@ export interface SideQuest extends ItemQuest {
 
 /**
  * The minigame quests. Places a step can lead to (`reached` with `place`, and arrow targets):
- * library, court, archery, trampoline, bikes, pasture, cubby, playground, fishing, deck, snowfort, a person's id, or a quest item's id.
+ * library, court, archery, trampoline, bikes, pasture, cubby, playground, fishing, deck, snowfort, cat_tree, a person's id, or a quest item's id.
  */
 export const SIDE_QUESTS: readonly SideQuest[] = [
   {
@@ -202,6 +202,18 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
       { id: 'ask_friend3', goal: 'Invite {friend3} to play tag', target: 'friend3', when: { type: 'talked', who: 'friend3' } },
       { id: 'find_basket', goal: "Find {parent2_name}'s berry basket at the playground", target: 'berry_basket', when: { type: 'picked', item: 'berry_basket' } },
       { id: 'tell_mom', goal: 'Tell {parent2_name} everyone is coming', target: 'parent2', when: { type: 'talked', who: 'parent2' } },
+    ],
+  },
+  {
+    // Dad is building Stormy a tall cat tree. It needs rope for the posts, which he lent to Olivia, and
+    // Stormy's toys, which she hid by the creek. It comes after golf, like the drone, so its offer never
+    // covers his reminder about the golf balls.
+    id: 'cattree', title: 'The tallest cat tree', kind: 'side', giver: 'parent', after: [INTRO_QUEST, 'golf'], unlocks: 'cattree',
+    items: [{ id: 'cat_toys', spot: { marker: 'stormy', dx: 1 } }],
+    steps: [
+      { id: 'ask_rope', goal: 'Ask {friend3} for the rope', target: 'friend3', when: { type: 'talked', who: 'friend3' } },
+      { id: 'find_toys', goal: "Find {cat}'s toys by the creek", target: 'cat_toys', when: { type: 'picked', item: 'cat_toys' } },
+      { id: 'to_tree', goal: 'Bring it all to {cat} at home', target: 'cat_tree', when: { type: 'reached', place: 'cat_tree' } },
     ],
   },
 ];
@@ -363,4 +375,15 @@ export function cubbyKnot(stage: string, chaseOpen: boolean, cubbyIsLost: boolea
   if (stage !== 'done' && cubbyIsLost) return 'cubby';
   if (chaseOpen) return questKnot('bird', 'invite');
   return stage === 'done' ? questKnot('bird', 'locked') : 'cubby';
+}
+
+/**
+ * What Stormy's talk is: once her cat tree is open she wants to play (even during the lost-pet story,
+ * unless she is the lost pet or it is time for her to lead the way). Until then she has her usual lines, and while the twins are getting
+ * things for the tree, a hint.
+ */
+export function stormyKnot(stage: string, treeOpen: boolean, quest: string | undefined, stormyIsLost: boolean): string {
+  if (stage !== 'done' && (stormyIsLost || stage === 'find_pet')) return 'stormy';
+  if (treeOpen) return questKnot('cattree', 'invite');
+  return stage === 'done' && quest === 'active' ? questKnot('cattree', 'locked') : 'stormy';
 }

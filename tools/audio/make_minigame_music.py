@@ -26,7 +26,7 @@ from make_audio import SR, band_noise, bass, env, flute, freq, kick, marimba, mu
 # How long each tune loops for, in seconds (its tempo follows from this). GAME_MUSIC in
 # src/services/audio-plan.ts repeats exactly this much of the file; the extra LOOP_TAIL in
 # make_audio.py covers the silence an mp3 adds at its ends.
-LOOPS = {"music-hoops": 53, "music-archery": 36, "music-horse-ride": 48, "music-golf": 51, "music-bird-chase": 49, "music-fishing": 46, "music-lava": 38, "music-drone": 51, "music-pancakes": 44, "music-trampoline": 30, "music-family-ride": 50, "music-snowball": 40, "music-garden": 43}
+LOOPS = {"music-hoops": 53, "music-archery": 36, "music-horse-ride": 48, "music-golf": 51, "music-bird-chase": 49, "music-fishing": 46, "music-lava": 38, "music-drone": 51, "music-pancakes": 44, "music-trampoline": 30, "music-family-ride": 50, "music-snowball": 40, "music-garden": 43, "music-cat-tree": 42}
 
 # Every tune is brought to the same loudness (its average level), a little under the exploring
 # music, so no game is louder than another and the sound effects stay on top.
@@ -509,8 +509,35 @@ def garden() -> np.ndarray:
     return s.done(1.0, 0.16)
 
 
+def cat_tree() -> np.ndarray:
+    """"Up, Up, Stormy!": a sneaky climb in steps that slides back down with a grin (D minor to F major, about 137 BPM)."""
+    s = Loop("music-cat-tree", "Dm Dm Gm A7 Dm Bb Gm A7  F C Bb F Gm Dm E7 A7  Dm Dm Gm A7 Dm Bb A7 Dm", 4, swing=0.1)
+    a = """D4/.5 F4/.5 A4/.5 -/.5 E4/.5 G4/.5 Bb4/.5 -/.5 | F4/.5 A4/.5 D5/.5 -/.5 C#5/.5 D5/.5 A4/1 | G4/.5 Bb4/.5 D5/.5 -/.5 A4/.5 C5/.5 Eb5/.5 -/.5 | E5/.5 C#5/.5 Bb4/.5 G4/.5 A4/1 -/1
+         | D4/.5 F4/.5 A4/.5 -/.5 E4/.5 G4/.5 Bb4/.5 -/.5 | F5/1 D5/.5 Bb4/.5 F4/1 -/1 | """
+    b = """A5/1.5 G5/.5 F5/.5 C5/.5 A4/1 | G5/1.5 F5/.5 E5/.5 C5/.5 G4/1 | F5/.5 G5/.5 F5/.5 D5/.5 Bb4/1 D5/1 | C5/.5 F5/.5 A5/.5 F5/.5 C5/2
+         | Bb4/.5 D5/.5 G5/1 F5/.5 D5/.5 Bb4/1 | A4/.5 D5/.5 F5/1 E5/.5 D5/.5 A4/1 | G#4/.5 B4/.5 D5/.5 E5/.5 G#5/1 E5/1 | A5/.5 G5/.5 E5/.5 C#5/.5 A4/1 -/1"""
+    s.melody(0, a + "G4/.5 Bb4/.5 D5/1 Bb4/.5 G4/.5 E4/1 | C#5/.5 E5/.5 A5/1 A4/1 -/1", reed, 0.2)
+    s.melody(8, b, vibes, 0.24)
+    second = a + "C#5/.5 E5/.5 G5/.5 E5/.5 C#5/.5 Bb4/.5 G4/1 | D5/.5 A4/.5 F4/.5 A4/.5 D4/1 -/1"
+    s.melody(16, second, reed, 0.17)
+    s.melody(16, up(bars(second, 4)), marimba, 0.11)
+    for i, at, sym in s.each_bar():
+        root, fifth = chord(sym, 2)[0], chord(sym, 2)[2]
+        for k, f in ((0, root), (1, fifth), (2, root), (3, fifth)):  # tiptoes on the bass
+            s.add(at + k, bass(f, 0.3 * s.beat), 0.32)
+        for k in (0.5, 1.5, 2.5, 3.5):
+            for f in chord(sym, 4)[:3]:
+                s.add(at + k, pluck(f, 0.08), 0.04)
+            s.add(at + k, shaker(0.02), 0.06)
+        for k, f in ((0, 620), (1.5, 820), (2, 620), (3, 980)) if i % 2 == 0 else ((0, 620), (1, 820), (2, 980), (2.5, 1180), (3, 1400)):  # claws on wood, going up
+            s.add(at + k, block(f), 0.08)
+        s.add(at, kick(), 0.22)
+        s.add(at + 2, kick(), 0.16)
+    return s.done(1.0, 0.16)
+
+
 TUNES = {"hoops": hoops, "archery": archery, "horse-ride": horse_ride, "golf": golf, "bird-chase": bird_chase, "fishing": fishing,
-         "lava": lava, "drone": drone, "pancakes": pancakes, "trampoline": trampoline, "family-ride": family_ride, "snowball": snowball, "garden": garden}
+         "lava": lava, "drone": drone, "pancakes": pancakes, "trampoline": trampoline, "family-ride": family_ride, "snowball": snowball, "garden": garden, "cat-tree": cat_tree}
 
 if __name__ == "__main__":
     for game in sys.argv[1:] or TUNES:

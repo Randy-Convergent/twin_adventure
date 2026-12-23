@@ -16,6 +16,7 @@ import type { LavaEvent } from './lava';
 import type { DroneEvent } from './drone';
 import type { SnowballEvent } from './snowball';
 import type { GardenEvent } from './garden';
+import type { TreeEvent } from './cat-tree';
 import type { Surface } from './footsteps';
 import type { PartyEvent } from './party';
 
@@ -84,6 +85,7 @@ export const GAME_MUSIC = {
   pancakes: { key: 'music-pancakes', seconds: 44 },
   snowball: { key: 'music-snowball', seconds: 40 },
   garden: { key: 'music-garden', seconds: 43 },
+  'cat-tree': { key: 'music-cat-tree', seconds: 42 },
   trampoline: { key: 'music-trampoline', seconds: 30 },
   'family-ride': { key: 'music-family-ride', seconds: 50 },
 } as const;
@@ -318,6 +320,21 @@ export function cueForGarden(e: GardenEvent): SoundKey | null {
 }
 /** Berries come three or four a second, so they tick softly. */
 export const BERRY_VOLUME = 0.22;
+
+/** The sound on Stormy's cat tree: a puff for a throw, a hop, a boing for a bump, a bell, a sparkle for the last bell and for the top. */
+export function cueForCatTree(e: TreeEvent): SoundKey | null {
+  switch (e.kind) {
+    case 'count': return 'sfx-tap';
+    case 'go': return 'sfx-swap';
+    case 'throw': return 'sfx-puff';
+    case 'jump': return 'sfx-jump';
+    case 'bump': return 'sfx-boing';
+    case 'bell': return e.left ? 'sfx-bell' : 'sfx-clue';
+    case 'treat': return 'sfx-talk';
+    case 'top': return 'sfx-clue';
+    case 'over': return null; // the end panel has its own sound
+  }
+}
 
 /** The sound for something at the pancake table: a tap for a landing, a sparkle for a perfect one, a boing for a flop or a tumbling tower. */
 export function cueForPancakes(e: PancakeEvent): SoundKey | null {
