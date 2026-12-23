@@ -232,6 +232,8 @@ export class WorldScene extends Phaser.Scene {
   private ride?: { dad: RideLeader; momTrail: Trail; bikes: Phaser.GameObjects.Sprite[]; homes: Phaser.Math.Vector2[] };
   /** Whether the twins already asked Mom and Dad for a ride since they last got on their bikes. */
   private askedForRide = false;
+  /** The twins just brought Mom everything for pancakes, so her next talk is that game, before she offers another quest. */
+  private pancakesNext = false;
   /** Notices when the twins are stuck (services/hints.ts). */
   private hintClock = new HintClock();
 
@@ -1047,6 +1049,10 @@ export class WorldScene extends Phaser.Scene {
     // while there is a party to get to, Mom and Dad only have eyes for that (and for snow, which doesn't last)
     const party = PARTIES.find((p) => this.quest.log.state(p.id) === 'active');
     if (party && (id === 'parent' || id === 'parent2') && offer?.id !== SNOW_QUEST) return questKnot(party.id, id);
+    if (id === 'parent2' && this.pancakesNext) {
+      this.pancakesNext = false;
+      return questKnot('pancakes', 'invite');
+    }
     if (offer) return questKnot(offer.id, 'offer');
     // Dad takes the twins golfing once golf is open; while they look for his golf balls he reminds them
     if (id === 'parent') {
@@ -1073,6 +1079,7 @@ export class WorldScene extends Phaser.Scene {
   private questChanged(changes: QuestChange[]): void {
     for (const c of changes) {
       const opened = unlockName(c.quest);
+      if (c.kind === 'done' && c.quest === 'pancakes') this.pancakesNext = true;
       if (c.kind === 'done' && opened) bus.emit('quest-done', this.quest.log.def(c.quest)!.title, opened);
     }
     this.refreshStage();

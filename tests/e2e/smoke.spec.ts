@@ -2849,7 +2849,7 @@ test("Mom's pancake quest: eggs, blueberries, Marge's syrup, then stack a tower,
   await expect.poll(quest).toEqual({ state: 'done', step: undefined });
   await expect.poll(talking, { timeout: 10_000 }).toBe(false);
 
-  // now Mom asks who wants to stack: the first choice starts the game
+  // now Mom asks who wants to stack, before she offers her next quest: the first choice starts the game
   await actionAt('parent2');
   await expect.poll(knot).toBe('q_pancakes_invite');
   await expect(async () => {
@@ -3377,6 +3377,8 @@ test('strawberry tag for two: each girl picks and steers with her own controller
   await page.evaluate(() => (window as any).game.scene.getScene('world').startMinigame('garden-open', 0));
   await expect.poll(at).toEqual(['twin1', 'twin2']);
 
+  // the cards wait until both sticks have been seen at rest, which takes a frame
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').garden.sticks.includes('held'))).toBe(false);
   await pad(1, [], 0.9); // held over: one card
   await expect.poll(at).toEqual(['twin1', 'friend1']);
   await pad(1, []);
