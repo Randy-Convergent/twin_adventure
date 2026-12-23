@@ -100,7 +100,6 @@ Vitest tests:
   `playset`, `library`) plus a tile offset; `grid.ts` moves each onto open ground the twins can
   reach, and finds the guiding pet's walk around houses. The title screen offers the next scenario
   each visit (saved in localStorage) and shows "Scenario 2 of 3: Stormy is lost".
-- `near-miss.ts`: near misses. The lost pet sits on a clue or beside the last walk (`sightings` in `scenarios.ts`), and dashes off when the twins come close.
 - `stickers.ts`: the sticker book (`ui/sticker-book.ts`): a sticker per friend, animal and minigame, with a hint for each one still missing. A new minigame gets its sticker by itself. The twins find the book at the end of the mystery key quest (`KEY_QUEST` in `quests.ts`).
 - `menu.ts`: menu items and volume steps.
 - `settings.ts`: the text speed and the yellow arrow setting, remembered between visits.
