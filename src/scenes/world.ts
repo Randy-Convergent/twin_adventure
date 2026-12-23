@@ -778,13 +778,14 @@ export class WorldScene extends Phaser.Scene {
       const [a, b] = this.twins;
       this.camTarget?.setPosition((a!.sprite.x + b!.sprite.x) / 2, (a!.sprite.y + this.heights[0]! + b!.sprite.y + this.heights[1]!) / 2 - 48);
     }
-    if (this.petFollowing) this.follow(this.pets[this.scenario.pet], FOLLOW_GAP * 2, dtMs, this.petHop, this.petShadow, 74);
+    if (this.petFollowing) this.follow(this.pets[this.scenario.pet], FOLLOW_GAP * 2, dtMs, this.petHop, this.petShadow);
 
     this.tellBouncing();
     this.updateBikes();
     if (!this.talking) this.updateFamilyRide(dtMs);
     for (const n of this.npcs) n.ch.sprite.setDepth(n.ch.sprite.y);
-    for (const id of PET_IDS) this.pets[id].sprite.setDepth(this.pets[id].sprite.y);
+    // (the lost pet may be in the air on its way home: what counts is the ground under it)
+    for (const id of PET_IDS) this.pets[id].sprite.setDepth(this.pets[id].sprite.y + (id === this.scenario.pet ? this.petHop.height : 0));
     this.herd?.update(dtMs);
     this.neighbors?.update(dtMs, this.takenTiles());
     const { x, y, width: w, height: h } = this.cameras.main.worldView;
@@ -907,17 +908,18 @@ export class WorldScene extends Phaser.Scene {
   private followTwin(dtMs: number): void {
     const i = 1 - this.leader;
     const twin = this.twins[i]!;
-    this.follow(twin, FOLLOW_GAP, dtMs, this.twinHop, this.shadows[i]!, this.feetOffset(i, 0));
+    this.follow(twin, FOLLOW_GAP, dtMs, this.twinHop, this.shadows[i]!);
     this.heights[i] = this.twinHop.height;
     const body = twin.sprite.body as Phaser.Physics.Arcade.Body;
     body.setOffset(16, this.feetOffset(i, this.heights[i]!));
     body.reset(twin.sprite.x, twin.sprite.y);
   }
 
-  /** Moves a follower along the trail. `feet` is how far down its picture (px) the feet's box starts. */
-  private follow(ch: Character, gap: number, dtMs: number, hop: FollowHop, shadow: Phaser.GameObjects.Ellipse, feet: number): void {
+  /** Moves a follower along the trail, hopping over what the leader jumped. */
+  private follow(ch: Character, gap: number, dtMs: number, hop: FollowHop, shadow: Phaser.GameObjects.Ellipse): void {
     const s = ch.sprite;
-    const onLow = (p: { x: number; y: number }) => this.touches({ x: p.x - 16, y: p.y - 96 + feet, w: 32, h: 20 }, (t) => this.lowTiles.has(t));
+    // the feet's box is the same on foot and on a bike (a rider's picture is raised, not their feet)
+    const onLow = (p: { x: number; y: number }) => this.touches({ x: p.x - 16, y: p.y - 22, w: 32, h: 20 }, (t) => this.lowTiles.has(t));
     // s.y is the picture; the ground under it is lower by the height of the hop
     const now = hop.step(this.trail, gap, { x: s.x, y: s.y + hop.height }, onLow, dtMs);
     s.setPosition(now.x, now.y - now.h).setDepth(now.y - 0.5);
