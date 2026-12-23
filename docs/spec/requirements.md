@@ -65,7 +65,7 @@ and side quests unlock the minigames.
 
 1. WHEN a game starts THE system SHALL show both twins with their names, sprites and portraits. (Built)
 2. WHEN the player presses Swap (Q, Tab or the touch button) in one-player mode THE system SHALL switch control to the other twin, and the first SHALL follow. (Built)
-3. WHILE one twin leads THE system SHALL have the other follow the leader's trail without blocking paths. (Built)
+3. WHILE one twin leads THE system SHALL have the other follow the leader's trail without blocking paths. She, and the pet on its way home, SHALL hop over whatever the leader jumped. (Built)
 4. IF the parent edits names in `content/family.json` THEN THE system SHALL use them in all dialogue and menus with no code change. (Built)
 5. WHERE a twin has a unique ability THE system SHALL need it for some puzzle. (Planned, low priority)
 

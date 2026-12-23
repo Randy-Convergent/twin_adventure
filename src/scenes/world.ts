@@ -39,7 +39,8 @@ import { Night } from '../objects/night';
 import { storage } from '../services/storage';
 import { HOME_SPOTS, PETS, PET_IDS, goalFor, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
 import { corners, findPath, nearestSpot, reachable, type Grid } from '../services/grid';
-import { Jump, LOW_TILES } from '../services/jump';
+import { FollowHop } from '../services/follow-hop';
+import { JUMP_HEIGHT, Jump, LOW_TILES } from '../services/jump';
 import { canClose, gateInReach, groupGates, shouldClose, type Gate, type GateCell } from '../services/gates';
 import tileNames from '../../tools/art/tile_names.json';
 import { nearestOpenTile } from '../services/teleport';
@@ -179,6 +180,10 @@ export class WorldScene extends Phaser.Scene {
   /** Whether the trampoline's tune is on: from the first big bounce until nobody is bouncing. */
   private bouncing = false;
   private heights = [0, 0];
+  /** With one player: how the twin behind follows, hopping over what the leader jumped. The pet on its way home does the same. */
+  private twinHop = new FollowHop();
+  private petHop = new FollowHop();
+  private petShadow!: Phaser.GameObjects.Ellipse;
   private shadows: Phaser.GameObjects.Ellipse[] = [];
   /** Tile numbers (as the map stores them) a jump can clear: fences, hedges, bushes. */
   private lowTiles = new Set<number>();
@@ -288,6 +293,8 @@ export class WorldScene extends Phaser.Scene {
     this.trampoline = undefined;
     this.bouncing = false;
     this.heights = [0, 0];
+    this.twinHop = new FollowHop();
+    this.petHop = new FollowHop();
     this.camTarget = undefined;
     this.mapCam = undefined;
     this.library = undefined;
@@ -507,7 +514,9 @@ export class WorldScene extends Phaser.Scene {
     this.applyLooks();
 
     this.guide = this.add.graphics().setDepth(depth.guide);
-    this.shadows = this.twins.map(() => this.add.ellipse(0, 0, 40, 12, 0x000000, 0.3).setVisible(false));
+    const shadow = () => this.add.ellipse(0, 0, 40, 12, 0x000000, 0.3).setVisible(false);
+    this.shadows = this.twins.map(shadow);
+    this.petShadow = shadow();
     this.mapMarks = this.add.graphics().setDepth(depth.mapMarks);
 
     // ---- camera
@@ -760,7 +769,7 @@ export class WorldScene extends Phaser.Scene {
       if (inputs[0]!.swap) this.swap();
       const groundY = this.drive(this.leader, inputs[0]!, dtMs);
       this.trail.push({ x: this.twins[this.leader].sprite.x, y: groundY }, this.trailStep(this.leader));
-      this.follow(this.twins[1 - this.leader], FOLLOW_GAP, dtMs);
+      this.followTwin(dtMs);
     } else {
       // two players: each steers one twin; a found pet follows Amelia's trail
       const g0 = this.drive(0, inputs[0]!, dtMs);
@@ -769,13 +778,14 @@ export class WorldScene extends Phaser.Scene {
       const [a, b] = this.twins;
       this.camTarget?.setPosition((a!.sprite.x + b!.sprite.x) / 2, (a!.sprite.y + this.heights[0]! + b!.sprite.y + this.heights[1]!) / 2 - 48);
     }
-    if (this.petFollowing) this.follow(this.pets[this.scenario.pet], FOLLOW_GAP * 2, dtMs);
+    if (this.petFollowing) this.follow(this.pets[this.scenario.pet], FOLLOW_GAP * 2, dtMs, this.petHop, this.petShadow);
 
     this.tellBouncing();
     this.updateBikes();
     if (!this.talking) this.updateFamilyRide(dtMs);
     for (const n of this.npcs) n.ch.sprite.setDepth(n.ch.sprite.y);
-    for (const id of PET_IDS) this.pets[id].sprite.setDepth(this.pets[id].sprite.y);
+    // (the lost pet may be in the air on its way home: what counts is the ground under it)
+    for (const id of PET_IDS) this.pets[id].sprite.setDepth(this.pets[id].sprite.y + (id === this.scenario.pet ? this.petHop.height : 0));
     this.herd?.update(dtMs);
     this.neighbors?.update(dtMs, this.takenTiles());
     const { x, y, width: w, height: h } = this.cameras.main.worldView;
@@ -894,18 +904,44 @@ export class WorldScene extends Phaser.Scene {
     return speedFor(this.bikes.riding(i), WALK_SPEED) / 60;
   }
 
-  private follow(ch: Character, gap: number, dtMs: number): void {
-    const p = this.trail.at(gap);
+  /** The twin behind follows the leader's trail; her body and height are kept up to date like the leader's (see updateJump). */
+  private followTwin(dtMs: number): void {
+    const i = 1 - this.leader;
+    const twin = this.twins[i]!;
+    this.follow(twin, FOLLOW_GAP, dtMs, this.twinHop, this.shadows[i]!);
+    this.heights[i] = this.twinHop.height;
+    const body = twin.sprite.body as Phaser.Physics.Arcade.Body;
+    body.setOffset(16, this.feetOffset(i, this.heights[i]!));
+    body.reset(twin.sprite.x, twin.sprite.y);
+  }
+
+  /** Moves a follower along the trail, hopping over what the leader jumped. */
+  private follow(ch: Character, gap: number, dtMs: number, hop: FollowHop, shadow: Phaser.GameObjects.Ellipse): void {
     const s = ch.sprite;
-    const dx = p.x - s.x;
-    const dy = p.y - s.y;
-    // ease toward the trail point so a swap or reset does not jump
-    const k = Math.min(1, dtMs / 60);
-    s.x += dx * k;
-    s.y += dy * k;
-    if (s.body) (s.body as Phaser.Physics.Arcade.Body).reset(s.x, s.y);
-    ch.animate(Math.abs(dx) > 1 ? dx : 0, Math.abs(dy) > 1 ? dy : 0);
-    s.setDepth(s.y - 0.5);
+    // the feet's box is the same on foot and on a bike (a rider's picture is raised, not their feet)
+    const onLow = (p: { x: number; y: number }) => this.touches({ x: p.x - 16, y: p.y - 22, w: 32, h: 20 }, (t) => this.lowTiles.has(t));
+    // s.y is the picture; the ground under it is lower by the height of the hop
+    const now = hop.step(this.trail, gap, { x: s.x, y: s.y + hop.height }, onLow, dtMs);
+    s.setPosition(now.x, now.y - now.h).setDepth(now.y - 0.5);
+    ch.animate(Math.abs(now.dx) > 1 ? now.dx : 0, Math.abs(now.dy) > 1 ? now.dy : 0);
+    shadow.setVisible(now.h > 0);
+    if (now.h > 0) shadow.setPosition(now.x, now.y - 4).setScale(1 - (0.4 * now.h) / JUMP_HEIGHT).setDepth(now.y - 1);
+  }
+
+  /** Puts the twin behind and the pet back on the ground at once (before a swap or a teleport). */
+  private landFollowers(): void {
+    if (this.players === 1) {
+      const i = 1 - this.leader;
+      const s = this.twins[i]!.sprite;
+      s.y += this.twinHop.height;
+      (s.body as Phaser.Physics.Arcade.Body).setOffset(16, this.feetOffset(i, 0));
+      this.heights[i] = 0;
+      this.shadows[i]!.setVisible(false);
+      this.twinHop.land();
+    }
+    if (this.petFollowing) this.pets[this.scenario.pet].sprite.y += this.petHop.height;
+    this.petShadow.setVisible(false);
+    this.petHop.land();
   }
 
   // ------------------------------------------------------------------ interactions
@@ -2330,9 +2366,14 @@ export class WorldScene extends Phaser.Scene {
   /** Is any tile under twin i's feet (the physics body, shrunk by a pixel) one that collides and passes the test? */
   private underFeet(i: number, test: (index: number) => boolean): boolean {
     const b = this.twins[i]!.sprite.body as Phaser.Physics.Arcade.Body;
-    const x0 = Math.floor((b.x + 1) / TILE), x1 = Math.floor((b.right - 1) / TILE);
-    const y0 = Math.floor((b.y + 1) / TILE), y1 = Math.floor((b.bottom - 1) / TILE);
-    const feet: Box = { x: b.x + 1, y: b.y + 1, w: b.width - 2, h: b.height - 2 };
+    return this.touches({ x: b.x, y: b.y, w: b.width, h: b.height }, test);
+  }
+
+  /** The same for a pair of feet anywhere (a box in world pixels). */
+  private touches(box: Box, test: (index: number) => boolean): boolean {
+    const feet: Box = { x: box.x + 1, y: box.y + 1, w: box.w - 2, h: box.h - 2 };
+    const x0 = Math.floor(feet.x / TILE), x1 = Math.floor((feet.x + feet.w) / TILE);
+    const y0 = Math.floor(feet.y / TILE), y1 = Math.floor((feet.y + feet.h) / TILE);
     for (let ty = y0; ty <= y1; ty++) {
       for (let tx = x0; tx <= x1; tx++) {
         for (const l of this.blockers) {
@@ -2511,7 +2552,9 @@ export class WorldScene extends Phaser.Scene {
   // ------------------------------------------------------------------ fences
   /** Is the twin with this sprite in the air? */
   private airborne(sprite: unknown): boolean {
-    return this.jumps[this.twins.findIndex((t) => t.sprite === sprite)]?.airborne ?? false;
+    const i = this.twins.findIndex((t) => t.sprite === sprite);
+    if (this.players === 1 && i === 1 - this.leader) return this.twinHop.airborne;
+    return this.jumps[i]?.airborne ?? false;
   }
 
   /** The tileset's first tile number (the map stores a tile's place in the tile list plus this). */
@@ -2673,6 +2716,7 @@ export class WorldScene extends Phaser.Scene {
       cam.once(Phaser.Cameras.Scene2D.Events.FADE_OUT_COMPLETE, () => {
         this.landNow();
         if (this.players === 2) this.landNow(1 - this.leader);
+        this.landFollowers();
         const s = this.twins[this.leader].sprite;
         (s.body as Phaser.Physics.Arcade.Body).reset(p.x, p.y);
         this.trail.reset({ x: p.x, y: p.y });
@@ -2697,6 +2741,7 @@ export class WorldScene extends Phaser.Scene {
   private swap(): void {
     if (this.talking || this.players === 2) return; // with two players each twin has their own player
     this.landNow();
+    this.landFollowers();
     const old = this.twins[this.leader];
     this.leader = 1 - this.leader;
     const now = this.twins[this.leader];

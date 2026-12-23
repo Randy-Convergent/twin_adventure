@@ -648,16 +648,64 @@ for (const players of [1, 2]) {
       await expect.poll(landed).toBe(true);
     };
 
+    // One player: how high the followers are whenever they are over the wire, frame by frame
+    await page.evaluate(() => {
+      const g = (window as any).game;
+      const w = g.scene.getScene('world');
+      const rec = ((window as any).over = { twin: [] as number[], pet: [] as number[], twinPeak: 0, petPeak: 0, petUnder: 0 });
+      const onWire = (x: number, y: number) => w.touches({ x: x - 16, y: y - 22, w: 32, h: 20 }, (t: number) => w.lowTiles.has(t));
+      g.events.on('poststep', () => {
+        const t = w.twins[1 - w.leader].sprite;
+        const h = w.heights[1 - w.leader];
+        rec.twinPeak = Math.max(rec.twinPeak, h);
+        rec.petPeak = Math.max(rec.petPeak, w.petHop.height);
+        if (onWire(t.x, t.y + h)) rec.twin.push(h);
+        const pet = w.pets[w.scenario.pet].sprite;
+        if (w.petFollowing && onWire(pet.x, pet.y + w.petHop.height)) rec.pet.push(w.petHop.height);
+        if (w.petHop.airborne && pet.depth < w.petShadow.depth) rec.petUnder++;
+      });
+    });
+    // the hop's highest point, and the lowest over the wire (a slow machine may draw no frame right over it)
+    const hopped = async (who: 'twin' | 'pet') => {
+      const { peak, low } = await page.evaluate((k) => {
+        const rec = (window as any).over;
+        const got = { peak: rec[`${k}Peak`] as number, low: rec[k].length ? Math.min(...rec[k]) : null };
+        rec[k] = [];
+        rec[`${k}Peak`] = 0;
+        return got;
+      }, who);
+      expect(peak, `the ${who} hopped`).toBeGreaterThan(0);
+      if (low !== null) expect(low, `the ${who} is in the air over the wire`).toBeGreaterThan(0);
+    };
+
     await cross('down', 'keys', false);
     expect(await sides(), 'walking into the wire still stops them').toEqual(['out', 'out']);
     if (players === 1) {
       await cross('down', 'keys');
       await expect.poll(sides, { message: 'the twin behind comes along' }).toEqual(['in', 'in']);
+      await hopped('twin');
+      // the pet on its way home hops too
+      await page.evaluate(() => {
+        const w = (window as any).game.scene.getScene('world');
+        const lead = w.twins[w.leader].sprite;
+        w.pets[w.scenario.pet].sprite.setPosition(lead.x, lead.y).setVisible(true);
+        w.petFollowing = true;
+      });
       const before = await leader();
       await page.keyboard.press('KeyQ'); // and the other twin can lead the way back
       await expect.poll(leader).toBe(1 - before);
       await cross('up', 'keys');
       await expect.poll(sides, { message: 'and back again' }).toEqual(['out', 'out']);
+      await hopped('twin');
+      // walk on until the pet, further back, is over as well
+      await page.keyboard.down('KeyW');
+      await expect.poll(() => page.evaluate((row) => {
+        const w = (window as any).game.scene.getScene('world');
+        return w.pets[w.scenario.pet].sprite.y + w.petHop.height < row * 64 + 40 && !w.petHop.airborne;
+      }, fence.row)).toBe(true);
+      await page.keyboard.up('KeyW');
+      await hopped('pet');
+      expect(await page.evaluate(() => (window as any).over.petUnder), 'drawn over its own shadow').toBe(0);
     } else {
       await cross('down', 'keys');
       expect(await sides(), 'only the twin who jumped is over').toEqual(['in', 'out']);
