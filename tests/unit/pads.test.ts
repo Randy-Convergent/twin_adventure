@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { PAD, PadReader } from '../../src/services/players';
-import { PadSeats, halfPad, padKind, wholePad, type RawPad } from '../../src/services/pads';
+import { PadSeats, halfPad, inUse, padKind, wholePad, type RawPad } from '../../src/services/pads';
 
 // The names are the ones each browser builds: Chrome adds the maker's numbers, Safari its own ending.
 const XBOX = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)';
@@ -178,5 +178,15 @@ describe('who has which controller', () => {
     const ghost = raw('Virtual device', [], [0, 0], 0);
     expect(who([ghost, at(1, true), at(2)])).toEqual(['still', 'pushed']);
     expect(who([ghost, at(1), at(2, true)])).toEqual(['pushed', 'still']);
+  });
+});
+
+describe('a controller in use', () => {
+  it('counts either stick of a joined pair, and any button', () => {
+    expect(inUse(raw(PAIR))).toBe(false);
+    expect(inUse(raw(PAIR, [], [0, 0, 0, 1]))).toBe(true);
+    expect(inUse(raw(XBOX, [], [1, 0, 0, 0]))).toBe(true);
+    expect(inUse(raw(XBOX, [0]))).toBe(true);
+    expect(inUse(raw('odd pad', [], [0, 0, -1, -1]))).toBe(false); // triggers that rest at -1
   });
 });

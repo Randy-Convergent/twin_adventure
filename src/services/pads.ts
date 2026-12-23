@@ -218,7 +218,8 @@ export function readPads(players: PlayerCount): Seats {
   return padSeats.read(navigator.getGamepads?.() ?? [], players);
 }
 
-/** Is a controller being used right now (a button down, or the stick pushed)? */
-export function inUse(pad: PadState | undefined): boolean {
-  return !!pad && (pad.buttons.some((b) => b.pressed) || Math.hypot(pad.axes[0] ?? 0, pad.axes[1] ?? 0) > 0.5);
+/** Is a controller being used right now (a button down, or a stick pushed)? The second stick counts on a joined pair: it is a twin's. */
+export function inUse(pad: RawPad): boolean {
+  const [x = 0, y = 0, rx = 0, ry = 0] = pad.axes;
+  return pad.buttons.some((b) => b.pressed) || Math.hypot(x, y) > 0.5 || (padKind(pad.id) === 'pair' && Math.hypot(rx, ry) > 0.5);
 }
