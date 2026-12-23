@@ -41,7 +41,7 @@ VAR lights = "no"
 
 === talk_parent_night ===
 { shuffle:
-- { snow == "yes":Look how the snow glows in the dark! We hardly need a flashlight.|Wow, look at all those stars! I found the Big Dipper.} # speaker: {parent_name}
+- { snow == "yes":Look how the snow sparkles in your flashlights!|Wow, look at all those stars! I found the Big Dipper.} # speaker: {parent_name}
 - It's nice and quiet at night. Did you hear that? That was my tummy. # speaker: {parent_name}
 }
 -> END
@@ -187,7 +187,7 @@ VAR lights = "no"
 === talk_jogger_night ===
 { shuffle:
 - Good evening! I love a night run. It's so peaceful out here. # speaker: Jogger
-- Hi there! I almost didn't see you in the dark! # speaker: Jogger
+- Hi there! I saw your flashlights from way down the street! # speaker: Jogger
 }
 -> END
 
