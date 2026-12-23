@@ -155,7 +155,7 @@ and side quests unlock the minigames.
 | Minigame | Where | Unlock quest | How it plays |
 |---|---|---|---|
 | Little library | the book box by home | "A book to return" (Marge) | Read storybooks a page at a time; a gold star per book read, a trophy for all |
-| Basketball | the court behind home | "The lost basketball" (Olivia) | Power meter, 5 shots a turn |
+| Basketball | the court behind home | "The lost basketball" (Olivia) | Power meter, 5 shots a turn from five spots, each with its own power mark; the last ball is gold and worth double |
 | Archery | the target in the big field | "Arrows for the target" (Dad) | Suction-cup arrows, a drifting sight, rings 10 to 2 |
 | Trampoline | the neighbor's backyard | "Can we bounce?" (Ellie) | Timed jumps bounce higher, four levels |
 | Bikes | past the home driveway | "Helmets first" (Mom) | Ride faster; Mom and Dad can lead a family ride to the roundabout and back |
@@ -169,7 +169,8 @@ and side quests unlock the minigames.
 | Mom's pancake stack | from Mom's invite | "A pancake breakfast" (Mom, after the bikes) | Drop sliding pancakes onto a tower that sways and can tip over; reach the goal for syrup; in 2P the twins share one tower |
 
 5. The turn-based "Grumpy meter" challenges with critters and bosses. (Dropped: replaced by minigames)
-6. More minigames from the backlog, each with its own unlock quest. (Planned)
+6. WHEN a round of basketball, archery, the horse ride, the bird chase, floor-is-lava, the drone or the snowball fight ends THE system SHALL keep the best score on the device (each twin's own; one for the team in 2P for the last two), show it, and celebrate a new best. (Built)
+7. More minigames from the backlog, each with its own unlock quest. (Planned)
 
 ### R9. Items (Partly built)
 
@@ -195,8 +196,8 @@ and side quests unlock the minigames.
 
 ### R12. Controls and reading support (Partly built)
 
-1. THE game SHALL play with keyboard, touch and standard game controllers, needing at most Action, Jump, Swap and Menu. (Built)
-2. WHEN played on a touch screen THE system SHALL let a thumb anywhere on the left half walk and show Action, Swap and Jump buttons on the right, with every touch target at least 44 points. (Built)
+1. THE game SHALL play with keyboard, touch and standard game controllers, needing at most Action, Jump, Swap, the flashlight and Menu. (Built)
+2. WHEN played on a touch screen THE system SHALL let a thumb anywhere on the left half walk and show Action, Swap and Jump buttons on the right (and a flashlight button after dark), with every touch target at least 44 points. (Built)
 3. THE game SHALL play in landscape only and have no hover-only interface. (Built)
 4. THE pause menu SHALL offer Resume, Map, Quests, Controls, Settings (volume steps, mute, text speed, guide arrow), Save file, Start over and Title screen; Start over asks first. (Built)
 5. THE game SHALL never need reading under time pressure. (Built)
@@ -262,7 +263,7 @@ and side quests unlock the minigames.
 4. A Halloween look. (Planned)
 5. THE neighborhood SHALL have a Christmas look in two parts, snow and Christmas lights with decorations. Both SHALL be off in a new adventure. WHEN the twins come back from the Christmas party THE neighborhood SHALL be in snow and lights, at night, and stay in them until January 6. The Settings page SHALL switch each on or off at any time. (Built)
 6. WHILE there is snow THE roads, sidewalks and trails SHALL stay clear, and each clue or lost thing SHALL lie on a bare patch, so they are as easy to see as on grass. (Built)
-7. THE neighborhood SHALL go slowly through day, sunset, night and sunrise. At night windows and Christmas lights SHALL glow, each twin SHALL have a flashlight that shines the way she faces, people, paths and clues SHALL stay easy to find, and no quest SHALL depend on the time. The Settings page SHALL also keep it always day or always night. (Built)
+7. THE neighborhood SHALL go slowly through day, sunset, night and sunrise. At night windows and Christmas lights SHALL glow, each twin SHALL have a flashlight that shines the way she faces and can be switched off and on (with two players, each her own), people, paths and clues SHALL stay easy to find, and no quest SHALL depend on the time. The Settings page SHALL also keep it always day or always night. (Built)
 
 ### R21. Map from public data (Built)
 

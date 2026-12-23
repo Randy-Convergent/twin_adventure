@@ -3,7 +3,7 @@ import tileNames from '../../tools/art/tile_names.json';
 import { isWindow } from '../services/holiday-lights';
 import { pictures } from '../services/snow';
 import type { Sky } from '../services/daylight';
-import { BEAM, beamAt, held, swing } from '../services/flashlight';
+import { BEAM, beamAt, flashlightOn, held, swing } from '../services/flashlight';
 import type { Character } from './character';
 
 const LIGHT = 'night-light';
@@ -52,8 +52,8 @@ const STICK = 'flashlight';
  * least of the blue, so this gives back the most red: in the light things have their colors of the day, a little warm.
  */
 const WARM = 0x8c630a;
-/** How much of that there is where a twin stands: enough to see her, too little to look like a lamp. */
-const NEAR = { width: 110, height: 150, up: 46, strength: 0.4 } as const;
+/** How much of that there is where a twin stands: enough to see her, too little to look like a lamp. A little more when hers is off. */
+const NEAR = { width: 110, height: 150, up: 46, strength: 0.4, alone: 0.65 } as const;
 
 /** The light of a flashlight, pointing right, and the flashlight itself. */
 function makeFlashlight(scene: Phaser.Scene): void {
@@ -188,20 +188,22 @@ export class Night {
 
   /** Each twin's flashlight follows her hand and swings to where she faces. */
   private pointFlashlights(dtMs: number): void {
-    for (const f of this.flashlights) {
+    this.flashlights.forEach((f, i) => {
       const { sprite, dir } = f.who;
       const { hand, from, angle } = held(dir);
       f.angle = swing(f.angle, angle, dtMs);
-      const on = this.dark > 0 && sprite.visible;
-      for (const o of [...f.beam, f.near]) o.setVisible(on);
+      const near = this.dark > 0 && sprite.visible;
+      const on = near && flashlightOn(i);
+      f.near.setVisible(near);
+      for (const b of f.beam) b.setVisible(on);
       // on a bike she sits higher (her picture's origin moves), and the light is the bike's
       const lift = (sprite.originY - 1) * sprite.height;
       f.stick.setVisible(on && lift === 0);
-      if (!on) continue;
+      if (!near) return;
       const [x, y] = [sprite.x, sprite.y - lift];
       for (const b of f.beam) b.setPosition(x + from.x, y + from.y).setRotation(f.angle).setAlpha(this.dark);
-      f.near.setPosition(x, y - NEAR.up).setAlpha(this.dark * NEAR.strength);
+      f.near.setPosition(x, y - NEAR.up).setAlpha(this.dark * (on ? NEAR.strength : NEAR.alone));
       f.stick.setPosition(x + hand.x, y + hand.y).setRotation(f.angle).setAlpha(Math.min(1, this.dark * 3)).setDepth(sprite.depth + (dir === 'up' ? -0.2 : 0.2));
-    }
+    });
   }
 }

@@ -2,12 +2,14 @@ import * as Phaser from 'phaser';
 import tileNames from '../../tools/art/tile_names.json';
 import { FONT } from '../config';
 import { PERSON } from '../objects/character';
+import type { RoundScore } from '../services/bests';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
   BARK_MS, BARK_SHAKE_MS, HOPS, HOP_MS, HOT_MS, LavaGame, ROWS, isSteady, lavaKey, result, roundMessage, stickDir, tireAt,
   type HopDir, type LavaEvent, type LavaSpot, type Runner,
 } from '../services/lava';
+import { RoundKeeper, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -85,6 +87,7 @@ export class LavaHop {
   private endPanel?: Phaser.GameObjects.Container;
   /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
   choices?: ChoiceButtons;
+  private readonly best = new RoundKeeper('lava');
   /** Which way each controller's stick was pushed last frame, so one push is one hop. */
   private sticks: (HopDir | undefined)[] = [];
   /** The clock when the end panel came up. */
@@ -110,8 +113,20 @@ export class LavaHop {
     this.startRound();
   }
 
+  /** Is the last turn over (even if its end panel isn't up yet)? */
+  private get roundOver(): boolean {
+    const g = this.game!;
+    return g.phase === 'over';
+  }
+
+  private scores(): RoundScore[] {
+    const g = this.game!;
+    return g.runners.map((r) => ({ who: r.twin, score: r.finishedAt }));
+  }
+
   close(): void {
     if (!this.root) return;
+    this.best.reset(this.roundOver ? this.scores() : undefined);
     this.wait?.remove();
     this.wait = undefined;
     // stop every tween on the game's pictures first: a tween that finishes after its picture is
@@ -326,6 +341,7 @@ export class LavaHop {
   }
 
   private playAgain(): void {
+    this.best.reset();
     this.stopTweens(this.endPanel!);
     this.endPanel!.destroy();
     this.endPanel = undefined;
@@ -353,6 +369,10 @@ export class LavaHop {
       { label: g.madeIt ? 'Next round' : 'Try again', run: () => this.press('shoot') },
       { label: 'Done', run: () => this.press('quit') },
     ]);
+    showBest(s, panel, {
+      game: 'lava', bests: this.best.keep(this.scores()), height: 150,
+      won: g.madeIt,
+    });
     this.endPanel = panel;
     this.root!.add(panel);
   }

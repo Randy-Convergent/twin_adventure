@@ -5,17 +5,38 @@
  * A twin walks onto the court and presses Action. A power meter slides back and forth under the
  * shooter; pressing Action (or tapping the screen) shoots. Stop it in the green and the ball
  * swishes in; just off the green it hits the rim and may roll in; further off it falls short or
- * bangs off the backboard. Each turn is five shots. With two players the twins take turns (five
- * shots each) and the most baskets wins; a tie is a tie. Nobody loses anything and there is no
- * game over: "Play again" starts a new round.
+ * bangs off the backboard. Each turn is five shots, each from its own spot on the court: the further
+ * from the hoop, the more power it needs, so the green moves along the meter. A basket is a point,
+ * and the last ball is gold and worth two. With two players the twins take turns (the same five spots
+ * each) and the most points wins; a tie is a tie. Nobody loses anything and there is no game over:
+ * "Play again" starts a new round.
  */
 
-/** Shots in one turn. */
-export const SHOTS_PER_TURN = 5;
+/** A place to shoot from. */
+export interface ShotSpot {
+  /** Where the shooter's feet are on screen (points): across from the hoop, and down from it. */
+  x: number;
+  y: number;
+  /** Where on the meter (0 = softest, 1 = hardest) a perfect shot is from here. */
+  target: number;
+  /** What a basket from here is worth. */
+  points: number;
+}
 
-/** Where on the meter (0 = softest, 1 = hardest) a perfect shot is. */
-export const TARGET = 0.68;
-/** How far from TARGET each result reaches (half-widths on the 0..1 meter). */
+/** One turn: a shot from each spot, from close by the hoop to far out, where the gold ball is. */
+export const SPOTS: readonly ShotSpot[] = [
+  { x: -92, y: 156, target: 0.42, points: 1 },
+  { x: 100, y: 164, target: 0.52, points: 1 },
+  { x: 0, y: 186, target: 0.62, points: 1 },
+  { x: -182, y: 184, target: 0.72, points: 1 },
+  { x: 0, y: 248, target: 0.8, points: 2 },
+];
+/** Shots in one turn. */
+export const SHOTS_PER_TURN = SPOTS.length;
+/** The most points in one turn. */
+export const PERFECT = SPOTS.reduce((sum, s) => sum + s.points, 0);
+
+/** How far from a spot's target each result reaches (half-widths on the 0..1 meter). */
 export const WINDOW = { swish: 0.07, rimIn: 0.12, rimOut: 0.18 } as const;
 
 /** The meter's back-and-forth time (ms) at the start of a turn, and the fastest it gets. */
@@ -50,9 +71,9 @@ export function periodFor(streak: number): number {
   return Math.max(PERIOD_MIN, PERIOD_START - PERIOD_STEP * Math.max(0, streak));
 }
 
-/** The result of a shot taken with the meter at p. */
-export function judge(p: number): ShotResult {
-  const off = p - TARGET;
+/** The result of a shot taken with the meter at p, from a spot with this target. */
+export function judge(p: number, target: number): ShotResult {
+  const off = p - target;
   const d = Math.abs(off);
   if (d <= WINDOW.swish) return 'swish';
   if (d <= WINDOW.rimIn) return 'rim-in';
@@ -62,7 +83,7 @@ export function judge(p: number): ShotResult {
 
 export type HoopsPhase = 'aim' | 'flying' | 'over';
 
-/** One round: who shoots in what order, shots left, baskets so far. */
+/** One round: who shoots in what order, shots left, points so far. */
 export class HoopsGame {
   phase: HoopsPhase = 'aim';
   /** Index into `shooters` of whoever is shooting now. */
@@ -70,7 +91,7 @@ export class HoopsGame {
   shotsLeft = SHOTS_PER_TURN;
   /** Baskets in a row this turn (speeds the meter up). */
   streak = 0;
-  /** Baskets made, one count per shooter (same order as `shooters`). */
+  /** Points, one total per shooter (same order as `shooters`). */
   scores: number[];
   /** Every shot so far, one list per shooter (the scoreboard draws a dot for each). */
   shots: ShotResult[][];
@@ -88,6 +109,11 @@ export class HoopsGame {
     return this.shooters[this.turn]!;
   }
 
+  /** Which of SPOTS the next shot is from. */
+  get spot(): number {
+    return Math.min(SHOTS_PER_TURN - this.shotsLeft, SHOTS_PER_TURN - 1);
+  }
+
   get period(): number {
     return periodFor(this.streak);
   }
@@ -95,12 +121,13 @@ export class HoopsGame {
   /** Take a shot with the meter at p. Only while aiming; returns the result, or undefined if it wasn't time to shoot. */
   shoot(p: number): ShotResult | undefined {
     if (this.phase !== 'aim') return undefined;
-    const r = judge(p);
+    const { target, points } = SPOTS[this.spot]!;
+    const r = judge(p, target);
     this.last = r;
     this.shotsLeft--;
     this.shots[this.turn]!.push(r);
     if (isBasket(r)) {
-      this.scores[this.turn]!++;
+      this.scores[this.turn]! += points;
       this.streak++;
     } else this.streak = 0;
     this.phase = 'flying';
@@ -135,7 +162,7 @@ export class HoopsGame {
     this.last = undefined;
   }
 
-  /** Which shooters (indexes into `shooters`) have the most baskets: one winner, or everyone tied. */
+  /** Which shooters (indexes into `shooters`) have the most points: one winner, or everyone tied. */
   get leaders(): number[] {
     const best = Math.max(...this.scores);
     return this.scores.flatMap((s, i) => (s === best ? [i] : []));
@@ -147,18 +174,18 @@ export function shootingOrder(first: number, players: 1 | 2): number[] {
   return players === 2 ? [first, 1 - first] : [first];
 }
 
-/** "3 baskets" / "1 basket". */
-export function baskets(n: number): string {
-  return `${n} basket${n === 1 ? '' : 's'}`;
+/** "3 points" / "1 point". */
+export function points(n: number): string {
+  return `${n} point${n === 1 ? '' : 's'}`;
 }
 
 /** The line shown when a round ends. `names` are the shooters' names in shooting order. */
 export function roundMessage(game: HoopsGame, names: readonly string[]): string {
   if (game.shooters.length === 1) {
     const n = game.scores[0]!;
-    if (n === SHOTS_PER_TURN) return `All ${n}! Perfect shooting, ${names[0]}!`;
+    if (n === PERFECT) return `Every ball! Perfect shooting, ${names[0]}!`;
     if (n === 0) return `Nice try, ${names[0]}! Play again?`;
-    return `${names[0]} made ${n} out of ${SHOTS_PER_TURN}!`;
+    return `${names[0]} scored ${points(n)}!`;
   }
   const top = game.leaders;
   if (top.length > 1) return "It's a tie! Great shooting, both of you!";

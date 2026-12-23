@@ -11,9 +11,10 @@ export const inputState = {
   action: false,
   swap: false,
   jump: false,
+  light: false,
 };
 
-export function consume(flag: 'action' | 'swap' | 'jump'): boolean {
+export function consume(flag: 'action' | 'swap' | 'jump' | 'light'): boolean {
   const v = inputState[flag];
   inputState[flag] = false;
   return v;

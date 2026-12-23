@@ -23,14 +23,27 @@ root() { sudo env "PATH=$PATH" DEBIAN_FRONTEND=noninteractive timeout -k 10 "$LI
 from_cache() {
   compgen -G "$DEBS/*.deb" > /dev/null || return 1
   echo "Installing the system packages from the cache"
-  root apt-get install -y --no-download --no-install-recommends "$DEBS"/*.deb
+  # dpkg and not apt-get: `apt-get install --no-download` still wants to fetch these files
+  root dpkg -i "$DEBS"/*.deb && return 0
+  # say so, because the step still passes by downloading everything
+  echo "::warning::The cached system packages did not install, so they are downloaded again"
+  sudo dpkg --configure -a
+  return 1
+}
+
+# One try, all under one time limit. A cached install that stopped halfway can leave packages without
+# the ones they need; apt installs nothing else until that is mended, and mending it may download too.
+download() {
+  root bash -c '
+    apt-get check || { apt-get update && apt-get install -y --fix-broken; }
+    node_modules/.bin/playwright install-deps webkit'
 }
 
 from_network() {
   local try
   for try in 1 2 3; do
     echo "Downloading the system packages, try $try of 3"
-    if root node_modules/.bin/playwright install-deps webkit; then
+    if download; then
       mkdir -p "$DEBS"
       cp "$ARCHIVES"/*.deb "$DEBS"/ || echo "No packages to keep for next time"
       return 0

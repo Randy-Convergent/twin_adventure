@@ -61,12 +61,14 @@ import * as Phaser from 'phaser';
  *   fresh-start (failed: erase everything the game keeps and load the page again; `failed` runs if it can't; see services/fresh-start.ts)
  *   settings-loaded (a save file replaced the stored settings: the audio director reads them again)
  *   look-changed (the snow, the Christmas lights or the time of day was changed on the Settings page: World dresses the neighborhood)
+ *   flashlights (dark, on: it got dark or light, or the flashlight steered by the touch buttons was switched: the HUD shows its button at night)
  *   quest-goal (goal, lines: the HUD's goal line and the Quests page's list, names still in {braces})
  *   quest-done (title, unlocked: a side quest finished and the minigame it opened, for the banner)
  *   quest-follow-next (the Quests page asks to follow the next active side quest)
  *   hint (knot, vars: the twins seem stuck, so the HUD shows the hint this knot says; see services/hints.ts)
  *   party (PartyEvent: a moment at a party ending, for its sound; see services/party.ts)
  *   sticker (names: the twins got new stickers, names in {braces}, for the note that pops up)
+ *   new-best (a "New best!" badge popped up at the end of a minigame, for its sound)
  *   unlock-all (on: the pause menu's "Unlock all games" switch changed)
  */
 export const bus = new Phaser.Events.EventEmitter();

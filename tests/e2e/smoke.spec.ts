@@ -657,7 +657,7 @@ for (const players of [1, 2]) {
       await page.keyboard.press('KeyQ'); // and the other twin can lead the way back
       await expect.poll(leader).toBe(1 - before);
       await cross('up', 'keys');
-      await expect.poll(sides).toEqual(['out', 'out']);
+      await expect.poll(sides, { message: 'and back again' }).toEqual(['out', 'out']);
     } else {
       await cross('down', 'keys');
       expect(await sides(), 'only the twin who jumped is over').toEqual(['in', 'out']);
@@ -1228,7 +1228,34 @@ test('the basketball court: Action on the court starts the game, a shot flies, a
   await expect.poll(async () => (await hoops()).left).toBe(4);
   await page.waitForTimeout(500);
   await page.screenshot({ path: 'test-results/hoops-flying.png' });
-  await expect.poll(async () => (await hoops()).phase, { timeout: 5_000 }).toBe('aim'); // ready for the next shot
+  await expect.poll(async () => (await hoops()).phase, { timeout: 5_000 }).toBe('aim'); // ready for the next shot, from the next spot
+
+  // every shot moves the shooter and the green; the last ball is gold and worth two points
+  const court = () => page.evaluate(() => {
+    const h = (window as any).game.scene.getScene('hud').hoops;
+    return { spot: h.game.spot as number, x: h.shooter.x as number, y: h.shooter.y as number, gold: h.ball.fillColor === 0xffc93c, score: h.game.scores[0] as number };
+  });
+  const seen: string[] = [];
+  for (let spot = 1; spot < 5; spot++) {
+    await expect.poll(async () => ({ ...(await hoops()), spot: (await court()).spot }), { timeout: 8_000 }).toMatchObject({ phase: 'aim', spot });
+    const c = await court();
+    seen.push(`${c.x},${c.y}`);
+    expect(c.gold).toBe(spot === 4);
+    await page.waitForTimeout(150);
+    await page.screenshot({ path: `test-results/hoops-spot-${spot}.png` });
+    if (spot < 4) await page.keyboard.press('Space');
+  }
+  expect(new Set(seen).size).toBe(4);
+  const before = (await court()).score;
+  await page.evaluate(() => { // stop the arrow right in the green
+    const h = (window as any).game.scene.getScene('hud').hoops;
+    h.marker.x = h.meter.left + 0.8 * h.meter.width;
+    h.press('shoot');
+  });
+  expect((await court()).score).toBe(before + 2);
+  await endButtons(page, 'hoops');
+  await page.keyboard.press('Enter'); // Play again: back to the first spot
+  await expect.poll(async () => (await court()).spot).toBe(0);
 
   await page.keyboard.press('Escape'); // Done: back to the game, without opening the pause menu
   await expect.poll(async () => (await hoops()).open).toBe(false);
@@ -1421,6 +1448,95 @@ test('archery in the field: Action at the target starts the game, an arrow stick
   await page.keyboard.press('Escape');
   await expect.poll(async () => (await archery()).open).toBe(false);
   await page.waitForTimeout(1500);
+  expect(errors).toEqual([]);
+});
+
+test('best scores: seven minigames remember them, a better one gets a badge and confetti, and a reload keeps them', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const start = async () => {
+    await page.goto('/');
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+    await page.keyboard.press('2');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('hud');
+    await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.handlers.setLook('snow', true)); // for the snowball fight
+  };
+  await start();
+
+  /** End a round of a game with this result (its rules' own fields), and read the words on the panel, and how much confetti fell. */
+  const end = (game: string, closed: string, result: object, runners?: object[]) => page.evaluate(([game, closed, result, runners]) => {
+    const w = (window as any).game.scene.getScene('world');
+    const hud = (window as any).game.scene.getScene('hud');
+    const m = hud[game as string];
+    if (!m.isOpen) hud.openGame(m, closed, 0, undefined, undefined, undefined, game === 'drone' ? { start: { x: w.deck.x, y: w.deck.y }, width: w.physics.world.bounds.width, height: w.physics.world.bounds.height, subjects: w.droneSubjects } : undefined);
+    const g = m.game;
+    Object.assign(g, result, { phase: 'over' });
+    if (runners) g.runners.forEach((r: any, i: number) => Object.assign(r, (runners as object[])[i]));
+    if (game === 'drone') g.photos = new Map(g.list.map((s: any) => [s.id, (result as any).each]));
+    if (game === 'drone') m.showWall();
+    else m.showEnd();
+    const panel = (game === 'drone' ? m.wall : m.endPanel).list as any[];
+    const words = (list: any[]): string[] => list.flatMap((o) => (o.type === 'Text' ? [o.text] : o.list ? words(o.list) : []));
+    const said = words(panel);
+    return {
+      best: said.find((t) => t.startsWith('Best so far')), news: said.find((t) => t.includes('★ New')),
+      confetti: Math.max(0, ...panel.map((o) => (o.list && o.list.every((c: any) => c.type === 'Rectangle') ? o.list.length : 0))),
+    };
+  }, [game, closed, result, runners] as const);
+  const again = (game: string) => page.evaluate((game) => {
+    const m = (window as any).game.scene.getScene('hud')[game];
+    if (game === 'drone') m.flyAgain(); // (this one's button and the next one's ignore the first moment)
+    else if (game === 'lava') m.playAgain();
+    else m.choices.buttons[0].run();
+  }, game);
+  const close = (game: string) => page.evaluate((game) => (window as any).game.scene.getScene('hud')[game].close(), game);
+
+  const rounds: [string, string, object, object, string, object[]?, object[]?][] = [
+    ['hoops', 'hoops-close', { scores: [2, 3] }, { scores: [3, 1] }, 'Amelia 3 points   ·   Madison 3 points'],
+    ['archery', 'archery-close', { scores: [20, 30] }, { scores: [22, 30] }, 'Amelia 22 points   ·   Madison 30 points'],
+    ['ride', 'horse-ride-close', { scores: [4, 5] }, { scores: [6, 5] }, 'Amelia 6 apples   ·   Madison 5 apples'],
+    ['chase', 'bird-chase-close', { scores: [4, 5] }, { scores: [6, 5] }, 'Amelia 6 stars   ·   Madison 5 stars'],
+    ['lava', 'lava-close', {}, {}, 'Amelia 30.0 seconds   ·   Madison 40.0 seconds', [{ finishedAt: 31_000 }, { finishedAt: 40_000 }], [{ finishedAt: 30_000 }, { finishedAt: undefined }]],
+    ['snowball', 'snowball-close', { hats: 3 }, { hats: 5 }, '5 snowy hats'],
+    ['drone', 'drone-close', { each: 1 }, { each: 2 }, '10 stars'],
+  ];
+  for (const [game, closed, first, better, line, run1, run2] of rounds) {
+    expect((await end(game, closed, first, run1)).news, game).toBeUndefined(); // a first score beats nothing
+    await again(game);
+    const r = await end(game, closed, better, run2);
+    expect(r.best, game).toBe(`Best so far: ${line}`);
+    expect(r.news, game).toBe(game === 'snowball' || game === 'drone' ? '★ New team best! ★' : '★ New best, Amelia! ★');
+    expect(r.confetti, game).toBeGreaterThan(20);
+    await page.waitForTimeout(1300);
+    await page.screenshot({ path: `test-results/best-${game}.png` });
+    await close(game); // while the confetti is still falling
+  }
+  await page.waitForTimeout(500);
+
+  // Done pressed after the last shot, before the end panel is up, still counts
+  await page.evaluate(() => {
+    const hud = (window as any).game.scene.getScene('hud');
+    hud.openGame(hud.archery, 'archery-close', 0);
+    Object.assign(hud.archery.game, { scores: [40, 30], turn: 1, arrowsLeft: 0, phase: 'flying' });
+    hud.archery.close();
+    hud.openGame(hud.lava, 'lava-close', 0);
+    hud.lava.game.runners[1].finishedAt = 25_000;
+    hud.lava.game.phase = 'over';
+    hud.lava.close();
+    // but leaving in the middle doesn't
+    hud.openGame(hud.hoops, 'hoops-close', 0);
+    hud.hoops.game.scores = [5, 5];
+    hud.hoops.close();
+  });
+  expect(await page.evaluate(() => JSON.parse(localStorage.getItem('twin-adventure.bests')!))).toMatchObject({
+    archery: { 0: 40, 1: 30 }, lava: { 0: 30_000, 1: 25_000 }, hoops: { 0: 3, 1: 3 },
+  });
+
+  // they are still there next time, and a worse round changes nothing
+  await start();
+  const r = await end('hoops', 'hoops-close', { scores: [1, 1] });
+  expect(r).toEqual({ best: 'Best so far: Amelia 3 points   ·   Madison 3 points', news: undefined, confetti: 0 });
   expect(errors).toEqual([]);
 });
 
@@ -1920,6 +2036,7 @@ test('a fresh start erases everything the game keeps, here and in another open t
     put('unlock-all', '1');
     put('fish-book', '["queen"]');
     put('pancakes', '8');
+    put('bests', '{"hoops":{"0":5}}');
     put('volume', '0.25');
     put('text-speed', 'fast');
   });
@@ -1959,7 +2076,7 @@ test('a fresh start erases everything the game keeps, here and in another open t
   await expect.poll(() => stage(page)).toBe('intro');
   await expect.poll(async () => JSON.parse(await page.evaluate(() => localStorage.getItem('twin-adventure.save') ?? '{}')).quests?.lost_pet?.state, { timeout: 15_000 }).toBe('active');
   expect(await page.evaluate(() => (window as any).game.sound.volume)).toBe(1);
-  for (const k of ['stickers', 'unlock-all', 'fish-book', 'pancakes', 'volume', 'text-speed']) {
+  for (const k of ['stickers', 'unlock-all', 'fish-book', 'pancakes', 'bests', 'volume', 'text-speed']) {
     expect([null, '[]'], k).toContain(await page.evaluate((k) => localStorage.getItem(`twin-adventure.${k}`), k));
   }
   expect(errors).toEqual([]);
@@ -2569,6 +2686,15 @@ test('day and night: the sun goes down, the windows and Christmas lights glow, a
     await page.waitForTimeout(300);
     expect(await beam()).toEqual({ x, y });
   }
+  // F switches the flashlights off and on, and leaves the faint light that shows where the twins are
+  const lamps = () => page.evaluate(() => (window as any).game.scene.getScene('world').night.flashlights
+    .map((f: any) => [f.beam[0].visible, f.stick.visible, f.near.visible]));
+  const button = () => page.evaluate(() => (window as any).game.scene.getScene('hud').children.getByName('btn-light').visible as boolean);
+  await expect.poll(button).toBe(true);
+  await page.keyboard.press('f');
+  await expect.poll(lamps).toEqual([[false, false, true], [false, false, true]]);
+  await page.keyboard.press('f');
+  await expect.poll(lamps).toEqual([[true, true, true], [true, true, true]]);
   // the map is drawn as by day: its camera leaves out the shade and everything that shines
   expect(await page.evaluate(() => {
     const w = (window as any).game.scene.getScene('world');
@@ -2579,6 +2705,7 @@ test('day and night: the sun goes down, the windows and Christmas lights glow, a
   })).toEqual({ seen: 0, deer: true });
   await wait(5); // and past sunrise
   await expect.poll(sky).toEqual(day);
+  await expect.poll(button).toBe(false); // the Light button is there only after dark
 
   const time = async () => {
     await page.keyboard.press('Escape');
@@ -3476,5 +3603,74 @@ test('people talk about the night, the snow and the Christmas lights first, and 
   }).toPass({ timeout: 10_000 });
   await talkThrough(page);
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').quests.state('library'))).toBe('active');
+  expect(errors).toEqual([]);
+});
+
+test('a computer without a touch screen: no touch buttons, and F still switches the flashlights at night', async ({ browser }) => {
+  const context = await browser.newContext({ hasTouch: false, isMobile: false, viewport: { width: 1280, height: 720 } });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.traffic', 'off');
+    localStorage.setItem('twin-adventure.time-of-day', 'night');
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'active', step: 'find_clue1' } } }));
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  const beams = () => page.evaluate(() => (window as any).game.scene.getScene('world').night.flashlights.map((f: any) => f.beam[0].visible));
+  await expect.poll(beams).toEqual([true, true]);
+  expect(await page.evaluate(() => !!(window as any).game.scene.getScene('hud').children.getByName('btn-light'))).toBe(false);
+  await page.keyboard.press('f');
+  await expect.poll(beams).toEqual([false, false]);
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
+test('flashlights with two players: the shoulder button is for her own, and the touch button for whoever the touch controls steer', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.players', '2');
+    localStorage.setItem('twin-adventure.time-of-day', 'night');
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'active', step: 'find_clue1' } } }));
+    const w = window as any;
+    w.hold = (down: number[], how = 1) => {
+      w.fakePads = Array.from({ length: how }, (_, index) => ({ connected: true, id: 'Xbox', index, mapping: 'standard', axes: [0, 0, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: index === 0 && down.includes(i), value: 0 })) }));
+    };
+    w.hold([], 2);
+    Object.defineProperty(navigator, 'getGamepads', { value: () => w.fakePads });
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  const beams = () => page.evaluate(() => (window as any).game.scene.getScene('world').night.flashlights.map((f: any) => f.beam[0].visible));
+  const color = () => page.evaluate(() => (window as any).game.scene.getScene('hud').children.getByName('btn-light').fillColor as number);
+  await expect.poll(beams).toEqual([true, true]);
+  const gold = await color();
+  // player 2's controller goes away, so the touch controls are hers. Player 1's left shoulder button leaves her flashlight and the touch button alone
+  await page.evaluate(() => (window as any).hold([]));
+  await page.waitForTimeout(300);
+  await page.evaluate(() => (window as any).hold([4]));
+  await expect.poll(beams).toEqual([false, true]);
+  await page.evaluate(() => (window as any).hold([]));
+  expect(await color()).toBe(gold);
+  await page.evaluate(() => (window as any).game.scene.getScene('hud').children.getByName('btn-light').emit('pointerdown'));
+  await expect.poll(beams).toEqual([false, false]);
+  await expect.poll(color).not.toBe(gold);
+  // the Controls page, with its line about the flashlight, fits inside its panel
+  await page.keyboard.press('Escape');
+  const controls = await page.evaluate(() => {
+    const menu = (window as any).game.scene.getScene('hud').menu;
+    menu.showControls();
+    const panel = menu.root.list[1].getBounds();
+    const right = Math.max(...menu.root.list.filter((o: any) => o.type === 'Text').map((o: any) => o.getBounds().right));
+    return { room: panel.right - right, below: panel.bottom - menu.buttons[0].box.getBounds().bottom };
+  });
+  expect(controls.room).toBeGreaterThan(0);
+  expect(controls.below).toBeGreaterThan(0);
   expect(errors).toEqual([]);
 });

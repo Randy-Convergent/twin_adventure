@@ -1,11 +1,13 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
+import type { RoundScore } from '../services/bests';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
-  HoopsGame, SHOT_WORDS, SHOTS_PER_TURN, TARGET, WINDOW, baskets, hoopsKey, isBasket, meterAt, roundMessage, type HoopsInput,
+  HoopsGame, PERFECT, SHOT_WORDS, SHOTS_PER_TURN, SPOTS, WINDOW, hoopsKey, isBasket, meterAt, points, roundMessage, type HoopsInput,
   type ShotResult,
 } from '../services/hoops';
+import { RoundKeeper, showBest } from './best-score';
 import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
@@ -16,6 +18,9 @@ const ORANGE = 0xe2782a;
 const BTN = 0x3f7ac8;
 const BTN_IDLE = 0x2a2d4a;
 const GOLD = 0xffd166;
+/** The gold ball's color, and how far down the screen the rim is (SPOTS are measured from it). */
+const GOLD_BALL = 0xffc93c;
+const HOOP_Y = 72;
 /** Buttons are 44 points tall, the touch size Apple recommends. */
 const BTN_H = 44;
 /** The twins' walking sheets: frame 9 is standing with their back to us (facing the hoop). */
@@ -47,6 +52,9 @@ export class HoopsCourt {
   private clock = 0;
   private ball!: Phaser.GameObjects.Arc;
   private ballStart!: Point;
+  /** The five spots painted on the court, and the green on the meter: both change from shot to shot. */
+  private floor!: Phaser.GameObjects.Graphics;
+  private zones!: Phaser.GameObjects.Graphics;
   private rim!: Point;
   private net!: Phaser.GameObjects.Graphics;
   private shooter!: Phaser.GameObjects.Sprite;
@@ -60,6 +68,7 @@ export class HoopsCourt {
   private endPanel?: Phaser.GameObjects.Container;
   /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
   choices?: ChoiceButtons;
+  private readonly best = new RoundKeeper('hoops');
   private flight?: Phaser.Tweens.Tween;
 
   constructor(
@@ -81,8 +90,20 @@ export class HoopsCourt {
     this.startShot();
   }
 
+  /** Is the last turn over (even if its end panel isn't up yet)? */
+  private get roundOver(): boolean {
+    const g = this.game!;
+    return g.phase === 'over' || (g.phase === 'flying' && !g.shotsLeft && g.turn === g.shooters.length - 1);
+  }
+
+  private scores(): RoundScore[] {
+    const g = this.game!;
+    return g.shooters.map((who, i) => ({ who, score: g.scores[i] }));
+  }
+
   close(): void {
     if (!this.root) return;
+    this.best.reset(this.roundOver ? this.scores() : undefined);
     this.flight?.stop();
     this.flight = undefined;
     // stop every tween on the court's pictures (the shooter's hop, the friend's cheer, the net, the
@@ -126,13 +147,43 @@ export class HoopsCourt {
     const g = this.game!;
     this.clock = 0;
     this.marker.x = this.meter.left;
-    this.ball.setPosition(this.ballStart.x, this.ballStart.y).setScale(1).setVisible(true);
+    this.toSpot();
     const who = g.shooter;
     this.shooter.setTexture(family.twins[who]!.sprite, FACING_UP);
     const two = g.shooters.length > 1;
-    this.status.setVisible(true).setText(`${two ? `${this.names[g.turn]}'s turn · ` : ''}${g.shotsLeft} ${g.shotsLeft === 1 ? 'shot' : 'shots'} left · stop the arrow in the green!`);
+    this.status.setVisible(true).setText(`${two ? `${this.names[g.turn]}'s turn!\n` : ''}${SPOTS[g.spot]!.points > 1 ? 'Gold ball: 2 points!' : 'Stop the arrow in the green!'}`);
     this.shootButton.setVisible(true);
     this.drawBoard();
+  }
+
+  /** Stand the shooter on the next spot, with the ball in hand and the green where that spot needs it. */
+  private toSpot(): void {
+    const g = this.game!;
+    const cx = this.rim.x;
+    const spot = SPOTS[g.spot]!;
+    const gold = spot.points > 1;
+    const x = cx + spot.x;
+    const y = HOOP_Y + spot.y;
+    const size = Phaser.Math.Linear(0.8, 1, (spot.y - SPOTS[0]!.y) / (SPOTS[SPOTS.length - 1]!.y - SPOTS[0]!.y)); // smaller far from us
+    this.scene.tweens.killTweensOf(this.shooter);
+    this.shooter.setPosition(x, y).setScale(size);
+    this.ballStart = { x: x + 18 * size, y: y - 78 * size };
+    this.ball.setPosition(this.ballStart.x, this.ballStart.y).setScale(size).setVisible(true)
+      .setFillStyle(gold ? GOLD_BALL : ORANGE).setStrokeStyle(2, gold ? 0xffffff : 0x783c14);
+
+    this.floor.clear();
+    SPOTS.forEach((s, i) => {
+      const on = i === g.spot;
+      const color = s.points > 1 ? GOLD : LINE;
+      this.floor.fillStyle(color, on ? 0.55 : 0.12).fillEllipse(cx + s.x, HOOP_Y + s.y, 60, 20);
+      this.floor.lineStyle(on ? 3 : 2, color, on ? 1 : 0.5).strokeEllipse(cx + s.x, HOOP_Y + s.y, 60, 20);
+    });
+
+    const m = this.meter;
+    this.zones.clear();
+    for (const [half, color] of [[WINDOW.rimOut, 0xd9a43a], [WINDOW.rimIn, 0x4b9a3c], [WINDOW.swish, 0x6fd35a]] as const) {
+      this.zones.fillStyle(color, 1).fillRect(m.left + (spot.target - half) * m.width, m.y - 7, half * 2 * m.width, 14);
+    }
   }
 
   private shoot(): void {
@@ -151,7 +202,8 @@ export class HoopsCourt {
   private afterShot(r: ShotResult): void {
     const g = this.game!;
     bus.emit('hoops-shot', r);
-    this.word.setText(SHOT_WORDS[r]).setColor(isBasket(r) ? '#ffd166' : '#ffffff').setAlpha(1).setScale(0.6);
+    const gold = isBasket(r) && g.shotsLeft === 0;
+    this.word.setText(gold ? 'Gold ball! +2' : SHOT_WORDS[r]).setColor(isBasket(r) ? '#ffd166' : '#ffffff').setAlpha(1).setScale(0.6);
     this.scene.tweens.add({ targets: this.word, scale: 1, duration: 260, ease: 'Back.Out' });
     if (isBasket(r) && this.friend) {
       // the friend at the court cheers: a happy jump
@@ -168,6 +220,7 @@ export class HoopsCourt {
   }
 
   private playAgain(): void {
+    this.best.reset();
     this.game!.again();
     this.endPanel?.destroy();
     this.endPanel = undefined;
@@ -188,13 +241,17 @@ export class HoopsCourt {
     panel.add(s.add.text(0, -48, roundMessage(g, this.names), {
       fontFamily: FONT, fontSize: '17px', color: '#ffd166', fontStyle: 'bold', align: 'center', wordWrap: { width: 310 },
     }).setOrigin(0.5).setStroke('#000000', 3));
-    panel.add(s.add.text(0, -10, this.names.map((n, i) => `${n}: ${baskets(g.scores[i]!)}`).join('   ·   '), {
+    panel.add(s.add.text(0, -10, this.names.map((n, i) => `${n}: ${points(g.scores[i]!)}`).join('   ·   '), {
       fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center',
     }).setOrigin(0.5));
     this.choices = new ChoiceButtons(s, panel, 40, 140, [
       { label: 'Play again', run: () => this.press('shoot') },
       { label: 'Done', run: () => this.press('quit') },
     ]);
+    showBest(s, panel, {
+      game: 'hoops', bests: this.best.keep(this.scores()), height: 150,
+      won: g.scores.includes(PERFECT),
+    });
     this.endPanel = panel;
     this.root!.add(panel);
   }
@@ -263,13 +320,15 @@ export class HoopsCourt {
     g.strokePath();
     this.add(g);
 
+    this.floor = s.add.graphics();
+    this.add(this.floor);
+
     // backboard, rim and net
     this.add(s.add.rectangle(cx, 46, 8, 30, 0x3c3e44));
     this.add(s.add.rectangle(cx, 36, 104, 56, 0xffffff).setStrokeStyle(3, 0x3c3e44));
     this.add(s.add.rectangle(cx, 46, 34, 24).setStrokeStyle(3, 0xdc4632));
-    this.rim = { x: cx, y: 72 };
-    this.ballStart = { x: cx + 18, y: height - 118 };
-    this.ball = s.add.circle(this.ballStart.x, this.ballStart.y, 9, ORANGE).setStrokeStyle(2, 0x783c14);
+    this.rim = { x: cx, y: HOOP_Y };
+    this.ball = s.add.circle(cx, height / 2, 9, ORANGE).setStrokeStyle(2, 0x783c14);
     this.add(this.ball);
     this.net = s.add.graphics({ x: cx, y: this.rim.y });
     this.net.lineStyle(1.5, 0xf2f2f2, 1);
@@ -291,27 +350,24 @@ export class HoopsCourt {
       }).setOrigin(0.5, 0).setStroke('#000000', 3));
     }
 
-    // the power meter along the bottom: green is a basket, gold is "so close"
+    // the power meter along the bottom: green is a basket, gold is "so close" (toSpot draws them)
     const mw = 220;
     this.meter = { left: cx - 130 - mw / 2, width: mw, y: height - 30 };
     const m = this.meter;
-    const zone = (lo: number, hi: number, color: number) =>
-      this.add(s.add.rectangle(m.left + lo * mw, m.y, (hi - lo) * mw, 14, color).setOrigin(0, 0.5));
     this.add(s.add.rectangle(m.left - 4, m.y, mw + 8, 22, 0x1d1b2e).setOrigin(0, 0.5).setStrokeStyle(2, 0xffffff));
-    zone(0, 1, 0x4a4d6a);
-    zone(TARGET - WINDOW.rimOut, TARGET + WINDOW.rimOut, 0xd9a43a);
-    zone(TARGET - WINDOW.rimIn, TARGET + WINDOW.rimIn, 0x4b9a3c);
-    zone(TARGET - WINDOW.swish, TARGET + WINDOW.swish, 0x6fd35a);
+    this.add(s.add.rectangle(m.left, m.y, mw, 14, 0x4a4d6a).setOrigin(0, 0.5));
+    this.zones = s.add.graphics();
+    this.add(this.zones);
     this.add(s.add.text(m.left - 10, m.y, 'Power', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(1, 0.5).setStroke('#000000', 3));
     this.marker = s.add.triangle(m.left, m.y - 15, -7, -6, 7, -6, 0, 6, 0xffffff).setStrokeStyle(2, 0x000000);
     this.add(this.marker);
 
     // words: whose turn, and what the last shot did
-    this.status = s.add.text(cx, height - 62 - 96, '', {
+    this.status = s.add.text(m.left + mw / 2, height - 54, '', {
       fontFamily: FONT, fontSize: '14px', color: '#ffffff', fontStyle: 'bold', align: 'center', backgroundColor: '#1d1b2ecc',
       padding: { x: 8, y: 4 },
-    }).setOrigin(0.5);
+    }).setOrigin(0.5, 1);
     this.add(this.status);
     this.word = s.add.text(cx, 128, '', { fontFamily: FONT, fontSize: '26px', color: '#ffd166', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 5).setAlpha(0);
@@ -324,7 +380,7 @@ export class HoopsCourt {
     this.add(this.button(right - 50, 30, 80, 'Done', () => this.press('quit')));
   }
 
-  /** The scoreboard: each shooter's name, baskets, and a dot per shot (orange in, grey out, dim still to come). */
+  /** The scoreboard: each shooter's name, points, and a dot per shot (orange in, grey out, dim still to come; the last is the gold ball). */
   private drawBoard(): void {
     const g = this.game!;
     const s = this.scene;
@@ -340,8 +396,9 @@ export class HoopsCourt {
       }).setOrigin(0, 0.5));
       for (let k = 0; k < SHOTS_PER_TURN; k++) {
         const r = g.shots[i]![k];
-        const dot = s.add.circle(108 + k * 18, y, 6, r ? (isBasket(r) ? ORANGE : 0x777a88) : 0x33354f);
-        dot.setStrokeStyle(1.5, r ? 0xffffff : 0x55587a);
+        const gold = SPOTS[k]!.points > 1;
+        const dot = s.add.circle(108 + k * 18, y, 6, r ? (isBasket(r) ? (gold ? GOLD_BALL : ORANGE) : 0x777a88) : 0x33354f);
+        dot.setStrokeStyle(gold ? 2 : 1.5, gold ? GOLD : r ? 0xffffff : 0x55587a);
         this.board.add(dot);
       }
     });
