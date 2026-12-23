@@ -3,7 +3,7 @@ import { FONT, UI_ZOOM } from '../config';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
-  AIM_STEP, CourseGame, courseMessage, distance, golfKey, powerAt, scoreName, shotWords, turnAim, type GolfInput, type Point, type Shot,
+  AIM_STEP, aimToward, CourseGame, courseMessage, distance, golfKey, powerAt, scoreName, shotWords, turnAim, type GolfInput, type Point, type Shot,
 } from '../services/golf';
 import { COURSE_NAME, HOLES } from '../services/golf-holes';
 import { keepBest, keepRound, keptRound } from '../services/golf-round';
@@ -42,8 +42,9 @@ const TURN_SPEED = 0.9;
  *
  * Phaser ideas used here (the same build as the archery range, ui/archery-range.ts):
  *  - Everything sits in one Container at a high depth in the HUD scene, built when the game opens
- *    and destroyed when it closes. A full-screen interactive rectangle at the back takes taps: a tap
- *    on the course keeps the aim, the next tap swings (the Swing button does the same).
+ *    and destroyed when it closes. A full-screen interactive rectangle at the back takes taps:
+ *    touching or dragging on the course turns the aim that way. Only the "Aim it!" button keeps the
+ *    aim, and after that a tap anywhere swings.
  *  - The hole is painted on a CanvasTexture (a texture you draw on with the browser's own 2D canvas,
  *    see ui/golf-ground.ts) and shown as one Image. Before each swing it is painted again for the
  *    part of the hole in view (services/golf-view.ts), so the view moves up a long hole shot by shot
@@ -65,6 +66,8 @@ export class GolfCourse {
   /** -1, 0 or 1 while Left or Right is held (keys are tracked by keydown and keyup, buttons by touch). */
   private turning = 0;
   private aim = -Math.PI / 2;
+  /** When the finger that is dragging the aim came down (its pointer's downTime), so no other touch drags it. */
+  private dragging?: number;
   private view!: { x: number; y: number; w: number; h: number };
   private scale = 1;
   private origin = { x: 0, y: 0 };
@@ -218,6 +221,7 @@ export class GolfCourse {
     const g = this.course!;
     this.drawHole();
     this.aim = g.baseAim;
+    this.dragging = undefined; // a finger still down from the last swing doesn't move the new aim
     this.clock = 0;
     this.marker.x = this.meter.left;
     const who = g.player;
@@ -229,7 +233,7 @@ export class GolfCourse {
     this.steer.forEach((b) => b.setVisible(true));
     const two = g.players.length > 1;
     const name = this.names[g.who];
-    this.status.setVisible(true).setText(`${two ? `${name}'s turn · ` : ''}steer with ◀ ▶, then Aim it!`);
+    this.status.setVisible(true).setText(`${two ? `${name}'s turn · touch` : 'Touch'} where to aim, then Aim it!`);
     this.swingButton.setVisible(true);
     this.drawInfo();
     this.drawBoard();
@@ -487,10 +491,21 @@ export class GolfCourse {
     const { width, height } = viewSize(s);
     const cx = width / 2;
     const shade = s.add.rectangle(0, 0, width, height, 0x000000, 0.6).setOrigin(0, 0).setInteractive();
-    shade.on('pointerdown', () => {
+    const point = (p: Phaser.Input.Pointer) => {
       const g = this.course;
-      if (g && !this.panel && (g.phase === 'aim' || g.phase === 'power')) this.press('shoot');
+      if (g?.phase !== 'aim' || this.panel) return;
+      // the HUD's camera is zoomed: worldX and worldY are the pointer's place in the camera's own points
+      this.aim = aimToward(this.ballPoint(), { x: p.worldX, y: p.worldY }, this.aim, g.baseAim);
+      this.drawAim();
+    };
+    shade.on('pointerdown', (p: Phaser.Input.Pointer) => {
+      if (this.course?.phase === 'power') this.press('shoot');
+      else if (this.onCourse(p.worldX, p.worldY)) {
+        this.dragging = p.downTime;
+        point(p);
+      }
     });
+    shade.on('pointermove', (p: Phaser.Input.Pointer) => p.isDown && p.downTime === this.dragging && point(p));
     this.root = s.add.container(0, 0, [shade]).setDepth(300);
     const fw = Math.min(width - 16, 620);
     const left = cx - fw / 2;
@@ -581,6 +596,12 @@ export class GolfCourse {
     // the course picture and the ball sit under the words and buttons
     this.root.bringToTop(this.word);
     this.root.bringToTop(this.status);
+  }
+
+  /** Whether a touch is on the picture of the hole, not on the side panel or past the edges. */
+  private onCourse(x: number, y: number): boolean {
+    const v = this.view;
+    return x >= v.x && x <= v.x + v.w && y >= v.y && y <= v.y + v.h;
   }
 
   /** A canvas this many points big, with twice the pixels because the HUD's camera zooms in. Reused while golf is open. */

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  AIM_MAX, CLUBS, CUP, CourseGame, GIMME, MAX_OVER, TOO_FAST, angleTo, clubAt, clubFor, distanceToPath,
+  AIM_MAX, AIM_NEAR, CLUBS, CUP, CourseGame, GIMME, MAX_OVER, TOO_FAST, aimToward, angleTo, clubAt, clubFor, distanceToPath,
   courseMessage, distance, golfKey, hit, lieAt, powerAt, powerTo, scoreName, shotWords,
   strokesFor, targetFor, turnAim, type Hole,
 } from '../../src/services/golf';
@@ -88,6 +88,19 @@ describe('aim and power', () => {
     expect(turnAim(UP + 1.3, 0.5, UP)).toBeCloseTo(UP + AIM_MAX);
     // across the -PI / PI seam, the shortest way round
     expect(turnAim(Math.PI - 0.05, 0.1, Math.PI)).toBeCloseTo(Math.PI + 0.05);
+  });
+
+  it('a touch on the course aims straight at it, within the same limits as the arrows', () => {
+    const ball = { x: 200, y: 300 };
+    const at = (dx: number, dy: number) => aimToward(ball, { x: ball.x + dx, y: ball.y + dy }, UP + 0.2, UP);
+    expect(at(0, -100)).toBeCloseTo(UP);
+    expect(at(100, -100)).toBeCloseTo(UP + Math.PI / 4);
+    expect(at(-100, -100)).toBeCloseTo(UP - Math.PI / 4);
+    // behind the ball: as far round on that side as the aim goes
+    expect(at(50, 100)).toBeCloseTo(UP + AIM_MAX);
+    expect(at(-50, 100)).toBeCloseTo(UP - AIM_MAX);
+    // on the ball itself there is no direction, so the aim stays
+    expect(at(AIM_NEAR - 1, 0)).toBeCloseTo(UP + 0.2);
   });
 
   it('the power meter goes from 0 to 1 and back', () => {

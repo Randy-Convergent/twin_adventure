@@ -9,7 +9,8 @@
  *
  * Every swing is two presses of the same button, so a keyboard, a controller and a tap all work:
  *  1. Aim. A dotted line points at the flag, or at the spot Dad would play to when the hole bends
- *     (Hole.route). Left and Right turn it (keys, the d-pad, or the arrow buttons on the iPad).
+ *     (Hole.route). Left and Right turn it (keys, the d-pad, or the arrow buttons on the iPad),
+ *     and so does touching the course where the ball should go.
  *     Press to keep the aim.
  *  2. Power. A meter fills and empties; press to swing. Full power hits the club's longest shot,
  *     and a mark on the meter shows the power that reaches the spot (powerTo).
@@ -167,6 +168,14 @@ export function turnAim(aim: number, delta: number, base: number): number {
   let off = aim + delta - base;
   off = Math.atan2(Math.sin(off), Math.cos(off)); // the shortest way round
   return base + Math.max(-AIM_MAX, Math.min(AIM_MAX, off));
+}
+
+/** A touch this close to the ball (points on screen) doesn't change the aim: it has no clear direction. */
+export const AIM_NEAR = 8;
+
+/** The aim for a touch at `to` with the ball drawn at `from` (both on screen): straight at it, within AIM_MAX of `base`. */
+export function aimToward(from: Point, to: Point, aim: number, base: number): number {
+  return distance(from, to) < AIM_NEAR ? aim : turnAim(angleTo(from, to), 0, base);
 }
 
 /** The power meter `ms` into the swing: 0 up to 1 and back down, over and over. */
