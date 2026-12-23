@@ -82,6 +82,7 @@ World.
   audit of `dist/` before the birthday release. — _R5, R15_
 - [x] 12. Mom's pancake stack; unlock quest (#86). — _R8.4_
 - [x] 13. The Christmas look: snow, and lights with decorations, each with a switch. — _R20.5, R20.6_
+- [x] 14. Day and night. — _R20.7_
 
 ## Later (after the birthday)
 
@@ -89,6 +90,6 @@ World.
   it adds a network call). — _R2.6, R11.5_
 - [ ] Friends who join the group; friends' houses. — _R17.3, R17.5_
 - [ ] The grocery store with money and an inventory; the school by bus. — _R3.8, R9.2_
-- [ ] Day and night, a Halloween look, other dogs, walking Lilly on a leash. — _R20.4_
+- [ ] A Halloween look, other dogs, walking Lilly on a leash. — _R20.4_
 - [ ] Street crossing, laser tag, play-fighting, creek swimming. — _R8.6_
 - [ ] Parent mode; voice lines; the twins' drawings as art. — _R16.3, R7.7, R18_

@@ -4,6 +4,7 @@ import { CONTROLS, MENU_ITEMS, needsConfirm, questLineText, stepVolume, volumeBa
 import { viewSize } from './view';
 import { INTRO_QUEST } from '../services/save';
 import { LOOKS, LOOK_IDS, lookOn, type LookId } from '../services/looks';
+import { TIMES, nextTime, timeOfDay, type TimeOfDay } from '../services/daylight';
 import { TEXT_SPEEDS, nextTextSpeed, settings, type TextSpeed } from '../services/settings';
 
 /** What the menu asks its scene to do. The scene turns these into event-bus messages. */
@@ -23,6 +24,8 @@ export interface PauseMenuHandlers {
   setGuideArrow(on: boolean): void;
   /** Dress the neighborhood for the season, or not (the snow, the Christmas lights). */
   setLook(id: LookId, on: boolean): void;
+  /** Let day and night take turns, or keep it always day or always night. */
+  setTime(time: TimeOfDay): void;
   /** Download everything the game keeps as a save file. */
   exportSave(): void;
   /** Ask for a save file and load it; `failed` runs if the file isn't a save file. */
@@ -41,7 +44,7 @@ type Button = { box: Phaser.GameObjects.Container; bg: Phaser.GameObjects.Rectan
 
 /**
  * The pause menu: a dark panel over the game with big buttons (tap them, or use the arrow keys and
- * Enter). Pages: the main list, Controls, Settings (sound, text speed, the yellow arrow, the snow and Christmas lights), Save file (download or load
+ * Enter). Pages: the main list, Controls, Settings (sound, text speed, the yellow arrow, the snow, Christmas lights, day and night), Save file (download or load
  * one), and "Are you sure?" before starting over.
  *
  * Phaser idea: everything sits in one Container at a high depth, drawn by the HUD scene (which keeps
@@ -154,11 +157,12 @@ export class PauseMenu {
       () => this.handlers.setTextSpeed(nextTextSpeed(settings().textSpeed)));
     this.toggle(width / 2 + 112, 174, 212, () => `Yellow arrow: ${settings().guideArrow ? 'on' : 'off'}`,
       () => this.handlers.setGuideArrow(!settings().guideArrow));
+    const place = (i: number) => [width / 2 + (i % 2 ? 112 : -112), 230 + Math.floor(i / 2) * 56] as const;
     LOOK_IDS.forEach((id, i) => {
-      this.toggle(width / 2 + (i % 2 ? 112 : -112), 230 + Math.floor(i / 2) * 56, 212, () => `${LOOKS[id].label}: ${lookOn(id) ? 'on' : 'off'}`,
-        () => this.handlers.setLook(id, !lookOn(id)));
+      this.toggle(...place(i), 212, () => `${LOOKS[id].label}: ${lookOn(id) ? 'on' : 'off'}`, () => this.handlers.setLook(id, !lookOn(id)));
     });
-    this.button(width / 2, 286, 180, 'Back', () => this.showMain());
+    this.toggle(...place(LOOK_IDS.length), 212, () => `Time: ${TIMES[timeOfDay()]}`, () => this.handlers.setTime(nextTime(timeOfDay())));
+    this.button(...place(LOOK_IDS.length + 1), 212, 'Back', () => this.showMain());
     this.highlight(0);
   }
 

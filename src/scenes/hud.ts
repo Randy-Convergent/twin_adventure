@@ -10,6 +10,7 @@ import { CLUE_SLOTS, STAGES, fillNames, type ClueSlot, type Stage } from '../ser
 import { PETS, goalFor, scenario, scenarioById, setScenario, type PetId } from '../services/scenarios';
 import { exportFile, exportFileName, importFile, setResume } from '../services/save';
 import { loadLooks, setLook } from '../services/looks';
+import { loadTimeOfDay, setTimeOfDay } from '../services/daylight';
 import { TEXT_SPEEDS, loadSettings, setGuideArrow, setTextSpeed, settings } from '../services/settings';
 import { storage } from '../services/storage';
 import { downloadText, pickTextFile } from '../ui/save-file';
@@ -153,6 +154,10 @@ export class HudScene extends Phaser.Scene {
         setLook(storage(), id, on);
         bus.emit('look-changed'); // World changes at once, behind the menu
       },
+      setTime: (time) => {
+        setTimeOfDay(storage(), time);
+        bus.emit('look-changed');
+      },
       quests: () => this.questLines.map((q) => ({ ...q, title: fillNames(q.title, nameVars(this.leader)), note: fillNames(q.note, nameVars(this.leader)) })),
       unlockAll: () => unlockAllOn(),
       followNext: () => bus.emit('quest-follow-next'), // World switches and sends the new goal and list at once
@@ -173,6 +178,7 @@ export class HudScene extends Phaser.Scene {
         setResume(save);
         loadSettings(storage());
         loadLooks(storage());
+        loadTimeOfDay(storage());
         bus.emit('settings-loaded'); // the file's sound settings take effect now
         bus.emit('load-save');
       }),

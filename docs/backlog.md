@@ -75,7 +75,7 @@ in the notes).
 | Friends who join the group and follow the twins | **Open** | |
 | Other dogs in the neighborhood | **Idea** | Which dogs, and where, still to be decided. |
 | More sound effects: footsteps, doors, gates, the dog, ambient sounds | **Built** | Footsteps on grass, hard ground and dirt, the front door and the little library's door, a gate shutting, a bark for Lilly and Biscuit, birds, and the creek when it is near. Not yet: sounds for the cats, goats and horses. |
-| Day and night cycle | **Idea** | |
+| Day and night cycle | **Built** | About 11 minutes around: 5 of day, a sunset, 4 of night, a sunrise. The game opens two minutes before sunset. At night the windows and Christmas lights glow, and the twins and clues have a soft light. Settings can keep it always day or always night. The lengths and colors are at the top of `src/services/daylight.ts`. Not yet: night sounds, headlights, a night sky in the minigames. |
 | A Christmas look: snow, lights and decorations | **Built** | Falling snow and snow on the ground, roofs, trees and parked cars; lights on every house and some trees, wreaths, candy canes, reindeer and snowmen. Each has its own switch in Settings and is on by itself from December 1 to January 6. Not yet: footsteps in the snow, snow on the title screen and inside the minigames. |
 | More seasonal looks: Halloween decorations | **Idea** | `src/services/looks.ts` is ready for more: a look has a name, its days and a switch. |
 
