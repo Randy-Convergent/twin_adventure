@@ -40,6 +40,7 @@ export const christmasParty: PartyDef = {
     ],
     ms: 21_000,
   },
+  snowyNight: true,
   each: christmas.lights,
   eachSound: 'sfx-bell',
   says: {

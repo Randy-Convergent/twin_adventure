@@ -1,5 +1,5 @@
 import { beforeEach, describe, expect, it } from 'vitest';
-import { CYCLE_MS, PARTS, START_MS, TIME_KEY, loadTimeOfDay, nextTime, passTime, setClock, setTimeOfDay, skyAt, timeOfDay } from '../../src/services/daylight';
+import { CYCLE_MS, PARTS, START_MS, TIME_KEY, loadTimeOfDay, nextTime, passTime, setClock, setTimeOfDay, skyAt, startNight, timeOfDay } from '../../src/services/daylight';
 
 const bright = (c: readonly number[]) => c[0]! + c[1]! + c[2]!;
 
@@ -35,6 +35,19 @@ describe('day and night', () => {
     setTimeOfDay(null, 'day');
     expect(passTime(CYCLE_MS / 2).dark).toBe(0);
     setTimeOfDay(null, 'changes');
+    expect(passTime(0)).toEqual(skyAt(START_MS));
+  });
+
+  it('can turn to night at once, with the whole night to come, even when it was kept always day', () => {
+    for (const [before, after] of [['changes', 'changes'], ['day', 'changes'], ['night', 'night']] as const) {
+      setTimeOfDay(null, before);
+      setClock();
+      startNight(null);
+      expect(timeOfDay()).toBe(after);
+      expect(passTime(PARTS.night - 1000).dark).toBe(1);
+    }
+    setTimeOfDay(null, 'changes');
+    setClock();
     expect(passTime(0)).toEqual(skyAt(START_MS));
   });
 

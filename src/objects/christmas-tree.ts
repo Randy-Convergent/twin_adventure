@@ -60,6 +60,28 @@ export function drawPresent(g: Phaser.GameObjects.Graphics, x: number, foot: num
 export const TREE_W = 192;
 export const TREE_H = 256;
 
+/** Only the light of the tree in the street: its bulbs and its star, for after dark (Night.addGlow). */
+export function makeTreeGlow(scene: Phaser.Scene): string {
+  const key = 'christmas-tree-glow';
+  if (scene.textures.exists(key)) return key;
+  const g = scene.make.graphics({}, false);
+  const [x, foot, w, h] = [TREE_W / 2, TREE_H - 6, 168, 236]; // as in makeTree
+  const shine = (color: number, px: number, py: number, r: number) => {
+    for (const [size, a] of [[3.4, 0.07], [2.4, 0.12], [1.6, 0.2]] as const) g.fillStyle(color, a).fillCircle(px, py, r * size);
+  };
+  bulbSpots(x, foot, w, h, 8).flat().forEach((b, i) => {
+    const color = BULBS[i % BULBS.length]!;
+    shine(color, b.x, b.y, 6);
+    g.fillStyle(color, 0.8).fillCircle(b.x, b.y, 5);
+  });
+  const tip = foot - h * 0.97;
+  shine(0xffd166, x, tip, 6); // no wider than the room above the star
+  g.fillStyle(0xffd166, 0.8).fillPoints(star(x, tip, 15), true);
+  g.generateTexture(key, TREE_W, TREE_H);
+  g.destroy();
+  return key;
+}
+
 /** Draws the tree in the street once into a texture: dark until the twins have turned its lights on. */
 export function makeTree(scene: Phaser.Scene, lit: boolean): string {
   const key = lit ? 'christmas-tree-lit' : 'christmas-tree';
