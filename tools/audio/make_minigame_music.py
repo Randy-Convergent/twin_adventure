@@ -26,7 +26,7 @@ from make_audio import SR, band_noise, bass, env, flute, freq, kick, marimba, mu
 # How long each tune loops for, in seconds (its tempo follows from this). GAME_MUSIC in
 # src/services/audio-plan.ts repeats exactly this much of the file; the extra LOOP_TAIL in
 # make_audio.py covers the silence an mp3 adds at its ends.
-LOOPS = {"music-hoops": 53, "music-archery": 36, "music-horse-ride": 48, "music-golf": 51, "music-bird-chase": 49, "music-fishing": 46, "music-lava": 38, "music-drone": 51, "music-pancakes": 44, "music-trampoline": 30, "music-family-ride": 50, "music-snowball": 40, "music-garden": 43, "music-cat-tree": 42}
+LOOPS = {"music-hoops": 53, "music-archery": 36, "music-horse-ride": 48, "music-golf": 51, "music-bird-chase": 49, "music-fishing": 46, "music-lava": 38, "music-drone": 51, "music-pancakes": 44, "music-trampoline": 30, "music-family-ride": 50, "music-snowball": 40, "music-garden": 43, "music-cat-tree": 42, "music-topgolf": 49}
 
 # Every tune is brought to the same loudness (its average level), a little under the exploring
 # music, so no game is louder than another and the sound effects stay on top.
@@ -536,8 +536,41 @@ def cat_tree() -> np.ndarray:
     return s.done(1.0, 0.16)
 
 
+def topgolf() -> np.ndarray:
+    """"Glow in the Dark": a night out with a disco beat (E minor to G major, about 118 BPM)."""
+    s = Loop("music-topgolf", "Em Em C D Em Em C B7  G D Em C G D Am7 B7  Em Em C D Em C B7 Em", 4)
+    a = """E5/1 G5/.5 B5/1 A5/.5 G5/.5 F#5/.5 | E5/1.5 B4/.5 D5/1 E5/1 | C5/.5 E5/.5 G5/1 A5/.5 G5/.5 E5/1 | D5/.5 F#5/.5 A5/1.5 F#5/.5 D5/1
+         | E5/1 G5/.5 B5/1 D6/.5 B5/.5 A5/.5 | B5/1.5 G5/.5 E5/1 -/1 | """
+    b = """B5/1.5 A5/.5 G5/1 D5/1 | A5/1.5 G5/.5 F#5/1 D5/1 | G5/.5 A5/.5 B5/1 E5/1 G5/1 | E5/.5 G5/.5 C6/1 B5/.5 A5/.5 G5/1
+         | B5/1 D6/1 B5/.5 A5/.5 G5/1 | A5/1.5 F#5/.5 D5/2 | C5/.5 E5/.5 A5/1 G5/.5 E5/.5 C5/1 | D#5/.5 F#5/.5 B5/1 A5/.5 F#5/.5 D#5/1"""
+    s.melody(0, a + "C5/.5 E5/.5 G5/1 C6/.5 B5/.5 G5/1 | F#5/.5 A5/.5 B5/1 D#5/1 -/1", vibes, 0.26)
+    s.melody(8, b, reed, 0.16)
+    second = "E5/1 G5/.5 B5/1 A5/.5 G5/.5 F#5/.5 | E5/1.5 B4/.5 D5/1 E5/1 | C5/.5 E5/.5 G5/1 A5/.5 G5/.5 E5/1 | D5/.5 F#5/.5 A5/1.5 F#5/.5 D5/1 | E5/1 G5/.5 B5/1 D6/.5 B5/.5 A5/.5 | G5/.5 E5/.5 C5/1 E5/1 G5/1 | F#5/.5 A5/.5 B5/1 A5/.5 F#5/.5 D#5/1 | E5/2 -/2"
+    s.melody(16, second, vibes, 0.24)
+    s.melody(16, up(bars(second, 4)), music_box, 0.05)
+    for i, at, sym in s.each_bar():
+        root = chord(sym, 2)[0]
+        for k in range(4):  # the disco bass bounces up an octave after every beat
+            s.add(at + k, bass(root, 0.4 * s.beat), 0.30)
+            s.add(at + k + 0.5, bass(root * 2, 0.3 * s.beat), 0.20)
+            s.add(at + k + 0.5, pluck(root * 4, 0.08), 0.05)
+            s.add(at + k, kick(), 0.30)
+            s.add(at + k + 0.5, shaker(0.035), 0.08)
+        for k in (1, 3):
+            s.add(at + k, clap(), 0.12)
+        for k in (0.75, 1.5, 2.75, 3.5):  # a choppy guitar
+            for f in chord(sym, 4)[:3]:
+                s.add(at + k, pluck(f, 0.05), 0.045)
+        if i // 8 != 1:  # soft chords glow behind it, and in the middle part lights twinkle instead
+            s.add(at, pad(chord(sym, 3), 4 * s.beat), 0.16)
+        else:
+            for k, f in enumerate(chord(sym, 5)[:3]):
+                s.add(at + 2.5 + k * 0.5, music_box(f * 2, 0.2), 0.03)
+    return s.done(1.2, 0.2)
+
+
 TUNES = {"hoops": hoops, "archery": archery, "horse-ride": horse_ride, "golf": golf, "bird-chase": bird_chase, "fishing": fishing,
-         "lava": lava, "drone": drone, "pancakes": pancakes, "trampoline": trampoline, "family-ride": family_ride, "snowball": snowball, "garden": garden, "cat-tree": cat_tree}
+         "lava": lava, "drone": drone, "pancakes": pancakes, "trampoline": trampoline, "family-ride": family_ride, "snowball": snowball, "garden": garden, "cat-tree": cat_tree, "topgolf": topgolf}
 
 if __name__ == "__main__":
     for game in sys.argv[1:] or TUNES:

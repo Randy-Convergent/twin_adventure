@@ -389,7 +389,7 @@ test('each minigame plays its own tune, and the exploring music picks up where i
     const s = (window as any).game.sound.getAll('music-stroll')[0];
     return { seek: s.seek as number, volume: s.volume as number, paused: s.isPaused as boolean };
   });
-  for (const game of ['hoops', 'archery', 'horse-ride', 'bird-chase', 'fishing', 'lava', 'pancakes', 'garden', 'cat-tree']) {
+  for (const game of ['hoops', 'archery', 'horse-ride', 'bird-chase', 'fishing', 'lava', 'pancakes', 'garden', 'cat-tree', 'topgolf']) {
     await open(`${game}-open`);
     await expect.poll(() => playing(page), { message: game, timeout: 10_000 }).toEqual([`music-${game}`]);
     const before = await stroll();
@@ -1345,7 +1345,7 @@ test('the basketball court: Action on the court starts the game, a shot flies, a
 
 // every minigame with an end panel, in two halves to keep each test short (the drone's photo wall is in its own test)
 for (const games of [
-  [['hoops', 'hoops-close'], ['archery', 'archery-close'], ['ride', 'horse-ride-close'], ['golf', 'golf-close']],
+  [['hoops', 'hoops-close'], ['archery', 'archery-close'], ['ride', 'horse-ride-close'], ['golf', 'golf-close'], ['topgolf', 'topgolf-close']],
   [['chase', 'bird-chase-close'], ['fishing', 'fishing-close'], ['lava', 'lava-close'], ['pancakes', 'pancakes-close'], ['snowball', 'snowball-close'], ['garden', 'garden-close'], ['catTree', 'cat-tree-close']],
 ] as [string, string][][]) {
 test(`when a minigame ends, either player picks "Play again" or "Done" with keys or a controller: ${games.map(([g]) => g).join(', ')}`, async ({ page }) => {
@@ -1560,7 +1560,7 @@ test('Easy, Medium or Hard: the card before a game works by touch, keys and cont
   await walking();
 
   // golf has no levels and starts at once
-  await page.evaluate(() => (window as any).game.scene.getScene('world').startMinigame('golf-open', 0, 'range'));
+  await page.evaluate(() => (window as any).game.scene.getScene('world').startMinigame('golf-open', 0));
   await expect.poll(() => look('golf')).toMatchObject({ card: false, open: true });
   await page.keyboard.press('Escape');
   await walking();
@@ -1583,7 +1583,7 @@ test('Easy, Medium or Hard: the card before a game works by touch, keys and cont
 // every level of the other games starts and runs, in two halves to keep each test short (the drone needs the map to fly over)
 for (const games of [
   [['chase', 'bird-chase-open', 'bird'], ['fishing', 'fishing-open'], ['pancakes', 'pancakes-open']],
-  [['lava', 'lava-open'], ['snowball', 'snowball-open'], ['drone', ''], ['catTree', 'cat-tree-open']],
+  [['lava', 'lava-open'], ['snowball', 'snowball-open'], ['drone', ''], ['catTree', 'cat-tree-open'], ['topgolf', 'topgolf-open']],
 ] as [string, string, string?][][]) {
 test(`Easy, Medium or Hard, all three: ${games.map(([g]) => g).join(', ')}`, async ({ page }) => {
   const { errors, look, start, settled, walking, tap } = await levelGame(page);
@@ -1728,7 +1728,7 @@ test('best scores: seven minigames remember them, a better one gets a badge and 
     const w = (window as any).game.scene.getScene('world');
     const hud = (window as any).game.scene.getScene('hud');
     const m = hud[game as string];
-    if (!m.isOpen) hud.openGame(m, closed, 0, undefined, undefined, undefined, game === 'drone' ? { start: { x: w.deck.x, y: w.deck.y }, width: w.physics.world.bounds.width, height: w.physics.world.bounds.height, subjects: w.droneSubjects } : undefined);
+    if (!m.isOpen) hud.openGame(m, closed, 0, undefined, undefined, game === 'drone' ? { start: { x: w.deck.x, y: w.deck.y }, width: w.physics.world.bounds.width, height: w.physics.world.bounds.height, subjects: w.droneSubjects } : undefined);
     const g = m.game;
     Object.assign(g, result, { phase: 'over' });
     if (runners) g.runners.forEach((r: any, i: number) => Object.assign(r, (runners as object[])[i]));
@@ -2351,18 +2351,17 @@ test('a fresh start erases everything the game keeps, here and in another open t
   await context.close();
 });
 
-test('golf with Dad: the range and the course open, a swing is two presses, and Done hands the game back', async ({ page }) => {
+test('golf with Dad: the course opens, a swing is two presses, and Done hands the game back', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   const golf = () => page.evaluate(() => {
     const g = (window as any).game.scene.getScene('hud').golf;
-    const game = g.course ?? g.range;
-    return { open: g.isOpen as boolean, phase: g.phase as string | undefined, strokes: game?.strokes as number | undefined, balls: game?.ballsLeft as number | undefined };
+    return { open: g.isOpen as boolean, phase: g.phase as string | undefined, strokes: g.course?.strokes as number | undefined };
   });
-  const start = (mode: string) => page.evaluate((m) => {
+  const start = () => page.evaluate(() => {
     const w = (window as any).game.scene.getScene('world');
-    w.startMinigame('golf-open', w.leader, m);
-  }, mode);
+    w.startMinigame('golf-open', w.leader);
+  });
   await page.goto('/');
   await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
   await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
@@ -2372,7 +2371,7 @@ test('golf with Dad: the range and the course open, a swing is two presses, and 
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
 
   // the course: aim (and steer a little), then swing
-  await start('course');
+  await start();
   await expect.poll(async () => (await golf()).open).toBe(true);
   expect(await golf()).toMatchObject({ open: true, phase: 'aim', strokes: 0 });
   // the sign at the first tee: the course's name under its logo
@@ -2404,17 +2403,12 @@ test('golf with Dad: the range and the course open, a swing is two presses, and 
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
   expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
 
-  // the range: five balls; leaving mid-flight is fine
+  // leaving mid-flight is fine (the round is kept, so Dad asks whether to carry on)
   await page.waitForTimeout(100);
-  await start('range');
-  await expect.poll(async () => (await golf()).balls).toBe(5);
-  await page.waitForTimeout(300); // a key in the frame golf opened in is ignored (it is the press that opened it)
+  await start();
+  await endButtons(page, 'golf');
   await page.keyboard.press('Space');
-  await page.waitForTimeout(900);
-  await page.keyboard.press('Space');
-  await expect.poll(async () => (await golf()).balls).toBe(4);
-  await page.waitForTimeout(700);
-  await page.screenshot({ path: 'test-results/golf-range.png' });
+  await page.waitForTimeout(100);
   await page.keyboard.press('Space');
   await page.waitForTimeout(300);
   await page.keyboard.press('Space');
@@ -2493,7 +2487,7 @@ test('a round of golf: a scorecard after the hole, stop for now, and carry on la
   });
   const start = () => page.evaluate(() => {
     const w = (window as any).game.scene.getScene('world');
-    w.startMinigame('golf-open', w.leader, 'course');
+    w.startMinigame('golf-open', w.leader);
   });
   await page.goto('/');
   await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
@@ -2541,13 +2535,13 @@ test('a round of golf: a scorecard after the hole, stop for now, and carry on la
 test("Dad's lucky golf balls: find all three, bring them back, and Dad takes the twins golfing", async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
-  // the switch off, and a save where the story and Dad's other quests are done (he offers the drone and the cat tree right after golf)
+  // the switch off, and a save where the story and Dad's other quests are done (he offers Topgolf, the drone and the cat tree right after golf)
   await page.addInitScript(() => {
     localStorage.setItem('twin-adventure.unlock-all', '0');
     if (!sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
       localStorage.setItem('twin-adventure.save', JSON.stringify({
-        version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, archery: { state: 'done' }, horses: { state: 'done' }, drone: { state: 'done' }, cattree: { state: 'done' } },
+        version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, archery: { state: 'done' }, horses: { state: 'done' }, drone: { state: 'done' }, cattree: { state: 'done' }, topgolf: { state: 'done' } },
       }));
     }
   });
@@ -2586,16 +2580,201 @@ test("Dad's lucky golf balls: find all three, bring them back, and Dad takes the
   await talkThrough(page);
   await expect.poll(quest).toEqual({ state: 'done', step: undefined });
 
-  // now Dad invites them: the first choice is the driving range
+  // now Dad invites them: the first choice is the golf course
   await talkToDad();
   await expect.poll(knot).toBe('q_golf_invite');
   await expect(async () => {
     await page.keyboard.press('Space');
     await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').golf.isOpen), { timeout: 500 }).toBe(true);
   }).toPass({ timeout: 10_000 });
-  expect(await page.evaluate(() => !!(window as any).game.scene.getScene('hud').golf.range)).toBe(true);
+  expect(await page.evaluate(() => !!(window as any).game.scene.getScene('hud').golf.course)).toBe(true);
   const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('twin-adventure.save')!).quests.golf);
   expect(saved).toEqual({ state: 'done' });
+  expect(errors).toEqual([]);
+});
+
+test("Dad's Topgolf quest: his glove, a yes from Mom, then glowing targets, gold ones worth double, and a best score", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // the switch off, and a save where the story, golf and Dad's other quests are done
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.unlock-all', '0');
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('twin-adventure.save', JSON.stringify({
+        version: 1, scenario: 'lilly', quests: Object.fromEntries(['lost_pet', 'archery', 'horses', 'golf', 'drone', 'cattree', 'bikes', 'pancakes', 'garden'].map((q) => [q, { state: 'done' }])),
+      }));
+    }
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('done');
+  const step = () => page.evaluate(() => {
+    const q = (window as any).game.scene.getScene('world').quests;
+    return (q.step('topgolf')?.id ?? q.state('topgolf')) as string;
+  });
+  const knot = () => page.evaluate(() => (window as any).game.scene.getScene('hud').knot as string);
+  const talkTo = async (who: string) => {
+    await warp(page, who);
+    await page.waitForTimeout(300);
+    await page.keyboard.press('e');
+  };
+  const bay = () => page.evaluate(() => {
+    const b = (window as any).game.scene.getScene('hud').topgolf;
+    return { open: b.isOpen as boolean, phase: b.game?.phase as string | undefined, left: b.game?.ballsLeft as number | undefined, set: b.game?.set as number | undefined };
+  });
+  const pick = async (label: string) => {
+    // read on until Dad asks where to go, then pick with the arrow keys
+    await expect(async () => {
+      await page.keyboard.press('Space');
+      expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').choiceButtons.length)).toBe(3);
+    }).toPass({ timeout: 10_000, intervals: [100] });
+    if (label === 'Topgolf') await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Space');
+  };
+
+  await talkTo('parent');
+  await expect.poll(knot).toBe('q_topgolf_offer');
+  await talkThrough(page);
+  await expect.poll(step).toBe('find_glove');
+  // asking for Topgolf too early only says what Dad still needs
+  await talkTo('parent');
+  await expect.poll(knot).toBe('q_golf_invite');
+  await pick('Topgolf');
+  await talkThrough(page);
+  expect((await bay()).open).toBe(false);
+  await warp(page, 'golf_glove');
+  await expect.poll(step, { timeout: 5_000 }).toBe('ask_mom');
+  await talkThrough(page);
+  await talkTo('parent2');
+  await expect.poll(knot).toBe('q_topgolf_ask_mom');
+  await talkThrough(page);
+  await expect.poll(step).toBe('tell_dad');
+  await talkTo('parent');
+  await expect.poll(knot).toBe('q_topgolf_tell_dad');
+  await talkThrough(page);
+  await expect.poll(step).toBe('done');
+  await talkTo('parent');
+  await expect.poll(knot).toBe('q_golf_invite');
+  await pick('Topgolf');
+  await expect(async () => {
+    if (!(await bay()).open) await page.keyboard.press('Space');
+    expect((await bay()).open).toBe(true);
+  }).toPass({ timeout: 10_000, intervals: [100] });
+
+  // keys: hold Right to turn, one press keeps the aim and the next swings
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/topgolf-aim.png' });
+  await page.keyboard.down('ArrowRight');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').topgolf.aim + Math.PI / 2)).toBeGreaterThan(0.1);
+  await page.keyboard.up('ArrowRight');
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await bay()).phase).toBe('power');
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await bay()).left).toBe(4);
+
+  /** Wait for the next ball and hit it at a target (the gold one if there is one), straight and just hard enough. */
+  const hit = async () => {
+    await expect.poll(async () => (await bay()).phase, { timeout: 8_000 }).toBe('aim');
+    await page.evaluate(() => {
+      const b = (window as any).game.scene.getScene('hud').topgolf;
+      const spots = [[-28, 45], [30, 75], [-48, 110], [52, 150], [-4, 190]];
+      const [side, out] = spots[b.game.gold ?? 4]!;
+      b.aim = Math.atan2(-out!, side!);
+      b.press('shoot');
+      b.clock = (Math.hypot(side!, out!) / 215) * 850;
+      b.press('shoot');
+    });
+  };
+  for (let i = 0; i < 4; i++) await hit();
+  await expect.poll(async () => (await bay()).set, { timeout: 8_000 }).toBe(1); // the last five, with gold targets
+  await page.waitForTimeout(400);
+  await page.screenshot({ path: 'test-results/topgolf-gold.png' });
+  for (let i = 0; i < 5; i++) {
+    await hit();
+    if (i === 1) {
+      await page.waitForTimeout(700);
+      await page.screenshot({ path: 'test-results/topgolf-flight.png' });
+    }
+  }
+  await endButtons(page, 'topgolf');
+  await page.screenshot({ path: 'test-results/topgolf-end.png' });
+  const { score, golds, bests } = await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').topgolf.game;
+    return { score: g.scores[0] as number, golds: g.balls[0].filter((b: any) => b.gold).length as number, bests: JSON.parse(localStorage.getItem('twin-adventure.bests')!).topgolf };
+  });
+  expect(golds).toBe(5);
+  expect(score).toBeGreaterThanOrEqual(4 * 15 + 5 * 6);
+  expect(bests).toEqual({ 0: score });
+  // Done hands the game back
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await bay()).open).toBe(false);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('Topgolf for two: five balls each in turn, with a controller or by touch, and leaving in the middle is fine', async ({ page }) => {
+  const { errors, look, start, walking, pad, tap } = await levelGame(page);
+  const bay = () => page.evaluate(() => {
+    const b = (window as any).game.scene.getScene('hud').topgolf;
+    return { phase: b.game?.phase as string, player: b.game?.player as number, left: b.game?.ballsLeft as number, off: (b.aim + Math.PI / 2) as number };
+  });
+  const tapButton = async (name: string, i?: number) => {
+    const at = await page.evaluate(([name, i]) => {
+      const hud = (window as any).game.scene.getScene('hud');
+      const b = i === undefined ? hud.topgolf[name!] : hud.topgolf[name!][i!];
+      return { x: b.x - hud.scale.width / 4, y: b.y - hud.scale.height / 4 };
+    }, [name, i] as [string, number | undefined]);
+    await tap(at.x, at.y);
+  };
+  await start('topgolf-open');
+  await tap(170, -28); // Hard: small targets and wind
+  await expect.poll(() => look('topgolf')).toMatchObject({ card: false, open: true, level: 'hard' });
+  await page.waitForTimeout(300);
+  await page.screenshot({ path: 'test-results/topgolf-hard.png' });
+
+  // touch: a tap on the field aims there, the big button keeps the aim, and a tap anywhere swings
+  await tap(-150, 0);
+  await expect.poll(async () => (await bay()).off).toBeLessThan(-0.2);
+  expect((await bay()).phase).toBe('aim');
+  await tapButton('swingButton');
+  await expect.poll(async () => (await bay()).phase).toBe('power');
+  await page.waitForTimeout(300);
+  await tap(0, 0);
+  await expect.poll(async () => (await bay()).left).toBe(4);
+  await expect.poll(async () => (await bay()).phase, { timeout: 8_000 }).toBe('aim');
+  // the arrow button turns while it is held
+  const before = (await bay()).off;
+  await tapButton('steerButtons', 1);
+  expect((await bay()).off).toBeGreaterThan(before);
+
+  // a controller: the stick turns the aim, A keeps it, A swings
+  await pad(0, [], 1);
+  await expect.poll(async () => (await bay()).off).toBeGreaterThan(before + 0.05);
+  await pad(0, []);
+  for (let left = 4; left > 0; left--) {
+    await expect.poll(async () => (await bay()).phase, { timeout: 8_000 }).toBe('aim');
+    for (const phase of ['power', 'flying']) {
+      await pad(0, [0]);
+      await pad(0, []);
+      await expect.poll(async () => (await bay()).phase, { timeout: 8_000 }).toBe(phase);
+    }
+  }
+  // now it is the other twin's turn, and her own controller works the same
+  await expect.poll(bay, { timeout: 8_000 }).toMatchObject({ phase: 'aim', player: 1, left: 5 });
+  await page.screenshot({ path: 'test-results/topgolf-second.png' });
+  await pad(1, [0]);
+  await pad(1, []);
+  await expect.poll(async () => (await bay()).phase).toBe('power');
+  await pad(1, [0]);
+  await pad(1, []);
+  await expect.poll(async () => (await bay()).phase).toBe('flying');
+  await page.keyboard.press('Escape');
+  await walking();
+  await page.waitForTimeout(1500); // long enough for any leftover tween or timer to fire
+  expect(await page.evaluate(() => localStorage.getItem('twin-adventure.bests'))).toBeNull(); // half a round is not a score
   expect(errors).toEqual([]);
 });
 
@@ -3532,7 +3711,7 @@ test("Dad's photo list quest opens the drone: fly, snap real photos, see them on
       sessionStorage.setItem('seeded', '1');
       const done = { state: 'done' };
       localStorage.setItem('twin-adventure.save', JSON.stringify({
-        version: 1, scenario: 'lilly', quests: { lost_pet: done, archery: done, horses: done, golf: done },
+        version: 1, scenario: 'lilly', quests: { lost_pet: done, archery: done, horses: done, golf: done, topgolf: done },
       }));
     }
   });
@@ -4158,7 +4337,7 @@ test("Dad's cat tree quest: the rope, the toys, home to Stormy, then find the be
     if (!sessionStorage.getItem('seeded')) {
       sessionStorage.setItem('seeded', '1');
       localStorage.setItem('twin-adventure.save', JSON.stringify({
-        version: 1, scenario: 'lilly', quests: Object.fromEntries(['lost_pet', 'archery', 'horses', 'golf', 'drone'].map((q) => [q, { state: 'done' }])),
+        version: 1, scenario: 'lilly', quests: Object.fromEntries(['lost_pet', 'archery', 'horses', 'golf', 'topgolf', 'drone'].map((q) => [q, { state: 'done' }])),
       }));
     }
   });

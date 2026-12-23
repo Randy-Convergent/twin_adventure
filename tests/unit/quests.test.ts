@@ -252,6 +252,20 @@ describe('minigame quests', () => {
     expect(isUnlocked('lava', (q) => l.state(q))).toBe(true);
   });
 
+  it("plays Dad's Topgolf quest, right after golf: his glove, a yes from Mom, then back to Dad", () => {
+    const l = log({ [INTRO_QUEST]: { state: 'done' } });
+    expect(l.start('topgolf')).toBe(false);
+    l.complete('golf');
+    expect(l.start('topgolf')).toBe(true);
+    expect(l.handle({ type: 'talked', who: 'parent2' })).toEqual([]); // the glove first
+    l.handle({ type: 'picked', item: 'golf_glove' });
+    expect(l.step('topgolf')?.target).toBe('parent2');
+    l.handle({ type: 'talked', who: 'parent2' });
+    expect(isUnlocked('topgolf', (q) => l.state(q))).toBe(false);
+    expect(l.handle({ type: 'talked', who: 'parent' })).toEqual([{ quest: 'topgolf', kind: 'done' }]);
+    expect(isUnlocked('topgolf', (q) => l.state(q))).toBe(true);
+  });
+
   it("plays Dad's photo list quest, after golf: the list, then the back deck opens the drone", () => {
     const l = log({ [INTRO_QUEST]: { state: 'done' } });
     expect(l.start('drone')).toBe(false);
@@ -299,7 +313,7 @@ describe('minigame quests', () => {
   });
 
   it("plays Dad's cat tree quest, after golf: the rope from Olivia, the toys by the creek, then home to Stormy", () => {
-    const l = log({ [INTRO_QUEST]: { state: 'done' }, archery: { state: 'done' }, horses: { state: 'done' }, drone: { state: 'done' } });
+    const l = log({ [INTRO_QUEST]: { state: 'done' }, archery: { state: 'done' }, horses: { state: 'done' }, drone: { state: 'done' }, topgolf: { state: 'done' } });
     expect(l.start('cattree')).toBe(false);
     l.complete('golf');
     expect(l.offeredBy('parent')?.id).toBe('cattree');
@@ -398,16 +412,17 @@ describe('content/dialogue/quests.ink', () => {
     }
   });
 
-  it("Dad's golf invite sets the outcome the game acts on: the range, the course, or nothing", () => {
+  it("Dad's golf invite sets the outcome the game acts on: the course, Topgolf, or nothing", () => {
     const picks: string[] = [];
     // The game reuses one story without resetting it, so each choice must stay on offer
-    // (sticky `+` choices): pick the range twice, then the course, then "Maybe later".
+    // (sticky `+` choices): pick the course twice, then Topgolf, then "Maybe later".
     story.ResetState();
     story.variablesState.$('stage', 'done');
+    story.variablesState.$('topgolf', 'yes');
     for (const choice of [0, 0, 1, 2]) {
       story.ChoosePathString(questKnot('golf', 'invite'));
       while (story.canContinue) story.Continue();
-      expect(story.currentChoices.map((c) => c.text)).toEqual(['The driving range', 'The golf course', 'Maybe later']);
+      expect(story.currentChoices.map((c) => c.text)).toEqual(['The golf course', 'Topgolf', 'Maybe later']);
       story.ChooseChoiceIndex(choice);
       while (story.canContinue) {
         const text = story.Continue()!.trim();
@@ -415,7 +430,17 @@ describe('content/dialogue/quests.ink', () => {
       }
       picks.push(story.variablesState.$('outcome') as string);
     }
-    expect(picks).toEqual(['range', 'range', 'course', '']);
+    expect(picks).toEqual(['course', 'course', 'topgolf', '']);
+
+    // before his quest is done, Topgolf only says what he still needs
+    story.variablesState.$('topgolf', 'no');
+    story.ChoosePathString(questKnot('golf', 'invite'));
+    while (story.canContinue) story.Continue();
+    story.ChooseChoiceIndex(1);
+    let said = '';
+    while (story.canContinue) said += story.Continue();
+    expect(said).toMatch(/Bring me my golf glove/);
+    expect(story.variablesState.$('outcome')).toBe('');
   });
 
   it("Cubby's invite asks who to be: Cubby, the bird, or neither, and can be asked again", () => {

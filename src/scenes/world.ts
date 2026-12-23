@@ -80,6 +80,7 @@ const AUTOSAVE_MS = 10_000;
 const GAME_OF = {
   'hoops-open': 'hoops', 'archery-open': 'archery', 'horse-ride-open': 'horses', 'golf-open': 'golf', 'bird-chase-open': 'bird',
   'fishing-open': 'fishing', 'lava-open': 'lava', 'drone-open': 'drone', 'pancakes-open': 'pancakes', 'snowball-open': 'snowball', 'garden-open': 'garden', 'cat-tree-open': 'cattree',
+  'topgolf-open': 'topgolf',
 } as const satisfies Record<string, Minigame>;
 
 type LayerOf = Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer;
@@ -587,6 +588,7 @@ export class WorldScene extends Phaser.Scene {
     const onArcheryClose = () => this.afterReading();
     const onRideClose = () => this.afterReading();
     const onGolfClose = () => this.afterReading();
+    const onTopgolfClose = () => this.afterReading();
     const onChaseClose = () => this.afterReading();
     const onFishingClose = () => this.afterReading();
     const onPancakesClose = () => this.afterReading();
@@ -642,6 +644,7 @@ export class WorldScene extends Phaser.Scene {
     bus.on('hoops-close', onHoopsClose);
     bus.on('archery-close', onArcheryClose);
     bus.on('golf-close', onGolfClose);
+    bus.on('topgolf-close', onTopgolfClose);
     bus.on('bird-chase-close', onChaseClose);
     bus.on('fishing-close', onFishingClose);
     bus.on('pancakes-close', onPancakesClose);
@@ -662,6 +665,7 @@ export class WorldScene extends Phaser.Scene {
       bus.off('hoops-close', onHoopsClose);
       bus.off('archery-close', onArcheryClose);
       bus.off('golf-close', onGolfClose);
+      bus.off('topgolf-close', onTopgolfClose);
       bus.off('bird-chase-close', onChaseClose);
       bus.off('fishing-close', onFishingClose);
       bus.off('pancakes-close', onPancakesClose);
@@ -1458,7 +1462,7 @@ export class WorldScene extends Phaser.Scene {
       t.animate(0, 0);
     }
     const chat = this.chat(npc?.id ?? speakerOf(knot), knot);
-    const vars = { ...nameVars(this.leader), ...worldVars({ night: this.dark, ...this.looks }), stage: this.quest.stage, route: this.quest.route };
+    const vars = { ...nameVars(this.leader), ...worldVars({ night: this.dark, ...this.looks }), stage: this.quest.stage, route: this.quest.route, topgolf: this.open('topgolf') ? 'yes' : 'no' };
     if (chat?.alone) bus.emit('dialogue-start', chat.knot, vars);
     else bus.emit('dialogue-start', knot, vars, chat?.knot);
   }
@@ -1608,7 +1612,7 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Stop the twins and ask the HUD to start a minigame (hoops, archery, the horse ride, golf, the bird
-   * chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag or Stormy's cat tree), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
+   * chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight, strawberry tag, Stormy's cat tree or Topgolf), with twin i going first. `extra` is the horse to ride, or
    * who to be in the chase ('cubby' or 'bird'), or the drone's map.
    */
   private startMinigame(event: keyof typeof GAME_OF, i: number, extra?: string | FlightMap): void {
@@ -2067,8 +2071,9 @@ export class WorldScene extends Phaser.Scene {
     const who = this.talkingTo;
     this.talkingTo = undefined;
     if (knot === questKnot('golf', 'invite')) {
-      // Dad's golf invite: off to the driving range or the course (or "maybe later")
-      if (outcome === 'range' || outcome === 'course') this.startMinigame('golf-open', this.leader, outcome);
+      // Dad's golf invite: off to the course or to Topgolf (or "maybe later")
+      if (outcome === 'course') this.startMinigame('golf-open', this.leader);
+      if (outcome === 'topgolf') this.startMinigame('topgolf-open', this.leader);
       return;
     }
     if ([questKnot('pancakes', 'invite'), questKnot('garden', 'invite'), questKnot('garden', 'locked')].includes(knot)) {

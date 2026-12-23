@@ -28,14 +28,14 @@ import type { LookId } from './looks';
 import type { Scenario, Spot } from './scenarios';
 
 /** The minigames a quest can unlock. */
-export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'lava' | 'fishing' | 'drone' | 'pancakes' | 'snowball' | 'garden' | 'cattree';
-export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'lava', 'fishing', 'drone', 'pancakes', 'snowball', 'garden', 'cattree'];
+export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'lava' | 'fishing' | 'drone' | 'pancakes' | 'snowball' | 'garden' | 'cattree' | 'topgolf';
+export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'lava', 'fishing', 'drone', 'pancakes', 'snowball', 'garden', 'cattree', 'topgolf'];
 
 /** How the "Quest complete" banner names each minigame it opens. */
 export const UNLOCK_NAMES: Record<Minigame, string> = {
   library: 'The little library', hoops: 'Basketball', archery: 'Archery', trampoline: 'The trampoline', bikes: 'Bike riding', horses: 'Horse riding',
   golf: 'Golf with Dad', bird: 'The bird chase', lava: 'The floor is lava', fishing: 'Fishing at the creek', drone: 'The drone', pancakes: "Mom's pancake stack",
-  snowball: 'The snowball fight', garden: 'Strawberry tag with Mom', cattree: "Stormy's cat tree",
+  snowball: 'The snowball fight', garden: 'Strawberry tag with Mom', cattree: "Stormy's cat tree", topgolf: 'Topgolf with Dad',
 };
 
 /** Something a quest asks the twins to find: drawn in code (objects/quest-items.ts), shown only while it is wanted. */
@@ -121,7 +121,7 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
   },
   {
     // Dad has been practicing his swing in the yard and the field; once his three balls are back,
-    // he takes the twins golfing (a talk with Dad then offers the driving range or the course)
+    // he takes the twins golfing (a talk with Dad then offers the course)
     id: 'golf', title: "Dad's lucky golf balls", kind: 'side', giver: 'parent', after: [INTRO_QUEST], unlocks: 'golf',
     items: [
       { id: 'golf_ball1', spot: { marker: 'home_door', dx: -2, dy: 2 } },
@@ -163,6 +163,18 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
     steps: [
       { id: 'find_watch', goal: "Find {friend1}'s stopwatch by the trampoline", target: 'stopwatch', when: { type: 'picked', item: 'stopwatch' } },
       { id: 'to_playground', goal: 'Take the stopwatch to the playground', target: 'playground', when: { type: 'reached', place: 'playground' } },
+    ],
+  },
+  {
+    // Dad wants to take the twins to Topgolf, at night. He left his golf glove at Marge's when he showed
+    // her his swing, and Mom has to say yes to staying up late. It comes after golf, whose invite then
+    // offers both.
+    id: 'topgolf', title: 'A night out with Dad', kind: 'side', giver: 'parent', after: [INTRO_QUEST, 'golf'], unlocks: 'topgolf',
+    items: [{ id: 'golf_glove', spot: { marker: 'friend2', dx: 2 } }],
+    steps: [
+      { id: 'find_glove', goal: "Find {parent_name}'s golf glove by {friend2}'s house", target: 'golf_glove', when: { type: 'picked', item: 'golf_glove' } },
+      { id: 'ask_mom', goal: 'Ask {parent2_name} if you can stay up late', target: 'parent2', when: { type: 'talked', who: 'parent2' } },
+      { id: 'tell_dad', goal: 'Tell {parent_name} the good news', target: 'parent', when: { type: 'talked', who: 'parent' } },
     ],
   },
   {

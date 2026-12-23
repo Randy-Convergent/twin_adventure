@@ -93,6 +93,7 @@ World.
 - [x] 17. Strawberry tag with Mom, a maze chase where each player picks who to be; unlock quest (#115). — _R8.4_
 - [x] 18. Stormy's cat tree, a climbing game with its own trees; unlock quest (#122). — _R8.4_
 - [x] 19. Easy, medium or hard for each minigame but golf: a card before the game, and "Level" after a round. — _R8.7_
+- [x] 20. Topgolf with Dad, in place of the driving range; unlock quest (#129). — _R8.4_
 
 ## Later (after the birthday)
 

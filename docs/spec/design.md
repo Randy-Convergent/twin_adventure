@@ -44,7 +44,7 @@ Phaser runs **scenes**, each with its own objects and update loop; several run a
 | `BootScene` | Loads every asset: spritesheets, the tilemap, audio, portraits. |
 | `TitleScene` | The cast with names, the pet picker, 1P/2P switch, Continue. |
 | `WorldScene` | The tilemap, characters, physics, the story and quests, gates, bikes, the family ride, walking neighbors, grazing animals, the map popout (a second camera zoomed out over the same world) and teleport. |
-| `HudScene` | Runs on top: goal line and arrow, clue slots, touch controls, dialogue box and portraits, pause menu, map frame, and every minigame screen (library shelf, basketball, archery, horse ride, golf, bird chase, floor-is-lava, fishing, drone, pancake stack, snowball fight, strawberry tag, Stormy's cat tree). |
+| `HudScene` | Runs on top: goal line and arrow, clue slots, touch controls, dialogue box and portraits, pause menu, map frame, and every minigame screen (library shelf, basketball, archery, horse ride, golf, bird chase, floor-is-lava, fishing, drone, pancake stack, snowball fight, strawberry tag, Stormy's cat tree, Topgolf). |
 | `EndScene` | The ending of the intro quest. |
 | `PartyScene` | The Christmas and birthday endings: party, letter, credits ([party-endings.md](../party-endings.md)). World stops for it and starts again from its save. |
 
@@ -72,7 +72,7 @@ Vitest file in `tests/unit/`:
 | `keep-awake.ts` | Keeps the screen on while controllers are used (Screen Wake Lock). |
 | `grid.ts`, `teleport.ts`, `map-view.ts` | Walkable grid, path finding, snapping to open ground, double-tap teleport, map framing. |
 | `fences.ts`, `gates.ts`, `depth.ts`, `facing.ts`, `jump.ts`, `follow-hop.ts` | Fence collision strips, gate rules, draw order, facing, hops, and followers hopping after the leader. |
-| `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `golf-view.ts` (which part of a hole is in view), `golf-round.ts` (stopping a round and carrying on, best rounds), `bird-chase.ts`, `lava.ts`, `fishing.ts`, `drone.ts`, `pancakes.ts`, `snowball.ts`, `garden.ts` (strawberry tag: the maze, who runs where, picking who to be), `cat-tree.ts` (Stormy's cat tree: the trees, climbers, toys and bells) | One file per minigame or activity. |
+| `library.ts`, `hoops.ts`, `archery.ts`, `trampoline.ts`, `bikes.ts`, `family-ride.ts`, `horse-ride.ts`, `golf.ts`, `golf-holes.ts`, `golf-view.ts` (which part of a hole is in view), `golf-round.ts` (stopping a round and carrying on, best rounds), `bird-chase.ts`, `lava.ts`, `fishing.ts`, `drone.ts`, `pancakes.ts`, `snowball.ts`, `garden.ts` (strawberry tag: the maze, who runs where, picking who to be), `cat-tree.ts` (Stormy's cat tree: the trees, climbers, toys and bells), `topgolf.ts` (Topgolf with Dad: the targets, a round, the view from the bay) | One file per minigame or activity. |
 | `party.ts`, `parties.ts` | The party endings: their days, words and previews, and the order of a party. |
 | `birthday.ts`, `christmas.ts` | One party each: its quest, place, song and lines. |
 | `strollers.ts`, `grazing.ts` | Walking neighbors and grazing animals. |
@@ -81,7 +81,7 @@ Vitest file in `tests/unit/`:
 | `menu.ts`, `settings.ts`, `audio-plan.ts`, `footsteps.ts`, `update-gate.ts`, `cast.ts`, `family.ts`, `painted-ground.ts` | Menu items and volume, text speed and the arrow setting, which sound for which event, footfalls and surfaces, when an update may take over, cast order, names, ground chunks. |
 
 `src/ui/` holds the HUD widgets (pause menu, library shelf, basketball court, archery range,
-riding trail, golf course, bird chase, floor-is-lava, fishing creek, drone flight, pancake stack, snowball fight, strawberry tag maze, Stormy's cat tree, map and menu buttons, save file), `src/objects/` reusable game objects
+riding trail, golf course, bird chase, floor-is-lava, fishing creek, drone flight, pancake stack, snowball fight, strawberry tag maze, Stormy's cat tree, Topgolf bay, map and menu buttons, save file), `src/objects/` reusable game objects
 (character animation, follower trail, ground streamer, grazing herd, walking neighbors, driving cars, bike,
 bluebird, silly fish and pancake pictures), `src/dialogue/` the Ink runner and line tags, `src/audio/` the audio director and mute
 button.
@@ -145,7 +145,7 @@ button.
   places and clue icons line up.
 - Tags: `# speaker: Name` picks the portrait; `# show: drawing` pops up a picture.
 - A choice can set the Ink variable `outcome`, which `dialogue-end` passes on (Dad's golf invite:
-  range or course).
+  course or Topgolf).
 - `small_talk.ink` (knots `talk_<who>_<subject>`) has what people say about the night, the snow and
   the Christmas lights. `services/small-talk.ts` picks when: once, before a person's other lines,
   when something is new; then in turns with their usual lines. `dialogue-start` carries that knot as

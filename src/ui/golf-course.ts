@@ -3,8 +3,7 @@ import { FONT, UI_ZOOM } from '../config';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
-  AIM_STEP, BALLS_PER_TURN, CLUBS, CourseGame, FLAGS, RangeGame, courseMessage, distance, flagAt, golfKey, powerAt, rangeMessage,
-  rangeWords, scoreName, shotWords, turnAim, type GolfInput, type Point, type RangeBall, type Shot,
+  AIM_STEP, CourseGame, courseMessage, distance, golfKey, powerAt, scoreName, shotWords, turnAim, type GolfInput, type Point, type Shot,
 } from '../services/golf';
 import { COURSE_NAME, HOLES } from '../services/golf-holes';
 import { keepBest, keepRound, keptRound } from '../services/golf-round';
@@ -14,13 +13,9 @@ import { paintHole } from './golf-ground';
 import { ChoiceButtons, type ChoiceButton } from './choice-buttons';
 import { viewSize } from './view';
 
-/** Which golf Dad takes the twins to. */
-export type GolfMode = 'range' | 'course';
-
 /** What a golf swing sounds like (the audio director listens for 'golf-shot'). */
-export type GolfSound = 'hit' | 'holed' | 'flag' | 'splash';
+export type GolfSound = 'hit' | 'holed' | 'splash';
 
-const ROUGH = 0x4f8a3a;
 const BTN = 0x3f7ac8;
 const BTN_IDLE = 0x2a2d4a;
 const GOLD = 0xffd166;
@@ -29,10 +24,6 @@ const PANEL = 0x1d1b2e;
 const BTN_H = 44;
 /** The walking sheets: frame 0 is standing facing us. */
 const FACING_DOWN = 0;
-/** The range drawn as a hole: the mat at the bottom middle, the flags straight up from it (yards). */
-const RANGE_W = 140;
-const RANGE_H = 216;
-const MAT = { x: RANGE_W / 2, y: RANGE_H - 10 };
 /** The canvases the hole is painted on: the ground in view, and the little map of the whole hole. */
 const GROUND_KEY = 'golf-ground';
 const MAP_KEY = 'golf-map';
@@ -45,7 +36,7 @@ const MAP_H = 104;
 const TURN_SPEED = 0.9;
 
 /**
- * Golf with Dad on screen: a hole (or the driving range) seen from above on the left, and on the
+ * Golf with Dad on screen: a hole seen from above on the left, and on the
  * right the scoreboard, Dad and the golfer, the power meter and the buttons. Rules are in
  * services/golf.ts; the holes in services/golf-holes.ts.
  *
@@ -68,9 +59,7 @@ const TURN_SPEED = 0.9;
  */
 export class GolfCourse {
   private root?: Phaser.GameObjects.Container;
-  private mode: GolfMode = 'course';
   private course?: CourseGame;
-  private range?: RangeGame;
   private names: string[] = [];
   private clock = 0;
   /** -1, 0 or 1 while Left or Right is held (keys are tracked by keydown and keyup, buttons by touch). */
@@ -96,7 +85,7 @@ export class GolfCourse {
   private status!: Phaser.GameObjects.Text;
   private word!: Phaser.GameObjects.Text;
   private meter!: { left: number; width: number; y: number };
-  /** Marks on the power meter: the power that reaches the target (or each flag on the range). */
+  /** Marks on the power meter: the power that reaches the target. */
   private goals!: Phaser.GameObjects.Graphics;
   private marker!: Phaser.GameObjects.Triangle;
   private swingButton!: Phaser.GameObjects.Container;
@@ -123,22 +112,19 @@ export class GolfCourse {
     return !!this.root;
   }
 
-  /** The phase of whichever game is open (the e2e test reads it). */
+  /** The round's phase, while golf is open (the e2e test reads it). */
   get phase(): string | undefined {
-    return (this.course ?? this.range)?.phase;
+    return this.course?.phase;
   }
 
   /** Open with these twins (0 or 1) playing, in this order. */
-  open(players: number[], mode: GolfMode = 'course'): void {
+  open(players: number[]): void {
     if (this.root) return;
-    this.mode = mode;
-    const kept = mode === 'course' ? keptRound(storage(), players, HOLES) : undefined;
-    this.course = mode === 'course' ? (kept ?? new CourseGame(players, HOLES)) : undefined;
-    this.range = mode === 'range' ? new RangeGame(players) : undefined;
-    this.names = (this.course?.players ?? players).map((i) => family.twins[i]!.name);
+    const kept = keptRound(storage(), players, HOLES);
+    this.course = kept ?? new CourseGame(players, HOLES);
+    this.names = this.course.players.map((i) => family.twins[i]!.name);
     this.turning = 0;
     this.draw();
-    if (mode === 'range') this.drawRange();
     this.startSwing();
     if (kept) this.askCarryOn();
   }
@@ -162,7 +148,7 @@ export class GolfCourse {
     for (const key of [GROUND_KEY, MAP_KEY]) if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
     this.panel = undefined;
     this.choices = undefined;
-    this.course = this.range = undefined;
+    this.course = undefined;
     this.turning = 0;
     this.onClose();
   }
@@ -189,7 +175,7 @@ export class GolfCourse {
 
   /** A press from a key, a controller button or the screen. Shoot keeps the aim, then swings; while a card is up only quit works. */
   press(i: GolfInput): void {
-    const g = this.course ?? this.range;
+    const g = this.course;
     if (!this.root || !g) return;
     if (i === 'quit') this.close();
     else if (this.panel) return;
@@ -206,7 +192,7 @@ export class GolfCourse {
 
   /** Every frame from the HUD scene: turn the aim while Left or Right is held, and run the power meter. */
   tick(deltaMs: number): void {
-    const g = this.course ?? this.range;
+    const g = this.course;
     if (!this.root || !g) return;
     if (this.panel) return;
     if (g.phase === 'aim' && this.turning) {
@@ -220,7 +206,7 @@ export class GolfCourse {
   }
 
   private nudge(dir: number): void {
-    const g = this.course ?? this.range;
+    const g = this.course;
     if (!g || g.phase !== 'aim' || this.panel) return;
     this.aim = turnAim(this.aim, dir * AIM_STEP, g.baseAim);
     this.drawAim();
@@ -229,20 +215,20 @@ export class GolfCourse {
   // ------------------------------------------------------------------ play
   /** Ready for the next swing: on the course the view moves to where the ball is now. */
   private startSwing(): void {
-    const g = this.course ?? this.range!;
-    if (this.course) this.drawHole();
+    const g = this.course!;
+    this.drawHole();
     this.aim = g.baseAim;
     this.clock = 0;
     this.marker.x = this.meter.left;
-    const who = this.course ? this.course.player : this.range!.player;
+    const who = g.player;
     if (this.scene.textures.exists(family.twins[who]!.sprite)) this.golfer.setTexture(family.twins[who]!.sprite, FACING_DOWN);
     const at = this.ballPoint();
     this.ball.setPosition(at.x, at.y).setScale(this.ballSize).setVisible(true);
     this.shadow.setPosition(at.x, at.y + this.ballSize).setScale(this.ballSize).setVisible(true);
     this.swingLabel.setText('Aim it!');
     this.steer.forEach((b) => b.setVisible(true));
-    const two = (this.course?.players ?? this.range!.players).length > 1;
-    const name = this.names[this.course ? this.course.who : this.range!.turn];
+    const two = g.players.length > 1;
+    const name = this.names[g.who];
     this.status.setVisible(true).setText(`${two ? `${name}'s turn · ` : ''}steer with ◀ ▶, then Aim it!`);
     this.swingButton.setVisible(true);
     this.drawInfo();
@@ -258,15 +244,8 @@ export class GolfCourse {
     this.aimLine.clear();
     this.scene.tweens.add({ targets: this.golfer, angle: { from: -12, to: 10 }, duration: 160, yoyo: true });
     bus.emit('golf-shot', 'hit' satisfies GolfSound);
-    if (this.course) {
-      const g = this.course;
-      const s = g.swing(power)!;
-      this.flyShot(s, () => this.afterShot(s));
-    } else {
-      const g = this.range!;
-      const b = g.swing(power)!;
-      this.flyRange(b, () => this.afterRangeBall(b));
-    }
+    const s = this.course!.swing(power)!;
+    this.flyShot(s, () => this.afterShot(s));
   }
 
   private afterShot(s: Shot): void {
@@ -300,31 +279,13 @@ export class GolfCourse {
     if (this.course) keepRound(storage(), this.course);
   }
 
-  private afterRangeBall(b: RangeBall): void {
-    const g = this.range!;
-    if (b.points) bus.emit('golf-shot', 'flag' satisfies GolfSound);
-    this.say(b.points ? `${rangeWords(b)}  +${b.points}` : rangeWords(b), b.points === 10);
-    this.drawBoard();
-    this.scene.time.delayedCall(900, () => {
-      if (!this.root || this.range !== g) return;
-      this.word.setAlpha(0);
-      const newTurn = g.turnEnding && g.turn + 1 < g.players.length;
-      g.landed();
-      if (g.phase === 'over') this.showEnd();
-      else {
-        if (newTurn) this.marks.removeAll(true); // a clear range for the next twin
-        this.startSwing();
-      }
-    });
-  }
-
   private say(text: string, gold: boolean): void {
     this.word.setText(text).setColor(gold ? '#ffd166' : '#ffffff').setAlpha(1).setScale(0.6);
     this.scene.tweens.add({ targets: this.word, scale: 1, duration: 260, ease: 'Back.Out' });
   }
 
   private playAgain(): void {
-    (this.course ?? this.range)!.again();
+    this.course!.again();
     this.keep();
     this.closePanel();
     this.marks.removeAll(true);
@@ -357,39 +318,32 @@ export class GolfCourse {
     this.ball.setVisible(false);
     this.shadow.setVisible(false);
     this.aimLine.clear();
-    const msg = this.course ? courseMessage(this.course, this.names) : rangeMessage(this.range!, this.names);
-    let more = '';
-    if (this.course) {
-      const beat = keepBest(storage(), this.course);
-      if (beat.length) more = `New best round for ${beat.map((i) => this.names[i]).join(' and ')}!`;
-    } else more = this.names.map((n, i) => `${n}: ${this.range!.scores[i]} pts`).join('   ·   ');
-    this.openPanel(msg, [
+    const beat = keepBest(storage(), this.course!);
+    this.openPanel(courseMessage(this.course!, this.names), [
       { label: 'Play again', run: () => this.playAgain() },
       { label: 'Done', run: () => this.press('quit') },
-    ], more);
+    ], beat.length ? `New best round for ${beat.map((i) => this.names[i]).join(' and ')}!` : '');
   }
 
-  /** A card with a heading, the scorecard (on the course), some words and two buttons. */
+  /** A card with a heading, the scorecard, some words and two buttons. */
   private openPanel(title: string, buttons: ChoiceButton[], words = ''): void {
     this.closePanel();
     const s = this.scene;
     const { width, height } = viewSize(s);
     const w = 440;
-    const rows = this.course ? this.names.length + 2 : 0;
+    const rows = this.names.length + 2;
     const h = 128 + rows * 20 + (words ? 18 * words.split('\n').length : 0);
     const box = s.add.container(width / 2, height / 2);
     // the card takes taps itself, so one beside its buttons does nothing to the course behind it
     box.add(s.add.rectangle(0, 0, w, h, PANEL, 0.97).setStrokeStyle(3, 0xf4e9c8).setInteractive());
-    if (this.course) box.add(this.badge(-w / 2 + 8, -h / 2 + 8, 64)); // over the card's corner, like a sticker
+    box.add(this.badge(-w / 2 + 8, -h / 2 + 8, 64)); // over the card's corner, like a sticker
     let y = -h / 2 + 26;
     box.add(s.add.text(0, y, title, {
       fontFamily: FONT, fontSize: '18px', color: '#ffd166', fontStyle: 'bold', align: 'center', wordWrap: { width: w - 24 },
     }).setOrigin(0.5).setStroke('#000000', 3));
     y += 26;
-    if (this.course) {
-      this.scorecard(box, y, w - 28);
-      y += rows * 20 + 4;
-    }
+    this.scorecard(box, y, w - 28);
+    y += rows * 20 + 4;
     if (words) {
       box.add(s.add.text(0, y, words, { fontFamily: FONT, fontSize: '13px', color: '#cfe8ff', align: 'center', lineSpacing: 3 }).setOrigin(0.5, 0));
     }
@@ -439,14 +393,13 @@ export class GolfCourse {
   }
 
   // ------------------------------------------------------------------ the ball's flight
-  /** Yards on the hole (or the range, from the mat) to points on screen. */
+  /** Yards on the hole to points on screen. */
   private toScreen(p: Point): Point {
-    const q = this.course ? p : { x: MAT.x + p.x, y: MAT.y + p.y };
-    return { x: this.origin.x + q.x * this.scale, y: this.origin.y + q.y * this.scale };
+    return { x: this.origin.x + p.x * this.scale, y: this.origin.y + p.y * this.scale };
   }
 
   private ballPoint(): Point {
-    return this.toScreen(this.course ? this.course.ball : { x: 0, y: 0 });
+    return this.toScreen(this.course!.ball);
   }
 
   /** The ball flies from `a` to `b` on an arc (its shadow on the ground), then calls done. */
@@ -520,16 +473,6 @@ export class GolfCourse {
     else this.arc(from, land, 10 + 30 * Math.min(1, Math.hypot(land.x - from.x, land.y - from.y) / 120), afterAir);
   }
 
-  private flyRange(b: RangeBall, done: () => void): void {
-    const from = this.toScreen({ x: 0, y: 0 });
-    const to = this.toScreen(b.landed);
-    this.arc(from, to, 40, () => {
-      // the ball stays where it came down, so the twins can see all five
-      this.marks.add(this.scene.add.circle(to.x, to.y, 2.5, b.points ? GOLD : 0xffffff).setStrokeStyle(1, 0x000000, 0.6));
-      done();
-    });
-  }
-
   private splash(at: Point): void {
     for (let k = 0; k < 2; k++) {
       const ring = this.scene.add.circle(at.x, at.y, 3).setStrokeStyle(1.5, 0xffffff, 1);
@@ -545,7 +488,7 @@ export class GolfCourse {
     const cx = width / 2;
     const shade = s.add.rectangle(0, 0, width, height, 0x000000, 0.6).setOrigin(0, 0).setInteractive();
     shade.on('pointerdown', () => {
-      const g = this.course ?? this.range;
+      const g = this.course;
       if (g && !this.panel && (g.phase === 'aim' || g.phase === 'power')) this.press('shoot');
     });
     this.root = s.add.container(0, 0, [shade]).setDepth(300);
@@ -580,9 +523,8 @@ export class GolfCourse {
     const pcx = px + panelW / 2;
     this.add(s.add.rectangle(px, 6, panelW, height - 12, PANEL, 0.9).setOrigin(0, 0).setStrokeStyle(2, 0xf4e9c8));
     this.add(this.button(right - 50, 32, 80, 'Done', () => this.press('quit')));
-    const course = this.mode === 'course';
-    if (course) this.add(this.badge(px + 20, 30, 30));
-    this.add(s.add.text(px + (course ? 38 : 10), course ? 22 : 18, course ? COURSE_NAME : 'Driving range', {
+    this.add(this.badge(px + 20, 30, 30));
+    this.add(s.add.text(px + 38, 22, COURSE_NAME, {
       fontFamily: FONT, fontSize: '14px', color: '#ffd166', fontStyle: 'bold',
     }));
     this.board = s.add.container(px + 8, 60);
@@ -710,58 +652,23 @@ export class GolfCourse {
     this.ground.add(this.badge(x, y - 30, 48));
   }
 
-  /** The driving range: stripes, a line every 50 yards, and the three flags on their round greens. */
-  private drawRange(): void {
-    const s = this.scene;
-    const v = this.view;
-    const k = (this.scale = Math.min(v.w / RANGE_W, v.h / RANGE_H));
-    const o = (this.origin = { x: v.x + (v.w - RANGE_W * k) / 2, y: v.y + (v.h - RANGE_H * k) / 2 });
-    this.ballSize = 1;
-    this.map = undefined;
-    const g = s.add.graphics();
-    this.ground.add(g);
-    g.fillStyle(ROUGH, 1).fillRect(o.x, o.y, RANGE_W * k, RANGE_H * k);
-    for (let y = 0; y < RANGE_H; y += 12) g.fillStyle(0x6db34f, 1).fillRect(o.x, o.y + y * k, RANGE_W * k, 6 * k);
-    for (let yd = 50; yd <= 200; yd += 50) {
-      const y = o.y + (MAT.y - yd) * k;
-      g.lineStyle(1, 0xffffff, 0.5).lineBetween(o.x, y, o.x + RANGE_W * k, y);
-      this.ground.add(s.add.text(o.x + 3, y - 1, `${yd}`, { fontFamily: FONT, fontSize: '9px', color: '#ffffff' }).setOrigin(0, 1).setAlpha(0.8));
-    }
-    FLAGS.forEach((f, i) => {
-      const c = this.toScreen(flagAt(i));
-      g.fillStyle(0x9be37f, 1).fillCircle(c.x, c.y, f.r * k);
-      g.lineStyle(1.5, f.color, 1).strokeCircle(c.x, c.y, f.r * k);
-      g.lineStyle(1.5, 0xffffff, 1).lineBetween(c.x, c.y, c.x, c.y - 16);
-      g.fillStyle(f.color, 1).fillTriangle(c.x, c.y - 16, c.x + 10, c.y - 12, c.x, c.y - 8);
-      this.ground.add(s.add.text(c.x + f.r * k + 3, c.y, `${f.points}`, {
-        fontFamily: FONT, fontSize: '10px', color: '#ffffff', fontStyle: 'bold',
-      }).setOrigin(0, 0.5).setStroke('#000000', 3));
-    });
-    const mat = this.toScreen({ x: 0, y: 0 });
-    g.fillStyle(0x3d6b35, 1).fillRect(mat.x - 9, mat.y - 6, 18, 12);
-    g.lineStyle(1, 0xd9f0c8, 1).strokeRect(mat.x - 9, mat.y - 6, 18, 12);
-  }
-
-  /** Little flags standing on the power meter: swing when the marker is there and the ball gets to the target. */
+  /** A little flag standing on the power meter: swing when the marker is there and the ball gets to the target. */
   private drawGoals(): void {
     const m = this.meter;
     const g = this.goals.clear();
-    const goals = this.course
-      ? [{ power: this.course.targetPower, color: this.course.target === this.course.current.pin ? 0xe2483d : GOLD }]
-      : FLAGS.map((f) => ({ power: f.distance / CLUBS.driver.max, color: f.color as number }));
-    for (const { power, color } of goals) {
-      const x = m.left + power * m.width;
-      g.lineStyle(4, 0x1d1b2e, 1).lineBetween(x, m.y - 7, x, m.y + 9);
-      g.lineStyle(2.5, 0xffffff, 1).lineBetween(x, m.y - 7, x, m.y + 15);
-      g.fillStyle(color, 1).fillTriangle(x + 1, m.y + 8, x + 11, m.y + 12, x + 1, m.y + 16);
-    }
+    const { target, targetPower: power, current } = this.course!;
+    const color = target === current.pin ? 0xe2483d : GOLD;
+    const x = m.left + power * m.width;
+    g.lineStyle(4, 0x1d1b2e, 1).lineBetween(x, m.y - 7, x, m.y + 9);
+    g.lineStyle(2.5, 0xffffff, 1).lineBetween(x, m.y - 7, x, m.y + 15);
+    g.fillStyle(color, 1).fillTriangle(x + 1, m.y + 8, x + 11, m.y + 12, x + 1, m.y + 16);
   }
 
   /** The aim: a dotted line from the ball as far as a full swing goes, and (during the swing) where this much power lands. */
   private drawAim(power?: number): void {
-    const g = this.course ?? this.range;
+    const g = this.course;
     if (!g || (g.phase !== 'aim' && g.phase !== 'power')) return;
-    const reach = this.course ? this.course.reach : CLUBS.driver.max;
+    const reach = g.reach;
     const from = this.ballPoint();
     const dx = Math.cos(this.aim);
     const dy = Math.sin(this.aim);
@@ -770,9 +677,9 @@ export class GolfCourse {
     a.fillStyle(0xffffff, 0.9);
     for (let d = 6; d < len; d += 6) a.fillCircle(from.x + dx * d, from.y + dy * d, 1);
     a.lineStyle(1.5, 0xffffff, 0.9).strokeCircle(from.x + dx * len, from.y + dy * len, 4);
-    if (this.course && this.course.target !== this.course.current.pin) {
+    if (g.target !== g.current.pin) {
       // the spot Dad would play to
-      const spot = this.toScreen(this.course.target);
+      const spot = this.toScreen(g.target);
       a.lineStyle(2.5, GOLD, 1).strokeCircle(spot.x, spot.y, 9);
     }
     if (power !== undefined) {
@@ -781,32 +688,24 @@ export class GolfCourse {
     }
   }
 
-  /** The hole's name, par, stroke and club (or the ball count on the range), and Dad's tip. */
+  /** The hole's name, par, stroke and club, and Dad's tip. */
   private drawInfo(): void {
-    if (this.course) {
-      const g = this.course;
-      const h = g.current;
-      this.info.setText(`Hole ${g.hole + 1} of ${g.holes.length}: ${h.name}\nPar ${h.par} · Stroke ${g.strokes + 1} · ${g.club.name}\n${Math.max(1, Math.round(distance(g.ball, h.pin)))} yards to the flag${h.hill ? `, ${h.hill}hill` : ''}`);
-      const tip = g.club.id === 'putter' ? 'Time to putt! Swing when the arrow is over the little flag.'
-        : g.lie === 'sand' ? 'Sand is soft, so give it a big swing!' : h.tip;
-      this.tip.setText(`Dad: "${tip}"`);
-    } else {
-      const g = this.range!;
-      this.info.setText(`Ball ${BALLS_PER_TURN - g.ballsLeft + 1} of ${BALLS_PER_TURN} · Driver\nLand on a flag's green!`);
-      this.tip.setText('Dad: "The far blue flag is worth the most. Nice smooth swing!"');
-    }
+    const g = this.course!;
+    const h = g.current;
+    this.info.setText(`Hole ${g.hole + 1} of ${g.holes.length}: ${h.name}\nPar ${h.par} · Stroke ${g.strokes + 1} · ${g.club.name}\n${Math.max(1, Math.round(distance(g.ball, h.pin)))} yards to the flag${h.hill ? `, ${h.hill}hill` : ''}`);
+    const tip = g.club.id === 'putter' ? 'Time to putt! Swing when the arrow is over the little flag.'
+      : g.lie === 'sand' ? 'Sand is soft, so give it a big swing!' : h.tip;
+    this.tip.setText(`Dad: "${tip}"`);
   }
 
-  /** The scoreboard: each twin's name and strokes (or points), the one playing now in gold. */
+  /** The scoreboard: each twin's name and strokes, the one playing now in gold. */
   private drawBoard(): void {
     const s = this.scene;
     this.board.removeAll(true);
-    const names = this.names;
-    names.forEach((n, i) => {
-      const on = this.course ? i === this.course.who && this.course.phase !== 'over' : i === this.range!.turn && this.range!.phase !== 'over';
-      const score = this.course
-        ? `${this.course.totals[i]}${on && this.course.strokes ? ` (${this.course.strokes} on this hole)` : ''}`
-        : `${this.range!.scores[i]} pts`;
+    const g = this.course!;
+    this.names.forEach((n, i) => {
+      const on = i === g.who && g.phase !== 'over';
+      const score = `${g.totals[i]}${on && g.strokes ? ` (${g.strokes} on this hole)` : ''}`;
       this.board.add(s.add.text(0, i * 20, `${n}: ${score}`, {
         fontFamily: FONT, fontSize: '13px', color: on ? '#ffd166' : '#ffffff', fontStyle: 'bold',
       }));

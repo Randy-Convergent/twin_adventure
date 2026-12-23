@@ -11,7 +11,7 @@ export function itemKey(id: string): string {
 const OUTLINE = 0x1d1b2e;
 
 /**
- * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls, a blue feather, a stopwatch, a fishing pole, a photo list, a basket of eggs, a bucket of blueberries, a pair of mittens, a basket of strawberries, a basket of cat toys) once, into
+ * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls, a blue feather, a stopwatch, a fishing pole, a photo list, a basket of eggs, a bucket of blueberries, a pair of mittens, a basket of strawberries, a basket of cat toys, a golf glove) once, into
  * textures, so each one is an ordinary image afterwards. An item with no drawing here gets a gold
  * star, so new quest data never breaks the game.
  */
@@ -207,6 +207,21 @@ const DRAW: Record<string, (g: Phaser.GameObjects.Graphics) => void> = {
   golf_ball1: golfBall,
   golf_ball2: golfBall,
   golf_ball3: golfBall,
+  golf_glove(g) {
+    // a white glove with its fingers up, and a blue strap at the wrist
+    const hand = (grow: number) => {
+      for (const [x, y, h] of [[11, 14, 18], [18, 8, 22], [25, 7, 22], [32, 11, 20]] as const) g.fillRoundedRect(x - grow, y - grow, 6 + 2 * grow, h + 2 * grow, 3 + grow);
+      g.fillRoundedRect(11 - grow, 22 - grow, 27 + 2 * grow, 18 + 2 * grow, 5 + grow);
+      g.fillEllipse(8, 29, 9 + 2 * grow, 14 + 2 * grow);
+    };
+    g.fillStyle(OUTLINE, 1);
+    hand(2);
+    g.fillStyle(0xf7f7fb, 1);
+    hand(0);
+    g.lineStyle(1.5, 0xc9ccd6, 1).lineBetween(17.5, 16, 17.5, 25).lineBetween(24.5, 14, 24.5, 25).lineBetween(31.5, 15, 31.5, 25);
+    g.fillStyle(OUTLINE, 1).fillRect(11, 36, 28, 9);
+    g.fillStyle(0x3a86ff, 1).fillRect(13, 38, 24, 5);
+  },
   apple(g) {
     g.fillStyle(0xd83a3a, 1).fillCircle(c - 5, c + 8, 11).fillCircle(c + 5, c + 8, 11);
     g.lineStyle(2, OUTLINE, 1).strokeCircle(c - 5, c + 8, 11).strokeCircle(c + 5, c + 8, 11);
