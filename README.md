@@ -99,7 +99,7 @@ whose header lists every event): `dialogue-start`, `quest-updated`, `map-toggle`
 Vitest tests:
 
 - `quest.ts`: the story's state machine (parents, three clues and friends, find the pet, go home). The twins choose which of the first two clues comes first (a `Route`, kept in the save).
-- `quest-log.ts`: the quest system. Quests are data (steps with a goal, an arrow target and the event that finishes them); the log tracks each quest's state (locked, available, active, done) and saves it. `quests.ts` lists the game's quests, with the lost-pet story as the intro quest. Each minigame (library, basketball, archery, trampoline, bikes, horse riding, golf, the bird chase, floor-is-lava, fishing, the drone, the pancake stack, the snowball fight) has a side quest that unlocks it, offered by a family member or friend once the pet is home; the HUD's goal line tracks the current quest and the pause menu's Quests page lists them, with an "Unlock all games" switch.
+- `quest-log.ts`: the quest system. Quests are data (steps with a goal, an arrow target and the event that finishes them); the log tracks each quest's state (locked, available, active, done) and saves it. `quests.ts` lists the game's quests, with the lost-pet story as the intro quest. Each minigame (library, basketball, archery, trampoline, bikes, horse riding, golf, the bird chase, floor-is-lava, fishing, the drone, the pancake stack, the snowball fight, strawberry tag) has a side quest that unlocks it, offered by a family member or friend once the pet is home; the HUD's goal line tracks the current quest and the pause menu's Quests page lists them, with an "Unlock all games" switch.
 - `save.ts`: the autosave (story step, pet, where the twins stand) in localStorage, and the save file the pause menu downloads or loads (every `twin-adventure.*` key). Versioned JSON with a `savedAt` time, ready for a cloud copy later.
 - `scenarios.ts`: the lost-pet scenarios as data: which pet is lost, its three clues (icon and
   place), where it hides and which pet leads the way. Places are a map marker or a prop (`barn`,
@@ -259,6 +259,16 @@ lands exactly in the middle; a miss flops on the table, with batter for three of
 or topple together. The tallest tower is saved on the device (`twin-adventure.pancakes`). The numbers
 to tune are at the top of `services/pancakes.ts`; the screen is `ui/pancake-stack.ts`, with the
 pancakes drawn in code (`objects/pancake-pictures.ts`).
+
+**Strawberry tag with Mom.** Talk to Mom once every friend is invited. First come the cards: each
+player picks Mom, a twin or a friend, and the game plays everyone else (in 2P the first to pick
+someone gets them). Then Mom runs through a hedge maze picking strawberries while the other five
+chase her. Everyone keeps running until a hedge stops them; the arrow keys, a stick or a swipe turns
+them, and in 2P each half of the screen is one player's. Catching Mom is a group hug, and three hugs
+win for the chasers. A soap bucket turns it around for a few seconds: whoever Mom tags trots back to
+the picnic blanket covered in bubbles. Every berry picked wins for Mom. Each garden is a new maze
+made from a seed. The numbers to tune are at the top of `services/garden.ts`; the screen is
+`ui/garden-maze.ts`.
 
 **Trampoline.** A round trampoline stands in the next-door neighbor's backyard (the map's
 `trampoline` marker), through the gate in their side yard. Standing on the mat, a twin hops by

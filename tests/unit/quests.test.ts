@@ -5,7 +5,7 @@ import { INTRO_QUEST, ORDER, Quest, introQuest } from '../../src/services/quest'
 import { QuestLog, type SavedQuest } from '../../src/services/quest-log';
 import { christmasParty } from '../../src/services/christmas';
 import {
-  HOME_PET, MINIGAMES, SIDE_QUESTS, allQuests, cubbyKnot, giverNames, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, snowTalkDue, stickerBookOpen, unlockAllOn, unlockName,
+  HOME_PET, MINIGAMES, SIDE_QUESTS, allQuests, cubbyKnot, giverNames, isUnlocked, loadUnlockAll, parent2InviteKnot, parentGolfKnot, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, snowTalkDue, stickerBookOpen, unlockAllOn, unlockName,
 } from '../../src/services/quests';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -281,6 +281,23 @@ describe('minigame quests', () => {
     expect(isUnlocked('pancakes', (q) => l.state(q))).toBe(true);
   });
 
+  it("plays Mom's tag quest, after the pancakes: every friend, the berry basket, then back to Mom", () => {
+    const l = log({ [INTRO_QUEST]: { state: 'done' }, bikes: { state: 'done' } });
+    expect(l.start('garden')).toBe(false);
+    l.complete('pancakes');
+    expect(l.offeredBy('parent2')?.id).toBe('garden');
+    expect(l.start('garden')).toBe(true);
+    for (const who of ['friend1', 'friend2', 'friend3']) {
+      expect(l.step('garden')?.target).toBe(who);
+      expect(l.handle({ type: 'talked', who })).toEqual([{ quest: 'garden', kind: 'step' }]);
+    }
+    expect(l.handle({ type: 'talked', who: 'parent2' })).toEqual([]); // the basket first
+    l.handle({ type: 'picked', item: 'berry_basket' });
+    expect(isUnlocked('garden', (q) => l.state(q))).toBe(false);
+    expect(l.handle({ type: 'talked', who: 'parent2' })).toEqual([{ quest: 'garden', kind: 'done' }]);
+    expect(isUnlocked('garden', (q) => l.state(q))).toBe(true);
+  });
+
   it('two quests waiting to talk to Mom are finished by two talks, not one', () => {
     const l = log({ [INTRO_QUEST]: { state: 'done' }, trampoline: { state: 'active', step: 'ask_mom' }, pancakes: { state: 'active', step: 'give_food' } });
     expect(l.handle({ type: 'talked', who: 'parent2' }, 'trampoline')).toEqual([{ quest: 'trampoline', kind: 'step' }]);
@@ -427,11 +444,16 @@ describe('content/dialogue/quests.ink', () => {
   });
 
   it('Mom invites the twins to stack pancakes, by the same rules as Dad and golf, and takes no for an answer', () => {
-    expect(parent2PancakeKnot('done', true, 'done')).toBe('q_pancakes_invite');
-    expect(parent2PancakeKnot('intro', true, undefined)).toBeUndefined();
-    expect(parent2PancakeKnot('go_home', true, undefined)).toBeUndefined();
-    expect(parent2PancakeKnot('done', false, 'active')).toBe('q_pancakes_locked');
-    expect(parent2PancakeKnot('done', false, 'available')).toBeUndefined();
+    const says = (stage: string, open: string[], active?: string) => parent2InviteKnot(stage, (g) => open.includes(g), (q) => (q === active ? 'active' : 'available'));
+    expect(says('done', ['pancakes'])).toBe('q_pancakes_invite');
+    expect(says('intro', ['pancakes'])).toBeUndefined();
+    expect(says('go_home', ['pancakes'])).toBeUndefined();
+    expect(says('done', [], 'pancakes')).toBe('q_pancakes_locked');
+    expect(says('done', [])).toBeUndefined();
+    // strawberry tag comes later, and her invite then offers both
+    expect(says('done', ['pancakes'], 'garden')).toBe('q_garden_locked');
+    expect(says('done', ['pancakes', 'garden'])).toBe('q_garden_invite');
+    expect(says('go_home', ['pancakes', 'garden'])).toBeUndefined();
     const picks: string[] = [];
     story.ResetState();
     story.variablesState.$('stage', 'done');
@@ -444,6 +466,15 @@ describe('content/dialogue/quests.ink', () => {
       picks.push(story.variablesState.$('outcome') as string);
     }
     expect(picks).toEqual(['stack', 'stack', '']);
+    const ask = (moment: string, choice: number) => {
+      story.ChoosePathString(questKnot('garden', moment));
+      while (story.canContinue) story.Continue();
+      story.ChooseChoiceIndex(choice);
+      while (story.canContinue) story.Continue();
+      return story.variablesState.$('outcome') as string;
+    };
+    expect([0, 1, 2].map((i) => ask('invite', i))).toEqual(['tag', 'stack', '']);
+    expect([0, 1].map((i) => ask('locked', i))).toEqual(['stack', '']);
   });
 
   it('never calls the twins "detectives" (the parent asked for that)', () => {

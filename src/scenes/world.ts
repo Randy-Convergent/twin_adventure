@@ -19,7 +19,7 @@ import {
 import { readPads } from '../services/pads';
 import { CLUE_SLOTS, INTRO_QUEST, Quest, STAGES, isRoute, type ClueSlot, type Stage } from '../services/quest';
 import {
-  HOME_PET, KEY_QUEST, SIDE_QUESTS, SNOW_QUEST, allQuests, cubbyKnot, giverNames, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, snowTalkDue, stickerBookOpen, unlockAllOn, unlockName, type Minigame,
+  HOME_PET, KEY_QUEST, SIDE_QUESTS, SNOW_QUEST, allQuests, cubbyKnot, giverNames, isUnlocked, loadUnlockAll, parent2InviteKnot, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, snowTalkDue, stickerBookOpen, unlockAllOn, unlockName, type Minigame,
 } from '../services/quests';
 import { HintClock, hintTopic } from '../services/hints';
 import type { QuestChange } from '../services/quest-log';
@@ -77,7 +77,7 @@ const AUTOSAVE_MS = 10_000;
 /** The minigame each "open" event starts. */
 const GAME_OF = {
   'hoops-open': 'hoops', 'archery-open': 'archery', 'horse-ride-open': 'horses', 'golf-open': 'golf', 'bird-chase-open': 'bird',
-  'fishing-open': 'fishing', 'lava-open': 'lava', 'drone-open': 'drone', 'pancakes-open': 'pancakes', 'snowball-open': 'snowball',
+  'fishing-open': 'fishing', 'lava-open': 'lava', 'drone-open': 'drone', 'pancakes-open': 'pancakes', 'snowball-open': 'snowball', 'garden-open': 'garden',
 } as const satisfies Record<string, Minigame>;
 
 type LayerOf = Phaser.Tilemaps.TilemapLayer | Phaser.Tilemaps.TilemapGPULayer;
@@ -236,6 +236,8 @@ export class WorldScene extends Phaser.Scene {
   private ride?: { dad: RideLeader; momTrail: Trail; bikes: Phaser.GameObjects.Sprite[]; homes: Phaser.Math.Vector2[] };
   /** Whether the twins already asked Mom and Dad for a ride since they last got on their bikes. */
   private askedForRide = false;
+  /** The twins just brought Mom everything for pancakes, so her next talk is that game, before she offers another quest. */
+  private pancakesNext = false;
   /** Notices when the twins are stuck (services/hints.ts). */
   private hintClock = new HintClock();
 
@@ -566,6 +568,7 @@ export class WorldScene extends Phaser.Scene {
     const onFishingClose = () => this.afterReading();
     const onPancakesClose = () => this.afterReading();
     const onSnowballClose = () => this.afterReading();
+    const onGardenClose = () => this.afterReading();
     const onLavaClose = () => this.afterReading();
     const onDroneView = (x: number, y: number, zoom: number) => void this.cameras.main.setZoom(zoom).centerOn(x, y);
     const onDroneClose = () => {
@@ -619,6 +622,7 @@ export class WorldScene extends Phaser.Scene {
     bus.on('fishing-close', onFishingClose);
     bus.on('pancakes-close', onPancakesClose);
     bus.on('snowball-close', onSnowballClose);
+    bus.on('garden-close', onGardenClose);
     bus.on('lava-close', onLavaClose);
     bus.on('drone-view', onDroneView);
     bus.on('drone-close', onDroneClose);
@@ -637,6 +641,7 @@ export class WorldScene extends Phaser.Scene {
       bus.off('fishing-close', onFishingClose);
       bus.off('pancakes-close', onPancakesClose);
       bus.off('snowball-close', onSnowballClose);
+      bus.off('garden-close', onGardenClose);
       bus.off('lava-close', onLavaClose);
       bus.off('drone-view', onDroneView);
       bus.off('drone-close', onDroneClose);
@@ -1044,16 +1049,20 @@ export class WorldScene extends Phaser.Scene {
     // while there is a party to get to, Mom and Dad only have eyes for that (and for snow, which doesn't last)
     const party = PARTIES.find((p) => this.quest.log.state(p.id) === 'active');
     if (party && (id === 'parent' || id === 'parent2') && offer?.id !== SNOW_QUEST) return questKnot(party.id, id);
+    if (id === 'parent2' && this.pancakesNext) {
+      this.pancakesNext = false;
+      return questKnot('pancakes', 'invite');
+    }
     if (offer) return questKnot(offer.id, 'offer');
     // Dad takes the twins golfing once golf is open; while they look for his golf balls he reminds them
     if (id === 'parent') {
       const golf = parentGolfKnot(this.quest.stage, this.open('golf'), this.quest.log.state('golf'));
       if (golf) return golf;
     }
-    // and Mom asks who wants to stack pancakes once that is open; before that she reminds them what she needs
+    // and Mom asks who wants to stack pancakes or play tag once those are open; before that she reminds them what she needs
     if (id === 'parent2') {
-      const pancakes = parent2PancakeKnot(this.quest.stage, this.open('pancakes'), this.quest.log.state('pancakes'));
-      if (pancakes) return pancakes;
+      const invite = parent2InviteKnot(this.quest.stage, (game) => this.open(game), (q) => this.quest.log.state(q));
+      if (invite) return invite;
     }
     return id;
   }
@@ -1070,6 +1079,7 @@ export class WorldScene extends Phaser.Scene {
   private questChanged(changes: QuestChange[]): void {
     for (const c of changes) {
       const opened = unlockName(c.quest);
+      if (c.kind === 'done' && c.quest === 'pancakes') this.pancakesNext = true;
       if (c.kind === 'done' && opened) bus.emit('quest-done', this.quest.log.def(c.quest)!.title, opened);
     }
     this.refreshStage();
@@ -1509,7 +1519,7 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * Stop the twins and ask the HUD to start a minigame (hoops, archery, the horse ride, golf, the bird
-   * chase, fishing, floor-is-lava, the drone, the pancake stack or the snowball fight), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
+   * chase, fishing, floor-is-lava, the drone, the pancake stack, the snowball fight or strawberry tag), with twin i going first. `extra` is the horse to ride, golf's mode ('range' or 'course'), or
    * who to be in the chase ('cubby' or 'bird'), or the drone's map.
    */
   private startMinigame(event: keyof typeof GAME_OF, i: number, extra?: string | FlightMap): void {
@@ -1972,9 +1982,10 @@ export class WorldScene extends Phaser.Scene {
       if (outcome === 'range' || outcome === 'course') this.startMinigame('golf-open', this.leader, outcome);
       return;
     }
-    if (knot === questKnot('pancakes', 'invite')) {
-      // Mom's pancake stack (or "maybe later")
+    if ([questKnot('pancakes', 'invite'), questKnot('garden', 'invite'), questKnot('garden', 'locked')].includes(knot)) {
+      // Mom's pancake stack or strawberry tag (or "maybe later")
       if (outcome === 'stack') this.startMinigame('pancakes-open', this.leader);
+      if (outcome === 'tag') this.startMinigame('garden-open', this.leader);
       return;
     }
     if (knot === questKnot('bird', 'invite')) {

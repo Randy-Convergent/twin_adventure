@@ -11,7 +11,7 @@ export function itemKey(id: string): string {
 const OUTLINE = 0x1d1b2e;
 
 /**
- * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls, a blue feather, a stopwatch, a fishing pole, a photo list, a basket of eggs, a bucket of blueberries, a pair of mittens) once, into
+ * Draws the quest items (a basketball, a quiver of arrows, two bike helmets, an apple, golf balls, a blue feather, a stopwatch, a fishing pole, a photo list, a basket of eggs, a bucket of blueberries, a pair of mittens, a basket of strawberries) once, into
  * textures, so each one is an ordinary image afterwards. An item with no drawing here gets a gold
  * star, so new quest data never breaks the game.
  */
@@ -137,6 +137,21 @@ const DRAW: Record<string, (g: Phaser.GameObjects.Graphics) => void> = {
       g.fillStyle(0xffffff, 1).fillRoundedRect(x - 8, 14, 16, 5, 2);
       g.fillStyle(0xffffff, 1).fillCircle(x, 33, 2.5);
     }
+  },
+  berry_basket(g) {
+    // a basket heaped with strawberries, with a tall handle
+    g.lineStyle(6, OUTLINE, 1).beginPath().arc(c, 26, 17, Math.PI, 0).strokePath();
+    g.lineStyle(3, 0xc98f45, 1).beginPath().arc(c, 26, 17, Math.PI, 0).strokePath();
+    for (const [x, y] of [[14, 24], [34, 24], [24, 20]] as const) {
+      g.fillStyle(OUTLINE, 1).fillCircle(x, y, 8);
+      g.fillStyle(0xe8303a, 1).fillCircle(x, y, 6);
+      g.fillStyle(0xffe08a, 1).fillRect(x - 3, y - 1, 2, 2).fillRect(x + 2, y + 1, 2, 2);
+      g.fillStyle(0x3f9a3a, 1).fillTriangle(x - 5, y - 6, x + 5, y - 6, x, y - 1);
+    }
+    g.fillStyle(OUTLINE, 1).fillRoundedRect(4, 27, 40, 19, 6);
+    g.fillStyle(0xd9a552, 1).fillRoundedRect(6, 29, 36, 15, 4);
+    g.lineStyle(2, 0xa8742f, 1).lineBetween(7, 36, 41, 36);
+    for (const x of [14, 22, 30, 37]) g.lineBetween(x, 30, x, 43);
   },
   old_key(g) {
     // an old gold key with a paper tag on a string

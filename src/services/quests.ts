@@ -28,14 +28,14 @@ import type { LookId } from './looks';
 import type { Scenario, Spot } from './scenarios';
 
 /** The minigames a quest can unlock. */
-export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'lava' | 'fishing' | 'drone' | 'pancakes' | 'snowball';
-export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'lava', 'fishing', 'drone', 'pancakes', 'snowball'];
+export type Minigame = 'library' | 'hoops' | 'archery' | 'trampoline' | 'bikes' | 'horses' | 'golf' | 'bird' | 'lava' | 'fishing' | 'drone' | 'pancakes' | 'snowball' | 'garden';
+export const MINIGAMES: readonly Minigame[] = ['library', 'hoops', 'archery', 'trampoline', 'bikes', 'horses', 'golf', 'bird', 'lava', 'fishing', 'drone', 'pancakes', 'snowball', 'garden'];
 
 /** How the "Quest complete" banner names each minigame it opens. */
 export const UNLOCK_NAMES: Record<Minigame, string> = {
   library: 'The little library', hoops: 'Basketball', archery: 'Archery', trampoline: 'The trampoline', bikes: 'Bike riding', horses: 'Horse riding',
   golf: 'Golf with Dad', bird: 'The bird chase', lava: 'The floor is lava', fishing: 'Fishing at the creek', drone: 'The drone', pancakes: "Mom's pancake stack",
-  snowball: 'The snowball fight',
+  snowball: 'The snowball fight', garden: 'Strawberry tag with Mom',
 };
 
 /** Something a quest asks the twins to find: drawn in code (objects/quest-items.ts), shown only while it is wanted. */
@@ -190,6 +190,20 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
       { id: 'give_food', goal: 'Bring it all to {parent2_name}', target: 'parent2', when: { type: 'talked', who: 'parent2' } },
     ],
   },
+  {
+    // Mom wants a big game of tag in her garden, so the twins invite every friend: Ellie, Marge and
+    // then Olivia at the court, with the berry basket on the way home. It comes after the pancakes,
+    // so its offer never covers what she still needs for those.
+    id: 'garden', title: 'Everyone is invited', kind: 'side', giver: 'parent2', after: [INTRO_QUEST, 'pancakes'], unlocks: 'garden',
+    items: [{ id: 'berry_basket', spot: { marker: 'playground', dx: 3, dy: 2 } }],
+    steps: [
+      { id: 'ask_friend1', goal: 'Invite {friend1} to play tag', target: 'friend1', when: { type: 'talked', who: 'friend1' } },
+      { id: 'ask_friend2', goal: 'Invite {friend2} to play tag', target: 'friend2', when: { type: 'talked', who: 'friend2' } },
+      { id: 'ask_friend3', goal: 'Invite {friend3} to play tag', target: 'friend3', when: { type: 'talked', who: 'friend3' } },
+      { id: 'find_basket', goal: "Find {parent2_name}'s berry basket at the playground", target: 'berry_basket', when: { type: 'picked', item: 'berry_basket' } },
+      { id: 'tell_mom', goal: 'Tell {parent2_name} everyone is coming', target: 'parent2', when: { type: 'talked', who: 'parent2' } },
+    ],
+  },
 ];
 
 /** The quest that opens the snowball fight. */
@@ -324,12 +338,17 @@ export function parentGolfKnot(stage: string, golfOpen: boolean, golfQuest: stri
   return inviteKnot('golf', stage, golfOpen, golfQuest);
 }
 
-/** What Mom says about pancakes, or undefined for her usual lines: the same rules as Dad and his golf. */
-export function parent2PancakeKnot(stage: string, open: boolean, quest: string | undefined): string | undefined {
-  return inviteKnot('pancakes', stage, open, quest);
+/**
+ * What Mom says about her games, or undefined for her usual lines: the same rules as Dad and his
+ * golf. Strawberry tag comes after the pancakes, so once it is open her invite offers both, and
+ * until then it is the pancakes. While the twins are inviting everyone she reminds them who is left,
+ * and offers the pancakes too.
+ */
+export function parent2InviteKnot(stage: string, open: (game: Minigame) => boolean, state: (quest: string) => string | undefined): string | undefined {
+  return inviteKnot('garden', stage, open('garden'), state('garden')) ?? inviteKnot('pancakes', stage, open('pancakes'), state('pancakes'));
 }
 
-function inviteKnot(game: 'golf' | 'pancakes', stage: string, open: boolean, quest: string | undefined): string | undefined {
+function inviteKnot(game: 'golf' | 'pancakes' | 'garden', stage: string, open: boolean, quest: string | undefined): string | undefined {
   if (open && stage !== 'intro' && stage !== 'go_home') return questKnot(game, 'invite');
   if (stage === 'done' && quest === 'active') return questKnot(game, 'locked');
   return undefined;
