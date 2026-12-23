@@ -1617,6 +1617,60 @@ test('after the lost pet is home, Olivia\'s quest opens the basketball court', a
   expect(errors).toEqual([]);
 });
 
+test('a round of golf: a scorecard after the hole, stop for now, and carry on later', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const state = () => page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').golf;
+    return { open: g.isOpen as boolean, panel: !!g.panel, hole: g.course?.hole as number | undefined, card: g.course?.cards[0][0] as number | undefined };
+  });
+  const start = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    w.startMinigame('golf-open', w.leader, 'course');
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } }); // away from the pet buttons
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(1500);
+  await talkThrough(page);
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(false);
+
+  // on the first green, one putt from the cup, swung just as the marker reaches the little flag
+  await start();
+  await expect.poll(async () => (await state()).open).toBe(true);
+  expect(await state()).toMatchObject({ panel: false, hole: 0 });
+  await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').golf;
+    g.course.ball = { x: g.course.current.pin.x - 6, y: g.course.current.pin.y + 4 };
+    g.course.strokes = 3;
+    g.startSwing();
+    g.press('shoot');
+    g.clock = g.course.targetPower * 850; // the meter fills in 850 ms
+    g.press('shoot');
+  });
+  await expect.poll(async () => (await state()).panel, { timeout: 8_000 }).toBe(true);
+  expect(await state()).toMatchObject({ hole: 1, card: 4 });
+  await page.screenshot({ path: 'test-results/golf-scorecard.png' });
+  await endButtons(page, 'golf');
+  await page.keyboard.press('ArrowRight'); // over to "Stop for now"
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await state()).open).toBe(false);
+
+  // later: Dad asks, and Carry on goes to the second hole with the first one's score kept
+  await page.waitForTimeout(300);
+  await start();
+  await expect.poll(async () => (await state()).panel).toBe(true);
+  expect(await state()).toMatchObject({ hole: 1, card: 4 });
+  await endButtons(page, 'golf');
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await state()).panel).toBe(false);
+  expect(await state()).toMatchObject({ open: true, hole: 1, card: 4 });
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await state()).open).toBe(false);
+  expect(errors).toEqual([]);
+});
+
 test("Dad's lucky golf balls: find all three, bring them back, and Dad takes the twins golfing", async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

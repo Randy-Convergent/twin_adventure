@@ -3,13 +3,15 @@ import { FONT, UI_ZOOM } from '../config';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import {
-  AIM_STEP, BALLS_PER_TURN, CLUBS, CourseGame, FLAGS, LIE_POWER, RangeGame, courseMessage, distance, flagAt, golfKey, powerAt, rangeMessage,
+  AIM_STEP, BALLS_PER_TURN, CLUBS, CourseGame, FLAGS, RangeGame, courseMessage, distance, flagAt, golfKey, powerAt, rangeMessage,
   rangeWords, scoreName, shotWords, turnAim, type GolfInput, type Point, type RangeBall, type Shot,
 } from '../services/golf';
 import { HOLES } from '../services/golf-holes';
+import { keepBest, keepRound, keptRound } from '../services/golf-round';
+import { storage } from '../services/storage';
 import { frameFor } from '../services/golf-view';
 import { paintHole } from './golf-ground';
-import { ChoiceButtons } from './choice-buttons';
+import { ChoiceButtons, type ChoiceButton } from './choice-buttons';
 import { viewSize } from './view';
 
 /** Which golf Dad takes the twins to. */
@@ -58,6 +60,8 @@ const TURN_SPEED = 0.9;
  *  - The ball flies with a "counter" tween (0 to 1): it moves along the ground line while it is
  *    lifted on an arc and grows a little, and its shadow stays on the grass. Then a second tween
  *    rolls it to where it stops.
+ *  - After each hole a scorecard comes up, a good place to stop. The round is kept after every swing
+ *    (services/golf-round.ts), so Done never loses anything, and Dad asks next time whether to carry on.
  */
 export class GolfCourse {
   private root?: Phaser.GameObjects.Container;
@@ -95,8 +99,9 @@ export class GolfCourse {
   private swingButton!: Phaser.GameObjects.Container;
   private swingLabel!: Phaser.GameObjects.Text;
   private steer: Phaser.GameObjects.Container[] = [];
-  private endPanel?: Phaser.GameObjects.Container;
-  /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
+  /** The card in front of the course: carry on?, the scorecard, or the end of a round. */
+  private panel?: Phaser.GameObjects.Container;
+  /** The card's buttons, while it is up: the HUD scene sends keys and controllers to them. */
   choices?: ChoiceButtons;
   private flight?: Phaser.Tweens.Tween;
 
@@ -124,17 +129,25 @@ export class GolfCourse {
   open(players: number[], mode: GolfMode = 'course'): void {
     if (this.root) return;
     this.mode = mode;
-    this.course = mode === 'course' ? new CourseGame(players, HOLES) : undefined;
+    const kept = mode === 'course' ? keptRound(storage(), players, HOLES) : undefined;
+    this.course = mode === 'course' ? (kept ?? new CourseGame(players, HOLES)) : undefined;
     this.range = mode === 'range' ? new RangeGame(players) : undefined;
-    this.names = players.map((i) => family.twins[i]!.name);
+    this.names = (this.course?.players ?? players).map((i) => family.twins[i]!.name);
     this.turning = 0;
     this.draw();
     if (mode === 'range') this.drawRange();
     this.startSwing();
+    if (kept) this.askCarryOn();
   }
 
   close(): void {
     if (!this.root) return;
+    if (this.course) {
+      const playing = this.course.phase !== 'over';
+      this.course.landed(); // leaving while the ball is in the air: that swing still counts
+      if (playing && this.course.phase === 'over') keepBest(storage(), this.course);
+      this.keep();
+    }
     this.flight?.stop();
     this.flight = undefined;
     // stop every tween on golf's pictures first: a tween that finishes after its picture is gone
@@ -144,7 +157,7 @@ export class GolfCourse {
     this.root.destroy();
     this.root = undefined;
     for (const key of [GROUND_KEY, MAP_KEY]) if (this.scene.textures.exists(key)) this.scene.textures.remove(key);
-    this.endPanel = undefined;
+    this.panel = undefined;
     this.choices = undefined;
     this.course = this.range = undefined;
     this.turning = 0;
@@ -157,7 +170,7 @@ export class GolfCourse {
     if (!this.root || !i) return false;
     if (i === 'left' || i === 'right') {
       // the first press turns a step; holding it turns smoothly (tick), until keyup
-      if (!e.repeat) this.nudge(i === 'left' ? -1 : 1);
+      if (!e.repeat) this.press(i);
       this.turning = i === 'left' ? -1 : 1;
       return true;
     }
@@ -171,13 +184,13 @@ export class GolfCourse {
     if (this.root) this.turning = Math.sign(dir);
   }
 
-  /** A press from a key, a controller button or the screen. Shoot keeps the aim, then swings; after a round it plays again. */
+  /** A press from a key, a controller button or the screen. Shoot keeps the aim, then swings; while a card is up only quit works. */
   press(i: GolfInput): void {
     const g = this.course ?? this.range;
     if (!this.root || !g) return;
     if (i === 'quit') this.close();
+    else if (this.panel) return;
     else if (i === 'left' || i === 'right') this.nudge(i === 'left' ? -1 : 1);
-    else if (g.phase === 'over') this.playAgain();
     else if (g.phase === 'aim') {
       g.lockAim(this.aim);
       this.clock = 0;
@@ -192,6 +205,7 @@ export class GolfCourse {
   tick(deltaMs: number): void {
     const g = this.course ?? this.range;
     if (!this.root || !g) return;
+    if (this.panel) return;
     if (g.phase === 'aim' && this.turning) {
       this.aim = turnAim(this.aim, (this.turning * TURN_SPEED * deltaMs) / 1000, g.baseAim);
       this.drawAim();
@@ -204,7 +218,7 @@ export class GolfCourse {
 
   private nudge(dir: number): void {
     const g = this.course ?? this.range;
-    if (!g || g.phase !== 'aim') return;
+    if (!g || g.phase !== 'aim' || this.panel) return;
     this.aim = turnAim(this.aim, dir * AIM_STEP, g.baseAim);
     this.drawAim();
   }
@@ -267,10 +281,20 @@ export class GolfCourse {
     this.scene.time.delayedCall(g.holeDone ? 1600 : 900, () => {
       if (!this.root || this.course !== g) return;
       this.word.setAlpha(0);
+      const hole = g.hole;
       g.landed();
+      this.keep();
       if (g.phase === 'over') this.showEnd();
-      else this.startSwing();
+      else {
+        this.startSwing();
+        if (g.hole !== hole) this.showCard(hole);
+      }
     });
+  }
+
+  /** Save the round as it stands, so the twins can stop here and carry on another day. */
+  private keep(): void {
+    if (this.course) keepRound(storage(), this.course);
   }
 
   private afterRangeBall(b: RangeBall): void {
@@ -298,11 +322,31 @@ export class GolfCourse {
 
   private playAgain(): void {
     (this.course ?? this.range)!.again();
-    this.endPanel?.destroy();
-    this.endPanel = undefined;
-    this.choices = undefined;
+    this.keep();
+    this.closePanel();
     this.marks.removeAll(true);
     this.startSwing();
+  }
+
+  // ------------------------------------------------------------------ cards in front of the course
+  /** A round these twins stopped earlier: carry on, or start over? */
+  private askCarryOn(): void {
+    const g = this.course!;
+    this.openPanel(`Welcome back! You stopped on hole ${g.hole + 1}.`, [
+      { label: 'Carry on', run: () => this.closePanel() },
+      { label: 'New round', run: () => this.playAgain() },
+    ]);
+  }
+
+  /** Between holes: how everyone did, and a good moment to stop. */
+  private showCard(hole: number): void {
+    const g = this.course!;
+    const par = HOLES[hole]!.par;
+    const did = this.names.map((n, i) => `${n}: ${scoreName(g.cards[i]![hole]!, par)}`).join('   ·   ');
+    this.openPanel(`Hole ${hole + 1} done!`, [
+      { label: 'Next hole', run: () => this.closePanel() },
+      { label: 'Stop for now', run: () => this.press('quit') },
+    ], `${did}\nDad keeps your scorecard, so you can stop any time.`);
   }
 
   private showEnd(): void {
@@ -310,27 +354,84 @@ export class GolfCourse {
     this.ball.setVisible(false);
     this.shadow.setVisible(false);
     this.aimLine.clear();
-    this.status.setText('').setVisible(false);
-    this.swingButton.setVisible(false);
-    this.steer.forEach((b) => b.setVisible(false));
-    const { width, height } = viewSize(this.scene);
-    const s = this.scene;
     const msg = this.course ? courseMessage(this.course, this.names) : rangeMessage(this.range!, this.names);
-    const scores = this.course
-      ? this.names.map((n, i) => `${n}: ${this.course!.totals[i]} (par ${this.course!.par})`)
-      : this.names.map((n, i) => `${n}: ${this.range!.scores[i]} pts`);
-    const panel = s.add.container(width / 2, height / 2 - 10);
-    panel.add(s.add.rectangle(0, 0, 360, 150, PANEL, 0.95).setStrokeStyle(3, 0xf4e9c8));
-    panel.add(s.add.text(0, -48, msg, {
-      fontFamily: FONT, fontSize: '17px', color: '#ffd166', fontStyle: 'bold', align: 'center', wordWrap: { width: 330 },
-    }).setOrigin(0.5).setStroke('#000000', 3));
-    panel.add(s.add.text(0, -6, scores.join('   ·   '), { fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center' }).setOrigin(0.5));
-    this.choices = new ChoiceButtons(s, panel, 40, 140, [
-      { label: 'Play again', run: () => this.press('shoot') },
+    let more = '';
+    if (this.course) {
+      const beat = keepBest(storage(), this.course);
+      if (beat.length) more = `New best round for ${beat.map((i) => this.names[i]).join(' and ')}!`;
+    } else more = this.names.map((n, i) => `${n}: ${this.range!.scores[i]} pts`).join('   ·   ');
+    this.openPanel(msg, [
+      { label: 'Play again', run: () => this.playAgain() },
       { label: 'Done', run: () => this.press('quit') },
-    ]);
-    this.endPanel = panel;
-    this.root!.add(panel);
+    ], more);
+  }
+
+  /** A card with a heading, the scorecard (on the course), some words and two buttons. */
+  private openPanel(title: string, buttons: ChoiceButton[], words = ''): void {
+    this.closePanel();
+    const s = this.scene;
+    const { width, height } = viewSize(s);
+    const w = 440;
+    const rows = this.course ? this.names.length + 2 : 0;
+    const h = 128 + rows * 20 + (words ? 18 * words.split('\n').length : 0);
+    const box = s.add.container(width / 2, height / 2);
+    // the card takes taps itself, so one beside its buttons does nothing to the course behind it
+    box.add(s.add.rectangle(0, 0, w, h, PANEL, 0.97).setStrokeStyle(3, 0xf4e9c8).setInteractive());
+    let y = -h / 2 + 26;
+    box.add(s.add.text(0, y, title, {
+      fontFamily: FONT, fontSize: '18px', color: '#ffd166', fontStyle: 'bold', align: 'center', wordWrap: { width: w - 24 },
+    }).setOrigin(0.5).setStroke('#000000', 3));
+    y += 26;
+    if (this.course) {
+      this.scorecard(box, y, w - 28);
+      y += rows * 20 + 4;
+    }
+    if (words) {
+      box.add(s.add.text(0, y, words, { fontFamily: FONT, fontSize: '13px', color: '#cfe8ff', align: 'center', lineSpacing: 3 }).setOrigin(0.5, 0));
+    }
+    this.choices = new ChoiceButtons(s, box, h / 2 - 34, 148, buttons);
+    this.panel = box;
+    this.root!.add(box);
+    this.showControls(false);
+  }
+
+  private closePanel(): void {
+    if (!this.panel) return;
+    this.panel.destroy();
+    this.panel = undefined;
+    this.choices = undefined;
+    this.showControls(true);
+  }
+
+  /** The steering and swing buttons and the words under the course are put away while a card is up. */
+  private showControls(on: boolean): void {
+    for (const o of [this.swingButton, this.status, ...this.steer]) o.setVisible(on);
+  }
+
+  /** Hole numbers, pars and each twin's strokes, with the totals at the end. Under par is green. */
+  private scorecard(box: Phaser.GameObjects.Container, top: number, w: number): void {
+    const g = this.course!;
+    const names = 84;
+    const col = (w - names) / (g.holes.length + 1);
+    const cell = (row: number, i: number, text: string, color: string, bold = false) => box.add(this.scene.add.text(
+      i < 0 ? -w / 2 + 4 : -w / 2 + names + (i + 0.5) * col, top + row * 20, text,
+      { fontFamily: FONT, fontSize: '13px', color, fontStyle: bold ? 'bold' : 'normal' },
+    ).setOrigin(i < 0 ? 0 : 0.5, 0.5));
+    box.add(this.scene.add.rectangle(0, top, w, 20, 0x2f6b3a));
+    const n = g.holes.length;
+    cell(0, -1, 'Hole', '#ffffff', true);
+    cell(1, -1, 'Par', '#cfe8ff');
+    g.holes.forEach((h, i) => {
+      cell(0, i, `${i + 1}`, '#ffffff', true);
+      cell(1, i, `${h.par}`, '#cfe8ff');
+    });
+    cell(0, n, 'All', '#ffffff', true);
+    cell(1, n, `${g.par}`, '#cfe8ff');
+    this.names.forEach((name, k) => {
+      cell(2 + k, -1, name, '#ffd166', true);
+      g.cards[k]!.forEach((c, i) => cell(2 + k, i, c === undefined ? '·' : `${c}`, c !== undefined && c < g.holes[i]!.par ? '#9be37f' : '#ffffff', c !== undefined));
+      cell(2 + k, n, `${g.totals[k]}`, '#ffd166', true);
+    });
   }
 
   // ------------------------------------------------------------------ the ball's flight
@@ -441,7 +542,7 @@ export class GolfCourse {
     const shade = s.add.rectangle(0, 0, width, height, 0x000000, 0.6).setOrigin(0, 0).setInteractive();
     shade.on('pointerdown', () => {
       const g = this.course ?? this.range;
-      if (g && (g.phase === 'aim' || g.phase === 'power')) this.press('shoot');
+      if (g && !this.panel && (g.phase === 'aim' || g.phase === 'power')) this.press('shoot');
     });
     this.root = s.add.container(0, 0, [shade]).setDepth(300);
     const fw = Math.min(width - 16, 620);
@@ -551,7 +652,7 @@ export class GolfCourse {
     this.ground.removeAll(true);
     this.marks.removeAll(true);
     const v = this.view;
-    const f = frameFor(hole, g.ball, g.target, g.club.id, g.club.max * LIE_POWER[g.lie], v.w / v.h);
+    const f = frameFor(hole, g.ball, g.target, g.club.id, g.reach, v.w / v.h);
     this.scale = v.w / f.w;
     this.origin = { x: v.x - f.x * this.scale, y: v.y - f.y * this.scale };
     this.ballSize = Math.max(1, Math.min(2, this.scale / 4));
@@ -623,7 +724,7 @@ export class GolfCourse {
   private drawAim(power?: number): void {
     const g = this.course ?? this.range;
     if (!g || (g.phase !== 'aim' && g.phase !== 'power')) return;
-    const reach = this.course ? this.course.club.max * LIE_POWER[this.course.lie] : CLUBS.driver.max;
+    const reach = this.course ? this.course.reach : CLUBS.driver.max;
     const from = this.ballPoint();
     const dx = Math.cos(this.aim);
     const dy = Math.sin(this.aim);
@@ -648,7 +749,7 @@ export class GolfCourse {
     if (this.course) {
       const g = this.course;
       const h = g.current;
-      this.info.setText(`Hole ${g.hole + 1} of ${g.holes.length}: ${h.name}\nPar ${h.par} · Stroke ${g.strokes + 1} · ${g.club.name}\n${Math.max(1, Math.round(distance(g.ball, h.pin)))} yards to the flag`);
+      this.info.setText(`Hole ${g.hole + 1} of ${g.holes.length}: ${h.name}\nPar ${h.par} · Stroke ${g.strokes + 1} · ${g.club.name}\n${Math.max(1, Math.round(distance(g.ball, h.pin)))} yards to the flag${h.hill ? `, ${h.hill}hill` : ''}`);
       const tip = g.club.id === 'putter' ? 'Time to putt! Swing when the arrow is over the little flag.'
         : g.lie === 'sand' ? 'Sand is soft, so give it a big swing!' : h.tip;
       this.tip.setText(`Dad: "${tip}"`);
