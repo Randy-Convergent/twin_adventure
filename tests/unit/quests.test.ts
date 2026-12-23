@@ -4,7 +4,7 @@ import { Compiler } from 'inkjs/full';
 import { INTRO_QUEST, ORDER, Quest, introQuest } from '../../src/services/quest';
 import { QuestLog } from '../../src/services/quest-log';
 import {
-  MINIGAMES, SIDE_QUESTS, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, unlockAllOn,
+  HOME_PET, MINIGAMES, SIDE_QUESTS, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questFor, questItems, questKnot, saveUnlockAll, setUnlockAll, stickerBookOpen, unlockAllOn, unlockName,
 } from '../../src/services/quests';
 import { SCENARIOS } from '../../src/services/scenarios';
 
@@ -36,6 +36,45 @@ describe('the quests', () => {
     const q = new Quest('go_home');
     expect(q.handle({ type: 'reached', marker: 'home_door' })).toBe('done');
     expect(new Quest(q.log.toSave()).stage).toBe('done');
+  });
+});
+
+// ------------------------------------------------------------------ the mystery key
+describe('the mystery key', () => {
+  const log = (saved = {}) => new QuestLog(allQuests(SCENARIOS[0]!), saved);
+
+  it('starts by itself once the pet is home, in a game finished before it existed too', () => {
+    const l = log();
+    expect(l.state('key')).toBe('locked');
+    expect(l.complete(INTRO_QUEST)).toContainEqual({ quest: 'key', kind: 'started' });
+    expect(log({ [INTRO_QUEST]: { state: 'done' }, hoops: { state: 'done' } }).step('key')?.id).toBe('look');
+  });
+
+  it('goes from the pet to the fishing sign to the old box, and opens the sticker book', () => {
+    const l = log({ [INTRO_QUEST]: { state: 'done' } });
+    const open = (all = false) => stickerBookOpen((q) => l.state(q), all);
+    expect(l.step('key')?.target).toBe(HOME_PET);
+    l.handle({ type: 'talked', who: HOME_PET });
+    expect(l.step('key')?.target, 'a riddle has no arrow').toBeUndefined();
+    l.handle({ type: 'reached', place: 'fish_sign' });
+    expect(l.step('key')?.target).toBeUndefined();
+    expect(open()).toBe(false);
+    expect(open(true)).toBe(true);
+    expect(l.handle({ type: 'picked', item: 'old_box' })).toEqual([{ quest: 'key', kind: 'done' }]);
+    expect(open()).toBe(true);
+    expect(unlockName('key')).toBe('The sticker book');
+    expect(stickerBookOpen((q) => log().state(q), true), 'never during the lost-pet story').toBe(false);
+  });
+
+  it('gives way to a quest the twins take on, and does not finish the fishing quest at the sign', () => {
+    const l = log({ [INTRO_QUEST]: { state: 'done' }, hoops: { state: 'done' } });
+    expect(l.tracked()?.id).toBe('key');
+    l.start('fishing');
+    expect(l.tracked()?.id).toBe('fishing');
+    l.handle({ type: 'picked', item: 'fishing_pole' });
+    l.handle({ type: 'talked', who: HOME_PET });
+    expect(l.handle({ type: 'reached', place: 'fish_sign' })).toEqual([{ quest: 'key', kind: 'step' }]);
+    expect(l.state('fishing')).toBe('active');
   });
 });
 

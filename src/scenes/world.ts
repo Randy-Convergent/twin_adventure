@@ -18,7 +18,7 @@ import {
 } from '../services/players';
 import { CLUE_SLOTS, INTRO_QUEST, Quest, STAGES, isRoute, type ClueSlot, type Stage } from '../services/quest';
 import {
-  UNLOCK_NAMES, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, unlockAllOn, type Minigame,
+  HOME_PET, KEY_QUEST, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, stickerBookOpen, unlockAllOn, unlockName, type Minigame,
 } from '../services/quests';
 import { HintClock, hintTopic } from '../services/hints';
 import type { QuestChange } from '../services/quest-log';
@@ -103,6 +103,10 @@ interface Npc {
 export class WorldScene extends Phaser.Scene {
   private quest!: Quest;
   /** Quest items lying in the world (a lost basketball, the arrows...), by item id, with their quest. */
+  /** The old key the lost pet brings home, and the "!" over the pet. */
+  private keySprite?: Phaser.GameObjects.Image;
+  private keyHint?: Phaser.GameObjects.Text;
+  private keyPatch?: Phaser.GameObjects.Image;
   private questItemSprites = new Map<string, { quest: string; sprite: Phaser.GameObjects.Image }>();
   /** The person being talked to, so a side quest's "talk to" step knows who it was. */
   private talkingTo?: string;
@@ -457,6 +461,14 @@ export class WorldScene extends Phaser.Scene {
     this.bluebird = this.add.image(perch.x, perch.y + 16, BIRD_SIT).setOrigin(0.5, 1).setScale(0.5).setDepth(perch.y + 16).setVisible(false);
     this.tweens.add({ targets: this.bluebird, y: perch.y + 6, duration: 160, yoyo: true, repeat: -1, repeatDelay: 1400, ease: 'Quad.Out' });
     this.chaseHint = this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
+      .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble);
+
+    // the old key the lost pet brings home (placed by showKey)
+    makeQuestItemTextures(this, ['old_key']);
+    this.keySprite = this.add.image(0, 0, itemKey('old_key')).setOrigin(0.5, 1).setVisible(false);
+    this.keyPatch = grassPatch(this, 0, 0);
+    this.patches.push({ of: this.keySprite, patch: this.keyPatch });
+    this.keyHint = this.add.text(0, 0, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble);
 
     this.holiday = new HolidayLights(this, solid, above, firstGid, depth.above, depth.above + 4, this.lawnTiles(ground, solid, above));
@@ -947,11 +959,26 @@ export class WorldScene extends Phaser.Scene {
       if (horse) this.rideHint.setPosition(horse.x, horse.y - 116 - 6 * Math.abs(Math.sin(this.time.now / 250)));
     }
     this.updateBluebird();
+    this.showKey();
   }
 
   /** Is Cubby at her nap spot by the front door (not lost, and not on her way home)? */
   private cubbyHome(): boolean {
     return this.pets.cubby.sprite.visible && !(this.scenario.pet === 'cubby' && this.quest.stage !== 'done');
+  }
+
+  /** Is the pet that came home still waiting to show the twins the old key it found? */
+  private petHasKey(): boolean {
+    return this.quest.log.step(KEY_QUEST.id)?.id === 'look';
+  }
+
+  /** The key lies in front of the pet that found it, with a "!" over the pet. */
+  private showKey(): void {
+    const pet = this.pets[this.scenario.pet].sprite;
+    const show = this.petHasKey();
+    this.keySprite?.setVisible(show).setPosition(pet.x - 40, pet.y + 6).setDepth(pet.y + 6);
+    this.keyPatch?.setPosition(pet.x - 40, pet.y - 2);
+    this.keyHint?.setVisible(show).setPosition(pet.x, pet.y - 76 - 6 * Math.abs(Math.sin(this.time.now / 250)));
   }
 
   /** Cubby's lines, or her bird chase once it is open. */
@@ -1019,8 +1046,8 @@ export class WorldScene extends Phaser.Scene {
   /** After the quest log changed: show what is wanted now, cheer for finished quests, save. */
   private questChanged(changes: QuestChange[]): void {
     for (const c of changes) {
-      const q = sideQuest(c.quest);
-      if (c.kind === 'done' && q) bus.emit('quest-done', q.title, UNLOCK_NAMES[q.unlocks]);
+      const opened = unlockName(c.quest);
+      if (c.kind === 'done' && opened) bus.emit('quest-done', this.quest.log.def(c.quest)!.title, opened);
     }
     this.refreshStage();
   }
@@ -1058,7 +1085,12 @@ export class WorldScene extends Phaser.Scene {
       case 'library': return this.library?.clone();
       case 'court': return this.court ? v(this.court.hoop.x * TILE, (this.court.hoop.y + 2) * TILE) : undefined;
       case 'archery': return this.archeryTarget?.clone();
-      case 'fishing': return this.fishingSign?.clone();
+      case 'fishing':
+      case 'fish_sign': return this.fishingSign?.clone();
+      case HOME_PET: {
+        const p = this.pets[this.scenario.pet].sprite;
+        return v(p.x, p.y - 16);
+      }
       case 'deck': return this.deck?.clone();
       case 'trampoline': return this.trampoline ? v(this.trampoline.x, this.trampoline.y) : undefined;
       case 'bikes': {
@@ -1103,6 +1135,15 @@ export class WorldScene extends Phaser.Scene {
       }
       this.pressBike(i);
       return;
+    }
+    // the pet that came home with something shiny, when it is closer than a parent
+    if (this.petHasKey()) {
+      const p = this.pets[this.scenario.pet].sprite;
+      const d = Phaser.Math.Distance.Between(s.x, s.y + h, p.x, p.y);
+      if (d <= REACH + 16 && d < bestD) {
+        this.talk(questKnot(KEY_QUEST.id, 'look'), undefined, HOME_PET);
+        return;
+      }
     }
     // Cubby at home, when she is the closest: her nap spot is right beside the library box and the
     // front door, so without this the box or a parent would always answer instead
@@ -1261,11 +1302,12 @@ export class WorldScene extends Phaser.Scene {
     return (x, y) => taken.has(`${x},${y}`);
   }
 
-  private talk(knot: string, npc?: Npc): void {
+  /** Start a conversation, with a person or (`who`) someone else a quest step waits for. */
+  private talk(knot: string, npc?: Npc, who: string | undefined = npc?.id): void {
     if (this.talking) return;
     this.earnStickers(stickersForTalk(npc?.id ?? knot));
     this.talking = true;
-    this.talkingTo = npc?.id;
+    this.talkingTo = who;
     if (this.mapCam) this.toggleMap(); // a conversation always closes the map
     // a story scene where Mom or Dad speak (like bringing the pet home) needs them at home
     if (this.ride && PARENT_SCENES.has(knot)) this.endFamilyRide();
@@ -1433,10 +1475,10 @@ export class WorldScene extends Phaser.Scene {
     bus.emit(event, i, extra);
   }
 
-  /** New stickers for the book. Once the pet is home (and the book can be opened), a little note says so. */
+  /** New stickers for the book. Once the twins have the book, a little note says so. */
   private earnStickers(ids: readonly string[]): void {
     const fresh = stickerBook().earn(ids);
-    if (fresh.length && this.quest.stage === 'done') bus.emit('sticker', STICKERS.filter((s) => fresh.includes(s.id)).map((s) => s.name));
+    if (fresh.length && stickerBookOpen((q) => this.quest.log.state(q), unlockAllOn())) bus.emit('sticker', STICKERS.filter((s) => fresh.includes(s.id)).map((s) => s.name));
   }
 
   /** The stickers the quests done so far have earned (services/stickers.ts). */
@@ -2278,7 +2320,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking) return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.holiday.hidden, ...this.night.hidden, ...(this.snowfall ? [this.snowfall.picture] : []), ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...this.parties.flatMap((p) => (p.hint ? [p.hint] : []))]);
+    cam.ignore([this.guide, ...this.holiday.hidden, ...this.night.hidden, ...(this.snowfall ? [this.snowfall.picture] : []), ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.keyHint ? [this.keyHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...this.parties.flatMap((p) => (p.hint ? [p.hint] : []))]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();

@@ -323,6 +323,8 @@ Come on, {dog}. Let's go home!
 Thank you, girls. You saved the day.
 # speaker: {other}
 Can we have a snack now?
+# speaker: {leader}
+Wait. What is {pet} holding?
 -> END
 
 === goat ===

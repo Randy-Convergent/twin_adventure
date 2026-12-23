@@ -230,12 +230,53 @@ test('the twins choose which clue to follow first, and a reload keeps the choice
   expect(errors).toEqual([]);
 });
 
-test('the sticker book: opens once the pet is home, fills up as the twins meet and play, and is remembered', async ({ page }) => {
+test('the mystery key: the found pet shows it, two riddles lead to an old box, and the sticker book opens', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // a game finished before there was a key gets it too
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.unlock-all', '0'); // that would open the sticker book at once
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'stormy', quests: { lost_pet: { state: 'done' } } }));
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => stage(page), { timeout: 10_000 }).toBe('done');
+  const now = () => page.evaluate(() => {
+    const g = (window as any).game.scene;
+    const w = g.getScene('world');
+    return { step: w.quest.log.step('key')?.id ?? w.quest.log.state('key'), talking: w.talking, key: w.keySprite.visible, book: g.getScene('hud').stickerButton.visible };
+  });
+  const stand = (place: string, dy = 40) => page.evaluate(([p, y]) => {
+    const w = (window as any).game.scene.getScene('world');
+    const at = w.placePoint(p);
+    w.twins.forEach((t: any) => t.sprite.body.reset(at.x, at.y + (y as number)));
+  }, [place, dy] as const);
+  const next = async (step: string, book: boolean) => expect(async () => {
+    await page.keyboard.press('Space');
+    expect(await now()).toEqual({ step, talking: false, key: false, book });
+  }).toPass({ timeout: 20_000, intervals: [80] });
+  await expect.poll(now).toEqual({ step: 'look', talking: false, key: true, book: false });
+  await stand('home_pet');
+  await page.waitForTimeout(300);
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await now()).talking).toBe(true);
+  await next('fish_sign', false);
+  await stand('fish_sign');
+  await expect.poll(async () => (await now()).talking).toBe(true);
+  await next('open_box', false);
+  await stand('old_box');
+  await expect.poll(async () => (await now()).talking).toBe(true);
+  await next('done', true);
+  expect(errors).toEqual([]);
+});
+
+test('the sticker book: opens once the twins have it, fills up as the twins meet and play, and is remembered', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.addInitScript(() => {
     if (localStorage.getItem('twin-adventure.save')) return;
-    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, hoops: { state: 'done' } } }));
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, hoops: { state: 'done' }, key: { state: 'done' } } }));
   });
   const enter = async () => {
     await page.goto('/');

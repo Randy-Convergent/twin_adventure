@@ -10,6 +10,9 @@
  * it). Each one is offered by a person (a "!" over them), asks for something small (find a lost
  * ball, ask a grown-up), and ends at the minigame, which then opens.
  *
+ * The mystery key (KEY_QUEST) is the exception: nobody offers it. The pet that came home brought it,
+ * so it starts by itself, and it opens the sticker book.
+ *
  * Dialogue for these lives in content/dialogue/quests.ink, by knot name:
  *   q_<quest>_offer           the giver offers the quest
  *   q_<quest>_<step>          the line when that step is done (talking to someone, picking
@@ -38,11 +41,14 @@ export interface QuestItem {
   spot: Spot;
 }
 
-export interface SideQuest extends QuestDef {
-  /** The minigame this quest unlocks. */
-  unlocks: Minigame;
+interface ItemQuest extends QuestDef {
   /** Things to find, picked up with { type: 'picked', item: id }. */
   items?: QuestItem[];
+}
+
+export interface SideQuest extends ItemQuest {
+  /** The minigame this quest unlocks. */
+  unlocks: Minigame;
 }
 
 /**
@@ -166,9 +172,33 @@ export const SIDE_QUESTS: readonly SideQuest[] = [
   },
 ];
 
-/** Every quest, for this scenario: the intro first. */
+/** The lost pet itself, once it is home: who to talk to and where the arrow points in the mystery key quest. */
+export const HOME_PET = 'home_pet';
+
+/**
+ * The mystery the lost pet brings home: an old key with a riddle on its tag. Nobody gives this
+ * quest, so it starts as soon as the pet is home (in an older save too). The two riddles have no
+ * `target`, so no arrow gives the answer away; the hints do, after a while. The fishing sign has
+ * its own place name here, so this and Olivia's fishing quest can both end up there.
+ */
+export const KEY_QUEST: ItemQuest = {
+  id: 'key', title: 'The mystery key', kind: 'side', after: [INTRO_QUEST],
+  items: [{ id: 'old_box', spot: { marker: 'pasture', dx: 12, dy: -3 } }],
+  steps: [
+    { id: 'look', goal: 'See what {pet} found', target: HOME_PET, when: { type: 'talked', who: HOME_PET } },
+    { id: 'fish_sign', goal: 'Riddle: "Look by the sign where silly fish splash."', when: { type: 'reached', place: 'fish_sign' } },
+    { id: 'open_box', goal: 'Riddle: "Look where long tails swish and big teeth crunch."', when: { type: 'picked', item: 'old_box' } },
+  ],
+};
+
+/** Is the sticker book open? Once the mystery key has opened its box, or with "Unlock all games" on. */
+export function stickerBookOpen(state: (quest: string) => string | undefined, all = false): boolean {
+  return state(INTRO_QUEST) === 'done' && (all || state(KEY_QUEST.id) === 'done');
+}
+
+/** Every quest, for this scenario: the intro first. The mystery key is last, so a quest the twins take on is the one they follow. */
 export function allQuests(s: Scenario, route?: Route): QuestDef[] {
-  return [introQuest(s.goals, route), ...SIDE_QUESTS];
+  return [introQuest(s.goals, route), ...SIDE_QUESTS, KEY_QUEST];
 }
 
 /** The quest that unlocks a minigame. */
@@ -179,6 +209,12 @@ export function questFor(game: Minigame): SideQuest | undefined {
 /** A side quest by id (the quests that have items and unlock games). */
 export function sideQuest(id: string): SideQuest | undefined {
   return SIDE_QUESTS.find((q) => q.id === id);
+}
+
+/** What the "Quest complete" banner says a quest opened (nothing for the main quests). */
+export function unlockName(id: string): string | undefined {
+  const q = sideQuest(id);
+  return q ? UNLOCK_NAMES[q.unlocks] : id === KEY_QUEST.id ? 'The sticker book' : undefined;
 }
 
 /**
@@ -229,7 +265,7 @@ export function unlockAllOn(): boolean {
 
 /** Every quest item, with the quest it belongs to. */
 export function questItems(): { quest: string; item: QuestItem }[] {
-  return SIDE_QUESTS.flatMap((q) => (q.items ?? []).map((item) => ({ quest: q.id, item })));
+  return [...SIDE_QUESTS, KEY_QUEST].flatMap((q) => (q.items ?? []).map((item) => ({ quest: q.id, item })));
 }
 
 /** The dialogue knot for a quest moment (see the header). */
