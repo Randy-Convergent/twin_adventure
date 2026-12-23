@@ -3,6 +3,7 @@ import { FONT } from '../config';
 import { CONTROLS, MENU_ITEMS, needsConfirm, questLineText, stepVolume, volumeBars, type MenuAction, type QuestLine } from '../services/menu';
 import { viewSize } from './view';
 import { INTRO_QUEST } from '../services/save';
+import { LOOKS, LOOK_IDS, lookOn, type LookId } from '../services/looks';
 import { TEXT_SPEEDS, nextTextSpeed, settings, type TextSpeed } from '../services/settings';
 
 /** What the menu asks its scene to do. The scene turns these into event-bus messages. */
@@ -20,6 +21,8 @@ export interface PauseMenuHandlers {
   /** How fast the words in the dialogue box appear, and whether the yellow arrow points the way. */
   setTextSpeed(speed: TextSpeed): void;
   setGuideArrow(on: boolean): void;
+  /** Dress the neighborhood for the season, or not (the snow, the Christmas lights). */
+  setLook(id: LookId, on: boolean): void;
   /** Download everything the game keeps as a save file. */
   exportSave(): void;
   /** Ask for a save file and load it; `failed` runs if the file isn't a save file. */
@@ -38,7 +41,7 @@ type Button = { box: Phaser.GameObjects.Container; bg: Phaser.GameObjects.Rectan
 
 /**
  * The pause menu: a dark panel over the game with big buttons (tap them, or use the arrow keys and
- * Enter). Pages: the main list, Controls, Settings (sound, text speed, the yellow arrow), Save file (download or load
+ * Enter). Pages: the main list, Controls, Settings (sound, text speed, the yellow arrow, the snow and Christmas lights), Save file (download or load
  * one), and "Are you sure?" before starting over.
  *
  * Phaser idea: everything sits in one Container at a high depth, drawn by the HUD scene (which keeps
@@ -146,10 +149,15 @@ export class PauseMenu {
     };
     this.button(width / 2 + 20, 118, 48, '−', () => change(-1));
     this.button(width / 2 + 196, 118, 48, '+', () => change(1));
-    this.toggle(width / 2, 174, 300, () => `Text speed: ${TEXT_SPEEDS[settings().textSpeed].label}`,
+    // two buttons to a row
+    this.toggle(width / 2 - 112, 174, 212, () => `Text speed: ${TEXT_SPEEDS[settings().textSpeed].label}`,
       () => this.handlers.setTextSpeed(nextTextSpeed(settings().textSpeed)));
-    this.toggle(width / 2, 230, 300, () => `Yellow arrow: ${settings().guideArrow ? 'on' : 'off'}`,
+    this.toggle(width / 2 + 112, 174, 212, () => `Yellow arrow: ${settings().guideArrow ? 'on' : 'off'}`,
       () => this.handlers.setGuideArrow(!settings().guideArrow));
+    LOOK_IDS.forEach((id, i) => {
+      this.toggle(width / 2 + (i % 2 ? 112 : -112), 230 + Math.floor(i / 2) * 56, 212, () => `${LOOKS[id].label}: ${lookOn(id) ? 'on' : 'off'}`,
+        () => this.handlers.setLook(id, !lookOn(id)));
+    });
     this.button(width / 2, 286, 180, 'Back', () => this.showMain());
     this.highlight(0);
   }

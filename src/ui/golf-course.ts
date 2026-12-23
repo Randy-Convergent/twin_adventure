@@ -6,7 +6,7 @@ import {
   AIM_STEP, BALLS_PER_TURN, CLUBS, CourseGame, FLAGS, RangeGame, courseMessage, distance, flagAt, golfKey, powerAt, rangeMessage,
   rangeWords, scoreName, shotWords, turnAim, type GolfInput, type Point, type RangeBall, type Shot,
 } from '../services/golf';
-import { HOLES } from '../services/golf-holes';
+import { COURSE_NAME, HOLES } from '../services/golf-holes';
 import { keepBest, keepRound, keptRound } from '../services/golf-round';
 import { storage } from '../services/storage';
 import { frameFor } from '../services/golf-view';
@@ -36,6 +36,9 @@ const MAT = { x: RANGE_W / 2, y: RANGE_H - 10 };
 /** The canvases the hole is painted on: the ground in view, and the little map of the whole hole. */
 const GROUND_KEY = 'golf-ground';
 const MAP_KEY = 'golf-map';
+/** The course's logo (loaded in Boot), and its copies, one for each size it is shown at. */
+const LOGO_KEY = 'golf-logo';
+const BADGE_KEY = 'golf-badge-';
 /** The little map's height in points. */
 const MAP_H = 104;
 /** How fast a held Left or Right turns the aim (radians a second). */
@@ -377,6 +380,7 @@ export class GolfCourse {
     const box = s.add.container(width / 2, height / 2);
     // the card takes taps itself, so one beside its buttons does nothing to the course behind it
     box.add(s.add.rectangle(0, 0, w, h, PANEL, 0.97).setStrokeStyle(3, 0xf4e9c8).setInteractive());
+    if (this.course) box.add(this.badge(-w / 2 + 8, -h / 2 + 8, 64)); // over the card's corner, like a sticker
     let y = -h / 2 + 26;
     box.add(s.add.text(0, y, title, {
       fontFamily: FONT, fontSize: '18px', color: '#ffd166', fontStyle: 'bold', align: 'center', wordWrap: { width: w - 24 },
@@ -576,12 +580,14 @@ export class GolfCourse {
     const pcx = px + panelW / 2;
     this.add(s.add.rectangle(px, 6, panelW, height - 12, PANEL, 0.9).setOrigin(0, 0).setStrokeStyle(2, 0xf4e9c8));
     this.add(this.button(right - 50, 32, 80, 'Done', () => this.press('quit')));
-    this.add(s.add.text(px + 10, 18, this.mode === 'course' ? 'Golf with Dad' : 'Driving range', {
+    const course = this.mode === 'course';
+    if (course) this.add(this.badge(px + 20, 30, 30));
+    this.add(s.add.text(px + (course ? 38 : 10), course ? 22 : 18, course ? COURSE_NAME : 'Driving range', {
       fontFamily: FONT, fontSize: '14px', color: '#ffd166', fontStyle: 'bold',
     }));
     this.board = s.add.container(px + 8, 60);
     this.add(this.board);
-    this.info = s.add.text(px + 10, 116, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', lineSpacing: 2, wordWrap: { width: panelW - 20 } });
+    this.info = s.add.text(px + 10, 103, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', lineSpacing: 2, wordWrap: { width: panelW - 20 } });
     this.add(this.info);
     // Dad (his drawn sprite as it is) and the golfer, standing on a little patch of grass
     const by = height - 38; // the buttons along the bottom, the power meter above them, Dad and the golfer above that
@@ -593,7 +599,7 @@ export class GolfCourse {
     }
     this.golfer = s.add.sprite(pcx - 30, feet + 4, family.twins[0]!.sprite, FACING_DOWN).setOrigin(0.5, 1).setScale(0.6);
     this.add(this.golfer);
-    this.tip = s.add.text(px + 10, 170, '', { fontFamily: FONT, fontSize: '11px', color: '#cfe8ff', fontStyle: 'italic', wordWrap: { width: panelW - 20 } });
+    this.tip = s.add.text(px + 10, 153, '', { fontFamily: FONT, fontSize: '11px', color: '#cfe8ff', fontStyle: 'italic', wordWrap: { width: panelW - 20 } });
     this.add(this.tip);
 
     // the power meter: fills left to right, then empties
@@ -660,6 +666,7 @@ export class GolfCourse {
     paintHole(ground.context, hole, f);
     ground.refresh(); // hand the new picture to the graphics card
     this.ground.add(s.add.image(v.x, v.y, GROUND_KEY).setOrigin(0, 0).setDisplaySize(v.w, v.h));
+    if (g.hole === 0 && distance(g.ball, hole.tee) < 1) this.teeSign();
     this.map = undefined;
     if (f.h > hole.height * 0.85) return; // all of it is in view already
     const k = MAP_H / hole.height;
@@ -671,6 +678,36 @@ export class GolfCourse {
     this.ground.add(s.add.image(this.map.x, this.map.y, MAP_KEY).setOrigin(0, 0).setDisplaySize(w, MAP_H));
     this.ground.add(s.add.rectangle(this.map.x, this.map.y, w, MAP_H).setOrigin(0, 0).setStrokeStyle(2, 0xf4e9c8));
     this.ground.add(s.add.circle(this.map.x + g.ball.x * k, this.map.y + g.ball.y * k, 3, 0xffffff).setStrokeStyle(1.5, 0x1d1b2e));
+  }
+
+  /**
+   * The course's logo, `size` points across. The game draws pictures with hard pixels (pixelArt), which
+   * would make a shrunken logo jagged, so the browser's canvas shrinks it smoothly to the size shown.
+   */
+  private badge(x: number, y: number, size: number): Phaser.GameObjects.Image {
+    const key = `${BADGE_KEY}${size}`;
+    if (!this.scene.textures.exists(key)) {
+      const t = this.canvas(key, size, size);
+      t.context.imageSmoothingQuality = 'high';
+      t.context.drawImage(this.scene.textures.get(LOGO_KEY).getSourceImage() as HTMLImageElement, 0, 0, t.width, t.height);
+      t.refresh();
+    }
+    return this.scene.add.image(x, y, key).setDisplaySize(size, size);
+  }
+
+  /** The wooden sign beside the first tee: the logo and the course's name. */
+  private teeSign(): void {
+    const s = this.scene;
+    const tee = this.toScreen(this.course!.current.tee);
+    const x = tee.x + 58;
+    const y = tee.y - 8;
+    const wood = s.add.graphics();
+    wood.fillStyle(0x5a3a24, 1).fillRect(x - 28, y + 8, 5, 20).fillRect(x + 23, y + 8, 5, 20);
+    wood.fillStyle(0x8a5a3c, 1).fillRoundedRect(x - 38, y - 8, 76, 22, 4);
+    wood.lineStyle(2, 0xf4e9c8, 1).strokeRoundedRect(x - 38, y - 8, 76, 22, 4);
+    this.ground.add(wood);
+    this.ground.add(s.add.text(x, y + 3, COURSE_NAME, { fontFamily: FONT, fontSize: '13px', color: '#fff4d6', fontStyle: 'bold' }).setOrigin(0.5));
+    this.ground.add(this.badge(x, y - 30, 48));
   }
 
   /** The driving range: stripes, a line every 50 yards, and the three flags on their round greens. */
