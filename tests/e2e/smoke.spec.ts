@@ -1564,6 +1564,51 @@ test('a tap only does what it was meant for: at the end of a game, on an answer,
   expect(errors).toEqual([]);
 });
 
+test('opened with the iPad upright and then turned, the title screen shows everything and keeps what was picked', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.setViewportSize({ width: 820, height: 1180 });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.keyboard.press('ArrowRight'); // Stormy
+  await page.keyboard.press('2'); // two players
+  /** The title's words, with whether each one is on the screen. */
+  const words = () => page.evaluate(() => {
+    const t = (window as any).game.scene.getScene('title');
+    const all = t.children.list.flatMap((o: any) => (o.type === 'Container' ? o.list : [o])).filter((o: any) => o.type === 'Text');
+    return Object.fromEntries(all.map((o: any) => {
+      const b = o.getBounds();
+      return [o.text, b.left >= 0 && b.top >= 0 && b.right <= t.scale.width / 2 && b.bottom <= t.scale.height / 2];
+    })) as Record<string, boolean>;
+  });
+  await expect.poll(words).toMatchObject({ 'Scenario 2 of 3: Stormy is lost': true, '2 players': true });
+  await page.setViewportSize({ width: 1180, height: 820 });
+  await expect.poll(words).toMatchObject({ 'Scenario 2 of 3: Stormy is lost': true, '2 players': true, 'Tap to start': true, Olivia: true });
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  expect(await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return [w.scenario.id, w.playerCount];
+  })).toEqual(['stormy', 2]);
+  expect(errors).toEqual([]);
+});
+
+test('the joystick is let go when the game goes into the background', async ({ page }) => {
+  const { errors } = await levelGame(page);
+  const box = (await page.locator('canvas').boundingBox())!;
+  const at = { x: box.x + box.width * 0.2, y: box.y + box.height * 0.75 };
+  const held = () => page.evaluate(() => !!(window as any).game.scene.getScene('hud').stick);
+  await page.mouse.move(at.x, at.y);
+  await page.mouse.down();
+  await page.mouse.move(at.x + 40, at.y, { steps: 3 });
+  await expect.poll(held).toBe(true);
+  await page.evaluate(() => (window as any).game.events.emit('hidden')); // (the finger is never reported as lifted)
+  await expect.poll(held).toBe(false);
+  await page.evaluate(() => (window as any).game.events.emit('visible'));
+  await page.mouse.up();
+  expect(errors).toEqual([]);
+});
+
 test('Easy, Medium or Hard: the card before a game works by touch, keys and controllers, is remembered, and "Level" changes it after a round', async ({ page }) => {
   const { errors, look, start, settled, walking, pad, tap } = await levelGame(page);
 

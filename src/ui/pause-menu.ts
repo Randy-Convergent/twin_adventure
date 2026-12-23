@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
-import { CONTROLS, MENU_ITEMS, needsConfirm, questLineText, stepVolume, volumeBars, type MenuAction, type QuestLine } from '../services/menu';
+import { CONTROLS, MENU_ITEMS, needsConfirm, questPage, stepVolume, volumeBars, type MenuAction, type QuestLine } from '../services/menu';
 import { viewSize } from './view';
 import { INTRO_QUEST } from '../services/save';
 import { LOOKS, LOOK_IDS, lookOn, type LookId } from '../services/looks';
@@ -174,17 +174,17 @@ export class PauseMenu {
   private showQuests(): void {
     this.reset('quests', 'Quests');
     const { width } = viewSize(this.scene);
-    const lines = this.handlers.quests().slice(0, 7);
-    if (!lines.length) lines.push({ id: '', title: 'No quests yet', state: 'available', note: 'look for a ! over someone' });
-    lines.forEach((q, i) => {
+    const quests = this.handlers.quests();
+    if (!quests.length) quests.push({ id: '', title: 'No quests yet', state: 'available', note: 'look for a ! over someone' });
+    questPage(quests).forEach((q, i) => {
       const color = q.state === 'done' ? '#9be89b' : q.state === 'active' ? '#ffd166' : '#ffffff';
-      this.add(this.scene.add.text(width / 2 - 200, 86 + i * 20, questLineText(q), {
+      this.add(this.scene.add.text(width / 2 - 200, 86 + i * 20, q.text, {
         fontFamily: FONT, fontSize: '13px', color, wordWrap: { width: 400 },
       }).setOrigin(0, 0.5));
     });
     const label = () => `Unlock all games: ${this.handlers.unlockAll() ? 'on' : 'off'}`;
     // with two or more side quests under way, a button switches which one the goal line follows
-    const following = lines.filter((q) => q.state === 'active' && q.id !== INTRO_QUEST).length > 1;
+    const following = quests.filter((q) => q.state === 'active' && q.id !== INTRO_QUEST).length > 1;
     if (following) {
       this.button(width / 2 - 112, 248, 210, 'Follow next quest', () => {
         this.handlers.followNext();

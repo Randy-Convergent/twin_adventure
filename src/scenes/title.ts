@@ -21,7 +21,8 @@ export class TitleScene extends Phaser.Scene {
     super('title');
   }
 
-  create(): void {
+  /** `picked`: what was chosen before the screen changed shape and the title was drawn again. */
+  create(picked: { scenario?: Scenario; players?: PlayerCount } = {}): void {
     bus.emit('update-safe', true); // see services/update-gate.ts
     useUiCamera(this);
     const { width, height } = viewSize(this);
@@ -41,7 +42,7 @@ export class TitleScene extends Phaser.Scene {
     const savedScenario = canContinue(saved) ? scenarioById(saved!.scenario) : undefined;
 
     // ---- which pet is lost: three buttons, the next one in the rotation picked to start with
-    let chosen: Scenario = savedScenario ?? defaultScenario(storage());
+    let chosen: Scenario = picked.scenario ?? savedScenario ?? defaultScenario(storage());
     const label = this.add.text(width / 2, 155, '', { fontFamily: FONT, fontSize: '12px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 4);
     const buttons = SCENARIOS.map((sc, i) => {
@@ -97,7 +98,7 @@ export class TitleScene extends Phaser.Scene {
     const mute = addMuteButton(this, 28, height - 28);
 
     // ---- one or two players (two: each twin has a player, with controllers or half the keyboard each)
-    let players: PlayerCount = loadPlayerCount(storage());
+    let players: PlayerCount = picked.players ?? loadPlayerCount(storage());
     const pBg = this.add.rectangle(0, 0, 104, 40, 0x1d1b2e, 0.85).setStrokeStyle(2, 0xf4e9c8);
     const pText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '14px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 4);
@@ -141,6 +142,14 @@ export class TitleScene extends Phaser.Scene {
     // a controller: the stick or d-pad picks the pet, Y switches 1 or 2 players, A or Start starts
     this.pickPet = (by) => show(stepScenario(chosen, by));
     this.start = go;
+
+    // Opened with the iPad held upright, everything is laid out for a tall screen, and once it is turned
+    // the bottom of it (the line-up, the players button) would be out of sight. So draw it all again.
+    const redraw = () => {
+      if (!started) this.scene.restart({ scenario: chosen, players });
+    };
+    this.scale.on(Phaser.Scale.Events.RESIZE, redraw);
+    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, redraw));
   }
 
   private pads = [new PadReader(), new PadReader()];
