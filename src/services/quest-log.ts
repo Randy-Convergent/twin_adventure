@@ -54,6 +54,8 @@ export interface QuestDef {
   kind: 'main' | 'side';
   /** The NPC who offers the quest. Without one, the quest starts as soon as it unlocks. */
   giver?: string;
+  /** Someone else who can offer it too (Mom and Dad start the snowball fight together). */
+  alsoGiver?: string;
   /** Quests that must be done before this one unlocks. */
   after?: string[];
   steps: QuestStep[];
@@ -185,9 +187,9 @@ export class QuestLog {
     return true;
   }
 
-  /** A quest that this NPC can offer now, if any. */
+  /** The first quest that this NPC can offer now, if any. */
   offeredBy(npc: string): QuestDef | undefined {
-    return this.quests.find((d) => d.giver === npc && this.state(d.id) === 'available');
+    return this.quests.find((d) => (d.giver === npc || d.alsoGiver === npc) && this.state(d.id) === 'available');
   }
 
   /** The quest the HUD shows: the active main quest, else the side quest the player follows, else the first active one. */

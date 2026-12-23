@@ -72,8 +72,8 @@ describe('what an empty space says', () => {
   });
 
   it('says a snow game has to wait for snow, and who to talk to once it is here', () => {
-    expect(fill(howToGet(sticker('game_snowball'), []))).toBe(fill('This one needs snow! Then talk to {friend3} to find out more.'));
-    expect(howToGet(sticker('game_snowball'), offered('snowball'))).toBe('Talk to {friend3} to find out more.');
+    expect(fill(howToGet(sticker('game_snowball'), []))).toBe('This one needs snow! Then talk to Mom or Dad to find out more.');
+    expect(howToGet(sticker('game_snowball'), offered('snowball'))).toBe('Talk to {parent2_name} or {parent_name} to find out more.');
     expect(howToGet(sticker('game_snowball'), [{ id: 'snowball', state: 'active', note: 'Find the mittens' }])).toBe('You are on it! Find the mittens.');
   });
 

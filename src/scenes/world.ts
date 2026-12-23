@@ -18,7 +18,7 @@ import {
 } from '../services/players';
 import { CLUE_SLOTS, INTRO_QUEST, Quest, STAGES, isRoute, type ClueSlot, type Stage } from '../services/quest';
 import {
-  HOME_PET, KEY_QUEST, SIDE_QUESTS, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, stickerBookOpen, unlockAllOn, unlockName, type Minigame,
+  HOME_PET, KEY_QUEST, SIDE_QUESTS, SNOW_QUEST, allQuests, cubbyKnot, giverNames, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, snowTalkDue, stickerBookOpen, unlockAllOn, unlockName, type Minigame,
 } from '../services/quests';
 import { HintClock, hintTopic } from '../services/hints';
 import type { QuestChange } from '../services/quest-log';
@@ -130,6 +130,8 @@ export class WorldScene extends Phaser.Scene {
   /** The lost pet running off after a near miss: `to` is where it waits next, if anywhere. */
   private dash?: { run: Dash; to?: Phaser.Math.Vector2 };
   private npcs: Npc[] = [];
+  /** While Mom and Dad stand next to the twins to start the snowball fight: each with their place at home. */
+  private visiting?: { n: Npc; home: { x: number; y: number } }[];
   private clues = new Map<ClueSlot, Phaser.GameObjects.Sprite>();
   private markers = new Map<string, Phaser.Math.Vector2>();
   /** The scenario's places in world pixels: clue1-3, hide, guide_from, guide_to. */
@@ -258,6 +260,7 @@ export class WorldScene extends Phaser.Scene {
     this.dash = undefined;
     this.spots.clear();
     this.npcs = [];
+    this.visiting = undefined;
     this.clues.clear();
     this.markers.clear();
     this.leader = 0;
@@ -662,6 +665,7 @@ export class WorldScene extends Phaser.Scene {
     } });
     // the story starts with the parent calling the twins (a saved game past that just carries on)
     if (this.quest.stage === 'intro') this.time.delayedCall(600, () => this.talk('intro', this.npcs[0]));
+    else if (snowTalkDue(this.quest.log, this.looks.snow)) this.parentsVisit();
   }
 
   // ------------------------------------------------------------------ saving
@@ -954,8 +958,8 @@ export class WorldScene extends Phaser.Scene {
         return;
       }
     }
-    // (Mom and Dad's "!" stays home while they are out on the bike ride)
-    for (const n of this.npcs) n.bubble.setVisible(!(this.ride && (n.id === 'parent' || n.id === 'parent2')) && (this.near(n.ch.sprite.x, n.ch.sprite.y - 40, REACH + 24) || this.isTarget(n.id)));
+    // (Mom and Dad's "!" stays home while they are out on the bike ride or in the snow)
+    for (const n of this.npcs) n.bubble.setVisible(!((this.ride || this.visiting) && (n.id === 'parent' || n.id === 'parent2')) && (this.near(n.ch.sprite.x, n.ch.sprite.y - 40, REACH + 24) || this.isTarget(n.id)));
     // a minigame's "!" shows only once its quest has opened it
     if (this.library && this.libraryHint) this.libraryHint.setVisible(this.open('library') && this.near(this.library.x, this.library.y, LIBRARY_REACH));
     if (this.courtHint) this.courtHint.setVisible(this.open('hoops') && this.twins.some((_, i) => this.onCourt(i)));
@@ -1031,10 +1035,10 @@ export class WorldScene extends Phaser.Scene {
       const st = this.quest.log.step(d.id);
       if (sideQuest(d.id) && st?.when.type === 'talked' && st.when.who === id) return questKnot(d.id, st.id);
     }
-    // while there is a party to get to, Mom and Dad only have eyes for that
-    const party = PARTIES.find((p) => this.quest.log.state(p.id) === 'active');
-    if (party && (id === 'parent' || id === 'parent2')) return questKnot(party.id, id);
     const offer = this.quest.stage === 'done' ? this.quest.log.offeredBy(id) : undefined;
+    // while there is a party to get to, Mom and Dad only have eyes for that (and for snow, which doesn't last)
+    const party = PARTIES.find((p) => this.quest.log.state(p.id) === 'active');
+    if (party && (id === 'parent' || id === 'parent2') && offer?.id !== SNOW_QUEST) return questKnot(party.id, id);
     if (offer) return questKnot(offer.id, 'offer');
     // Dad takes the twins golfing once golf is open; while they look for his golf balls he reminds them
     if (id === 'parent') {
@@ -1670,19 +1674,69 @@ export class WorldScene extends Phaser.Scene {
     for (const b of r.bikes) b.destroy();
     for (const [k, id] of (['parent', 'parent2'] as const).entries()) {
       const n = this.npcs.find((m) => m.id === id);
-      if (!n) continue;
-      const s = n.ch.sprite;
-      s.setOrigin(0.5, 1);
-      const body = s.body as Phaser.Physics.Arcade.StaticBody;
-      body.enable = true;
-      body.reset(r.homes[k]!.x, r.homes[k]!.y); // moves the picture there too, with the body at its feet
-      n.ch.face('down');
-      // they fade in at home rather than popping into place
-      this.tweens.killTweensOf(s);
-      s.setAlpha(0);
-      this.tweens.add({ targets: s, alpha: 1, duration: 400 });
+      if (n) this.standAtHome(n, r.homes[k]!);
     }
     bus.emit('family-ride', false);
+  }
+
+  /** Put Mom or Dad back in their place at home after they were out. */
+  private standAtHome(n: Npc, home: { x: number; y: number }): void {
+    const s = n.ch.sprite;
+    s.setOrigin(0.5, 1);
+    const body = s.body as Phaser.Physics.Arcade.StaticBody;
+    body.enable = true;
+    body.reset(home.x, home.y); // moves the picture there too, with the body at its feet
+    n.ch.face('down');
+    // they fade in at home rather than popping into place
+    this.tweens.killTweensOf(s);
+    s.setAlpha(0);
+    this.tweens.add({ targets: s, alpha: 1, duration: 400 });
+  }
+
+  // ------------------------------------------------------------------ Mom and Dad start the snowball fight
+  /**
+   * The Christmas ending has brought the snow, and Mom and Dad are standing next to the twins with
+   * an idea: a snowball fight. They start the quest themselves, wherever the twins are, so nobody
+   * has to go and find them. Their bodies are off meanwhile, so they can't box a twin in.
+   */
+  private parentsVisit(): void {
+    const lead = this.twins[this.leader].sprite;
+    const taken = this.takenTiles();
+    const used = new Set<string>();
+    // not on the Christmas tree's foot either
+    const byTree = (x: number, y: number) => this.parties.some(({ piece }) => piece && Math.hypot(piece.x - (x + 0.5) * TILE, piece.y - (y + 1) * TILE) < TILE * 1.5);
+    const tx = Math.floor(lead.x / TILE);
+    const ty = Math.floor((lead.y - 8) / TILE);
+    const homes: NonNullable<typeof this.visiting> = [];
+    for (const [k, id] of (['parent2', 'parent'] as const).entries()) {
+      const n = this.npcs.find((m) => m.id === id);
+      const open = nearestOpenTile(tx + 1 + k, ty, (x, y) => this.blockedTile(x, y) || taken(x, y) || used.has(`${x},${y}`) || byTree(x, y));
+      if (!n || !open) continue;
+      used.add(`${open.x},${open.y}`);
+      const s = n.ch.sprite;
+      homes.push({ n, home: { x: s.x, y: s.y } });
+      (s.body as Phaser.Physics.Arcade.StaticBody).enable = false;
+      s.setPosition((open.x + 0.5) * TILE, (open.y + 1) * TILE - 8);
+      n.ch.faceToward(lead.x, lead.y);
+    }
+    this.visiting = homes;
+    const speak = () => {
+      if (!this.visiting || !snowTalkDue(this.quest.log, this.looks.snow)) this.parentsGoHome();
+      else if (this.talking) this.time.delayedCall(500, speak); // a twin was quicker with something else
+      else this.talk(questKnot(SNOW_QUEST, 'offer'), homes[0]?.n);
+    };
+    this.time.delayedCall(900, speak);
+  }
+
+  /** They are back at home at once; a copy of each fades away where they stood. */
+  private parentsGoHome(): void {
+    for (const { n, home } of this.visiting ?? []) {
+      const s = n.ch.sprite;
+      const copy = this.add.sprite(s.x, s.y, s.texture.key, s.frame.name).setOrigin(0.5, 1).setDepth(s.depth);
+      this.tweens.add({ targets: copy, alpha: 0, duration: 600, onComplete: () => copy.destroy() });
+      this.standAtHome(n, home);
+    }
+    this.visiting = undefined;
   }
 
   /** Where Dad is on the ride: the index of the next point and how many there are (the e2e test reads it). */
@@ -1921,6 +1975,10 @@ export class WorldScene extends Phaser.Scene {
       const offered = /^q_(.+)_offer$/.exec(knot);
       if (offered) {
         q.log.start(offered[1]!);
+        if (this.visiting) {
+          q.log.follow(offered[1]); // they came all this way: it is what the twins do next
+          this.parentsGoHome();
+        }
         this.questChanged([]);
       } else if (who) {
         // only the quest this talk was about: another one may be waiting to talk to the same person
@@ -2067,7 +2125,7 @@ export class WorldScene extends Phaser.Scene {
       const id = d.id;
       if (state === 'active') lines.push({ id, title: d.title, state, note: log.step(d.id)?.goal ?? '', tracked: id === tracked });
       else if (state === 'done') lines.push({ id, title: d.title, state, note: '' });
-      else if (state === 'available' && this.quest.stage === 'done' && d.giver) lines.push({ id, title: d.title, state, note: `talk to {${d.giver === 'parent' ? 'parent_name' : d.giver === 'parent2' ? 'parent2_name' : d.giver}}` });
+      else if (state === 'available' && this.quest.stage === 'done' && d.giver) lines.push({ id, title: d.title, state, note: `talk to ${giverNames(d)}` });
     }
     bus.emit('quest-goal', goal, lines);
   }
