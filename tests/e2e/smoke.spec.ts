@@ -2994,6 +2994,10 @@ async function playParty(page: Page, id: string, file: string, other: string) {
     await expect.poll(() => stage(page)).toBe('done');
     await expect.poll(() => activeScenes(page)).toContain('hud');
   };
+  const dressed = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return { ...w.looks, night: w.night.dark === 1 } as { snow: boolean; lights: boolean; night: boolean };
+  });
   const { opens } = JSON.parse(readFileSync(file, 'utf8')) as { opens: string };
   const noon = new Date(`${opens}T12:00:00`).getTime();
 
@@ -3033,6 +3037,10 @@ async function playParty(page: Page, id: string, file: string, other: string) {
 
   // back in the neighborhood with the quest done; Action there starts the party again
   await expect.poll(party).toBe('done');
+  // the Christmas surprise: only now there is snow and light, and it is night, though this game was always day
+  const surprise = id === 'christmas';
+  expect(await dressed()).toEqual({ snow: surprise, lights: surprise, night: surprise });
+  if (surprise) await page.screenshot({ path: 'test-results/after-the-christmas-party.png' });
   // a press left over from "The End" doesn't start it all over again, though the twins stand right there
   for (let i = 0; i < 4; i++) {
     await page.keyboard.press('e');
@@ -3045,6 +3053,22 @@ async function playParty(page: Page, id: string, file: string, other: string) {
     await page.keyboard.press('e');
     return activeScenes(page);
   }, { timeout: 10_000, intervals: [300] }).toEqual(['party']);
+  if (surprise) {
+    await start(); // the snow is still there after closing the game (which opens in the afternoon again)
+    expect(await dressed()).toEqual({ snow: true, lights: true, night: false });
+    await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.handlers.act('restart'));
+    await expect.poll(() => stage(page)).not.toBe('done');
+    await expect.poll(dressed).toEqual({ snow: false, lights: false, night: false }); // a new adventure keeps the surprise
+    // so does one that starts by picking another pet on the title screen
+    await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.handlers.setLook('snow', true));
+    await expect.poll(dressed).toMatchObject({ snow: true });
+    await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.handlers.act('title'));
+    await expect.poll(() => activeScenes(page)).toEqual(['title']);
+    await page.keyboard.press('ArrowRight');
+    await page.keyboard.press('Enter');
+    await expect.poll(() => activeScenes(page)).toContain('hud');
+    expect(await dressed()).toEqual({ snow: false, lights: false, night: false });
+  }
   expect(errors).toEqual([]);
 }
 

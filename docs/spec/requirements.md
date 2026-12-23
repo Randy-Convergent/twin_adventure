@@ -258,7 +258,7 @@ and side quests unlock the minigames.
 2. THE family cars SHALL be parked where they really park, drawn from in front and a little above. (Built)
 3. Cars SHALL drive the streets near the twins now and then, at most two at a time. WHEN anyone (a twin, a pet, a neighbor) or a parked bike is in the way THE car SHALL stop short of them, beep, and turn around if the way stays blocked; a car SHALL never move onto a spot where someone stands. The streets are empty during the family bike ride. (Built)
 4. A Halloween look. (Planned)
-5. THE neighborhood SHALL have a Christmas look in two parts, snow and Christmas lights with decorations. Each SHALL be on by itself from December 1 to January 6, and the Settings page SHALL switch each on or off at any time. (Built)
+5. THE neighborhood SHALL have a Christmas look in two parts, snow and Christmas lights with decorations. Both SHALL be off in a new adventure. WHEN the twins come back from the Christmas party THE neighborhood SHALL be in snow and lights, at night, and stay in them until January 6. The Settings page SHALL switch each on or off at any time. (Built)
 6. WHILE there is snow THE roads, sidewalks and trails SHALL stay clear, and each clue or lost thing SHALL lie on a bare patch, so they are as easy to see as on grass. (Built)
 7. THE neighborhood SHALL go slowly through day, sunset, night and sunrise. At night windows and Christmas lights SHALL glow, people, paths and clues SHALL stay easy to find, and no quest SHALL depend on the time. The Settings page SHALL also keep it always day or always night. (Built)
 

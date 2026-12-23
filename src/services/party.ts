@@ -62,6 +62,8 @@ export interface PartyDef {
   /** How many candles (or lights) each twin has, and the sound of one. */
   each: number;
   eachSound: SoundKey;
+  /** The twins come back from it to a neighborhood in snow and Christmas lights, at night. */
+  snowyNight?: boolean;
   /** What the scene says: on arriving, what to tap to begin, then while the twins do their part (one player, two players), and the cheer. */
   says: { hello: string; begin: string; wish: string; tap: string; tapTwo: string; cheer: string };
 }

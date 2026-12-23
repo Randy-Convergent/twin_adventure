@@ -86,7 +86,16 @@ export function passTime(dtMs: number): Sky {
   return skyAt(clock);
 }
 
-/** Set the clock (for tests). */
-export function setClock(ms: number): void {
+/**
+ * Make it night now, with the whole night still to come (after the Christmas party). A game kept
+ * always day goes back to day and night taking turns, or there would be no night to see.
+ */
+export function startNight(store: SettingStore | null): void {
+  if (choice === 'day') setTimeOfDay(store, 'changes');
+  setClock(PARTS.day + PARTS.sunset);
+}
+
+/** Set the clock: for a new adventure, which opens in the afternoon, and for tests. */
+export function setClock(ms: number = START_MS): void {
   clock = ms;
 }

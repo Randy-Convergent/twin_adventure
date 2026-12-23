@@ -27,10 +27,10 @@ import { itemKey, makeQuestItemTextures } from '../objects/quest-items';
 import { clearSave, takeResume, writeSave, type SaveData } from '../services/save';
 import { settings } from '../services/settings';
 import { STICKERS, gameSticker, loadStickers, stickerBook, stickersForQuests, stickersForTalk } from '../services/stickers';
-import { lookOn } from '../services/looks';
+import { lookOn, setAllLooks } from '../services/looks';
 import { SNOWY_TILES, Snowfall, grassPatch, snowyTiles } from '../objects/snow';
 import { HolidayLights } from '../objects/holiday-lights';
-import { passTime } from '../services/daylight';
+import { passTime, setClock } from '../services/daylight';
 import { Night } from '../objects/night';
 import { storage } from '../services/storage';
 import { HOME_SPOTS, PETS, PET_IDS, goalFor, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
@@ -240,6 +240,12 @@ export class WorldScene extends Phaser.Scene {
   create(): void {
     bus.emit('update-safe', false); // see services/update-gate.ts
     this.resume = takeResume();
+    if (!this.resume) {
+      // a new adventure (started over, or another pet picked on the title screen) opens in the afternoon, without
+      // the snow and the lights: they are the surprise after the Christmas party
+      setAllLooks(storage(), false);
+      setClock();
+    }
     this.scenario = scenario();
     const route = this.resume?.quests[INTRO_QUEST]?.route;
     this.quest = new Quest(this.resume?.quests ?? {}, [...allQuests(this.scenario, isRoute(route) ? route : undefined), ...PARTIES.filter(partyOpen).map((p) => p.quest)]);
@@ -1416,7 +1422,7 @@ export class WorldScene extends Phaser.Scene {
       const { quest, id } = p.party;
       const state = this.quest.log.state(id);
       if (p.piece || (state !== 'active' && state !== 'done')) continue;
-      const { key, width, height, foot } = partyPiece(this, id, state === 'done');
+      const { key, width, height, foot, glow } = partyPiece(this, id, state === 'done');
       const { x } = p.at;
       const y = p.at.y + TILE / 2 - 8;
       const s = this.physics.add.staticSprite(x, y, key).setOrigin(0.5, 1).setDepth(y);
@@ -1424,6 +1430,7 @@ export class WorldScene extends Phaser.Scene {
       (s.body as Phaser.Physics.Arcade.StaticBody).setSize(foot, 40).setOffset((width - foot) / 2, height - 44);
       p.walls = this.twins.map((t) => this.physics.add.collider(t.sprite, s));
       p.piece = s;
+      if (glow) this.night.addGlow(s, glow, 1);
       p.hint = this.add.text(x, y - height - 14, '!', { fontFamily: 'sans-serif', fontSize: '36px', color: '#ffd166', fontStyle: 'bold' })
         .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(overheadDepths(this.physics.world.bounds.height).bubble);
       this.tweens.add({ targets: p.hint, y: y - height - 26, duration: 400, yoyo: true, repeat: -1 });
@@ -2323,9 +2330,8 @@ export class WorldScene extends Phaser.Scene {
 
   // ------------------------------------------------------------------ seasonal looks
   /**
-   * Put the snow and the Christmas lights on or take them off, as the calendar and the Settings
-   * page say (services/looks.ts). It works while the menu has this scene paused, so the change
-   * shows behind the menu. The snow fort and the quests that need a look come and go with it.
+   * Put the snow and the Christmas lights on or take them off (services/looks.ts says which are
+   * on). It works while the menu has this scene paused, so the change shows behind the menu. The snow fort and the quests that need a look come and go with it.
    * Returns true when something changed.
    */
   private applyLooks(): boolean {
