@@ -16,6 +16,7 @@
  * Distances are in points (the HUD's 640 x 360 view), heights in points above the grass, measured
  * to the middle of the flyer.
  */
+import type { Difficulty } from './difficulty';
 import { hoopsKey } from './hoops';
 import { seeded } from './horse-ride';
 
@@ -54,6 +55,13 @@ export const GAP_HALF = 60;
 /** The lowest and highest an opening's middle can be. */
 export const GAP_LOW = 75;
 export const GAP_HIGH = 165;
+
+/** What each level changes: how fast the sky goes by, half the height of the openings, and how low and high their middles are. */
+export const LEVELS: Record<Difficulty, { speed: number; gapHalf: number; low: number; high: number }> = {
+  easy: { speed: 105, gapHalf: 74, low: 95, high: 145 },
+  medium: { speed: SPEED, gapHalf: GAP_HALF, low: GAP_LOW, high: GAP_HIGH },
+  hard: { speed: 165, gapHalf: 50, low: 65, high: 175 },
+};
 
 /** A star is picked up within this distance. */
 export const STAR_REACH = 26;
@@ -99,11 +107,11 @@ export function pathAt(gates: readonly PillowGate[], x: number): number {
 }
 
 /** Lay out a sky from a seed: gates at random heights, with three stars leading from each to the next. */
-export function makeSky(seed: number): Sky {
+export function makeSky(seed: number, { low, high } = LEVELS.medium): Sky {
   const rand = seeded(seed);
   const gates: PillowGate[] = [];
   for (let x = FIRST_GATE; x <= FLIGHT_LENGTH - END_CLEAR; x += GATE_SPACING) {
-    gates.push({ x, gap: Math.round(GAP_LOW + rand() * (GAP_HIGH - GAP_LOW)) });
+    gates.push({ x, gap: Math.round(low + rand() * (high - low)) });
   }
   const stars = gates.flatMap((g) => [-210, -150, -90].map((dx) => ({ x: g.x + dx, y: Math.round(pathAt(gates, g.x + dx)) })));
   return { gates, stars };
@@ -141,11 +149,16 @@ export class ChaseGame {
   scores: number[];
 
   /** `players` are twin numbers (0 or 1), in the order they fly. `seed` picks the sky. */
-  constructor(readonly players: readonly number[], public role: ChaseRole, private seed = 1) {
+  constructor(readonly players: readonly number[], public role: ChaseRole, private seed = 1, public difficulty: Difficulty = 'medium') {
     if (!players.length) throw new Error('ChaseGame needs at least one player');
-    this.sky = makeSky(seed);
+    this.sky = makeSky(seed, this.rules);
     this.scores = players.map(() => 0);
     this.takeOff();
+  }
+
+  /** This level's numbers. */
+  get rules(): (typeof LEVELS)[Difficulty] {
+    return LEVELS[this.difficulty];
   }
 
   /** The twin flying now. */
@@ -196,7 +209,7 @@ export class ChaseGame {
       return;
     }
     const s = dt / 1000;
-    this.x += SPEED * s;
+    this.x += this.rules.speed * s;
     this.y += this.vy * s - (gravity * s * s) / 2;
     this.vy -= gravity * s;
     if (this.y <= half) {
@@ -213,7 +226,7 @@ export class ChaseGame {
       events.push({ kind: 'star', item: i });
     });
     const g = this.sky.gates.findIndex((gate, i) => !this.bumped.has(i) && Math.abs(gate.x - this.x) <= GATE_HALF + half
-      && Math.abs(this.y - gate.gap) > GAP_HALF - half);
+      && Math.abs(this.y - gate.gap) > this.rules.gapHalf - half);
     if (g >= 0) {
       this.bumped.add(g); // each stack bumps once: after the lift the flyer goes through
       this.bumps++;
@@ -240,11 +253,12 @@ export class ChaseGame {
     this.phase = 'over';
   }
 
-  /** Start a new round in a new sky, as the same one or the other one. */
-  again(seed = this.seed + 1, role = this.role): void {
+  /** Start a new round in a new sky, as the same one or the other one, on another level if one is given. */
+  again(seed = this.seed + 1, role = this.role, difficulty = this.difficulty): void {
+    this.difficulty = difficulty;
     this.seed = seed;
     this.role = role;
-    this.sky = makeSky(seed);
+    this.sky = makeSky(seed, this.rules);
     this.turn = 0;
     this.scores = this.players.map(() => 0);
     this.takeOff();

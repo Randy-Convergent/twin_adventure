@@ -1,6 +1,7 @@
 import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import { bestLine, keepBests, newBestWords, type Best, type BestGame, type RoundScore } from '../services/bests';
+import { difficultyOf } from '../services/difficulty';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import { storage } from '../services/storage';
@@ -28,7 +29,7 @@ export class RoundKeeper {
   }
 
   keep(round: readonly RoundScore[]): Best[] {
-    return (this.bests ??= keepBests(storage(), this.game, round));
+    return (this.bests ??= keepBests(storage(), this.game, round, difficultyOf(this.game)));
   }
 
   /** The next round starts, or the minigame closes. `round` is one that is over but may not be kept yet. */
@@ -59,7 +60,7 @@ export function showBest(
   const moving: Phaser.GameObjects.GameObject[] = [];
   panel.once(Phaser.GameObjects.Events.DESTROY, () => scene.tweens.killTweensOf(moving));
 
-  const line = bestLine(o.game, o.bests, names);
+  const line = bestLine(o.game, o.bests, names, difficultyOf(o.game));
   if (line) {
     const y = o.height / 2 + STRIP_H / 2;
     const t = scene.add.text(0, y, line, { fontFamily: FONT, fontSize: '13px', color: '#ffd166', fontStyle: 'bold' }).setOrigin(0.5);

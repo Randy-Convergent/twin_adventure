@@ -31,12 +31,16 @@ export class ChoiceButtons {
   private readonly choice: Choice;
   private readonly boxes: Phaser.GameObjects.Container[];
 
-  /** Draws the row centered in `panel`, `y` points below its middle. The first button starts out picked. */
-  constructor(scene: Phaser.Scene, panel: Phaser.GameObjects.Container, y: number, w: number, private readonly buttons: ChoiceButton[]) {
-    this.choice = new Choice(buttons.length);
+  /** Draws the row centered in `panel`, `y` points below its middle. The first button starts out picked, unless `o` says another (see Choice). */
+  constructor(
+    scene: Phaser.Scene, panel: Phaser.GameObjects.Container, y: number, w: number, private readonly buttons: ChoiceButton[],
+    o: { start?: number; settle?: number } = {},
+  ) {
+    this.choice = new Choice(buttons.length, o.start, o.settle);
     this.boxes = buttons.map((b, i) => {
       const bg = scene.add.rectangle(0, 0, w, BTN_H, BTN_IDLE);
       const t = scene.add.text(0, 0, b.label, { fontFamily: FONT, fontSize: '16px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5);
+      t.setScale(Math.min(1, (w - 10) / t.width)); // fonts are wider on some devices
       const box = scene.add.container((i - (buttons.length - 1) / 2) * (w + GAP), y, [bg, t])
         .setSize(w, BTN_H).setInteractive({ useHandCursor: true });
       box.on('pointerdown', b.run);

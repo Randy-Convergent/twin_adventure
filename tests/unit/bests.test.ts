@@ -32,6 +32,18 @@ describe('best scores', () => {
     expect(keepBests(s, 'drone', [{ who: 1 }])).toEqual([{ who: 1, score: 4, beat: false }]);
   });
 
+  it('keeps each level apart, and a score from before there were levels is a medium one', () => {
+    const s = new Store();
+    s.setItem(BESTS_KEY, JSON.stringify({ hoops: { 0: 4 } }));
+    expect(keepBests(s, 'hoops', [{ who: 0, score: 6 }], 'easy')).toEqual([{ who: 0, score: 6, beat: false }]);
+    expect(keepBests(s, 'hoops', [{ who: 0, score: 1 }], 'hard')).toEqual([{ who: 0, score: 1, beat: false }]);
+    expect(keepBests(s, 'hoops', [{ who: 0, score: 5 }], 'medium')).toEqual([{ who: 0, score: 5, beat: true }]);
+    const easy = keepBests(s, 'hoops', [{ who: 0, score: 2 }], 'easy');
+    expect(easy).toEqual([{ who: 0, score: 6, beat: false }]);
+    expect(bestLine('hoops', easy, NAMES, 'easy')).toBe('Best on Easy: 6 points');
+    expect(bestLine('hoops', easy, NAMES)).toBe('Best so far: 6 points');
+  });
+
   it('a quicker time is better in floor-is-lava, and not reaching the slide changes nothing', () => {
     const s = new Store();
     keepBests(s, 'lava', [{ who: 0, score: 30_000 }]);

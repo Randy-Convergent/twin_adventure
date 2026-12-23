@@ -2,10 +2,11 @@ import * as Phaser from 'phaser';
 import { FONT } from '../config';
 import { BIRD_DOWN, BIRD_UP, DREAM_WING, makeBluebirdTextures } from '../objects/bluebird';
 import {
-  ChaseGame, FLIGHT_LENGTH, GAP_HALF, GATE_HALF, SKY_HEIGHT, chaseKey, getawayWords, otherRole, pathAt, roundMessage, stars,
+  ChaseGame, FLIGHT_LENGTH, GATE_HALF, SKY_HEIGHT, chaseKey, getawayWords, otherRole, pathAt, roundMessage, stars,
   type ChaseEvent, type ChaseInput, type ChaseRole,
 } from '../services/bird-chase';
 import type { RoundScore } from '../services/bests';
+import { difficultyOf } from '../services/difficulty';
 import { bus } from '../services/event-bus';
 import { family } from '../services/family';
 import { RoundKeeper, showBest } from './best-score';
@@ -92,6 +93,8 @@ export class BirdChase {
     private readonly scene: Phaser.Scene,
     /** Called once the game closes, so the scene can hand the controls back. */
     private readonly onClose: () => void,
+    /** 'Level' on the end panel: pick how hard it is, then play again. */
+    private readonly pickLevel: () => void,
   ) {}
 
   get isOpen(): boolean {
@@ -101,7 +104,7 @@ export class BirdChase {
   /** Open with these twins (0 or 1) flying, in this order, as Cubby or as the bird. */
   open(players: number[], role: ChaseRole = 'cubby'): void {
     if (this.root) return;
-    this.game = new ChaseGame(players, role, newSeed());
+    this.game = new ChaseGame(players, role, newSeed(), difficultyOf('bird'));
     this.names = players.map((i) => family.twins[i]!.name);
     this.draw();
     this.startTurn();
@@ -280,7 +283,7 @@ export class BirdChase {
 
   private playAgain(role: ChaseRole): void {
     this.best.reset();
-    this.game!.again(newSeed(), role);
+    this.game!.again(newSeed(), role, difficultyOf('bird'));
     this.endPanel?.destroy();
     this.endPanel = undefined;
     this.choices = undefined;
@@ -295,16 +298,17 @@ export class BirdChase {
     const { width, height } = viewSize(this.scene);
     const s = this.scene;
     const panel = s.add.container(width / 2, height / 2 - 10);
-    panel.add(s.add.rectangle(0, 0, 420, 150, PANEL, 0.95).setStrokeStyle(3, 0xf4e9c8));
+    panel.add(s.add.rectangle(0, 0, 490, 150, PANEL, 0.95).setStrokeStyle(3, 0xf4e9c8));
     panel.add(s.add.text(0, -48, roundMessage(g, this.names), {
       fontFamily: FONT, fontSize: '17px', color: '#ffd166', fontStyle: 'bold', align: 'center', wordWrap: { width: 390 },
     }).setOrigin(0.5).setStroke('#000000', 3));
     panel.add(s.add.text(0, -10, this.names.map((n, i) => `${n}: ${stars(g.scores[i]!)}`).join('   ·   '), {
       fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center',
     }).setOrigin(0.5));
-    this.choices = new ChoiceButtons(s, panel, 40, 124, [
+    this.choices = new ChoiceButtons(s, panel, 40, 106, [
       { label: 'Fly again', run: () => this.press('shoot') },
       { label: g.role === 'cubby' ? 'Be the bird' : `Be ${family.cat2}`, run: () => this.press('switch') },
+      { label: 'Level', run: this.pickLevel },
       { label: 'Done', run: () => this.press('quit') },
     ]);
     showBest(s, panel, {
@@ -406,12 +410,13 @@ export class BirdChase {
   private buildSky(): void {
     const s = this.scene;
     const { gates, stars: starSpots } = this.game!.sky;
+    const { gapHalf } = this.game!.rules;
     s.tweens.killTweensOf(this.sky.getAll());
     this.sky.removeAll(true);
     gates.forEach((gate, n) => {
       const g = s.add.graphics({ x: gate.x, y: this.groundY });
       // pillows from the grass up to the opening, squashed a little so they fill it exactly
-      const high = gate.gap - GAP_HALF;
+      const high = gate.gap - gapHalf;
       const count = Math.max(1, Math.round(high / PILLOW_H));
       const ph = high / count;
       for (let k = 0; k < count; k++) {
@@ -421,7 +426,7 @@ export class BirdChase {
         g.fillStyle(0xffffff, 0.45).fillEllipse(-wide / 5, -(k + 0.72) * ph, wide / 3, ph / 5);
       }
       // a tower of cloud puffs from the opening up past the top of the screen
-      const base = -(gate.gap + GAP_HALF);
+      const base = -(gate.gap + gapHalf);
       const topY = -this.groundY - 20;
       for (const [grow, color] of [[2, PILLOW_EDGE], [0, CLOUD]] as const) {
         g.fillStyle(color, 1);

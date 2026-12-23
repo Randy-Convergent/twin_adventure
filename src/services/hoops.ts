@@ -11,6 +11,7 @@
  * each) and the most points wins; a tie is a tie. Nobody loses anything and there is no game over:
  * "Play again" starts a new round.
  */
+import type { Difficulty } from './difficulty';
 
 /** A place to shoot from. */
 export interface ShotSpot {
@@ -45,6 +46,13 @@ export const PERIOD_MIN = 950;
 /** Each basket in a row makes the meter this much quicker (ms), so a hot streak gets harder. */
 export const PERIOD_STEP = 150;
 
+/** What each level changes: how wide the green is, and how quick the arrow. The spots stay where they are. */
+export const LEVELS: Record<Difficulty, { window: { swish: number; rimIn: number; rimOut: number }; start: number; min: number; step: number }> = {
+  easy: { window: { swish: 0.1, rimIn: 0.165, rimOut: 0.2 }, start: 2300, min: 1700, step: 100 },
+  medium: { window: WINDOW, start: PERIOD_START, min: PERIOD_MIN, step: PERIOD_STEP },
+  hard: { window: { swish: 0.045, rimIn: 0.08, rimOut: 0.14 }, start: 1350, min: 850, step: 100 },
+};
+
 export type ShotResult = 'swish' | 'rim-in' | 'rim-out' | 'short' | 'long';
 
 export function isBasket(r: ShotResult): boolean {
@@ -67,17 +75,18 @@ export function meterAt(ms: number, period: number): number {
 }
 
 /** How long one back-and-forth takes with this many baskets in a row. */
-export function periodFor(streak: number): number {
-  return Math.max(PERIOD_MIN, PERIOD_START - PERIOD_STEP * Math.max(0, streak));
+export function periodFor(streak: number, difficulty: Difficulty = 'medium'): number {
+  const { start, min, step } = LEVELS[difficulty];
+  return Math.max(min, start - step * Math.max(0, streak));
 }
 
 /** The result of a shot taken with the meter at p, from a spot with this target. */
-export function judge(p: number, target: number): ShotResult {
+export function judge(p: number, target: number, window = LEVELS.medium.window): ShotResult {
   const off = p - target;
   const d = Math.abs(off);
-  if (d <= WINDOW.swish) return 'swish';
-  if (d <= WINDOW.rimIn) return 'rim-in';
-  if (d <= WINDOW.rimOut) return 'rim-out';
+  if (d <= window.swish) return 'swish';
+  if (d <= window.rimIn) return 'rim-in';
+  if (d <= window.rimOut) return 'rim-out';
   return off < 0 ? 'short' : 'long';
 }
 
@@ -98,7 +107,7 @@ export class HoopsGame {
   last?: ShotResult;
 
   /** `shooters` are twin numbers (0 or 1), in the order they shoot. */
-  constructor(readonly shooters: readonly number[]) {
+  constructor(readonly shooters: readonly number[], public difficulty: Difficulty = 'medium') {
     if (!shooters.length) throw new Error('HoopsGame needs at least one shooter');
     this.scores = shooters.map(() => 0);
     this.shots = shooters.map(() => []);
@@ -115,14 +124,14 @@ export class HoopsGame {
   }
 
   get period(): number {
-    return periodFor(this.streak);
+    return periodFor(this.streak, this.difficulty);
   }
 
   /** Take a shot with the meter at p. Only while aiming; returns the result, or undefined if it wasn't time to shoot. */
   shoot(p: number): ShotResult | undefined {
     if (this.phase !== 'aim') return undefined;
     const { target, points } = SPOTS[this.spot]!;
-    const r = judge(p, target);
+    const r = judge(p, target, LEVELS[this.difficulty].window);
     this.last = r;
     this.shotsLeft--;
     this.shots[this.turn]!.push(r);
@@ -151,8 +160,9 @@ export class HoopsGame {
     this.phase = 'over';
   }
 
-  /** Start a new round with the same shooters. */
-  again(): void {
+  /** Start a new round with the same shooters, on another level if one is given. */
+  again(difficulty = this.difficulty): void {
+    this.difficulty = difficulty;
     this.phase = 'aim';
     this.turn = 0;
     this.shotsLeft = SHOTS_PER_TURN;

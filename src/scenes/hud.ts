@@ -10,6 +10,7 @@ import { padSeats, readPads } from '../services/pads';
 import { CLUE_SLOTS, STAGES, fillNames, type ClueSlot, type Stage } from '../services/quest';
 import { PETS, goalFor, scenario, scenarioById, setScenario, type PetId } from '../services/scenarios';
 import { exportFile, exportFileName, importFile, setResume } from '../services/save';
+import { LEVEL_CARD_KEY, isLeveled, loadDifficulties, setDifficulty, type LeveledGame } from '../services/difficulty';
 import { loadLooks, setLook } from '../services/looks';
 import { loadTimeOfDay, setTimeOfDay } from '../services/daylight';
 import { TEXT_SPEEDS, loadSettings, setGuideArrow, setTextSpeed, settings } from '../services/settings';
@@ -21,6 +22,7 @@ import { addMenuButton } from '../ui/menu-button';
 import { addStickerButton } from '../ui/sticker-button';
 import { StickerBookView } from '../ui/sticker-book';
 import { PauseMenu } from '../ui/pause-menu';
+import { LevelCard } from '../ui/level-card';
 import { HintCard } from '../ui/hint-card';
 import { LibraryShelf } from '../ui/library-shelf';
 import { HoopsCourt } from '../ui/hoops-court';
@@ -108,6 +110,8 @@ export class HudScene extends Phaser.Scene {
   private snowball!: SnowballFight;
   private garden!: GardenMaze;
   private catTree!: CatTree;
+  /** "Easy, Medium or Hard?", before a minigame starts or from its end panel. */
+  private levels!: LevelCard;
   private gameOpenedFrame = -1;
   /** Frame, title and dimmed edges around the map popout (the World scene draws the map). */
   private mapOverlay!: Phaser.GameObjects.Container;
@@ -198,6 +202,7 @@ export class HudScene extends Phaser.Scene {
         setScenario(scenarioById(save.scenario));
         setResume(save);
         loadSettings(storage());
+        loadDifficulties(storage());
         loadLooks(storage());
         loadTimeOfDay(storage());
         bus.emit('settings-loaded'); // the file's sound settings take effect now
@@ -205,6 +210,7 @@ export class HudScene extends Phaser.Scene {
       }),
     });
     this.hint = new HintCard(this);
+    this.levels = new LevelCard(this);
     this.library = new LibraryShelf(this, () => {
       this.menuClosedFrame = this.game.loop.frame; // the press that closed it does nothing else
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
@@ -214,17 +220,17 @@ export class HudScene extends Phaser.Scene {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('hoops-close');
-    });
+    }, () => this.changeLevel());
     this.archery = new ArcheryRange(this, () => {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('archery-close');
-    });
+    }, () => this.changeLevel());
     this.ride = new RidingTrail(this, () => {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('horse-ride-close');
-    });
+    }, () => this.changeLevel());
     this.golf = new GolfCourse(this, () => {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
@@ -234,12 +240,12 @@ export class HudScene extends Phaser.Scene {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('bird-chase-close');
-    });
+    }, () => this.changeLevel());
     this.fishing = new FishingCreek(this, () => {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('fishing-close');
-    });
+    }, () => this.changeLevel());
     this.lava = new LavaHop(this, () => {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
@@ -254,7 +260,7 @@ export class HudScene extends Phaser.Scene {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
       bus.emit('pancakes-close');
-    });
+    }, () => this.changeLevel());
     this.snowball = new SnowballFight(this, () => {
       this.menuClosedFrame = this.game.loop.frame;
       this.setTouchVisible(!this.inDialogue && !this.mapOpen);
@@ -271,7 +277,7 @@ export class HudScene extends Phaser.Scene {
       bus.emit('cat-tree-close');
     });
     this.menuButton = addMenuButton(this, 0, 0, () => {
-      if (this.library.isOpen || this.minigame || this.stickers.isOpen) return; // they have their own Close and Done buttons
+      if (this.library.isOpen || this.minigame || this.levels.isOpen || this.stickers.isOpen) return; // they have their own Close and Done buttons
       if (this.menu.isOpen) this.closeMenu();
       else this.openMenu();
     });
@@ -398,6 +404,10 @@ export class HudScene extends Phaser.Scene {
 
     // Esc or P opens and closes the pause menu (an Esc that just closed the map doesn't also open it)
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      if (this.levels.isOpen) {
+        if (this.game.loop.frame !== this.gameOpenedFrame) this.levels.key(e);
+        return;
+      }
       const mini = this.minigame;
       if (mini) {
         // when a round is over, its buttons ("Play again", "Done") get the keys first
@@ -443,7 +453,7 @@ export class HudScene extends Phaser.Scene {
 
   /** Show the little library's shelf (World asked: a twin pressed Action at the library box). */
   private openLibrary(): void {
-    if (this.library.isOpen || this.menu.isOpen) {
+    if (this.library.isOpen || this.menu.isOpen || this.levels.isOpen) {
       if (!this.library.isOpen) bus.emit('library-close');
       return;
     }
@@ -464,12 +474,54 @@ export class HudScene extends Phaser.Scene {
    * game closed again (`closed`), so the twins can walk.
    */
   private openGame(mini: Minigame, closed: string, twin: number, horse?: HorseKey, golf?: GolfMode, role?: ChaseRole, flight?: FlightMap): void {
+    if (this.levels.isOpen) return;
     if (this.minigame || this.library.isOpen || this.menu.isOpen) {
       if (!mini.isOpen) bus.emit(closed);
       return;
     }
     this.gameOpenedFrame = this.game.loop.frame;
     this.hint.close();
+    this.setTouchVisible(false);
+    const start = () => {
+      this.gameOpenedFrame = this.game.loop.frame;
+      this.startGame(mini, twin, horse, golf, role, flight);
+    };
+    const leveled = this.leveled(mini);
+    if (!leveled || storage()?.getItem(LEVEL_CARD_KEY) === 'off') return start();
+    this.levels.ask(leveled, (picked) => {
+      if (picked) {
+        setDifficulty(storage(), leveled, picked);
+        return start();
+      }
+      this.menuClosedFrame = this.game.loop.frame; // the press that went back does nothing else
+      this.setTouchVisible(!this.inDialogue && !this.mapOpen);
+      bus.emit(closed);
+    });
+  }
+
+  /** Which game this is in services/difficulty.ts, if it has levels. */
+  private leveled(mini: Minigame): LeveledGame | undefined {
+    const games = {
+      hoops: this.hoops, archery: this.archery, horses: this.ride, bird: this.chase, fishing: this.fishing, pancakes: this.pancakes,
+    } satisfies Record<LeveledGame, Minigame>;
+    return Object.keys(games).filter(isLeveled).find((g) => games[g] === mini);
+  }
+
+  /** "Level" on a minigame's end panel: ask again, and play the next round on that level. Going back leaves the panel as it was. */
+  private changeLevel(): void {
+    const mini = this.minigame;
+    const leveled = mini && this.leveled(mini);
+    if (!leveled || this.levels.isOpen) return;
+    this.gameOpenedFrame = this.game.loop.frame;
+    this.levels.ask(leveled, (picked) => {
+      this.gameOpenedFrame = this.game.loop.frame;
+      if (!picked) return;
+      setDifficulty(storage(), leveled, picked);
+      mini.press('shoot'); // the same as "Play again"; the game reads its level when a round starts
+    });
+  }
+
+  private startGame(mini: Minigame, twin: number, horse?: HorseKey, golf?: GolfMode, role?: ChaseRole, flight?: FlightMap): void {
     const order = shootingOrder(twin, playerCount());
     if (mini === this.ride) this.ride.open(order, horse);
     else if (mini === this.golf) this.golf.open(order, golf);
@@ -478,7 +530,6 @@ export class HudScene extends Phaser.Scene {
     // (Lilly sits by the table, unless she is the pet the twins are still looking for)
     else if (mini === this.pancakes) this.pancakes.open(order, scenario().pet !== 'lilly' || this.stage === 'done');
     else if (!(mini instanceof DroneFlight)) mini.open(order);
-    this.setTouchVisible(false);
   }
 
   /** The sticker book's button shows once the twins have the book. */
@@ -488,7 +539,7 @@ export class HudScene extends Phaser.Scene {
 
   /** Pause the game and open the sticker book (the button under the menu button, or B). */
   private openStickers(): void {
-    if (!this.stickerButton.visible || this.stickers.isOpen || this.menu.isOpen || this.library.isOpen || this.minigame || this.inDialogue || this.mapOpen) return;
+    if (!this.stickerButton.visible || this.stickers.isOpen || this.menu.isOpen || this.library.isOpen || this.minigame || this.levels.isOpen || this.inDialogue || this.mapOpen) return;
     this.hint.close();
     this.stickers.open();
     this.setTouchVisible(false);
@@ -538,7 +589,8 @@ export class HudScene extends Phaser.Scene {
     this.snowball.tick(delta);
     this.garden.tick(delta);
     this.catTree.tick(delta);
-    this.minigame?.choices?.tick(delta);
+    if (!this.levels.isOpen) this.minigame?.choices?.tick(delta);
+    this.levels.tick(delta);
     const pads = readPads(playerCount()); // one player: every controller together, first
     this.watchPads(delta);
     let steer = 0;
@@ -546,6 +598,12 @@ export class HudScene extends Phaser.Scene {
       const { x, y } = r.read(pads[i]);
       if (Math.abs(x) > 0.5) steer = Math.sign(x);
       const p = r.pressed;
+      if (this.levels.isOpen) {
+        if (this.game.loop.frame === this.gameOpenedFrame) return; // A opened it: not also a pick
+        if (p.has(PAD.b) || p.has(PAD.start)) this.levels.back();
+        else this.levels.pad(r.push, p.has(PAD.a));
+        return;
+      }
       const choices = this.minigame?.choices;
       if (choices) {
         // a round is over: either controller picks a button, and B or Start still leaves
@@ -651,7 +709,7 @@ export class HudScene extends Phaser.Scene {
 
   /** Show a hint without stopping the game: the first line of its knot, on a card near the top. */
   private showHint(knot: string, vars: Record<string, string>): void {
-    if (this.inDialogue || this.mapOpen || this.library.isOpen || this.minigame || !this.dialogue.hasKnot(knot)) return;
+    if (this.inDialogue || this.mapOpen || this.library.isOpen || this.minigame || this.levels.isOpen || !this.dialogue.hasKnot(knot)) return;
     this.dialogue.setVars(vars);
     this.dialogue.start(knot);
     const { line } = this.dialogue.next();

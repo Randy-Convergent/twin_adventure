@@ -14,10 +14,13 @@
  * Distances are in points along the trail (the HUD's 640 x 360 view), heights in points above
  * the grass.
  */
+import type { Difficulty } from './difficulty';
 export { shootingOrder as ridingOrder, hoopsKey as rideKey, type HoopsInput as RideInput } from './hoops';
 
 /** How fast the horse trots (points a second). */
 export const SPEED = 150;
+/** What each level changes: how fast the horse trots. The trail and the apples stay the same. */
+export const LEVELS: Record<Difficulty, { speed: number }> = { easy: { speed: 115 }, medium: { speed: SPEED }, hard: { speed: 195 } };
 /** The trail's length (points): about 20 seconds of trotting. */
 export const TRAIL_LENGTH = 3000;
 /** The first and last stretch of the trail stay empty: time to get ready, and to see the finish. */
@@ -139,7 +142,7 @@ export class RideGame {
   jumps: number[];
 
   /** `riders` are twin numbers (0 or 1), in the order they ride. `seed` picks the trail. */
-  constructor(readonly riders: readonly number[], private seed = 1) {
+  constructor(readonly riders: readonly number[], private seed = 1, public difficulty: Difficulty = 'medium') {
     if (!riders.length) throw new Error('RideGame needs at least one rider');
     this.trail = makeTrail(seed);
     this.scores = riders.map(() => 0);
@@ -185,7 +188,7 @@ export class RideGame {
       this.bumpMs = Math.max(0, this.bumpMs - dt);
       return; // standing still; the log is already marked, so the horse steps over it after
     }
-    this.x += (SPEED * dt) / 1000;
+    this.x += (LEVELS[this.difficulty].speed * dt) / 1000;
     if (this.hopMs >= 0) {
       this.hopMs += dt;
       if (this.hopMs >= HOP_MS) this.hopMs = -1;
@@ -235,8 +238,9 @@ export class RideGame {
     this.phase = 'over';
   }
 
-  /** Start a new round with the same riders, on a new trail. */
-  again(seed = this.seed + 1): void {
+  /** Start a new round with the same riders, on a new trail (and another level if one is given). */
+  again(seed = this.seed + 1, difficulty = this.difficulty): void {
+    this.difficulty = difficulty;
     this.seed = seed;
     this.trail = makeTrail(seed);
     this.turn = 0;
