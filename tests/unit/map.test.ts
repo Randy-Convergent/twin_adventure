@@ -39,6 +39,15 @@ describe('neighborhood map', () => {
       'clue_ball', 'friend3', 'stormy', 'cubby', 'lilly_spot', 'archery', 'trampoline']) expect(markers[m], m).toBeDefined();
   });
 
+  it('starts the twins on their own front door step', () => {
+    expect(markers.spawn).toEqual(markers.home_door);
+    const [x, y] = markers.spawn!;
+    expect(blocked(x, y), 'the start is open ground').toBe(false);
+    // the tile right behind them is the bottom row of the family's own house (home_<row>_<column>)
+    const behind = TILE_NAMES[layer('solid')[(y - 1) * W + x]! - map.tilesets[0].firstgid];
+    expect(behind, 'the house behind the start').toMatch(/^home_\d+_\d+$/);
+  });
+
   it('has the creek right beside the fishing sign, and open bank to stand on', () => {
     const [mx, my] = markers[FISHING_SPOT.marker!]!;
     const [x, y] = [mx + FISHING_SPOT.dx!, my + FISHING_SPOT.dy!];
