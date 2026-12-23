@@ -12,6 +12,9 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 
 | Bug | Status | Notes |
 |---|---|---|
+| Opening the game with the iPad upright and then turning it left the bottom of the title screen out of sight (the line-up, "Tap to start", the players button) | **Done** (#134) | The title screen is drawn again when the screen changes shape, and keeps the pet and the number of players that were picked. |
+| The Quests page showed only the first seven quests, so once several were done it hid the ones still to do (and always the mystery key) | **Done** (#134) | What the twins can do now comes first, then the finished ones; "... and 8 more" when they don't all fit. |
+| The joystick could stay pressed when the game went into the background | **Done** (#134) | It is let go when the game is hidden. |
 | A tap still going when a minigame ended picked "Play again", "Level" or "Done" by accident | **Done** (#133) | Taps on the end buttons now wait 0.7 seconds, as keys and controllers already did. |
 | Tapping an answer in a conversation skipped the first line of the reply (with "all at once" text) or cut its typing short | **Done** (#133) | The tap that picks an answer no longer also moves the talk on. |
 | Tapping Snap pulled the drone toward the button; holding Space or E shot every ball or arrow at once; the players button covered two names on the title screen | **Done** (#133) | |

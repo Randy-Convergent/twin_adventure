@@ -55,6 +55,24 @@ export interface QuestLine {
   note: string;
 }
 
+/** How many lines fit on the Quests page. */
+export const QUEST_LINES = 7;
+
+/**
+ * What the Quests page shows: what the twins can do now comes first (the quest they follow, the
+ * others under way, then the ones on offer), and the finished ones after that. When they don't all
+ * fit, the last line says how many more there are.
+ */
+export function questPage(quests: readonly QuestLine[], max = QUEST_LINES): { text: string; state: QuestLine['state'] }[] {
+  const rank = (q: QuestLine) => (q.tracked ? 0 : q.state === 'active' ? 1 : q.state === 'available' ? 2 : 3);
+  const all = [...quests].sort((a, b) => rank(a) - rank(b)); // (sort keeps the order of equals)
+  const line = (q: QuestLine) => ({ text: questLineText(q), state: q.state });
+  if (all.length <= max) return all.map(line);
+  const rest = all.slice(max - 1);
+  const done = rest.every((q) => q.state === 'done');
+  return [...all.slice(0, max - 1).map(line), done ? { text: `✓ ${rest.length} more done`, state: 'done' } : { text: `... and ${rest.length} more`, state: 'available' }];
+}
+
 /** A quest's line on the Quests page, e.g. "✓ The lost basketball" or "★ The lost basketball: Find the ball". */
 export function questLineText(q: QuestLine): string {
   if (q.state === 'done') return `✓ ${q.title}`;

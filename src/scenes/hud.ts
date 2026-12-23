@@ -1020,9 +1020,9 @@ export class HudScene extends Phaser.Scene {
       inputState.stickX = len > dead ? (dx * k) / max : 0;
       inputState.stickY = len > dead ? (dy * k) / max : 0;
     });
-    const release = (p: Phaser.Input.Pointer) => {
+    const release = (p?: Phaser.Input.Pointer) => {
       const s = this.stick;
-      if (!s || p.id !== s.id) return;
+      if (!s || (p && p.id !== s.id)) return;
       s.base.destroy();
       s.knob.destroy();
       this.stick = undefined;
@@ -1030,6 +1030,13 @@ export class HudScene extends Phaser.Scene {
     };
     this.input.on('pointerup', release);
     this.input.on('pointerupoutside', release);
+    // when the game goes into the background the finger may never be reported as lifted: let go of the
+    // stick, or the twin would walk on by herself afterwards and no new touch could take over
+    const letGo = () => release();
+    for (const e of [Phaser.Core.Events.BLUR, Phaser.Core.Events.HIDDEN]) {
+      this.game.events.on(e, letGo);
+      this.events.once('shutdown', () => this.game.events.off(e, letGo));
+    }
   }
 
   private makeButton(name: string, label: string, color: number, onTap: () => void): Phaser.GameObjects.GameObject[] {
