@@ -158,7 +158,7 @@ export function cueForStep(surface: Surface, n: number): { key: SoundKey; rate: 
 /** The sound for a conversation starting, if any. Clue knots get the clue sparkle instead. */
 export function cueForDialogue(knot: string): SoundKey | null {
   if (knot === 'reunion') return 'jingle-reunion';
-  if (/^clue\d|^seen_/.test(knot)) return null; // (a near miss has its own sound, 'near-miss')
+  if (/^clue\d/.test(knot)) return null;
   if (barkRate(knot) !== null) return 'sfx-bark';
   return 'sfx-talk';
 }

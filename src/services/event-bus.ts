@@ -5,7 +5,6 @@ import * as Phaser from 'phaser';
  * (design section 3, "Key pattern"). Event names used in the demo:
  *   quest-updated (stage)        clue-collected (item)
  *   dialogue-start (knot, vars)  dialogue-end (knot, outcome: what a choice decided, or '')
- *   near-miss (kind: the twins spotted the lost pet, a 'dog' or 'cat', and it is about to dash off, for its sound)
  *   swap                         leader-changed (index)
  *   mute-toggle (asks the AudioDirector to flip the sound on or off)
  *   update-safe (bool: whether a new version may reload the page now)
