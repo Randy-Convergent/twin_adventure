@@ -5,7 +5,8 @@ import { bus } from '../services/event-bus';
 import { FIELD_ANIMALS, faceFor, family, nameVars } from '../services/family';
 import { inputState } from '../services/input-state';
 import { choiceKey, choicePush } from '../services/choice';
-import { PAD, PadReader, connectedPads, padsForTwo, playerCount } from '../services/players';
+import { PAD, PadReader, playerCount } from '../services/players';
+import { padSeats, readPads } from '../services/pads';
 import { CLUE_SLOTS, STAGES, fillNames, type ClueSlot, type Stage } from '../services/quest';
 import { PETS, goalFor, scenario, scenarioById, setScenario, type PetId } from '../services/scenarios';
 import { exportFile, exportFileName, importFile, setResume } from '../services/save';
@@ -265,6 +266,8 @@ export class HudScene extends Phaser.Scene {
     this.stickerButton = addStickerButton(this, () => this.openStickers()).setVisible(false);
     this.mapOverlay = this.add.container(0, 0).setDepth(150).setVisible(false);
     this.mapOpen = false;
+    this.padNote = undefined;
+    this.padGone = 0;
     this.buildDialogueBox();
     if (this.isTouch()) this.buildTouchControls();
     this.layout();
@@ -499,7 +502,8 @@ export class HudScene extends Phaser.Scene {
     this.pancakes.tick(delta);
     this.snowball.tick(delta);
     this.minigame?.choices?.tick(delta);
-    const pads = connectedPads(navigator.getGamepads?.() ?? []);
+    const pads = readPads(playerCount()); // one player: every controller together, first
+    this.watchPads(delta);
     let steer = 0;
     this.pads.forEach((r, i) => {
       const { x, y } = r.read(pads[i]);
@@ -514,8 +518,8 @@ export class HudScene extends Phaser.Scene {
       }
       const both = [this.lava, this.snowball].find((g) => g.isOpen);
       if (both && this.game.loop.frame !== this.gameOpenedFrame) {
-        // both twins play at once in these, so each controller is one twin's (a lone one with two players is player 2's)
-        both.pad(i, playerCount() === 2 ? padsForTwo(pads).indexOf(pads[i]) : 0, x, y, p.has(PAD.a));
+        // both twins play at once in these, so each controller is one twin's
+        both.pad(i, i, x, y, p.has(PAD.a));
       }
       if (this.drone.isOpen) this.drone.pad(i, x, y);
       if (!p.size && !r.push) return;
@@ -534,14 +538,22 @@ export class HudScene extends Phaser.Scene {
         return;
       }
       if (this.stickers.isOpen) {
-        const key = p.has(PAD.a) || p.has(PAD.b) || p.has(PAD.start) ? 'Escape' : p.has(PAD.up) ? 'ArrowUp' : p.has(PAD.down) ? 'ArrowDown'
-          : p.has(PAD.left) ? 'ArrowLeft' : p.has(PAD.right) ? 'ArrowRight' : undefined;
+        const key = [PAD.a, PAD.b, PAD.start, PAD.r].some((n) => p.has(n)) ? 'Escape' : r.push && PUSH_KEYS[r.push];
         if (key) this.stickers.key({ key });
         return;
       }
       if (p.has(PAD.start)) {
         if (this.menu.isOpen) this.closeMenu();
-        else if (!this.mapOpen) this.openMenu();
+        else if (this.mapOpen) bus.emit('map-toggle');
+        else this.openMenu();
+        return;
+      }
+      if (this.mapOpen) {
+        if (p.has(PAD.b)) bus.emit('map-toggle'); // (World opens and closes it with Select)
+        return;
+      }
+      if (p.has(PAD.r) && !this.menu.isOpen) {
+        this.openStickers();
         return;
       }
       if (this.menu.isOpen) {
@@ -560,6 +572,26 @@ export class HudScene extends Phaser.Scene {
     // golf: a held d-pad or stick turns the aim (only while held, so the keyboard's own turning isn't cut off)
     if (this.golf.isOpen && (steer || this.padSteer)) this.golf.hold(steer);
     this.padSteer = steer;
+  }
+
+  /** A note while a twin's controller is asleep or out of battery, and how long it has been gone (ms). */
+  private padNote?: Phaser.GameObjects.Text;
+  private padGone = 0;
+
+  private watchPads(delta: number): void {
+    const [gone] = playerCount() === 2 ? padSeats.missing : [];
+    if (gone === undefined) {
+      this.padGone = 0;
+      this.padNote?.destroy();
+      this.padNote = undefined;
+      return;
+    }
+    this.padGone += delta;
+    if (this.padNote && this.padGone > 9000) this.padNote.setVisible(false); // she may have moved on to the screen or the keys
+    if (this.padNote || this.padGone < 1000 || this.padGone > 9000) return;
+    this.padNote = this.add.text(viewSize(this).width / 2, 66, `${family.twins[gone]!.name}'s controller is asleep. Press a button to wake it up!`, {
+      fontFamily: FONT, fontSize: '14px', color: '#ffd166', fontStyle: 'bold', backgroundColor: '#1d1b2ee6', padding: { x: 10, y: 6 },
+    }).setOrigin(0.5, 0).setDepth(260);
   }
 
   /** The last frame's golf steering from a controller (-1, 0 or 1). */

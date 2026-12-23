@@ -14,8 +14,9 @@ import { bus } from '../services/event-bus';
 import { family, nameVars } from '../services/family';
 import { consume, inputState } from '../services/input-state';
 import {
-  KEYS, NO_INPUT, PadReader, connectedPads, keyAxes, keyButton, leash, padsForTwo, playerCount, type PlayerCount, type PlayerInput,
+  KEYS, NO_INPUT, PadReader, keyAxes, keyButton, leash, playerCount, type PlayerCount, type PlayerInput,
 } from '../services/players';
+import { readPads } from '../services/pads';
 import { CLUE_SLOTS, INTRO_QUEST, Quest, STAGES, isRoute, type ClueSlot, type Stage } from '../services/quest';
 import {
   HOME_PET, KEY_QUEST, SIDE_QUESTS, SNOW_QUEST, allQuests, cubbyKnot, giverNames, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, snowTalkDue, stickerBookOpen, unlockAllOn, unlockName, type Minigame,
@@ -542,7 +543,10 @@ export class WorldScene extends Phaser.Scene {
     // ---- events
     const onEnd = (knot: string, outcome?: string) => this.afterDialogue(knot, outcome ?? '');
     const onSwap = () => this.swap();
-    const onMap = () => this.toggleMap();
+    const onMap = () => {
+      this.toggleMap();
+      for (const p of this.pads) p.reset(); // (the B that closed the map isn't also a jump)
+    };
     const onResize = () => this.fitMapCamera();
     const onPick = (fx: number, fy: number, go: boolean) => this.pickOnMap(fx, fy, go);
     // the pause menu (drawn by the HUD): pausing stops this scene's update, physics, tweens and timers
@@ -791,11 +795,10 @@ export class WorldScene extends Phaser.Scene {
 
   /**
    * What each player does this frame: keys, controllers and (one player only) the iPad's touch
-   * controls. With one player any controller steers; with two, see padsForTwo (a lone controller is
-   * player 2's).
+   * controls. With one player any controller steers; with two, each twin has her own (services/pads.ts).
    */
   private readInputs(): PlayerInput[] {
-    const pads = connectedPads(navigator.getGamepads?.() ?? []);
+    const pads = readPads(this.players);
     const busy = !!this.mapCam || this.talking;
     // the button press that closed a conversation (A on a controller) must not also open the next one
     const quiet = busy || this.game.loop.frame === this.dialogueEndFrame;
@@ -810,16 +813,16 @@ export class WorldScene extends Phaser.Scene {
       if (busy) x = y = 0;
       return [{ x, y, swap: !quiet && swap, action: !quiet && action, jump: !quiet && jump, map: p.map }];
     }
-    // With two players the iPad's touch controls still steer player 1, so a touch-only device is
-    // never left with nobody to move (player 2 then needs a controller). Swap does nothing here.
+    // With two players the iPad's touch controls steer player 1, or player 2 while she is the only one
+    // without a controller, so nobody is left standing. Swap does nothing here.
     const touch = { x: inputState.stickX, y: inputState.stickY, action: consume('action'), jump: consume('jump') };
     consume('swap');
-    const two = padsForTwo(pads);
+    const toucher = pads[0] && !pads[1] ? 1 : 0;
     return ([KEYS.p1, KEYS.p2] as const).map((layout, i) => {
       const k = keyAxes(layout, this.held);
-      const p = this.pads[i]!.read(two[i]);
+      const p = this.pads[i]!.read(pads[i]);
       const press = this.pending[i]!;
-      const t = i === 0 ? touch : { x: 0, y: 0, action: false, jump: false };
+      const t = i === toucher ? touch : { x: 0, y: 0, action: false, jump: false };
       const out: PlayerInput = busy ? { ...NO_INPUT, map: p.map } : {
         x: k.x || p.x || t.x,
         y: k.y || p.y || t.y,

@@ -740,6 +740,92 @@ for (const [presses, id, label] of [[1, 'stormy', 'Scenario 2 of 3: Stormy is lo
   });
 }
 
+test('two girls play with nothing but controllers: a Joy-Con each, then an Xbox controller', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // two Joy-Cons the way Chrome reports them, joined into one controller (see src/services/pads.ts)
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.makePad = (id: string, index: number, down: number[] = [], axes = [0, 0, 0, 0]) => ({
+      id, index, connected: true, axes, buttons: Array.from({ length: 22 }, (_, i) => ({ pressed: down.includes(i), value: down.includes(i) ? 1 : 0 })),
+    });
+    w.fakePads = [];
+    Object.defineProperty(navigator, 'getGamepads', { value: () => w.fakePads });
+  });
+  const PAIR = 'Joy-Con L+R (STANDARD GAMEPAD Vendor: 057e Product: 200e)';
+  const XBOX = 'Xbox 360 Controller (XInput STANDARD GAMEPAD)';
+  let id = PAIR;
+  const hold = async (down: number[], axes = [0, 0, 0, 0]) => {
+    await page.evaluate(([id, down, axes]) => ((window as any).fakePads = [(window as any).makePad(id, 0, down, axes)]), [id, down, axes] as const);
+    await page.waitForTimeout(100);
+  };
+  const tap = async (...down: number[]) => { await hold(down); await hold([]); };
+  const world = <T>(f: string) => page.evaluate((f) => new Function('w', 'h', `return ${f}`)((window as any).game.scene.getScene('world'), (window as any).game.scene.getScene('hud')), f) as Promise<T>;
+
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await hold([]);
+  await tap(3); // the button printed X, which Chrome calls 3: nothing on the title screen
+  await tap(2); // printed Y: two players
+  await tap(1); // printed A: start
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  expect(await world('w.playerCount')).toBe(2);
+  // the bottom button of either sideways Joy-Con reads on: d-pad left, or A
+  const readOn = async () => {
+    for (let i = 0; i < 60 && (await world('w.talking || !h.scene.isActive()')); i++) await tap(i % 2 ? 1 : 14);
+    expect(await world('w.talking')).toBe(false);
+  };
+  await readOn();
+  await warp(page, 'clue2'); // open lawn
+  await page.waitForTimeout(300);
+
+  // each Joy-Con is held sideways: pushing the left one's stick "down" is right, the right one's "down" is left
+  const xs = () => world<number[]>('w.twins.map((t) => Math.round(t.sprite.x))');
+  const [a0, b0] = await xs();
+  await hold([], [0, 1, 0, 1]);
+  await expect.poll(async () => { const [a, b] = await xs(); return a! > a0! + 40 && b! < b0! - 40; }, { timeout: 5_000 }).toBe(true);
+  await hold([]);
+  await readOn(); // (a clue on the lawn, if one of them walked onto it)
+
+  // Minus opens the menu, the left stick moves in it, the bottom button picks (Map), and a side button closes the map
+  await tap(8);
+  expect(await world('h.menu.isOpen')).toBe(true);
+  await hold([], [0, 1, 0, 0]);
+  await hold([]);
+  await tap(14);
+  await expect.poll(() => world('!!w.mapCam')).toBe(true);
+  await tap(13);
+  await expect.poll(() => world('!!w.mapCam')).toBe(false);
+  expect(await world('w.heights[0]')).toBe(0); // and isn't a jump as well
+  // L opens the map too
+  await tap(4);
+  await expect.poll(() => world('!!w.mapCam')).toBe(true);
+  await tap(9); // Plus closes it, and doesn't open the menu
+  await expect.poll(() => world('!!w.mapCam')).toBe(false);
+  expect(await world('h.menu.isOpen')).toBe(false);
+
+  // the batteries run out: a note says so, and goes away when the controllers are back
+  await page.evaluate(() => ((window as any).fakePads = []));
+  await expect.poll(() => world('h.padNote?.text ?? ""'), { timeout: 5_000 }).toContain('controller is asleep');
+  await page.screenshot({ path: 'test-results/controller-asleep.png' });
+  await hold([]);
+  await expect.poll(() => world('!!h.padNote')).toBe(false);
+
+  // the ending: a controller goes on too
+  await page.evaluate(() => {
+    const g = (window as any).game;
+    g.scene.getScene('hud').scene.stop();
+    g.scene.getScene('world').scene.start('end');
+  });
+  await expect.poll(() => activeScenes(page)).toContain('end');
+  await page.waitForTimeout(3300);
+  id = XBOX;
+  await hold([]);
+  await tap(0);
+  await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toContain('world');
+  expect(errors).toEqual([]);
+});
+
 test('two players steer one twin each, with half the keyboard or a controller', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

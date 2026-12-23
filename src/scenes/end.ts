@@ -9,6 +9,8 @@ import { itemKey, makeQuestItemTextures } from '../objects/quest-items';
 import { useUiCamera, viewSize } from '../ui/view';
 import { latestSave, loadSave, setResume } from '../services/save';
 import { storage } from '../services/storage';
+import { PAD, PadReader, playerCount } from '../services/players';
+import { readPads } from '../services/pads';
 
 /**
  * The lost pet is home: the intro quest is done. A tap goes back into the neighborhood, now free
@@ -19,7 +21,13 @@ export class EndScene extends Phaser.Scene {
     super('end');
   }
 
+  private pads = [new PadReader(), new PadReader()];
+  /** Goes on to the neighborhood, once the words have had a moment to be read. */
+  private goOn?: () => void;
+
   create(): void {
+    this.pads = [new PadReader(), new PadReader()];
+    this.goOn = undefined;
     bus.emit('update-safe', true); // see services/update-gate.ts
     useUiCamera(this);
     const { width, height } = viewSize(this);
@@ -62,12 +70,21 @@ export class EndScene extends Phaser.Scene {
         setResume(latestSave() ?? loadSave(storage())); // the save World just wrote, even if the browser refused to store it
         this.scene.start('world');
       };
+      this.goOn = again;
       this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
         if (!over.includes(mute)) again();
       });
       this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
         if (e.key.toLowerCase() !== MUTE_KEY) again();
       });
+    });
+  }
+
+  update(): void {
+    const pads = readPads(playerCount());
+    this.pads.forEach((r, i) => {
+      r.read(pads[i]);
+      if ([PAD.a, PAD.b, PAD.start].some((b) => r.pressed.has(b))) this.goOn?.();
     });
   }
 }

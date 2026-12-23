@@ -32,13 +32,14 @@ export const MENU_KEYS = ['Escape', 'p', 'P'] as const;
 /** How the game is played, shown on the Controls page. */
 export const CONTROLS: readonly [string, string][] = [
   ['Walk', 'Arrow keys or WASD  ·  iPad: drag the joystick'],
-  ['Action', 'E or Enter (talk, open gates, read books)  ·  iPad: Action button'],
+  ['Action', 'E or Enter (talk, open, read)  ·  iPad: Action button'],
   ['Jump', 'Space or J  ·  iPad: Jump button'],
   ['Swap twins', 'Q or Tab  ·  iPad: Swap button'],
   ['Map, stickers', 'M, B  ·  the map and star buttons'],
   ['Sound on/off', 'N  ·  the speaker button'],
   ['Menu', 'Esc or P  ·  the menu button'],
-  ['Controller', 'Stick walks · A Action · B Jump · Y Swap · Start Menu'],
+  ['Controller', 'Stick walk · A Action · B Jump · Y Swap · Start Menu'],
+  ['One Joy-Con', 'Sideways: bottom button Action, sides Jump, + or − Menu'],
   ['2 players', 'P1: WASD, E, Space  ·  P2: arrows, Enter, Right Shift'],
 ];
 
