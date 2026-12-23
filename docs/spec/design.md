@@ -64,7 +64,6 @@ Vitest file in `tests/unit/`:
 | `quests.ts` | The game's quest data: the intro quest and the side quests (`SIDE_QUESTS`), `isUnlocked`, the "Unlock all games" switch, `parentGolfKnot`. |
 | `hints.ts` | When the twins are stuck: what the hint is about, how long to wait, and what counts as progress. |
 | `scenarios.ts` | The three lost-pet scenarios as data. |
-| `near-miss.ts` | Near misses in the lost-pet stories: how close the twins get, the pet's dash, and when one was walked around. |
 | `stickers.ts` | The sticker book: which stickers there are (made from the quest data, so a new minigame gets one), how each is earned, hints for missing ones, and keeping them. |
 | `fresh-start.ts` | Erasing everything the game keeps: saving is switched off, other open tabs are told, the page loads again. |
 | `save.ts`, `storage.ts` | The autosave document, the save file, versioning and `newer` (last write wins, ready for cloud saves). |
@@ -141,6 +140,10 @@ button.
 - Tags: `# speaker: Name` picks the portrait; `# show: drawing` pops up a picture.
 - A choice can set the Ink variable `outcome`, which `dialogue-end` passes on (Dad's golf invite:
   range or course).
+- `small_talk.ink` (knots `talk_<who>_<subject>`) has what people say about the night, the snow and
+  the Christmas lights. `services/small-talk.ts` picks when: once, before a person's other lines,
+  when something is new; then in turns with their usual lines. `dialogue-start` carries that knot as
+  `opener`. The Ink variables `sky`, `snow` and `lights` let any line fit what is on screen.
 
 ## 6. Data models
 

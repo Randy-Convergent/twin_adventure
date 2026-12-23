@@ -1,7 +1,6 @@
 import { readFileSync, existsSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import family from '../../content/family.json';
-import { SEEN_REACH, alongPath } from '../../src/services/near-miss';
 import { questItems } from '../../src/services/quests';
 import { findPath, isClear, nearestSpot, reachable, type Grid } from '../../src/services/grid';
 import {
@@ -115,33 +114,6 @@ describe('scenario places on the neighborhood map', () => {
         const path = findPath(walk, place(sc.guide.from, false), place(sc.guide.to, false));
         expect(path.length).toBeGreaterThan(1);
         expect(dist(path[path.length - 1]!, hide)).toBeLessThan(6);
-      }
-    });
-  }
-
-  for (const sc of SCENARIOS) {
-    it(`${sc.id}: the guide leads the twins past every near miss, one after the other, before the hiding place`, () => {
-      const path = findPath(walk, place(sc.guide!.from, false), place(sc.guide!.to, false));
-      const hide = place(sc.hide, false);
-      let from = 0;
-      const seen = sc.sightings.filter((s) => s.stage === 'find_pet');
-      expect(seen.length).toBeGreaterThan(0);
-      for (const s of seen) {
-        const at = s.spot ? place(s.spot, true) : alongPath(path, s.along!)!;
-        const near = path.findIndex((t, i) => i >= from && dist(t, at) * 64 < SEEN_REACH);
-        expect(near, s.knot).toBeGreaterThan(from); // on the way, and after the one before
-        expect(dist(at, hide), `${s.knot} is not the hiding place`).toBeGreaterThan(6);
-        from = near;
-      }
-    });
-
-    it(`${sc.id}: a pet that runs off from a clue gets out of sight`, () => {
-      for (const s of sc.sightings.filter((x) => x.stage !== 'find_pet')) {
-        const n = Number(s.stage.slice(-1));
-        const clue = place(sc.clues[n - 1]!.spot, true);
-        const to = s.away ? place(s.away, true) : markers.get(`friend${n}`)!;
-        const d = [Math.abs(to.x - clue.x), Math.abs(to.y - clue.y)] as const;
-        expect(d[0] > 13 || d[1] > 9, `${s.knot}: ${d.join(',')}`).toBe(true); // half the view is 10 x 5.6 tiles
       }
     });
   }

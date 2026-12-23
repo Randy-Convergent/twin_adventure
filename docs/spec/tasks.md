@@ -99,7 +99,9 @@ World.
 - [ ] Friends who join the group; friends' houses. — _R17.3, R17.5_
 - [ ] The grocery store with money and an inventory; the school by bus. — _R3.8, R9.2_
 - [ ] A Halloween look, other dogs, walking Lilly on a leash. — _R20.4_
-- [ ] Street crossing, laser tag, play-fighting, creek swimming. — _R8.6_
+- [ ] Stormy's cat tree climbing game, with its unlock quest. — _R8.4_
+- [ ] Creek swimming and inner tubing, right after the cat tree, with an unlock quest. — _R8.4, R8.6_
+- [ ] Street crossing, laser tag, play-fighting. — _R8.6_
 - [ ] A feedback and bug report option in the menu, sent to the parent. Low priority, on hold until
   the parent asks. — _R12.4, R5.5_
 - [ ] Parent mode; voice lines; the twins' drawings as art. — _R16.3, R7.7, R18_

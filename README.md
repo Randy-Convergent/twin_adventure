@@ -100,7 +100,6 @@ Vitest tests:
   `playset`, `library`) plus a tile offset; `grid.ts` moves each onto open ground the twins can
   reach, and finds the guiding pet's walk around houses. The title screen offers the next scenario
   each visit (saved in localStorage) and shows "Scenario 2 of 3: Stormy is lost".
-- `near-miss.ts`: near misses. The lost pet sits on a clue or beside the last walk (`sightings` in `scenarios.ts`), and dashes off when the twins come close.
 - `stickers.ts`: the sticker book (`ui/sticker-book.ts`): a sticker per friend, animal and minigame, with a hint for each one still missing. A new minigame gets its sticker by itself. The twins find the book at the end of the mystery key quest (`KEY_QUEST` in `quests.ts`).
 - `menu.ts`: menu items and volume steps.
 - `settings.ts`: the text speed and the yellow arrow setting, remembered between visits.
@@ -140,6 +139,12 @@ knots), compiled at build time by a small Vite plugin. To add a scenario: add it
 `tools/art/make_placeholder_art.py`, and list the file in `src/dialogue/stories.ts`. The tests
 check that the knots, the places and the icons line up. Lines carry tags: `# speaker: Name` picks the portrait, and `# show: drawing` pops up a
 picture. Names come from `content/family.json`, so the game can be re-cast without code changes.
+
+**Small talk.** People notice when it is night, when there is snow and when the Christmas lights are
+up. The rules are in `src/services/small-talk.ts` and the words in `content/dialogue/small_talk.ink`.
+Each person mentions something new once, before their other lines, and after that small talk takes
+turns with their unimportant lines, so nothing a quest needs is ever held back. Any `.ink` line can
+also check `sky` ("day" or "night"), `snow` and `lights` ("yes" or "no").
 
 **The little library.** Action at the little free-library box (a prop on the map, by the house)
 opens a shelf of short storybooks to read a page at a time. The stories are original and
