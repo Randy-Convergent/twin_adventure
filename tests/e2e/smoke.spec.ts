@@ -620,7 +620,18 @@ for (const players of [1, 2]) {
       const dpad = way === 'up' ? 12 : 13;
       if (by === 'keys') await page.keyboard.down(key);
       else await pad(dpad);
-      await page.waitForTimeout(500); // up against the wire
+      // up against the wire: walking, but no longer getting anywhere
+      const y = () => page.evaluate((two) => {
+        const w = (window as any).game.scene.getScene('world');
+        return w.twins[w.playerCount === 1 ? w.leader : two].sprite.y as number;
+      }, by === 'pad' ? 1 : 0);
+      await page.waitForTimeout(300);
+      let last = NaN;
+      await expect.poll(async () => {
+        const was = last;
+        last = await y();
+        return Math.abs(last - was) < 1;
+      }, { intervals: [200], timeout: 10_000 }).toBe(true);
       if (jump) {
         if (by === 'keys') await page.keyboard.press('Space');
         else await pad(dpad, 1);
@@ -631,16 +642,25 @@ for (const players of [1, 2]) {
       await expect.poll(landed).toBe(true);
     };
 
+    // One player: the twin behind only moves while the leader walks, and she trails further back on a
+    // slow machine, so walk on until she is over too.
+    const walkUntil = async (key: string, want: string[]) => {
+      await page.keyboard.down(key);
+      await expect.poll(sides, { message: 'the twin behind comes along', intervals: [100] }).toEqual(want);
+      await page.keyboard.up(key);
+      await expect.poll(landed).toBe(true);
+    };
+
     await cross('down', 'keys', false);
     expect(await sides(), 'walking into the wire still stops them').toEqual(['out', 'out']);
     if (players === 1) {
       await cross('down', 'keys');
-      await expect.poll(sides, { message: 'the twin behind comes along' }).toEqual(['in', 'in']);
+      await walkUntil('KeyS', ['in', 'in']);
       const before = await leader();
       await page.keyboard.press('KeyQ'); // and the other twin can lead the way back
       await expect.poll(leader).toBe(1 - before);
       await cross('up', 'keys');
-      await expect.poll(sides).toEqual(['out', 'out']);
+      await walkUntil('KeyW', ['out', 'out']);
     } else {
       await cross('down', 'keys');
       expect(await sides(), 'only the twin who jumped is over').toEqual(['in', 'out']);
