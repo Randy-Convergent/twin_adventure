@@ -81,7 +81,13 @@ export class GolfCourse {
   private ball!: Phaser.GameObjects.Arc;
   private shadow!: Phaser.GameObjects.Ellipse;
   private golfer!: Phaser.GameObjects.Sprite;
+  /** Her golf club, which swings with her. */
+  private stick!: Phaser.GameObjects.Graphics;
   private dad?: Phaser.GameObjects.Sprite;
+  /** The other twin, watching while it isn't her turn. */
+  private buddy?: Phaser.GameObjects.Sprite;
+  /** The streak behind a ball in the air. */
+  private trail!: Phaser.GameObjects.Graphics;
   private board!: Phaser.GameObjects.Container;
   private info!: Phaser.GameObjects.Text;
   private tip!: Phaser.GameObjects.Text;
@@ -152,6 +158,7 @@ export class GolfCourse {
     this.panel = undefined;
     this.choices = undefined;
     this.course = undefined;
+    this.dad = this.buddy = undefined;
     this.turning = 0;
     this.onClose();
   }
@@ -189,7 +196,7 @@ export class GolfCourse {
       this.turning = 0;
       this.swingLabel.setText('Swing!');
       this.steer.forEach((b) => b.setVisible(false));
-      this.status.setText('Press again to swing!');
+      this.status.setText('Swing when the arrow is over the little flag!');
     } else if (g.phase === 'power') this.swing();
   }
 
@@ -226,6 +233,9 @@ export class GolfCourse {
     this.marker.x = this.meter.left;
     const who = g.player;
     if (this.scene.textures.exists(family.twins[who]!.sprite)) this.golfer.setTexture(family.twins[who]!.sprite, FACING_DOWN);
+    const other = family.twins[1 - who];
+    if (this.buddy && other && this.scene.textures.exists(other.sprite)) this.buddy.setTexture(other.sprite, FACING_DOWN);
+    this.stick.setAngle(0);
     const at = this.ballPoint();
     this.ball.setPosition(at.x, at.y).setScale(this.ballSize).setVisible(true);
     this.shadow.setPosition(at.x, at.y + this.ballSize).setScale(this.ballSize).setVisible(true);
@@ -246,7 +256,8 @@ export class GolfCourse {
     this.swingButton.setVisible(false);
     this.status.setText('').setVisible(false); // an empty label would still show its dark background
     this.aimLine.clear();
-    this.scene.tweens.add({ targets: this.golfer, angle: { from: -12, to: 10 }, duration: 160, yoyo: true });
+    this.scene.tweens.add({ targets: this.golfer, angle: { from: -12, to: 10 }, duration: 160, yoyo: true, onComplete: () => this.golfer.setAngle(0) });
+    this.scene.tweens.add({ targets: this.stick, angle: { from: 70, to: -110 }, duration: 170, ease: 'Quad.In' });
     bus.emit('golf-shot', 'hit' satisfies GolfSound);
     const s = this.course!.swing(power)!;
     this.flyShot(s, () => this.afterShot(s));
@@ -259,7 +270,9 @@ export class GolfCourse {
     if (g.holeDone) {
       words = g.pickedUp ? 'Dad says: let\'s pick it up and go on!' : `${words}  ${scoreName(g.strokes, hole.par)}!`;
       bus.emit('golf-shot', (g.pickedUp ? 'hit' : 'holed') satisfies GolfSound);
-      if (!g.pickedUp && this.dad) this.scene.tweens.add({ targets: this.dad, y: this.dad.y - 14, duration: 140, yoyo: true, repeat: 1 });
+      if (!g.pickedUp) {
+        for (const who of [this.dad, this.buddy]) if (who) this.scene.tweens.add({ targets: who, y: who.y - 14, duration: 140, yoyo: true, repeat: 1 });
+      }
     } else if (s.penalty) bus.emit('golf-shot', 'splash' satisfies GolfSound);
     this.say(words, s.holed || s.gimme);
     this.drawBoard();
@@ -267,13 +280,14 @@ export class GolfCourse {
     this.scene.time.delayedCall(g.holeDone ? 1600 : 900, () => {
       if (!this.root || this.course !== g) return;
       this.word.setAlpha(0);
-      const hole = g.hole;
+      const { hole, who } = g;
       g.landed();
       this.keep();
       if (g.phase === 'over') this.showEnd();
       else {
         this.startSwing();
         if (g.hole !== hole) this.showCard(hole);
+        else if (g.who !== who) this.say(`${this.names[g.who]}'s turn!`, true, true);
       }
     });
   }
@@ -283,9 +297,12 @@ export class GolfCourse {
     if (this.course) keepRound(storage(), this.course);
   }
 
-  private say(text: string, gold: boolean): void {
+  /** Big words over the course. With `fades` they go away by themselves while the game goes on. */
+  private say(text: string, gold: boolean, fades = false): void {
+    this.scene.tweens.killTweensOf(this.word); // or the last words' fading would hide these
     this.word.setText(text).setColor(gold ? '#ffd166' : '#ffffff').setAlpha(1).setScale(0.6);
     this.scene.tweens.add({ targets: this.word, scale: 1, duration: 260, ease: 'Back.Out' });
+    if (fades) this.scene.tweens.add({ targets: this.word, alpha: 0, delay: 1400, duration: 300 });
   }
 
   private playAgain(): void {
@@ -409,6 +426,7 @@ export class GolfCourse {
   /** The ball flies from `a` to `b` on an arc (its shadow on the ground), then calls done. */
   private arc(a: Point, b: Point, height: number, done: () => void): void {
     const dist = Math.hypot(b.x - a.x, b.y - a.y);
+    const path: Point[] = [];
     this.flight = this.scene.tweens.addCounter({
       from: 0, to: 1, duration: Math.max(250, Math.min(1100, dist * 7)), ease: 'Sine.InOut',
       onUpdate: (tw) => {
@@ -418,8 +436,16 @@ export class GolfCourse {
         const lift = height * 4 * t * (1 - t);
         this.shadow.setPosition(x, y + this.ballSize);
         this.ball.setPosition(x, y - lift).setScale(this.ballSize * (1 + lift / 30));
+        path.push({ x, y: y - lift });
+        this.trail.clear();
+        path.slice(-14).forEach((q, i, all) => {
+          if (i) this.trail.lineStyle(2 * this.ballSize, 0xffffff, (0.5 * i) / all.length).lineBetween(all[i - 1]!.x, all[i - 1]!.y, q.x, q.y);
+        });
       },
-      onComplete: done,
+      onComplete: () => {
+        this.trail.clear();
+        done();
+      },
     });
   }
 
@@ -519,6 +545,8 @@ export class GolfCourse {
     this.add(this.marks);
     this.aimLine = s.add.graphics();
     this.add(this.aimLine);
+    this.trail = s.add.graphics();
+    this.add(this.trail);
     this.shadow = s.add.ellipse(0, 0, 6, 3, 0x000000, 0.35);
     this.add(this.shadow);
     this.ball = s.add.circle(0, 0, 2.5, 0xffffff).setStrokeStyle(1, 0x333333);
@@ -550,12 +578,24 @@ export class GolfCourse {
     const by = height - 38; // the buttons along the bottom, the power meter above them, Dad and the golfer above that
     const feet = Math.max(200, height - 106);
     this.add(s.add.ellipse(pcx, feet, panelW - 40, 16, 0x4f8a3a));
+    // one twin: she and Dad. Two: the one whose turn it is on the left, with the other twin between them
+    const two = this.names.length > 1;
     if (s.textures.exists(family.parent.sprite)) {
-      this.dad = s.add.sprite(pcx + 40, feet + 4, family.parent.sprite, FACING_DOWN).setOrigin(0.5, 1).setScale(0.7);
+      this.dad = s.add.sprite(pcx + (two ? 56 : 40), feet + 4, family.parent.sprite, FACING_DOWN).setOrigin(0.5, 1).setScale(0.7);
       this.add(this.dad);
     }
-    this.golfer = s.add.sprite(pcx - 30, feet + 4, family.twins[0]!.sprite, FACING_DOWN).setOrigin(0.5, 1).setScale(0.6);
+    const other = family.twins[1]!;
+    if (two && s.textures.exists(other.sprite)) {
+      this.buddy = s.add.sprite(pcx + 12, feet + 2, other.sprite, FACING_DOWN).setOrigin(0.5, 1).setScale(0.55);
+      this.add(this.buddy);
+    }
+    const gx = pcx - (two ? 46 : 30);
+    this.golfer = s.add.sprite(gx, feet + 4, family.twins[0]!.sprite, FACING_DOWN).setOrigin(0.5, 1).setScale(0.6);
+    this.stick = s.add.graphics({ x: gx + 9, y: feet - 17 });
+    this.stick.lineStyle(2.5, 0xd6dbe8, 1).lineBetween(0, 0, 9, 14);
+    this.stick.fillStyle(0x8f97b0, 1).fillRoundedRect(6, 12, 8, 4, 1);
     this.add(this.golfer);
+    this.add(this.stick);
     this.tip = s.add.text(px + 10, 153, '', { fontFamily: FONT, fontSize: '11px', color: '#cfe8ff', fontStyle: 'italic', wordWrap: { width: panelW - 20 } });
     this.add(this.tip);
 
