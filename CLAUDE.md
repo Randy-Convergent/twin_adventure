@@ -23,6 +23,8 @@ changes what the game does, update its status there and in the spec.
   list and the maps store those numbers. After adding tiles, redraw the tileset and regenerate
   both maps (see README).
 - **Non-violent.** Challenges are friendly; nobody gets hurt; there is no game over.
+- **Read controllers with `readPads`** (`src/services/pads.ts`), never `navigator.getGamepads`: it evens out
+  the kinds and browsers and knows which twin has which.
 - **iPad first.** Touch targets at least 44 points; landscape only; no hover-only UI.
 - **Open world with quests.** The lost-pet story is the intro quest; after it the neighborhood is
   free to explore. Quests are data in `src/services/quests.ts` (run by `quest-log.ts`), with

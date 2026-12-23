@@ -47,7 +47,10 @@ lone controller is player 2's):
 the stick or d-pad walks, A is Action, B jumps, Start opens the menu. On the title screen the
 d-pad picks the pet, Y switches 1 or 2 players and A starts. The camera follows the midpoint and a
 leash keeps both twins on screen. Either twin can talk or pick up a clue. Swapping is off in
-2-player mode. On an iPad the touch controls steer player 1, so player 2 needs a controller.
+2-player mode. On an iPad the touch controls steer player 1 (or player 2, while only player 1 has a controller), so
+two players need at least one controller. A single Joy-Con is held sideways: the bottom button is
+Action and the ones beside it jump. A joined pair of Joy-Cons is split between two players.
+The right shoulder button opens the sticker book; with two players Y (the top button) does too.
 
 **Map and teleport.** One tap on the map puts a green ring on that spot. A quick second tap
 (a double tap) takes the twins there, landing on the nearest open ground.
