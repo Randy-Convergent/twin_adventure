@@ -538,7 +538,7 @@ export class HudScene extends Phaser.Scene {
         return;
       }
       if (this.stickers.isOpen) {
-        const key = [PAD.a, PAD.b, PAD.start, PAD.r].some((n) => p.has(n)) ? 'Escape' : r.push && PUSH_KEYS[r.push];
+        const key = [PAD.a, PAD.b, PAD.y, PAD.start, PAD.r].some((n) => p.has(n)) ? 'Escape' : r.push && PUSH_KEYS[r.push];
         if (key) this.stickers.key({ key });
         return;
       }
@@ -552,7 +552,9 @@ export class HudScene extends Phaser.Scene {
         if (p.has(PAD.b)) bus.emit('map-toggle'); // (World opens and closes it with Select)
         return;
       }
-      if (p.has(PAD.r) && !this.menu.isOpen) {
+      // with two players there is no swapping, so Y opens the sticker book too: half of a joined Joy-Con pair
+      // has no right shoulder button on an iPad
+      if ((p.has(PAD.r) || (playerCount() === 2 && p.has(PAD.y))) && !this.menu.isOpen) {
         this.openStickers();
         return;
       }

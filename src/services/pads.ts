@@ -116,8 +116,8 @@ const PRESSES = 12;
  */
 export class PadSeats {
   private seats: [string | undefined, string | undefined] = [undefined, undefined];
-  /** The controller each twin had last, to know it again. */
-  private last: [string | undefined, string | undefined] = [undefined, undefined];
+  /** The controller each twin had last, to know it again: the same one in the same slot, or else the same kind. */
+  private last: [Part | undefined, Part | undefined] = [undefined, undefined];
   private pairAs?: 'whole' | 'halves';
   /** Controllers somebody has pressed something on (some computers list ones that aren't there). */
   private used = new Set<string>();
@@ -182,16 +182,18 @@ export class PadSeats {
   private sit(parts: readonly Part[]): void {
     const give = (seat: number, p: Part) => {
       this.seats[seat] = p.key;
-      this.last[seat] = p.same;
+      this.last[seat] = p;
     };
     this.seats.forEach((key, i) => {
       if (!parts.some((p) => p.key === key)) this.seats[i] = undefined;
     });
     const free = () => parts.filter((p) => !this.seats.includes(p.key));
     // one that comes back goes to the twin who had it
-    for (const p of free()) {
-      const seat = [0, 1].find((i) => !this.seats[i] && this.last[i] === p.same);
-      if (seat !== undefined) give(seat, p);
+    for (const by of ['key', 'same'] as const) {
+      for (const p of free()) {
+        const seat = [0, 1].find((i) => !this.seats[i] && this.last[i]?.[by] === p[by]);
+        if (seat !== undefined) give(seat, p);
+      }
     }
     const [first, second] = free();
     if (!this.seats[0] && !this.seats[1]) {

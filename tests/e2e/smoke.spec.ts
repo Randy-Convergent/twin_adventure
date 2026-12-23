@@ -895,6 +895,13 @@ test('two girls play with nothing but controllers: a Joy-Con each, then an Xbox 
   await expect.poll(() => world('!!w.mapCam')).toBe(false);
   expect(await world('h.menu.isOpen')).toBe(false);
 
+  // the top button of the right Joy-Con (printed Y) opens the sticker book, and the left one's closes it
+  await page.evaluate(() => (window as any).game.scene.getScene('hud').stickerButton.setVisible(true));
+  await tap(2);
+  await expect.poll(() => world('h.stickers.isOpen')).toBe(true);
+  await tap(15);
+  await expect.poll(() => world('h.stickers.isOpen')).toBe(false);
+
   // the batteries run out: a note says so, and goes away when the controllers are back
   await page.evaluate(() => ((window as any).fakePads = []));
   await expect.poll(() => world('h.padNote?.text ?? ""'), { timeout: 20_000 }).toContain('controller is asleep');

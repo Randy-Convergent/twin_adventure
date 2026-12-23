@@ -137,6 +137,13 @@ describe('who has which controller', () => {
     expect(who([at(0, true, PRO), at(1, false, XBOX)])).toEqual(['still', 'pushed']);
   });
 
+  it('knows two of the same kind apart by where they were connected', () => {
+    who([at(0), at(1)]);
+    who([null, null]);
+    expect(who([null, at(1, true)])).toEqual(['none', 'pushed']);
+    expect(who([at(0), at(1, true)])).toEqual(['still', 'pushed']);
+  });
+
   it('deals them out again on the title screen', () => {
     who([at(0)]);
     seats.deal();

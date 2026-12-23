@@ -50,6 +50,7 @@ leash keeps both twins on screen. Either twin can talk or pick up a clue. Swappi
 2-player mode. On an iPad the touch controls steer player 1 (or player 2, while only player 1 has a controller), so
 two players need at least one controller. A single Joy-Con is held sideways: the bottom button is
 Action and the ones beside it jump. A joined pair of Joy-Cons is split between two players.
+The right shoulder button opens the sticker book; with two players Y (the top button) does too.
 
 **Map and teleport.** One tap on the map puts a green ring on that spot. A quick second tap
 (a double tap) takes the twins there, landing on the nearest open ground.
