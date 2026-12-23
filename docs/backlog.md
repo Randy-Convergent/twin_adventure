@@ -95,5 +95,6 @@ in the notes).
 | Settings for text speed and the yellow arrow | **Done** (#79) | The pause menu's Settings page: text slow, normal, fast or all at once, and the arrow on or off. Both are remembered. The walkie-talkie hints still come with the arrow off. |
 | Drawn character art that looks like the real people | **Done** (#27) | Image-model drawings, used as they are. |
 | Ellie's sprite and portrait, updated from new pictures | **On hold** | Waiting on the parent's new pictures of Ellie, which stay out of the repo. Then redo her drawn sheet and portrait and import them with `tools/art/import_sheets.py`. |
+| Home Screen icon drawn from the characters | **Done** | The twins and Lilly, from the drawn portraits (`tools/art/make_app_icon.py`). |
 | Handoff docs for a new developer account | **Done** (#26 and this spec) | The private bundle is handed over separately, never in the repo. |
 | Fill the little library from PDFs of real books | **Idea** | Only books the family owns, kept out of the public repo. |

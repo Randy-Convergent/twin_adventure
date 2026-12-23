@@ -12,6 +12,8 @@ export default defineConfig({
     VitePWA({
       registerType: 'prompt',
       includeAssets: ['icons/*.png', 'robots.txt'],
+      // send the family sign-in along when fetching the manifest, in case it isn't open to everyone
+      useCredentials: true,
       manifest: {
         name: 'Twin Adventure',
         short_name: 'Twin Adventure',

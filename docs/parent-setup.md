@@ -39,12 +39,18 @@ Cloudflare's documented way to protect a `pages.dev` site
    `/manifest.webmanifest`, `/icons/*`, `/robots.txt`. Policy: Action **Bypass**,
    Include **Everyone**. A more specific path wins over the whole-site application.
 6. Check: a private browser window on `https://<project>.pages.dev` asks for an email,
-   while `https://<project>.pages.dev/manifest.webmanifest` opens without one.
+   while `https://<project>.pages.dev/manifest.webmanifest` and
+   `https://<project>.pages.dev/icons/apple-touch-icon.png` open without one. If the icon asks
+   for an email, the iPad may not be able to fetch it and can show a letter or a screenshot instead.
 
 ## 3. iPad
 
 1. Open the site in Safari, enter the family email, type the PIN from the email.
 2. Share → **Add to Home Screen**. Open it from the Home Screen once while online.
-3. After that it plays offline. New versions show "Update ready" next time it is online.
+   The Home Screen game keeps its own sign-in and its own saved games, apart from Safari's, so it
+   may ask for the email again. To bring a game over, use the save file in the pause menu.
+3. The iPad keeps the icon from the day it was added. To get a new icon, download a save file
+   first, delete the old icon (this deletes its saved game), then add it again.
+4. After that it plays offline. New versions show "Update ready" next time it is online.
 
 To let a friend's family play, add their email to the **Family** policy.
