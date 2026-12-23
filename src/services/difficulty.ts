@@ -44,6 +44,15 @@ export const DIFFICULTY_KEY = 'twin-adventure.difficulty';
 /** Set to 'off' in the browser's storage, this skips the card, so a game starts at once (for the e2e tests). */
 export const LEVEL_CARD_KEY = 'twin-adventure.level-card';
 
+/** Should a game ask how hard it should be? Yes, also when the browser won't say what is stored. */
+export function asksLevel(store: SettingStore | null): boolean {
+  try {
+    return store?.getItem(LEVEL_CARD_KEY) !== 'off';
+  } catch {
+    return true;
+  }
+}
+
 let chosen: Partial<Record<LeveledGame, Difficulty>> = {};
 
 /** Read the saved choices (when the game starts, and after a save file replaced them). Anything unreadable is medium. */

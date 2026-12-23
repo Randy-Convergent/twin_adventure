@@ -10,7 +10,7 @@ import { padSeats, readPads } from '../services/pads';
 import { CLUE_SLOTS, STAGES, fillNames, type ClueSlot, type Stage } from '../services/quest';
 import { PETS, goalFor, scenario, scenarioById, setScenario, type PetId } from '../services/scenarios';
 import { exportFile, exportFileName, importFile, setResume } from '../services/save';
-import { LEVEL_CARD_KEY, isLeveled, loadDifficulties, setDifficulty, type LeveledGame } from '../services/difficulty';
+import { asksLevel, isLeveled, loadDifficulties, setDifficulty, type LeveledGame } from '../services/difficulty';
 import { loadLooks, setLook } from '../services/looks';
 import { loadTimeOfDay, setTimeOfDay } from '../services/daylight';
 import { TEXT_SPEEDS, loadSettings, setGuideArrow, setTextSpeed, settings } from '../services/settings';
@@ -487,7 +487,7 @@ export class HudScene extends Phaser.Scene {
       this.startGame(mini, twin, horse, golf, role, flight);
     };
     const leveled = this.leveled(mini);
-    if (!leveled || storage()?.getItem(LEVEL_CARD_KEY) === 'off') return start();
+    if (!leveled || !asksLevel(storage())) return start();
     this.levels.ask(leveled, (picked) => {
       if (picked) {
         setDifficulty(storage(), leveled, picked);

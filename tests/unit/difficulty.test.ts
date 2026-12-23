@@ -2,7 +2,7 @@ import { beforeEach, describe, expect, it } from 'vitest';
 import * as archery from '../../src/services/archery';
 import * as bird from '../../src/services/bird-chase';
 import {
-  DIFFICULTIES, DIFFICULTY_KEY, LEVELED_GAMES, difficultyOf, isLeveled, levelWords, loadDifficulties, setDifficulty,
+  DIFFICULTIES, DIFFICULTY_KEY, LEVELED_GAMES, LEVEL_CARD_KEY, asksLevel, difficultyOf, isLeveled, levelWords, loadDifficulties, setDifficulty,
 } from '../../src/services/difficulty';
 import * as fishing from '../../src/services/fishing';
 import * as hoops from '../../src/services/hoops';
@@ -42,6 +42,14 @@ describe('picking how hard a game is', () => {
     }
     setDifficulty({ getItem: () => null, setItem: () => { throw new Error('full'); } }, 'hoops', 'easy');
     expect(difficultyOf('hoops')).toBe('easy');
+  });
+
+  it('asks before a game unless the browser tests turned that off, also when nothing can be read', () => {
+    const s = new Store();
+    expect([asksLevel(s), asksLevel(null)]).toEqual([true, true]);
+    s.setItem(LEVEL_CARD_KEY, 'off');
+    expect(asksLevel(s)).toBe(false);
+    expect(asksLevel({ getItem: () => { throw new Error('no'); }, setItem: () => undefined })).toBe(true);
   });
 
   it('has a short line for every level, and leaves golf and the library alone', () => {
