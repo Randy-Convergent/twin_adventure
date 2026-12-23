@@ -2368,6 +2368,15 @@ test('day and night: the sun goes down, the windows and Christmas lights glow, a
     await page.waitForTimeout(300);
     expect(await beam()).toEqual({ x, y });
   }
+  // F switches the flashlights off and on, and leaves the faint light that shows where the twins are
+  const lamps = () => page.evaluate(() => (window as any).game.scene.getScene('world').night.flashlights
+    .map((f: any) => [f.beam[0].visible, f.stick.visible, f.near.visible]));
+  const button = () => page.evaluate(() => (window as any).game.scene.getScene('hud').children.getByName('btn-light').visible as boolean);
+  await expect.poll(button).toBe(true);
+  await page.keyboard.press('f');
+  await expect.poll(lamps).toEqual([[false, false, true], [false, false, true]]);
+  await page.keyboard.press('f');
+  await expect.poll(lamps).toEqual([[true, true, true], [true, true, true]]);
   // the map is drawn as by day: its camera leaves out the shade and everything that shines
   expect(await page.evaluate(() => {
     const w = (window as any).game.scene.getScene('world');
@@ -2378,6 +2387,7 @@ test('day and night: the sun goes down, the windows and Christmas lights glow, a
   })).toEqual({ seen: 0, deer: true });
   await wait(5); // and past sunrise
   await expect.poll(sky).toEqual(day);
+  await expect.poll(button).toBe(false); // the Light button is there only after dark
 
   const time = async () => {
     await page.keyboard.press('Escape');

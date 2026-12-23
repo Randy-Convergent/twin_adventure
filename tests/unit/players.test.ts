@@ -23,6 +23,7 @@ describe('two-player keyboard', () => {
     expect(keyButton(KEYS.p1, 'Enter')).toBeUndefined();
     expect(keyButton(KEYS.p2, 'KeyQ')).toBeUndefined(); // no swapping with two players
     expect(keyButton(KEYS.one, 'KeyQ')).toBe('swap');
+    expect([keyButton(KEYS.one, 'KeyF'), keyButton(KEYS.p1, 'KeyF'), keyButton(KEYS.p2, 'Comma')]).toEqual(['light', 'light', 'light']);
   });
 
   it('never gives one key to both players', () => {
@@ -49,6 +50,7 @@ describe('game controllers', () => {
     expect(r.read(pad([PAD.b])).jump).toBe(true);
     expect(r.read(pad([PAD.y])).swap).toBe(true);
     expect(r.read(pad([PAD.select])).map).toBe(true);
+    expect(r.read(pad([PAD.light])).light).toBe(true);
   });
 
   it('lists the buttons that just went down, for menus', () => {

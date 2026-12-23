@@ -31,6 +31,7 @@ import { lookOn, setAllLooks } from '../services/looks';
 import { SNOWY_TILES, Snowfall, grassPatch, snowyTiles } from '../objects/snow';
 import { HolidayLights } from '../objects/holiday-lights';
 import { passTime, setClock } from '../services/daylight';
+import { flashlightOn, resetFlashlights, switchFlashlight } from '../services/flashlight';
 import { Night } from '../objects/night';
 import { storage } from '../services/storage';
 import { HOME_SPOTS, PETS, PET_IDS, goalFor, propTiles, scenario, spotTile, type PetId, type Scenario, type Spot, type TilePos } from '../services/scenarios';
@@ -160,8 +161,10 @@ export class WorldScene extends Phaser.Scene {
   private players: PlayerCount = 1;
   /** Keys held down right now (KeyboardEvent.code). */
   private held = new Set<string>();
+  /** What the HUD's flashlight button was last told (dark, on), so it hears of changes only. */
+  private lightTold = '';
   /** Button presses waiting for the next frame, per player (two players only; one player uses inputState). */
-  private pending = [{ action: false, jump: false, swap: false }, { action: false, jump: false, swap: false }];
+  private pending = [{ action: false, jump: false, swap: false, light: false }, { action: false, jump: false, swap: false, light: false }];
   private pads = [new PadReader(), new PadReader()];
   /** With two players the camera follows a point halfway between the twins. */
   private camTarget?: Phaser.GameObjects.Zone;
@@ -247,6 +250,7 @@ export class WorldScene extends Phaser.Scene {
       // the snow and the lights: they are the surprise after the Christmas party
       setAllLooks(storage(), false);
       setClock();
+      resetFlashlights();
     }
     this.scenario = scenario();
     const route = this.resume?.quests[INTRO_QUEST]?.route;
@@ -272,7 +276,8 @@ export class WorldScene extends Phaser.Scene {
     this.leader = 0;
     this.players = playerCount();
     this.held.clear();
-    for (const p of this.pending) p.action = p.jump = p.swap = false;
+    for (const p of this.pending) p.action = p.jump = p.swap = p.light = false;
+    this.lightTold = '';
     this.pads = [new PadReader(), new PadReader()];
     this.jumps = [new Jump(), new Jump()];
     this.bounces = [new Bounce(), new Bounce()];
@@ -592,6 +597,7 @@ export class WorldScene extends Phaser.Scene {
     bus.on('look-changed', onLook);
     bus.on('quest-follow-next', onFollowNext);
     const onHudReady = () => {
+      this.lightTold = ''; // tell it on the next frame
       for (const c of this.quest.clues) bus.emit('clue-collected', c);
       bus.emit('quest-updated', this.quest.stage);
       this.sendGoal();
@@ -727,6 +733,10 @@ export class WorldScene extends Phaser.Scene {
     const inputs = this.readInputs();
     if (this.mapCam) this.drawMapMarks();
     if (inputs.some((p) => p.map) && !this.talking) this.toggleMap();
+    inputs.forEach((p, i) => {
+      if (p.light && this.night.dark > 0) switchFlashlight(this.players === 1 ? this.leader : i, this.players);
+    });
+    this.tellLights();
 
     if (this.players === 1) {
       // one player: steer the leader; the other twin follows the leader's trail. A swap happens
@@ -785,7 +795,7 @@ export class WorldScene extends Phaser.Scene {
   /** Forgets every key held down: a key let go while the game was paused or hidden sends no keyup here. */
   private clearHeld(): void {
     this.held.clear();
-    for (const p of this.pending) p.action = p.jump = p.swap = false;
+    for (const p of this.pending) p.action = p.jump = p.swap = p.light = false;
   }
 
   /**
@@ -806,28 +816,30 @@ export class WorldScene extends Phaser.Scene {
       const swap = consume('swap') || p.swap;
       const action = consume('action') || p.action;
       const jump = consume('jump') || p.jump;
+      const light = consume('light') || p.light;
       if (busy) x = y = 0;
-      return [{ x, y, swap: !quiet && swap, action: !quiet && action, jump: !quiet && jump, map: p.map }];
+      return [{ x, y, swap: !quiet && swap, action: !quiet && action, jump: !quiet && jump, light: !quiet && light, map: p.map }];
     }
     // With two players the iPad's touch controls still steer player 1, so a touch-only device is
     // never left with nobody to move (player 2 then needs a controller). Swap does nothing here.
-    const touch = { x: inputState.stickX, y: inputState.stickY, action: consume('action'), jump: consume('jump') };
+    const touch = { x: inputState.stickX, y: inputState.stickY, action: consume('action'), jump: consume('jump'), light: consume('light') };
     consume('swap');
     const two = padsForTwo(pads);
     return ([KEYS.p1, KEYS.p2] as const).map((layout, i) => {
       const k = keyAxes(layout, this.held);
       const p = this.pads[i]!.read(two[i]);
       const press = this.pending[i]!;
-      const t = i === 0 ? touch : { x: 0, y: 0, action: false, jump: false };
+      const t = i === 0 ? touch : { x: 0, y: 0, action: false, jump: false, light: false };
       const out: PlayerInput = busy ? { ...NO_INPUT, map: p.map } : {
         x: k.x || p.x || t.x,
         y: k.y || p.y || t.y,
         action: !quiet && (press.action || p.action || t.action),
         jump: !quiet && (press.jump || p.jump || t.jump),
+        light: !quiet && (press.light || p.light || t.light),
         swap: false,
         map: p.map,
       };
-      press.action = press.jump = press.swap = false;
+      press.action = press.jump = press.swap = press.light = false;
       return out;
     });
   }
@@ -2427,6 +2439,15 @@ export class WorldScene extends Phaser.Scene {
     const sky = passTime(dtMs);
     this.night.update(sky);
     this.holiday.update(time, sky.dark);
+  }
+
+  /** Tells the HUD when it gets dark or light, and when the flashlight its button is for goes on or off. */
+  private tellLights(): void {
+    const dark = this.night.dark > 0;
+    const on = flashlightOn(this.players === 1 ? this.leader : 0);
+    if (this.lightTold === `${dark} ${on}`) return;
+    this.lightTold = `${dark} ${on}`;
+    bus.emit('flashlights', dark, on);
   }
 
   /** Where a reindeer or a snowman may stand: grass with nothing on it, a little away from anyone and anything to find. */

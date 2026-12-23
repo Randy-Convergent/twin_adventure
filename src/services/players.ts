@@ -18,9 +18,11 @@ export interface PlayerInput {
   jump: boolean;
   swap: boolean;
   map: boolean;
+  /** Switch the flashlight on or off (at night). */
+  light: boolean;
 }
 
-export const NO_INPUT: PlayerInput = { x: 0, y: 0, action: false, jump: false, swap: false, map: false };
+export const NO_INPUT: PlayerInput = { x: 0, y: 0, action: false, jump: false, swap: false, map: false, light: false };
 
 /**
  * Keyboard layouts (KeyboardEvent.code, so they work on any keyboard language). With one player
@@ -29,15 +31,15 @@ export const NO_INPUT: PlayerInput = { x: 0, y: 0, action: false, jump: false, s
 export const KEYS = {
   one: {
     left: ['ArrowLeft', 'KeyA'], right: ['ArrowRight', 'KeyD'], up: ['ArrowUp', 'KeyW'], down: ['ArrowDown', 'KeyS'],
-    action: ['KeyE', 'Enter'], jump: ['Space', 'KeyJ'], swap: ['KeyQ', 'Tab'],
+    action: ['KeyE', 'Enter'], jump: ['Space', 'KeyJ'], swap: ['KeyQ', 'Tab'], light: ['KeyF'],
   },
   p1: {
     left: ['KeyA'], right: ['KeyD'], up: ['KeyW'], down: ['KeyS'],
-    action: ['KeyE'], jump: ['Space'], swap: [],
+    action: ['KeyE'], jump: ['Space'], swap: [], light: ['KeyF'],
   },
   p2: {
     left: ['ArrowLeft'], right: ['ArrowRight'], up: ['ArrowUp'], down: ['ArrowDown'],
-    action: ['Enter', 'Slash'], jump: ['ShiftRight', 'Period'], swap: [],
+    action: ['Enter', 'Slash'], jump: ['ShiftRight', 'Period'], swap: [], light: ['Comma'],
   },
 } as const;
 
@@ -53,10 +55,11 @@ export function keyAxes(layout: KeyLayout, held: ReadonlySet<string>): { x: numb
 }
 
 /** Which button a key press is, for this layout (undefined if it isn't one of its keys). */
-export function keyButton(layout: KeyLayout, code: string): 'action' | 'jump' | 'swap' | undefined {
+export function keyButton(layout: KeyLayout, code: string): 'action' | 'jump' | 'swap' | 'light' | undefined {
   if ((layout.action as readonly string[]).includes(code)) return 'action';
   if ((layout.jump as readonly string[]).includes(code)) return 'jump';
   if ((layout.swap as readonly string[]).includes(code)) return 'swap';
+  if ((layout.light as readonly string[]).includes(code)) return 'light';
   return undefined;
 }
 
@@ -69,9 +72,10 @@ export interface PadState {
 
 /**
  * Buttons in the browser's "standard" layout (a Pro Controller, an Xbox or PlayStation pad, a pair
- * of Joy-Cons): A (bottom) is Action, B (right) jumps, Y (top) swaps twins, Minus/Select opens the map.
+ * of Joy-Cons): A (bottom) is Action, B (right) jumps, Y (top) swaps twins, Minus/Select opens the map,
+ * the left shoulder button is the flashlight.
  */
-export const PAD = { a: 0, b: 1, x: 2, y: 3, select: 8, start: 9, up: 12, down: 13, left: 14, right: 15 } as const;
+export const PAD = { a: 0, b: 1, x: 2, y: 3, light: 4, select: 8, start: 9, up: 12, down: 13, left: 14, right: 15 } as const;
 
 /** Sticks rest a little off center: smaller than this counts as not pushed. */
 export const DEAD_ZONE = 0.25;
@@ -115,6 +119,7 @@ export class PadReader {
       jump: pressed(PAD.b) || pressed(PAD.x),
       swap: pressed(PAD.y),
       map: pressed(PAD.select),
+      light: pressed(PAD.light),
     };
     this.pressed = new Set(pad.buttons.flatMap((b, i) => (b.pressed && !before[i] ? [i] : [])));
     this.push = (['up', 'down', 'left', 'right'] as const).find((d) => this.pressed.has(PAD[d])) ?? this.stickPush(pad);
