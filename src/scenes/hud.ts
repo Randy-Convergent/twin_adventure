@@ -9,6 +9,7 @@ import { PAD, PadReader, connectedPads, padsForTwo, playerCount } from '../servi
 import { CLUE_SLOTS, STAGES, fillNames, type ClueSlot, type Stage } from '../services/quest';
 import { PETS, goalFor, scenario, scenarioById, setScenario, type PetId } from '../services/scenarios';
 import { exportFile, exportFileName, importFile, setResume } from '../services/save';
+import { loadLooks, setLook } from '../services/looks';
 import { TEXT_SPEEDS, loadSettings, setGuideArrow, setTextSpeed, settings } from '../services/settings';
 import { storage } from '../services/storage';
 import { downloadText, pickTextFile } from '../ui/save-file';
@@ -148,6 +149,10 @@ export class HudScene extends Phaser.Scene {
       setVolume: (v) => bus.emit('volume-set', v),
       setTextSpeed: (speed) => setTextSpeed(storage(), speed),
       setGuideArrow: (on) => setGuideArrow(storage(), on), // World reads it on its next frame
+      setLook: (id, on) => {
+        setLook(storage(), id, on);
+        bus.emit('look-changed'); // World changes at once, behind the menu
+      },
       quests: () => this.questLines.map((q) => ({ ...q, title: fillNames(q.title, nameVars(this.leader)), note: fillNames(q.note, nameVars(this.leader)) })),
       unlockAll: () => unlockAllOn(),
       followNext: () => bus.emit('quest-follow-next'), // World switches and sends the new goal and list at once
@@ -167,6 +172,7 @@ export class HudScene extends Phaser.Scene {
         setScenario(scenarioById(save.scenario));
         setResume(save);
         loadSettings(storage());
+        loadLooks(storage());
         bus.emit('settings-loaded'); // the file's sound settings take effect now
         bus.emit('load-save');
       }),
