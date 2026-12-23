@@ -24,7 +24,7 @@ import random
 import sys
 from collections import deque
 
-from shapely.affinity import scale
+from shapely.affinity import scale, translate
 from shapely.geometry import LineString, Point, Polygon, box, shape
 from shapely.ops import transform, unary_union  # noqa: F401  (transform kept for shapely<2.1)
 from shapely.prepared import prep
@@ -111,6 +111,10 @@ def load_extras(path, turn):
     playground is a small park on the street: its lawn (cleared of trees), bark chips under the
     playset, a curving asphalt path from the sidewalk, tall wood fences and young trees. Its playset
     and picnic table are ordinary props.
+    touch_ups are small changes made after the map was settled: {"paths": [...] (used instead of the
+    paths above), "house_shifts": [[x, y, right, down], ...] (the house nearest the point, moved that
+    many tiles on the screen)}. The wild trees, bushes and flowers and the parked cars stay where
+    they were without them, so moving one house doesn't reshuffle the whole neighborhood (see rasterize).
     """
     raw = json.load(open(os.path.expanduser(path)))
     pts = lambda seq: [turn(x, y) for x, y in seq]
@@ -149,6 +153,11 @@ def load_extras(path, turn):
     out["house_designs"] = {k: Point(turn(*v)) for k, v in raw.get("house_designs", {}).items()}
     out["hydrants"] = [Point(turn(*v)) for v in raw.get("hydrants", [])]
     out["street_signs"] = [Point(turn(*v)) for v in raw.get("street_signs", [])]
+    if raw.get("touch_ups"):
+        t = raw["touch_ups"]
+        out["touch_ups"] = {"house_shifts": [(Point(turn(x, y)), right, down) for x, y, right, down in t.get("house_shifts", [])]}
+        if "paths" in t:
+            out["touch_ups"]["paths"] = [LineString(pts(line)) for line in t["paths"]]
     return out
 
 
@@ -183,7 +192,20 @@ def make_placeholder():
 
 
 # ------------------------------------------------------------------ rasterize
-def rasterize(feats, dims, home_hint, seed=1):
+def rasterize(feats, dims, home_hint, seed=1, record=None, settled=None):
+    """The tile grids. Trees, bushes, flowers and parked cars are drawn at random. record: an empty
+    {"plants": {}, "cars": []} to fill with where they went. settled: such a record to follow instead
+    of drawing (each keeps its spot only while that spot is still open)."""
+    touch_ups = (feats.get("extras") or {}).get("touch_ups")
+    if touch_ups:
+        # Lay the map out without the touch-ups first, only to see where the plants and cars go: the
+        # random draws depend on how much open grass there is, so one moved fence would move every tree.
+        before = {k: v for k, v in feats["extras"].items() if k != "touch_ups"}
+        settled = {"plants": {}, "cars": []}
+        rasterize({**feats, "extras": before}, dims, home_hint, seed, record=settled)
+        feats["extras"].update(touch_ups)
+        del feats["extras"]["touch_ups"]
+        return rasterize(feats, dims, home_hint, seed, settled=settled)
     Wm, Hm, mpt = dims
     W, H = int(Wm / mpt), int(Hm / mpt)
     rnd = random.Random(seed)
@@ -340,6 +362,12 @@ def rasterize(feats, dims, home_hint, seed=1):
             bw, bh = PROPS[key]["w"] * mpt, PROPS[key]["h"] * mpt
             pic_box = box(b.x, b.y, b.x + bw, b.y + bh).buffer(2)
             blds = [g for g in blds if not g.intersects(pic_box)]
+    shifted = {}  # id(building): tiles moved to the right by a touch-up
+    for pt, right, down in ex.get("house_shifts", []):
+        if blds:
+            k = min(range(len(blds)), key=lambda i: blds[i].distance(pt))
+            blds[k] = translate(blds[k], right * mpt, down * mpt)
+            shifted[id(blds[k])] = right
     home = min(blds, key=lambda b: b.distance(home_hint)) if blds else None
     designs = {}
     for key, pt in (ex.get("house_designs") or {}).items():
@@ -350,8 +378,13 @@ def rasterize(feats, dims, home_hint, seed=1):
         if blds:
             faces[id(min(blds, key=lambda b: b.distance(pt)))] = face
     houses = draw_houses(ground, solid, blds, home, rnd, cells, W, H, designs, faces)
-    # the dead end's wire fence runs along the home's side (extras wire_fences): keep that fence there
-    fence_backyards(ground, solid, houses, W, H, home_along=bool(ex.get("wire_fences")))
+    for h in houses:
+        h["shifted"] = shifted.get(id(h["geom"]), 0) if h["face"] in ("down", "up") else 0
+    # the dead end's wire fence runs along one side of the home (extras wire_fences): keep that fence there
+    wire = ex.get("wire_fences")
+    home_along = (0 if not wire or home is None else
+                  -1 if unary_union(wire).centroid.x < home.centroid.x else 1)
+    fence_backyards(ground, solid, houses, W, H, home_along=home_along)
 
     # trees: forests/shrub land cover get dense trees; elsewhere a light scatter on grass
     tree_zone = unary_union([g for g, p in feats["land_cover"] if (p.get("subtype") or "") in ("forest", "shrub", "wetland")] or [Polygon()])
@@ -364,6 +397,15 @@ def rasterize(feats, dims, home_hint, seed=1):
     for ty in range(1, H - 1):
         for tx in range(W):
             if ground[ty][tx] not in ("grass", "park") or solid[ty][tx]:
+                continue
+            if settled:
+                plant = settled["plants"].get((tx, ty))
+                if plant == "grass_flowers":
+                    ground[ty][tx] = plant
+                elif plant and _clear(ground, solid, tx, ty, W, H) and _clear(ground, solid, tx, ty - 1, W, H):
+                    solid[ty][tx] = plant
+                    if plant in TREE_TOPS:
+                        above[ty - 1][tx] = TREE_TOPS[plant]
                 continue
             c = Point((tx + 0.5) * mpt, (ty + 0.5) * mpt)
             chance = 0.45 if wz.contains(c) else 0.07 if tz.contains(c) else 0.01
@@ -378,6 +420,8 @@ def rasterize(feats, dims, home_hint, seed=1):
                     above[ty - 1][tx] = TREE_TOPS[solid[ty][tx]]
             elif ground[ty][tx] == "grass" and rnd.random() < 0.03:
                 ground[ty][tx] = "grass_flowers"
+            if record and (solid[ty][tx] or ground[ty][tx] == "grass_flowers"):
+                record["plants"][(tx, ty)] = solid[ty][tx] or ground[ty][tx]
 
     # dashed center line on straight horizontal/vertical road runs
     for ty in range(H):
@@ -396,7 +440,8 @@ def rasterize(feats, dims, home_hint, seed=1):
               and any(k in (p.get("subtype") or "") + " " + (p.get("class") or "") for k in ("cemetery", "grave"))]
     cemetery(ground, solid, above, graves, W, H, mpt, seed)
     ex["areas"] = farm_and_props(ground, solid, above, ex, W, H, mpt)
-    parked_cars(ground, solid, above, houses, W, H, seed, paint.get("road"), mpt)
+    parked_cars(ground, solid, above, houses, W, H, seed, paint.get("road"), mpt,
+                record and record["cars"], settled and settled["cars"])
     if play_area:
         ex["areas"]["playground"] = play_area
     paint["fire_lanes"] = [line.buffer(2 * mpt) for line in ex.get("fire_lanes", [])]  # red curb near these
@@ -495,11 +540,12 @@ TILE_PX = 64  # a tile in the game, in pixels
 CURB_GAP = 4  # pixels between the painted curb and the car
 
 
-def parked_cars(ground, solid, above, houses, W, H, seed=1, road=None, mpt=1.0):
+def parked_cars(ground, solid, above, houses, W, H, seed=1, road=None, mpt=1.0, record=None, settled=None):
     """Generic parked cars (tile_names.CAR_PROPS): nose-out in most driveways, side-on along
     some curbs, and a few in the church lot. Its own random stream, so the rest of the map doesn't
     change when this does. A car never covers a door step, a gate, a sidewalk or a road's center line,
-    and a street keeps at least two open lanes beside a curb car."""
+    and a street keeps at least two open lanes beside a curb car. record (a list) collects each car as
+    (key, x, y); settled (such a list) parks those cars again instead of drawing new ones."""
     rnd = random.Random(seed * 1009 + 77)
     colors = list(CAR_COLORS)
 
@@ -508,6 +554,8 @@ def parked_cars(ground, solid, above, houses, W, H, seed=1, road=None, mpt=1.0):
                    for x, y in cells)
 
     def put(key, bx, by):
+        if record is not None:
+            record.append((key, bx, by))
         v = PROPS[key]
         for r in range(v["h"]):
             for c in range(v["w"]):
@@ -516,6 +564,13 @@ def parked_cars(ground, solid, above, houses, W, H, seed=1, road=None, mpt=1.0):
                     above[by + r][bx + c] = name
                 else:
                     solid[by + r][bx + c] = name
+
+    if settled is not None:
+        for key, bx, by in settled:
+            if free([(bx + c, by + r) for r in range(PROPS[key]["h"]) for c in range(PROPS[key]["w"])],
+                    ("driveway", "parking", "parking_stripe", "sidewalk", *ROADS)):
+                put(key, bx, by)
+        return
 
     def front(bx, by, grounds):
         cells = [(bx + c, by + r) for r in range(2) for c in range(2)]
@@ -908,7 +963,7 @@ def draw_houses(ground, solid, blds, home, rnd, cells, W, H, designs=None, faces
     return houses
 
 
-def fence_backyards(ground, solid, houses, W, H, depth=5, home_along=False):
+def fence_backyards(ground, solid, houses, W, H, depth=5, home_along=0):
     """Fenced backyards like the real street: one shared fence line between neighbors' yards.
 
     Each yard runs `depth` tiles back from the back of the house. Between two houses in a row the
@@ -916,7 +971,8 @@ def fence_backyards(ground, solid, houses, W, H, depth=5, home_along=False):
     of the house nearer the street, where a cross fence with a gate closes the gap. A house with no
     close neighbor gets its own side fence and gate; where a path runs right beside the house (as
     between the home and its neighbor) that fence stands just inside the lot, behind the house. The
-    home's back fence also has a gate (to the court). Fences only go on open grass.
+    home's back fence also has a gate (to the court). Fences only go on open grass. home_along: the
+    side of the home (-1 left, 1 right) whose fence runs right along the house, or 0 for neither.
     """
     open_ground = ("grass", "grass_flowers", "park", "field")
 
@@ -948,14 +1004,16 @@ def fence_backyards(ground, solid, houses, W, H, depth=5, home_along=False):
         hd = back - front + 1
         info.append({"h": h, "u0": u0, "u1": u1, "front": front, "back": back,
                      "fence": back + depth, "gate": front + max(1, hd // 4), "to": to_xy[f], "l0": None, "l1": None})
-    # neighbors: same face, fronts within 3 tiles, side by side with a small gap
+    # neighbors: same face, fronts within 3 tiles, side by side with a small gap. A house between them
+    # counts from anywhere on the map (even another street), and where it stood before a touch-up moved
+    # it, so moving a house here can't change who shares a fence far away.
     pairs = []
     for A in info:
         for B in info:
             if A is B or A["h"]["face"] != B["h"]["face"] or abs(A["front"] - B["front"]) > 3:
                 continue
             if 0 < B["u0"] - A["u1"] <= 8 and not any(
-                    C is not A and C is not B and C["h"]["face"] == A["h"]["face"] and A["u1"] < C["u0"] < B["u0"]
+                    C is not A and C is not B and C["h"]["face"] == A["h"]["face"] and A["u1"] < C["u0"] - C["h"].get("shifted", 0) < B["u0"]
                     for C in info):
                 pairs.append((A, B))
     for A, B in pairs:
@@ -980,7 +1038,7 @@ def fence_backyards(ground, solid, houses, W, H, depth=5, home_along=False):
                 else:
                     I["l1"] = beside
                 continue
-            if home_along and I["h"]["home"] and is_open(to(beside, I["back"] + 1)):
+            if home_along == side and I["h"]["home"] and is_open(to(beside, I["back"] + 1)):
                 # the home's own side fence runs right along the house, as it really does (the dead
                 # end's wire fence and its gate, see the extras' wire_fences)
                 I["sides"].append(("along", side, beside, None))
