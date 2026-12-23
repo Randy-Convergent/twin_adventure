@@ -387,7 +387,7 @@ test('each minigame plays its own tune, and the exploring music picks up where i
     const s = (window as any).game.sound.getAll('music-stroll')[0];
     return { seek: s.seek as number, volume: s.volume as number, paused: s.isPaused as boolean };
   });
-  for (const game of ['hoops', 'archery', 'horse-ride', 'bird-chase', 'fishing', 'lava', 'pancakes']) {
+  for (const game of ['hoops', 'archery', 'horse-ride', 'bird-chase', 'fishing', 'lava', 'pancakes', 'garden']) {
     await open(`${game}-open`);
     await expect.poll(() => playing(page), { message: game, timeout: 10_000 }).toEqual([`music-${game}`]);
     const before = await stroll();
@@ -1285,7 +1285,7 @@ test('the basketball court: Action on the court starts the game, a shot flies, a
 // every minigame with an end panel, in two halves to keep each test short (the drone's photo wall is in its own test)
 for (const games of [
   [['hoops', 'hoops-close'], ['archery', 'archery-close'], ['ride', 'horse-ride-close'], ['golf', 'golf-close']],
-  [['chase', 'bird-chase-close'], ['fishing', 'fishing-close'], ['lava', 'lava-close'], ['pancakes', 'pancakes-close'], ['snowball', 'snowball-close']],
+  [['chase', 'bird-chase-close'], ['fishing', 'fishing-close'], ['lava', 'lava-close'], ['pancakes', 'pancakes-close'], ['snowball', 'snowball-close'], ['garden', 'garden-close']],
 ] as [string, string][][]) {
 test(`when a minigame ends, either player picks "Play again" or "Done" with keys or a controller: ${games.map(([g]) => g).join(', ')}`, async ({ page }) => {
   const errors: string[] = [];
@@ -1335,7 +1335,7 @@ test(`when a minigame ends, either player picks "Play again" or "Done" with keys
     await page.keyboard.press('Space');
     await at(0);
     await endButtons(page, game);
-    const last = game === 'chase' ? 2 : 1;
+    const last = game === 'chase' || game === 'garden' ? 2 : 1;
     for (let i = 0; i < last; i++) await page.keyboard.press('d'); // player 1's half of the keyboard
     await at(last);
     await page.screenshot({ path: `test-results/end-${game}.png` });
@@ -3180,7 +3180,7 @@ test("Mom's pancake quest: eggs, blueberries, Marge's syrup, then stack a tower,
   await expect.poll(quest).toEqual({ state: 'done', step: undefined });
   await expect.poll(talking, { timeout: 10_000 }).toBe(false);
 
-  // now Mom asks who wants to stack: the first choice starts the game
+  // now Mom asks who wants to stack, before she offers her next quest: the first choice starts the game
   await actionAt('parent2');
   await expect.poll(knot).toBe('q_pancakes_invite');
   await expect(async () => {
@@ -3675,5 +3675,195 @@ test('flashlights with two players: the shoulder button is for her own, and the 
   });
   expect(controls.room).toBeGreaterThan(0);
   expect(controls.below).toBeGreaterThan(0);
+  expect(errors).toEqual([]);
+});
+
+test("Mom's tag quest: invite every friend, then pick who to be, hug her, and switch to being Mom", async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  // the switch off, and a save where the story and Mom's other quests are done
+  await page.addInitScript(() => {
+    localStorage.setItem('twin-adventure.unlock-all', '0');
+    if (!sessionStorage.getItem('seeded')) {
+      sessionStorage.setItem('seeded', '1');
+      localStorage.setItem('twin-adventure.save', JSON.stringify({
+        version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, bikes: { state: 'done' }, pancakes: { state: 'done' } },
+      }));
+    }
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.locator('canvas').click({ position: { x: 60, y: 60 } });
+  await expect.poll(() => stage(page)).toBe('done');
+  const step = () => page.evaluate(() => {
+    const q = (window as any).game.scene.getScene('world').quests;
+    return (q.step('garden')?.id ?? q.state('garden')) as string;
+  });
+  const knot = () => page.evaluate(() => (window as any).game.scene.getScene('hud').knot as string);
+  const talking = () => page.evaluate(() => (window as any).game.scene.getScene('world').talking as boolean);
+  const garden = () => page.evaluate(() => {
+    const m = (window as any).game.scene.getScene('hud').garden;
+    return { open: m.isOpen as boolean, picking: !!m.picks, phase: m.game?.phase as string, roles: m.game?.roles as string[], hugs: m.game?.hugs as number };
+  });
+  const actionAt = async (place: string) => {
+    await warp(page, place);
+    await page.waitForTimeout(300);
+    await page.keyboard.press('e');
+  };
+
+  await actionAt('parent2');
+  await expect.poll(knot).toBe('q_garden_offer');
+  await talkThrough(page);
+  for (const who of ['friend1', 'friend2', 'friend3']) {
+    await expect.poll(step).toBe(`ask_${who}`);
+    await actionAt(who);
+    await expect.poll(knot).toBe(`q_garden_ask_${who}`);
+    await talkThrough(page);
+  }
+  await expect.poll(step).toBe('find_basket');
+  await warp(page, 'berry_basket');
+  await expect.poll(step, { timeout: 5_000 }).toBe('tell_mom');
+  await talkThrough(page);
+  await actionAt('parent2');
+  await expect.poll(knot).toBe('q_garden_tell_mom');
+  await talkThrough(page);
+  await expect.poll(step).toBe('done');
+  await expect.poll(talking, { timeout: 10_000 }).toBe(false);
+
+  // now Mom asks what to play: the first choice opens the cards
+  await actionAt('parent2');
+  await expect.poll(knot).toBe('q_garden_invite');
+  await expect(async () => {
+    if (!(await garden()).open) await page.keyboard.press('Space');
+    expect((await garden()).open).toBe(true);
+  }).toPass({ timeout: 15_000 });
+  expect((await garden()).picking).toBe(true);
+  await page.screenshot({ path: 'test-results/garden-cards.png' });
+
+  // two cards over from Amelia is Ellie
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Space');
+  await expect.poll(garden).toMatchObject({ picking: false, roles: ['friend1'] });
+  await expect.poll(async () => (await garden()).phase, { timeout: 10_000 }).toBe('playing');
+  // she runs up through the gates of the picnic blanket
+  await page.keyboard.press('ArrowUp');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').garden.game.chasers[2].cell.y as number)).toBeLessThan(5);
+  await page.screenshot({ path: 'test-results/garden-playing.png' });
+
+  // the last hug ends the round
+  await page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').garden.game;
+    g.hugs = 2;
+    g.bath = 0;
+    Object.assign(g.chasers[2], { cell: { ...g.mom.cell }, way: undefined, along: 0 });
+    Object.assign(g.mom, { way: undefined, along: 0 });
+  });
+  await expect.poll(async () => (await garden()).hugs).toBe(3);
+  await page.waitForTimeout(500);
+  await page.screenshot({ path: 'test-results/garden-hug.png' });
+  await expect.poll(async () => (await garden()).phase, { timeout: 8_000 }).toBe('over');
+  await endButtons(page, 'garden');
+
+  // Switch: the cards come back, starting on Ellie, and this time Mom is the one to be
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Space');
+  await expect.poll(async () => (await garden()).picking).toBe(true);
+  for (let i = 0; i < 3; i++) await page.keyboard.press('ArrowLeft');
+  await page.keyboard.press('Space');
+  await expect.poll(garden).toMatchObject({ picking: false, roles: ['mom'], hugs: 0 });
+  await expect.poll(async () => (await garden()).phase, { timeout: 10_000 }).toBe('playing');
+  await page.keyboard.press('ArrowLeft');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').garden.game.mom.cell.x as number)).toBeLessThan(12);
+
+  await page.keyboard.press('Escape'); // Done: back to the game, without opening the pause menu
+  await expect.poll(async () => (await garden()).open).toBe(false);
+  await expect.poll(talking).toBe(false);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.isOpen)).toBe(false);
+  expect(errors).toEqual([]);
+});
+
+test('strawberry tag for two: each girl picks and steers with her own controller, or a swipe on her side', async ({ page }) => {
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  await page.addInitScript(() => {
+    const w = window as any;
+    w.pad = (pressed: number[] = [], x = 0, y = 0) => ({
+      connected: true, axes: [x, y, 0, 0], buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: pressed.includes(i), value: 0 })),
+    });
+    w.fakePads = [w.pad(), w.pad()];
+    Object.defineProperty(navigator, 'getGamepads', { value: () => w.fakePads });
+  });
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.keyboard.press('2');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  await page.waitForTimeout(500);
+  await expect(async () => {
+    await page.keyboard.press('Space');
+    expect(await page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+  }).toPass({ timeout: 25_000, intervals: [80] });
+  const pad = async (n: number, pressed: number[], x = 0, y = 0) => {
+    await page.evaluate(([n, pressed, x, y]) => { (window as any).fakePads[n as number] = (window as any).pad(pressed, x, y); }, [n, pressed, x, y] as const);
+    await page.waitForTimeout(100);
+  };
+  const at = () => page.evaluate(() => (window as any).game.scene.getScene('hud').garden.picks?.at as string[] | undefined);
+  await page.evaluate(() => (window as any).game.scene.getScene('world').startMinigame('garden-open', 0));
+  await expect.poll(at).toEqual(['twin1', 'twin2']);
+
+  // the cards wait until both sticks have been seen at rest, which takes a frame
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').garden.sticks.includes('held'))).toBe(false);
+  await pad(1, [], 0.9); // held over: one card
+  await expect.poll(at).toEqual(['twin1', 'friend1']);
+  await pad(1, []);
+  await pad(0, [], -0.9);
+  await pad(0, []);
+  await expect.poll(at).toEqual(['mom', 'friend1']);
+  await pad(0, [0]);
+  await pad(0, []);
+  expect(await at()).toBeDefined(); // waiting for the other girl
+  await pad(1, [0]);
+  await pad(1, []);
+  await expect.poll(at).toBeUndefined();
+  const game = () => page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').garden.game;
+    return { roles: g.roles as string[], phase: g.phase as string, mom: g.mom.want as string | undefined, ellie: g.chasers[2].want as string | undefined };
+  });
+  expect((await game()).roles).toEqual(['mom', 'friend1']);
+  await expect.poll(async () => (await game()).phase, { timeout: 10_000 }).toBe('playing');
+  await pad(0, [], 0, -0.9);
+  await pad(1, [], 0.9);
+  await expect.poll(game).toMatchObject({ mom: 'up', ellie: 'right' });
+  // a group hug forgets where everyone was going, but a stick or key still held sends them off again
+  const forget = () => page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').garden.game;
+    g.mom.want = g.chasers[2].want = undefined;
+  });
+  await forget();
+  await expect.poll(game).toMatchObject({ mom: 'up', ellie: 'right' });
+  await pad(0, []);
+  await pad(1, []);
+  await page.keyboard.down('KeyA');
+  await page.keyboard.down('ArrowUp');
+  await forget();
+  await expect.poll(game).toMatchObject({ mom: 'left', ellie: 'up' });
+  await page.keyboard.up('KeyA');
+  await page.keyboard.up('ArrowUp');
+  await pad(0, []);
+  await pad(1, []);
+
+  // a swipe on the left half is Amelia's, on the right half Madison's
+  const box = (await page.locator('canvas').boundingBox())!;
+  const swipe = async (x: number, dx: number) => {
+    await page.mouse.move(box.x + box.width * x, box.y + box.height * 0.5);
+    await page.mouse.down();
+    await page.mouse.move(box.x + box.width * (x + dx), box.y + box.height * 0.5, { steps: 4 });
+    await page.mouse.up();
+  };
+  await page.evaluate(() => { (window as any).game.scene.getScene('hud').garden.game.phase = 'playing'; });
+  await swipe(0.25, 0.08);
+  await swipe(0.75, -0.08);
+  await expect.poll(game).toMatchObject({ mom: 'right', ellie: 'left' });
   expect(errors).toEqual([]);
 });
