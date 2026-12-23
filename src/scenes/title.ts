@@ -78,7 +78,7 @@ export class TitleScene extends Phaser.Scene {
     };
 
     // the whole cast in a line, each with a name tag under their feet
-    const feet = height - 70;
+    const feet = height - 72; // (their name tags stay clear of the "1 player" button)
     const cast = castMembers();
     castLayout(cast.length, width).forEach((x, i) => {
       const m = cast[i]!;
@@ -92,7 +92,7 @@ export class TitleScene extends Phaser.Scene {
       .setOrigin(0.5).setStroke('#000000', 5);
     this.tweens.add({ targets: prompt, alpha: 0.3, duration: 700, yoyo: true, repeat: -1 });
     show(chosen);
-    this.add.text(width - 6, height - 4, `v${__APP_VERSION__}`, { fontFamily: FONT, fontSize: '10px', color: '#ffffff' }).setOrigin(1, 1);
+    this.add.text(width - 118, height - 4, `v${__APP_VERSION__}`, { fontFamily: FONT, fontSize: '10px', color: '#ffffff' }).setOrigin(1, 1);
 
     const mute = addMuteButton(this, 28, height - 28);
 
@@ -101,7 +101,7 @@ export class TitleScene extends Phaser.Scene {
     const pBg = this.add.rectangle(0, 0, 104, 40, 0x1d1b2e, 0.85).setStrokeStyle(2, 0xf4e9c8);
     const pText = this.add.text(0, 0, '', { fontFamily: FONT, fontSize: '14px', color: '#ffffff', fontStyle: 'bold' })
       .setOrigin(0.5).setStroke('#000000', 4);
-    const playersButton = this.add.container(width - 62, height - 34, [pBg, pText]).setSize(104, 44).setInteractive({ useHandCursor: true });
+    const playersButton = this.add.container(width - 58, height - 24, [pBg, pText]).setSize(104, 44).setInteractive({ useHandCursor: true });
     const showPlayers = (n: PlayerCount) => {
       players = n;
       setPlayerCount(n);
