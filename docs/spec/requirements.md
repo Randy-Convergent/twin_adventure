@@ -75,8 +75,10 @@ and side quests unlock the minigames.
 
 1. WHEN the title screen's player button (or key 2, or controller Y) is switched to 2 players THE system SHALL give player 1 one twin and player 2 the other, and remember the choice on the device. (Built)
 2. THE system SHALL support one keyboard split in half (P1: WASD, E, Space; P2: arrows, Enter or /, Right Shift or .) and game controllers through the Gamepad API (stick or d-pad walks, A Action, B Jump, Start menu). A lone controller belongs to player 2. (Built)
+   - WHERE a controller is an Xbox one, a Pro Controller, one Joy-Con held sideways or a joined pair THE system SHALL give the button printed A (or the bottom one of a sideways Joy-Con) the same job, Action. (Built, not yet tried with real ones)
+   - WHEN a controller disconnects THE other twin SHALL keep hers, a note SHALL say whose is asleep, touch SHALL steer the twin without one, and the controller SHALL go back to the same twin when it returns. (Built)
 3. WHILE two players play THE camera SHALL follow their midpoint and a leash SHALL keep both twins on screen. (Built)
-4. WHILE two players play on an iPad THE touch controls SHALL steer player 1, so player 2 needs a controller. (Built)
+4. WHILE two players play on an iPad THE touch controls SHALL steer player 1, or player 2 while only player 1 has a controller. (Built)
 5. WHEN a minigame is played by two players THE system SHALL let the twins take turns and name the winner, with ties allowed. (Built)
 6. THE system SHALL let two players on two devices play together, using a small server (Cloudflare Durable Objects). (Planned)
 
@@ -89,7 +91,7 @@ and side quests unlock the minigames.
 3. WHEN a twin walks into a house, fence, tree or car THE system SHALL stop the twin at its edge; fences block only a thin strip at their foot, so twins can walk right up to and along them with correct depth. (Built)
 4. WHEN a twin presses Action at a yard gate THE system SHALL open or close it. Every gate hangs between two posts with open ground on both sides. (Built)
 5. WHEN the player opens the map (M, the map button) THE system SHALL show the whole neighborhood. One tap marks a spot; a double tap takes the twins there, onto the nearest open ground. (Built)
-6. WHEN a twin presses Jump THE system SHALL make the twin hop: the picture rises while the body stays on the ground, and WHILE in the air the twin SHALL pass over low obstacles (fences, hedges, bushes) but not houses, trees, cars, water or the electric pasture fence. (Built)
+6. WHEN a twin presses Jump THE system SHALL make the twin hop: the picture rises while the body stays on the ground, and WHILE in the air the twin SHALL pass over low obstacles (fences, the electric pasture fence too, hedges, bushes) but not houses, trees, cars or water. (Built)
 7. WHEN a twin walks into a door THE system SHALL load an interior (the family's house first). (Planned)
 8. THE map SHALL grow to more places (a grocery store, the school by school bus). (Planned)
 
@@ -139,6 +141,7 @@ and side quests unlock the minigames.
 5. WHEN story progress changes THE system SHALL pick people's lines from it, so Mom and Dad say new things once the pet is home. (Built)
 6. THE dialogue SHALL never call the twins "detectives" (a test checks the Ink). (Built)
 7. WHERE a recorded voice clip exists THE system SHALL play it with the line. (Planned)
+8. WHILE it is night, snowy, or the Christmas lights are up THE family, friends, neighbors and animals SHALL talk about it, AND quest directions SHALL stay the same. (Built)
 
 ### R8. Minigames instead of combat (Built)
 
@@ -250,7 +253,6 @@ and side quests unlock the minigames.
 4. AT the end of the opening talk THE twins SHALL choose which of the first two clues to follow first, and their friends SHALL answer to match. The choice is saved. (Built)
 5. ONCE the lost pet is home THE pet SHALL show the twins an old key with a riddle on it, which starts a quest by itself (in a game finished earlier too); its riddles SHALL have no arrow, only hints, and lead to a box with the sticker book. (Built)
 6. ONCE the twins have found it, or with "Unlock all games" on after the story, THE HUD SHALL offer a sticker book with a sticker for each friend, animal and minigame, earned by talking or playing, and a hint for each one missing. Stickers SHALL be kept on the device and in the save file. (Built)
-7. WHEN the twins come close to the second or third clue, or partway along the last walk, THE lost pet SHALL be there, do something silly and dash off before they can catch it, toward where the story goes next. (Built)
 
 ### R20. A living neighborhood (Partly built)
 

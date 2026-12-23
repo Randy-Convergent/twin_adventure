@@ -9,7 +9,8 @@ import {
 import { canContinue, loadSave, setResume } from '../services/save';
 import { storage } from '../services/storage';
 import { choiceKey, choicePush } from '../services/choice';
-import { PAD, PadReader, connectedPads, loadPlayerCount, savePlayerCount, setPlayerCount, type PlayerCount } from '../services/players';
+import { PAD, PadReader, loadPlayerCount, playerCount, savePlayerCount, setPlayerCount, type PlayerCount } from '../services/players';
+import { padSeats, readPads } from '../services/pads';
 import { castLayout, castMembers } from '../services/cast';
 import { addMuteButton } from '../audio/mute-button';
 import { MUTE_KEY } from '../services/audio-plan';
@@ -66,9 +67,15 @@ export class TitleScene extends Phaser.Scene {
         x.b.setScale(on ? 1.08 : 1);
       }
       // picking another pet than the saved adventure's starts a new adventure instead
-      prompt?.setText(savedScenario === sc ? 'Tap to continue' : savedScenario ? 'Tap to start a new adventure' : 'Tap to start');
+      this.showPrompt();
     };
     let prompt: Phaser.GameObjects.Text | undefined;
+    this.padsIn = false;
+    this.showPrompt = () => {
+      const to = savedScenario === chosen ? 'to continue' : savedScenario ? 'to start a new adventure' : 'to start';
+      // a browser plays no sound until the screen is tapped (or a key pressed): a controller doesn't count
+      prompt?.setText(!this.padsIn ? `Tap ${to}` : this.sound.locked ? `Tap the screen ${to} with sound` : `Press A ${to}`);
+    };
 
     // the whole cast in a line, each with a name tag under their feet
     const feet = height - 70;
@@ -137,12 +144,20 @@ export class TitleScene extends Phaser.Scene {
   }
 
   private pads = [new PadReader(), new PadReader()];
+  /** Is a controller connected? Then the prompt says which button starts. */
+  private padsIn = false;
+  private showPrompt: () => void = () => undefined;
   private pickPet: (by: number) => void = () => undefined;
   private togglePlayers: () => void = () => undefined;
   private start: () => void = () => undefined;
 
   update(): void {
-    const pads = connectedPads(navigator.getGamepads?.() ?? []);
+    padSeats.deal(); // who gets which controller is settled when the game starts
+    const pads = readPads(playerCount());
+    if (pads.some((p) => p) !== this.padsIn) {
+      this.padsIn = !this.padsIn;
+      this.showPrompt();
+    }
     this.pads.forEach((r, i) => {
       r.read(pads[i]);
       const p = r.pressed;

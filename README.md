@@ -41,13 +41,17 @@ the walkie-talkie with a hint. Tap it to put it away.
 **Two players (same screen).** On the title screen, tap the "1 player" button (or press 2) to
 switch to 2 players; the choice is remembered on the device. Amelia is player 1 and Madison is
 player 2. On a keyboard, player 1 uses WASD, E for Action and Space to jump; player 2 uses the
-arrows, Enter or / for Action and Right Shift or . to jump. At night F is player 1's flashlight and , (comma) is player 2's. Game controllers (Joy-Con, Pro
+arrows, Enter or / for Action and Right Shift or . to jump. At night F is player 1's flashlight
+and , (comma) is player 2's. Game controllers (Joy-Con, Pro
 Controller, Xbox or PlayStation pads, through the browser's Gamepad API) take one twin each (a
 lone controller is player 2's):
-the stick or d-pad walks, A is Action, B jumps, the left shoulder button is the flashlight, Start opens the menu. On the title screen the
-d-pad picks the pet, Y switches 1 or 2 players and A starts. The camera follows the midpoint and a
+the stick or d-pad walks, A is Action, B jumps, the left shoulder button (ZL on a single Joy-Con) is
+the flashlight, Start opens the menu. On the title screen the d-pad picks the pet, Y switches 1 or 2 players and A starts. The camera follows the midpoint and a
 leash keeps both twins on screen. Either twin can talk or pick up a clue. Swapping is off in
-2-player mode. On an iPad the touch controls steer player 1, so player 2 needs a controller.
+2-player mode. On an iPad the touch controls steer player 1 (or player 2, while only player 1 has a controller), so
+two players need at least one controller. A single Joy-Con is held sideways: the bottom button is
+Action and the ones beside it jump. A joined pair of Joy-Cons is split between two players.
+The right shoulder button opens the sticker book; with two players Y (the top button) does too.
 
 **Map and teleport.** One tap on the map puts a green ring on that spot. A quick second tap
 (a double tap) takes the twins there, landing on the nearest open ground.
@@ -71,7 +75,9 @@ device and opens it like the first time.
 | `npm run map:placeholder` | Rebuilds the made-up placeholder map (no private data needed) |
 
 CI (GitHub Actions) runs typecheck, unit tests, build and the WebKit e2e test on every PR and on
-`main`.
+`main`. The e2e tests are split over four machines, and the `test` check is green only when every
+part passed. The test browser and its system packages are cached between runs
+(`tools/ci/install-webkit.sh` explains why).
 
 ### Architecture in one page
 
@@ -100,7 +106,6 @@ Vitest tests:
   `playset`, `library`) plus a tile offset; `grid.ts` moves each onto open ground the twins can
   reach, and finds the guiding pet's walk around houses. The title screen offers the next scenario
   each visit (saved in localStorage) and shows "Scenario 2 of 3: Stormy is lost".
-- `near-miss.ts`: near misses. The lost pet sits on a clue or beside the last walk (`sightings` in `scenarios.ts`), and dashes off when the twins come close.
 - `stickers.ts`: the sticker book (`ui/sticker-book.ts`): a sticker per friend, animal and minigame, with a hint for each one still missing. A new minigame gets its sticker by itself. The twins find the book at the end of the mystery key quest (`KEY_QUEST` in `quests.ts`).
 - `menu.ts`: menu items and volume steps.
 - `settings.ts`: the text speed and the yellow arrow setting, remembered between visits.
@@ -140,6 +145,12 @@ knots), compiled at build time by a small Vite plugin. To add a scenario: add it
 `tools/art/make_placeholder_art.py`, and list the file in `src/dialogue/stories.ts`. The tests
 check that the knots, the places and the icons line up. Lines carry tags: `# speaker: Name` picks the portrait, and `# show: drawing` pops up a
 picture. Names come from `content/family.json`, so the game can be re-cast without code changes.
+
+**Small talk.** People notice when it is night, when there is snow and when the Christmas lights are
+up. The rules are in `src/services/small-talk.ts` and the words in `content/dialogue/small_talk.ink`.
+Each person mentions something new once, before their other lines, and after that small talk takes
+turns with their unimportant lines, so nothing a quest needs is ever held back. Any `.ink` line can
+also check `sky` ("day" or "night"), `snow` and `lights` ("yes" or "no").
 
 **The little library.** Action at the little free-library box (a prop on the map, by the house)
 opens a shelf of short storybooks to read a page at a time. The stories are original and

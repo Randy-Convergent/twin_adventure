@@ -128,11 +128,11 @@ export class PauseMenu {
     this.reset('controls', 'Controls');
     const { width } = viewSize(this.scene);
     CONTROLS.forEach(([what, how], i) => {
-      const y = 92 + i * 24;
+      const y = 84 + i * 20; // close together, so the last row and Back fit on the shortest screen
       this.add(this.scene.add.text(width / 2 - 200, y, what, { fontFamily: FONT, fontSize: '14px', color: '#ffd166', fontStyle: 'bold' }).setOrigin(0, 0.5));
       this.add(this.scene.add.text(width / 2 - 90, y, how, { fontFamily: FONT, fontSize: '13px', color: '#ffffff' }).setOrigin(0, 0.5));
     });
-    this.button(width / 2, 92 + CONTROLS.length * 24 + 26, 180, 'Back', () => this.showMain());
+    this.button(width / 2, 84 + CONTROLS.length * 20 + 20, 180, 'Back', () => this.showMain());
     this.highlight(0);
   }
 

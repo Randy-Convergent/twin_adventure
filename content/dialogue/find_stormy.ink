@@ -24,6 +24,11 @@ VAR hint = "1"
 VAR route = "field"
 // set by the choice at the end of the opening talk, for the game to act on: "field" or "street"
 VAR outcome = ""
+// what the world looks like, so that no line argues with the screen: sky is "day" or "night", snow and
+// lights (the Christmas lights and decorations) are "yes" or "no". The way to the pet never changes
+VAR sky = "day"
+VAR snow = "no"
+VAR lights = "no"
 
 === intro ===
 # speaker: {parent2_name}
@@ -49,18 +54,18 @@ Where should we look first?
 + [Up the street]
   ~ outcome = "street"
   # speaker: {other}
-  Good idea! Butterflies love those front yards.
+  Good idea! There is so much to chase up there.
 - -> END
 
 === parent ===
 { stage:
 - "go_home":
   # speaker: {parent_name}
-  You found her!! Inside, quick, before she spots another butterfly.
+  You found her!! Inside, quick, before she spots another { snow == "yes":snowflake|butterfly}.
 - "done":
   { shuffle:
   - Best cat-finders in the whole neighborhood. # speaker: {parent_name}
-  - The whole neighborhood is yours to explore. Just be home for dinner! # speaker: {parent_name}
+  - The whole neighborhood is yours to explore. { sky == "night":Stay together in the dark!|Just be home for dinner!} # speaker: {parent_name}
   - Have you tried the trampoline yet? Or the bikes? # speaker: {parent_name}
   }
 - else:
@@ -108,18 +113,18 @@ She loves sitting on top of it. Let's ask {friend1_name}. She sees everything fr
     # speaker: {leader}
     Did she come this way?
     # speaker: {friend1_name}
-    YES! She chased a butterfly right over my flowers. They went to see the goats!
+    YES! She chased a { snow == "yes":snowflake right across my yard|butterfly right over my flowers}. They went to see the goats!
     # speaker: {other}
     The goats? {cat} is scared of goats!
     # speaker: {friend1_name}
-    Not when there's a butterfly! Go check the goat fence!
+    Not when there's a { snow == "yes":snowflake|butterfly}! Go check the goat fence!
   - else:
     # speaker: {friend1_name}
     Hi {leader}! Hi {other}! What's wrong?
     # speaker: {leader}
     {cat} is missing! Have you seen her?
     # speaker: {friend1_name}
-    YES! A fluffy gray cat was chasing a butterfly this morning!
+    YES! A fluffy gray cat was chasing a { snow == "yes":snowflake|butterfly} this morning!
     # speaker: {friend1_name}
     She went up the street, past the muddy spot.
   }
@@ -162,18 +167,18 @@ Too small for {dog}. These are {cat}'s! They go toward {friend2_name}'s house.
     # speaker: {friend2_name}
     Are you looking for {cat}? A gray cat zoomed right past my bike!
     # speaker: {friend2_name}
-    She was chasing a butterfly back to your house, by the little library box.
+    She was chasing a { snow == "yes":snowflake|butterfly} back to your house, by the little library box.
     # speaker: {other}
     She loves that box! Let's go!
   - else:
     # speaker: {friend2_name}
     Are you looking for {cat}? A gray cat zoomed right past my bike!
     # speaker: {friend2_name}
-    She was chasing a butterfly over by the goats.
+    She was chasing a { snow == "yes":snowflake|butterfly} over by the goats.
     # speaker: {other}
     The goats? {cat} is scared of goats!
     # speaker: {friend2_name}
-    Not when there's a butterfly! Go check the goat fence!
+    Not when there's a { snow == "yes":snowflake|butterfly}! Go check the goat fence!
   }
 - "done":
   { shuffle:
@@ -201,11 +206,11 @@ That's {cat}'s fur! She squeezed through here. Let's ask {friend3_name}. She kno
 { stage:
 - "ask_friend3":
   # speaker: {friend3_name}
-  Was that {cat}? A gray ball of fluff just zoomed past me!
+  {cat} is lost?! Oh no, she's the fluffiest cat in the whole world!
   # speaker: {leader}
   We found her fur on the goat fence.
   # speaker: {friend3_name}
-  After all that running, a cat looks for somewhere warm and cozy. Like a big pile of hay!
+  When cats get cold, they look for somewhere warm and cozy. Like a big pile of hay!
   # speaker: {other}
   The barn! It's full of hay.
   # speaker: {friend3_name}
@@ -261,43 +266,10 @@ That's {cat}'s fur! She squeezed through here. Let's ask {friend3_name}. She kno
   }
 - else:
   { shuffle:
-  - Mrrp! ({cat} is watching for butterflies. Just watching. For now.) # speaker: {cat}
+  - Mrrp! ({cat} is watching for { snow == "yes":snowflakes|{ sky == "night":moths|butterflies}}. Just watching. For now.) # speaker: {cat}
   - Prrrrr... ({cat} bumps her head on {leader}'s hand. Cat for "thank you".) # speaker: {cat}
   }
 }
--> END
-
-=== seen_clue1 ===
-// Near misses (src/services/near-miss.ts): the twins see {cat}, and she dashes off
-# speaker: {other}
-{cat}! She's right there, by the library box!
-# speaker: {cat}
-Mrrp! (A butterfly lands on her tail. She spins around and around, then runs after it!)
--> END
-
-=== seen_clue2 ===
-# speaker: {leader}
-It's {cat}! She's sneaking up on a butterfly.
-# speaker: {cat}
-Mrrp! (Pounce! Miss! The butterfly flies off, and so does {cat}!)
--> END
-
-=== seen_clue3 ===
-# speaker: {other}
-Shh! {cat} is right there. Tiptoe...
-# speaker: Goat
-MEEEH!
-# speaker: {cat}
-Mrrow?! ({cat} jumps straight up and zooms away!)
--> END
-
-=== seen_pet1 ===
-# speaker: {cat}
-Mew? (The butterfly is sitting on {cat}'s nose. She can't see a thing!)
-# speaker: {leader}
-Now's our chance!
-# speaker: {cat}
-Achoo! (The butterfly takes off, and {cat} runs after it, to the barn!)
 -> END
 
 === reunion ===
@@ -343,9 +315,9 @@ Wait. What is {pet} holding?
   Meeeh! (The goat and {cat} stare at each other. Nobody blinks.) # speaker: Goat
 - else:
   { shuffle:
-  - Meeeh! (The goat saw a tiny gray kitten chasing a butterfly!) # speaker: Goat
+  - Meeeh! (The goat saw a tiny gray kitten chasing a { snow == "yes":snowflake|butterfly}!) # speaker: Goat
   - Mehh? (The goat nibbles the fence. Is that gray fur stuck on it?) # speaker: Goat
-  - Meh-eh-eh! (The goat would like to eat that butterfly. Wait, no. Goats eat grass.) # speaker: Goat
+  - Meh-eh-eh! (The goat would like to eat that { snow == "yes":snowflake|butterfly}. Wait, no. Goats eat { snow == "yes":hay|grass}.) # speaker: Goat
   }
 }
 -> END
@@ -367,7 +339,7 @@ Wait. What is {pet} holding?
   Nicker. (The horse sniffs {cat}. {cat} sneezes.) # speaker: Horse
 - else:
   { shuffle:
-  - Neigh! (The horse saw a butterfly flutter by... and a gray kitten bouncing after it!) # speaker: Horse
+  - Neigh! (The horse saw a { snow == "yes":snowflake|butterfly} flutter by... and a gray kitten bouncing after it!) # speaker: Horse
   - Pfffbbt. (The horse thinks kittens are very small horses.) # speaker: Horse
   - Nicker. (The horse swishes its tail. Check the goat fence!) # speaker: Horse
   }
@@ -407,7 +379,7 @@ Our bikes go back in the garage. Yours can stay out for more riding!
   Hey, there's {pet}! Better get home, your family will be so happy! # speaker: Jogger
 - else:
   { shuffle:
-  - Hi there! Just doing my morning jog. Three more laps to go! # speaker: Jogger
+  - Hi there! Just doing my { sky == "night":evening|daily} jog. Three more laps to go! # speaker: Jogger
   - Whew! Hi, {leader}! Hi, {other}! Running is fun, but I need a little break. # speaker: Jogger
   - Looking for {pet}? I haven't seen {pet} on my run. Try asking your friends! # speaker: Jogger
   - Did you know running makes your heart strong? Want to race to the next driveway? Ha ha, just kidding! # speaker: Jogger
@@ -426,8 +398,8 @@ Our bikes go back in the garage. Yours can stay out for more riding!
   Well hello, {pet}! Off you go home now, all of you. # speaker: Mail carrier
 - else:
   { shuffle:
-  - Good day, {leader}! Rain or shine, the mail gets delivered. # speaker: Mail carrier
-  - My bag is full of letters and birthday cards today. Somebody's going to be happy! # speaker: Mail carrier
+  - { sky == "night":Good evening|Good day}, {leader}! Rain or shine, the mail gets delivered. # speaker: Mail carrier
+  - My bag is full of letters and { lights == "yes":Christmas|birthday} cards today. Somebody's going to be happy! # speaker: Mail carrier
   - Lost {pet}? Oh no! I'll keep my eyes open on my route. Your friends might know something too. # speaker: Mail carrier
   - Hi, {other}! I know every mailbox on this street. Some of them even have flags! # speaker: Mail carrier
   }
@@ -465,7 +437,7 @@ Our bikes go back in the garage. Yours can stay out for more riding!
 - "ask_friend2":
   { hint == "1":Those paw prints go to {friend2_name}'s house. Maybe she saw {cat}!|{friend2_name} is up our street, near the circle at the end. Press Action to talk.} # speaker: {parent_name}
 - "find_clue3":
-  { hint == "1":The butterfly went to see the goats. So did {cat}!|Go through the gate behind your house. The gray fur is above the goat fence.} # speaker: {friend2_name}
+  { hint == "1":The { snow == "yes":snowflake|butterfly} went to see the goats. So did {cat}!|Go through the gate behind your house. The gray fur is above the goat fence.} # speaker: {friend2_name}
 - "ask_friend3":
   { hint == "1":{friend3_name} knows a lot about {cat}. Ask her!|Take the path by our house up to the court. Press Action by {friend3_name} to talk.} # speaker: {parent2_name}
 - "find_pet":

@@ -4,8 +4,8 @@
  *
  * One player (the default, and always on the iPad's touch screen) steers the leading twin and
  * the other twin follows. With two players each steers one twin: player 1 is the first twin
- * (Amelia), player 2 the second (Madison). Each player uses a game controller (Joy-Con, Pro
- * Controller or any pad the browser's Gamepad API knows) or half of the keyboard.
+ * (Amelia), player 2 the second (Madison). Each player uses a game controller (an Xbox one, a Pro
+ * Controller, one Joy-Con; see pads.ts) or half of the keyboard.
  */
 
 export type PlayerCount = 1 | 2;
@@ -71,11 +71,11 @@ export interface PadState {
 }
 
 /**
- * Buttons in the browser's "standard" layout (a Pro Controller, an Xbox or PlayStation pad, a pair
- * of Joy-Cons): A (bottom) is Action, B (right) jumps, Y (top) swaps twins, Minus/Select opens the map,
- * the left shoulder button is the flashlight.
+ * The buttons, numbered as in the browser's "standard" layout for an Xbox controller (pads.ts puts every
+ * other controller into it): A is Action, B jumps, Y swaps twins, Select (Minus) opens the
+ * map, Start (Plus) the menu, and the right shoulder button the sticker book. The left one is the flashlight.
  */
-export const PAD = { a: 0, b: 1, x: 2, y: 3, light: 4, select: 8, start: 9, up: 12, down: 13, left: 14, right: 15 } as const;
+export const PAD = { a: 0, b: 1, x: 2, y: 3, l: 4, r: 5, select: 8, start: 9, up: 12, down: 13, left: 14, right: 15 } as const;
 
 /** Sticks rest a little off center: smaller than this counts as not pushed. */
 export const DEAD_ZONE = 0.25;
@@ -119,7 +119,7 @@ export class PadReader {
       jump: pressed(PAD.b) || pressed(PAD.x),
       swap: pressed(PAD.y),
       map: pressed(PAD.select),
-      light: pressed(PAD.light),
+      light: pressed(PAD.l),
     };
     this.pressed = new Set(pad.buttons.flatMap((b, i) => (b.pressed && !before[i] ? [i] : [])));
     this.push = (['up', 'down', 'left', 'right'] as const).find((d) => this.pressed.has(PAD[d])) ?? this.stickPush(pad);
@@ -147,20 +147,6 @@ export class PadReader {
     this.push = undefined;
     this.stickOut = true;
   }
-}
-
-/** The connected controllers in a steady order (by slot), skipping empty slots. */
-export function connectedPads<T extends PadState & { connected?: boolean }>(list: readonly (T | null)[]): T[] {
-  return list.filter((p): p is T => !!p && p.connected !== false);
-}
-
-/**
- * Which controller each player uses with two players. Two controllers: one each, in slot order.
- * Only one: it's player 2's, because player 1 always has another way to play (WASD on a keyboard, or
- * the touch controls on an iPad), while player 2 on an iPad has nothing else.
- */
-export function padsForTwo<T>(pads: readonly T[]): [T | undefined, T | undefined] {
-  return pads.length >= 2 ? [pads[0], pads[1]] : [undefined, pads[0]];
 }
 
 // ---------------------------------------------------------------- staying together

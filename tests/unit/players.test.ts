@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  KEYS, NO_INPUT, PAD, PadReader, connectedPads, keyAxes, keyButton, leash, loadPlayerCount, padsForTwo, savePlayerCount, type KeyValueStore, type PadState,
+  KEYS, NO_INPUT, PAD, PadReader, keyAxes, keyButton, leash, loadPlayerCount, savePlayerCount, type KeyValueStore, type PadState,
 } from '../../src/services/players';
 
 function pad(pressed: number[] = [], axes: number[] = [0, 0]): PadState {
@@ -50,7 +50,7 @@ describe('game controllers', () => {
     expect(r.read(pad([PAD.b])).jump).toBe(true);
     expect(r.read(pad([PAD.y])).swap).toBe(true);
     expect(r.read(pad([PAD.select])).map).toBe(true);
-    expect(r.read(pad([PAD.light])).light).toBe(true);
+    expect(r.read(pad([PAD.l])).light).toBe(true);
   });
 
   it('lists the buttons that just went down, for menus', () => {
@@ -97,13 +97,6 @@ describe('game controllers', () => {
   it('reads nothing from a missing controller', () => {
     expect(new PadReader().read(null)).toEqual(NO_INPUT);
   });
-
-  it('lists connected controllers in slot order', () => {
-    const a = { ...pad(), connected: true, id: 'a' };
-    const b = { ...pad(), connected: false, id: 'b' };
-    const c = { ...pad(), connected: true, id: 'c' };
-    expect(connectedPads([null, a, b, c]).map((p) => p.id)).toEqual(['a', 'c']);
-  });
 });
 
 describe('staying on one screen', () => {
@@ -127,17 +120,6 @@ describe('player count setting', () => {
     savePlayerCount(store, 2);
     expect(loadPlayerCount(store)).toBe(2);
     expect(loadPlayerCount(null)).toBe(1);
-  });
-});
-
-describe('controllers with two players', () => {
-  it('gives two controllers one each, in slot order', () => {
-    expect(padsForTwo(['a', 'b'])).toEqual(['a', 'b']);
-  });
-
-  it('gives a lone controller to player 2 (player 1 has the keyboard or the touch controls)', () => {
-    expect(padsForTwo(['a'])).toEqual([undefined, 'a']);
-    expect(padsForTwo([])).toEqual([undefined, undefined]);
   });
 });
 
