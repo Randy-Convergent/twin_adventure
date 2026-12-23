@@ -50,6 +50,9 @@ const PUSH_KEYS = { up: 'ArrowUp', down: 'ArrowDown', left: 'ArrowLeft', right: 
  * Runs on top of the World scene: goal line, clue slots, touch controls and the dialogue box.
  * It talks to World only through the event bus and the shared input state.
  */
+/** The flashlight button while the light is on, and while it is off. */
+const LIGHT_ON = 0xb07d1a;
+const LIGHT_OFF = 0x5b5f73;
 /** A minigame the HUD can open: basketball, archery, the horse ride, golf, the bird chase, fishing, floor-is-lava, the drone, the pancake stack or the snowball fight. */
 type Minigame = HoopsCourt | ArcheryRange | RidingTrail | GolfCourse | BirdChase | FishingCreek | LavaHop | DroneFlight | PancakeStack | SnowballFight;
 
@@ -75,6 +78,10 @@ export class HudScene extends Phaser.Scene {
   private fullText = '';
   private typing?: Phaser.Time.TimerEvent;
   private touchUi: Phaser.GameObjects.GameObject[] = [];
+  /** The flashlight button (its circle and word), there only after dark. */
+  private lightUi: Phaser.GameObjects.GameObject[] = [];
+  private touchShown = true;
+  private dark = false;
   private mute!: Phaser.GameObjects.Container;
   private mapButton!: Phaser.GameObjects.Container;
   private menuButton!: Phaser.GameObjects.Container;
@@ -289,6 +296,12 @@ export class HudScene extends Phaser.Scene {
       this.showStickerButton();
       this.updateGoal();
     };
+    const onLights = (dark: boolean, on: boolean) => {
+      this.dark = dark;
+      // no button on a computer without a touch screen
+      (this.lightUi[0] as Phaser.GameObjects.Arc | undefined)?.setFillStyle(on ? LIGHT_ON : LIGHT_OFF, 0.85);
+      this.showLight();
+    };
     const onSticker = (names: string[]) => this.stickerNote(names);
     const onHint = (knot: string, vars: Record<string, string>) => this.showHint(knot, vars);
     const onQuestDone = (title: string, unlocked: string) => this.questBanner(title, unlocked);
@@ -327,6 +340,7 @@ export class HudScene extends Phaser.Scene {
     bus.on('quest-updated', onQuest);
     bus.on('quest-goal', onGoal);
     bus.on('hint', onHint);
+    bus.on('flashlights', onLights);
     bus.on('sticker', onSticker);
     bus.on('quest-done', onQuestDone);
     bus.on('clue-collected', onClue);
@@ -349,6 +363,7 @@ export class HudScene extends Phaser.Scene {
       bus.off('quest-updated', onQuest);
       bus.off('quest-goal', onGoal);
       bus.off('hint', onHint);
+      bus.off('flashlights', onLights);
       bus.off('sticker', onSticker);
       bus.off('quest-done', onQuestDone);
       bus.off('clue-collected', onClue);
@@ -882,7 +897,10 @@ export class HudScene extends Phaser.Scene {
     const action = this.makeButton('action', 'Action', 0x3f7ac8, () => (inputState.action = true));
     const swap = this.makeButton('swap', 'Swap', 0xac3232, () => (inputState.swap = true));
     const jump = this.makeButton('jump', 'Jump', 0x4b9a3c, () => (inputState.jump = true));
-    this.touchUi.push(...action, ...swap, ...jump);
+    this.lightUi = this.makeButton('light', 'Light', LIGHT_ON, () => (inputState.light = true));
+    this.touchUi.push(...action, ...swap, ...jump, ...this.lightUi);
+    this.dark = false;
+    this.showLight();
 
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (this.inDialogue || this.mapOpen || this.menu.isOpen || this.library.isOpen || this.minigame || this.game.loop.frame === this.mapClosedFrame || this.stick || p.worldX > viewSize(this).width / 2 || over.length) return;
@@ -937,10 +955,17 @@ export class HudScene extends Phaser.Scene {
     place('action', width - 52, height - 60);
     place('swap', width - 122, height - 36);
     place('jump', width - 112, height - 106);
+    place('light', width - 188, height - 36);
+  }
+
+  private showLight(): void {
+    for (const o of this.lightUi) (o as Phaser.GameObjects.Arc).setVisible(this.touchShown && this.dark);
   }
 
   private setTouchVisible(v: boolean): void {
+    this.touchShown = v;
     for (const o of this.touchUi) (o as Phaser.GameObjects.Arc).setVisible(v);
+    this.showLight();
     if (!v && this.stick) {
       this.stick.base.destroy();
       this.stick.knob.destroy();
