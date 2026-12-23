@@ -2079,6 +2079,14 @@ test('day and night: the sun goes down, the windows and Christmas lights glow, a
   expect(await sky()).toEqual(day);
   await wait(4); // past sunset
   await expect.poll(sky).toEqual(night);
+  // the map is drawn as by day: its camera leaves out the shade and everything that shines
+  expect(await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    w.toggleMap();
+    const seen = [...w.night.hidden, ...w.holiday.shining, w.holiday.glow].filter((o: any) => !(o.cameraFilter & w.mapCam.id)).length;
+    w.toggleMap();
+    return { seen, deer: w.holiday.shining.length > 0 };
+  })).toEqual({ seen: 0, deer: true });
   await wait(5); // and past sunrise
   await expect.poll(sky).toEqual(day);
 

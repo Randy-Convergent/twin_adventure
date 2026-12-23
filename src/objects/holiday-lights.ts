@@ -232,8 +232,9 @@ export class HolidayLights {
     if (home || pick(y, x) < 0.45) stand(this.snowmen, 'snowman', lawn.find((c) => Math.abs(c.x - lawn[0]!.x) + Math.abs(c.y - lawn[0]!.y) > 1));
   }
 
-  get strings(): Phaser.GameObjects.Blitter[] {
-    return [this.low, this.high, this.glow];
+  /** What the map popout leaves out: the strings of bulbs, and everything that shines after dark. */
+  get hidden(): Phaser.GameObjects.GameObject[] {
+    return [this.low, this.high, this.glow, ...this.shining];
   }
 
   /** How many bulbs are hung around the camera right now (for the browser test). */
