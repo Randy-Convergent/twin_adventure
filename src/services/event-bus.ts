@@ -4,7 +4,8 @@ import * as Phaser from 'phaser';
  * One shared event emitter. Scenes never call each other directly; they emit and listen here
  * (design section 3, "Key pattern"). Event names used in the demo:
  *   quest-updated (stage)        clue-collected (item)
- *   dialogue-start (knot, vars)  dialogue-end (knot, outcome: what a choice decided, or '')
+ *   dialogue-start (knot, vars, opener: a knot of small talk to say first, if any)
+ *   dialogue-end (knot, outcome: what a choice decided, or '')
  *   near-miss (kind: the twins spotted the lost pet, a 'dog' or 'cat', and it is about to dash off, for its sound)
  *   swap                         leader-changed (index)
  *   mute-toggle (asks the AudioDirector to flip the sound on or off)

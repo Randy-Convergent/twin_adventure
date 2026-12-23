@@ -34,6 +34,9 @@ export interface Sky {
   color: Rgb;
 }
 
+/** Would you call this night? From the end of sunset until the sky starts to turn pink. People talk differently then (small-talk.ts). */
+export const isNight = (sky: Sky): boolean => sky.dark >= 0.5;
+
 const mix = (a: Rgb, b: Rgb, k: number): Rgb => [0, 1, 2].map((i) => Math.round(a[i]! + (b[i]! - a[i]!) * k)) as unknown as Rgb;
 
 /** The sky `ms` into the cycle, which starts in the morning. */
