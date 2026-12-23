@@ -240,6 +240,12 @@ export class WorldScene extends Phaser.Scene {
   create(): void {
     bus.emit('update-safe', false); // see services/update-gate.ts
     this.resume = takeResume();
+    if (!this.resume) {
+      // a new adventure (started over, or another pet picked on the title screen) opens in the afternoon, without
+      // the snow and the lights: they are the surprise after the Christmas party
+      setAllLooks(storage(), false);
+      setClock();
+    }
     this.scenario = scenario();
     const route = this.resume?.quests[INTRO_QUEST]?.route;
     this.quest = new Quest(this.resume?.quests ?? {}, [...allQuests(this.scenario, isRoute(route) ? route : undefined), ...PARTIES.filter(partyOpen).map((p) => p.quest)]);
@@ -562,12 +568,9 @@ export class WorldScene extends Phaser.Scene {
       this.landDrone();
       this.afterReading();
     };
-    // starting over erases the save, and puts the snow and the lights away again (they are the surprise after
-    // the Christmas party); a loaded save file restarts the scene from that save (services/save.ts)
+    // starting over erases the save; a loaded save file restarts the scene from that save (services/save.ts)
     const onRestart = () => {
       clearSave(storage());
-      setAllLooks(storage(), false);
-      setClock();
       this.scene.restart();
     };
     const onLoad = () => this.scene.restart();

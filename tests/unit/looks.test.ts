@@ -49,7 +49,10 @@ describe('seasonal looks', () => {
     for (const id of LOOK_IDS) {
       expect(lookOn(id, day(2027, 1, 6))).toBe(true);
       expect(lookOn(id, day(2027, 1, 7))).toBe(false);
+      expect(lookOn(id, day(2027, 12, 1))).toBe(false); // and they don't come back by themselves next year
     }
+    setAllLooks(store, true, day(2027, 1, 2)); // in January the season ends the same year
+    expect([day(2027, 1, 6), day(2027, 1, 7), day(2027, 12, 25)].map((d) => lookOn('snow', d))).toEqual([true, false, false]);
   });
 
   it('are put away for a new adventure', () => {
