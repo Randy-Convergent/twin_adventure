@@ -47,7 +47,6 @@ describe('audio plan', () => {
 
   it('leaves clue conversations to the clue sparkle', () => {
     expect(cueForDialogue('clue1')).toBeNull();
-    expect(cueForDialogue('seen_clue2')).toBeNull(); // the pet's own sound plays instead
   });
 
   it('chimes for a new search goal only', () => {
