@@ -46,6 +46,7 @@
 - [x] Horse ride (#55, #60) — _R8.4_
 - [x] Golf: rules (#64), screen (#67), unlock quest and Dad's invite (#69), a view that follows the ball and a power mark (#84), nine holes with a scorecard and carrying on later (#89), the Wildwood name and logo — _R8.4_
 - [x] Original music, effects, mute (#3); volume steps in the pause menu (#19) — _R13_
+- [x] A tune for each minigame — _R13.5_
 
 ## Open bugs (do these first)
 

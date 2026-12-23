@@ -104,6 +104,7 @@ AWS (no account needed). The home is the building nearest the center of `area.js
 |---|---|
 | `music-waltz.mp3` | title and end screens (loops) |
 | `music-stroll.mp3`, `music-tiptoe.mp3`, `music-nap.mp3` | while exploring (loops): Lilly's, Stormy's and Cubby's scenario |
+| `music-hoops.mp3`, `music-archery.mp3`, `music-horse-ride.mp3`, `music-golf.mp3`, `music-bird-chase.mp3`, `music-fishing.mp3`, `music-lava.mp3`, `music-drone.mp3`, `music-pancakes.mp3`, `music-trampoline.mp3`, `music-family-ride.mp3` | during that minigame (loops), while the exploring music waits. Only the seconds set in `GAME_MUSIC` repeat, so a replacement needs that length plus 0.4 s, or a new value there |
 | `jingle-reunion.mp3`, `jingle-stormy.mp3`, `jingle-cubby.mp3` | once, when the twins find Lilly, Stormy or Cubby (the music dips under it) |
 | `sfx-clue.mp3`, `sfx-talk.mp3`, `sfx-goal.mp3`, `sfx-swap.mp3`, `sfx-tap.mp3`, `sfx-jump.mp3`, `sfx-gate.mp3` | clue found, someone talks, new goal, swap twins, buttons and map, jump, a gate opening |
 | `sfx-gate-shut.mp3`, `sfx-door.mp3` | a gate closing (and the little library's door), the front door when the pet is home (and the little library opening) |
@@ -117,8 +118,10 @@ AWS (no account needed). The home is the building nearest the center of `area.js
 | `sfx-bell.mp3` | turning on a light on the Christmas tree |
 | `amb-birds.mp3`, `amb-creek.mp3` | quiet loops under the music while exploring: birds everywhere, the creek when it is near. Only the stretch set in `AMBIENCE_LOOP` repeats, so a replacement needs those lengths or a new value there |
 
-All of it is original and made by `python3 tools/audio/make_audio.py` (numpy and ffmpeg). The
-tunes are written as notes near the bottom of that script, so they are easy to change. To use
+All of it is original and made by `python3 tools/audio/make_audio.py`, and the minigames' tunes by
+`python3 tools/audio/make_minigame_music.py` (add a game's name to remake only that one). Both need
+numpy and ffmpeg. The
+tunes are written as notes in those scripts, so they are easy to change. To use
 other music, save an `.mp3` with the same name. Only use music you made or that is clearly
 licensed for reuse (CC0, or royalty-free with the credit added to `docs/credits.md`). A looping
 track loops best when its length is a whole number of bars. Which file plays when is set in

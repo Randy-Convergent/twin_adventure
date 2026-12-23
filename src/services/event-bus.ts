@@ -48,6 +48,7 @@ import * as Phaser from 'phaser';
  *   pancakes-close (the pancake stack closed: World lets the twins walk again)
  *   pancakes (PancakeEvent: a pancake landed or flopped, or the tower tipped, for its sound)   pancakes-over (a round ended)
  *   bounced (level: a big bounce took off on the trampoline, 1 to 4, for its boing)
+ *   trampoline (on: a twin started doing big bounces, or everyone is off the mat again, for its tune)
  *   bike (riding: a twin hopped on a bike, or off it)
  *   car-beep (a car waiting for someone in the road gives a friendly beep, for its sound)
  *   family-ride (on: Mom and Dad set off on the family bike ride, or it ended)
