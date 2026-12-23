@@ -5,7 +5,8 @@
  * Two games:
  *  - The driving range (RangeGame): five balls a turn, hit toward three flags. A ball that lands on
  *    a flag's circle scores its points (the furthest flag scores the most).
- *  - The short course (CourseGame): three holes (services/golf-holes.ts), seen from above. Fewest
+ *  - The course (CourseGame): nine holes (services/golf-holes.ts), seen from above. A round can be
+ *    stopped and carried on later (services/golf-round.ts). Fewest
  *    strokes wins, and nobody needs more than par + 3 on a hole: after that Dad says "let's pick it
  *    up" and everyone moves on.
  *
@@ -55,6 +56,8 @@ export type Area = Patch | Band;
 export interface Hole {
   name: string;
   par: number;
+  /** Its length on the scorecard, tee to flag along the fairway. */
+  yards?: number;
   /** The hole's size in yards; anything outside is out of bounds. */
   width: number;
   height: number;
@@ -64,6 +67,11 @@ export interface Hole {
   areas: Area[];
   /** Where Dad would play to on the way, from the tee on, when straight at the flag is not the way to go. */
   route?: Point[];
+  /** Uphill the ball flies shorter, downhill further (HILL); level if left out. */
+  hill?: 'up' | 'down';
+  /** Drawn on the hole: an old bare tree, and the clubhouse. */
+  deadPine?: Point;
+  clubhouse?: Point;
   /** What Dad says on the tee. */
   tip: string;
 }
@@ -178,6 +186,23 @@ export function along(from: Point, angle: number, d: number): Point {
   return { x: from.x + Math.cos(angle) * d, y: from.y + Math.sin(angle) * d };
 }
 
+/** How much of its usual distance a ball flies up or down a hill (putts don't change). */
+export const HILL = { up: 0.88, down: 1.12 } as const;
+
+/** How far (yards) a full swing with this club flies from a ball on `lie`. */
+export function reachOf(hole: Hole, club: Club, lie: Lie): number {
+  if (club.id === 'putter') return club.max;
+  return club.max * LIE_POWER[lie] * (hole.hill ? HILL[hole.hill] : 1);
+}
+
+/** The club for a ball at `from`, allowing for the hill. */
+export function clubAt(hole: Hole, from: Point): Club {
+  const lie = lieAt(hole, from);
+  const d = distance(from, hole.pin);
+  const club = clubFor(lie, d);
+  return club.id === 'putter' || !hole.hill ? club : clubFor(lie, Math.max(PUTT_FROM + 1, d / HILL[hole.hill]));
+}
+
 // ---------------------------------------------------------------- where to aim
 /** From this close (yards) the aim always starts at the flag. */
 export const FLAG_FROM = 120;
@@ -197,7 +222,7 @@ export function targetFor(hole: Hole, ball: Point): Point {
  * keeps the best dry one. 1 if `to` is out of reach.
  */
 export function powerTo(hole: Hole, from: Point, to: Point): number {
-  const club = clubFor(lieAt(hole, from), distance(from, hole.pin));
+  const club = clubAt(hole, from);
   const d = distance(from, to);
   if (club.id === 'putter') return Math.min(1, (d + PUTT_PAST) / club.max);
   const angle = angleTo(from, to);
@@ -259,7 +284,7 @@ function puttDrops(from: Point, angle: number, roll: number, pin: Point): boolea
  */
 export function hit(hole: Hole, from: Point, angle: number, power: number): Shot {
   const startLie = lieAt(hole, from);
-  const club = clubFor(startLie, distance(from, hole.pin));
+  const club = clubAt(hole, from);
   const p = Math.max(0, Math.min(1, power));
   const base: Pick<Shot, 'club' | 'from'> = { club: club.id, from: { ...from } };
   if (club.id === 'putter') {
@@ -269,7 +294,7 @@ export function hit(hole: Hole, from: Point, angle: number, power: number): Shot
     }
     return finish(hole, base, from, angle, roll);
   }
-  const carry = club.max * p * LIE_POWER[startLie];
+  const carry = reachOf(hole, club, startLie) * p;
   const landed = along(from, angle, carry);
   const landLie = lieAt(hole, landed);
   if (isHazard(landLie)) {
@@ -361,7 +386,7 @@ export const MAX_OVER = 3;
 export type CoursePhase = 'aim' | 'power' | 'flying' | 'over';
 
 /**
- * A round on the short course. With two players each twin plays the whole hole in turn (the first
+ * A round on the course. With two players each twin plays the whole hole in turn (the first
  * twin, then the other), then both move to the next hole; the twin who played second tees off
  * first on the next hole, so nobody always waits.
  */
@@ -412,7 +437,12 @@ export class CourseGame {
   }
 
   get club(): Club {
-    return clubFor(this.lie, distance(this.ball, this.current.pin));
+    return clubAt(this.current, this.ball);
+  }
+
+  /** How far a full swing flies from here. */
+  get reach(): number {
+    return reachOf(this.current, this.club, this.lie);
   }
 
   /** The spot the aim starts at: the flag, or the next spot on the way there. */
