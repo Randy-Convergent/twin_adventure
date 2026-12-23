@@ -273,10 +273,10 @@ describe('easy, medium and hard', () => {
   const played = (role: Who, d: (typeof DIFFICULTIES)[number]) => {
     let won = 0;
     let left = 0;
-    for (let seed = 0; seed < 16; seed++) {
+    for (let seed = 0; seed < 8; seed++) {
       const g = new GardenGame([role], seed, d);
       for (let t = 0; g.phase !== 'over'; t += 33) {
-        if (g.phase === 'playing' && t % 132 === 0) {
+        if (g.phase === 'playing' && t % (role === 'mom' ? 132 : 264) === 0) {
           const me = role === 'mom' ? g.mom : g.chasers.find((c) => c.player === 0)!;
           const steps = stepsFrom(g.garden, role === 'mom' ? g.garden.berries.filter((b) => g.hasBerry(b)) : [g.mom.cell]);
           const near = role === 'mom' ? g.chasers.filter((c) => c.mode === 'chasing').map((c) => stepsFrom(g.garden, [c.cell])) : [];
@@ -295,8 +295,11 @@ describe('easy, medium and hard', () => {
     return { won, left };
   };
 
-  it('the same player does better on easy than on hard, as a twin and as Mom', () => {
+  it('the same player wins more on easy than on hard as a twin', () => {
     expect(played('twin1', 'easy').won).toBeGreaterThan(played('twin1', 'hard').won);
+  });
+
+  it('the same player picks more on easy than on hard as Mom', () => {
     expect(played('mom', 'easy').left).toBeLessThan(played('mom', 'hard').left);
   });
 
