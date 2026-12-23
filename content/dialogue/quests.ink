@@ -21,7 +21,7 @@ VAR friend3_name = "Olivia"
 VAR pet = "Lilly"
 VAR cat2 = "Cubby"
 // set by a choice, for the game to act on once the talk ends (Dad's golf invite: "range" or
-// "course"; the bird chase: "cubby" or "bird"; Mom's pancakes: "stack")
+// "course"; the bird chase: "cubby" or "bird"; Mom's pancakes: "stack"; strawberry tag: "tag")
 VAR outcome = ""
 // for the "stuck" hints: the step the quest is on, which hint this is ("1" a nudge, "2" exactly
 // where to go), and the id of the person who has a quest to offer (parent, parent2, friend1...)
@@ -669,6 +669,118 @@ The griddle is hot! Who wants to stack pancakes?
 + [Maybe later]
   # speaker: {parent2_name}
   Okay! Come back when you're hungry.
+- -> END
+
+// ---------------------------------------------------------------- strawberry tag in Mom's garden
+=== q_garden_offer ===
+# speaker: {parent2_name}
+My strawberries are ripe! Do you know what that means? It's time for strawberry tag!
+# speaker: {leader}
+What's strawberry tag?
+# speaker: {parent2_name}
+I run and pick all the berries, and you try to catch me with a hug. But watch out for my soap bucket!
+# speaker: {parent2_name}
+It's best with lots of friends. Can you invite {friend1_name}, {friend2_name} and {friend3_name}?
+# speaker: {parent2_name}
+And please bring back my berry basket. I left it at the playground.
+# speaker: {other}
+Everyone is invited! Let's go!
+-> END
+
+=== q_garden_ask_friend1 ===
+# speaker: {leader}
+Hi, {friend1_name}! Do you want to play tag in our garden?
+# speaker: {friend1_name}
+Yes! I'm super fast. Your mom won't get away from me!
+# speaker: {other}
+Great! {friend2_name} is next.
+-> END
+
+=== q_garden_ask_friend2 ===
+# speaker: {other}
+{friend2_name}! {parent2_name} is playing strawberry tag with us. Will you come?
+# speaker: {friend2_name}
+Tag and strawberries? I'll put a bookmark in my book and come right over!
+# speaker: {leader}
+Now let's ask {friend3_name}.
+-> END
+
+=== q_garden_ask_friend3 ===
+# speaker: {leader}
+{friend3_name}, we need you! Can you help us catch {parent2_name}?
+# speaker: {friend3_name}
+I'm in! I'll block the way, just like in basketball.
+# speaker: {other}
+Now we just need the berry basket from the playground.
+-> END
+
+=== q_garden_find_basket ===
+# speaker: {other}
+Here's the basket! It still has some berries in it.
+# speaker: {leader}
+Don't eat them all! Let's tell {parent2_name} that everyone is coming.
+-> END
+
+=== q_garden_tell_mom ===
+# speaker: {parent2_name}
+Everyone is coming? And you found my basket! Thank you!
+# speaker: {parent2_name}
+Talk to me any time to play. You can chase me, or you can even be me!
+# speaker: {leader}
+Get ready for a big hug, {parent2_name}!
+-> END
+
+=== q_garden_stuck ===
+{ step:
+- "ask_friend1":
+  { hint == "1":Did you invite {friend1_name} yet? She loves tag!|{friend1_name} is at her house, across the street. Press Action next to her to invite her.} # speaker: {parent2_name}
+- "ask_friend2":
+  { hint == "1":{friend2_name} would love to come too. Have you asked her?|{friend2_name} is at her house, up the street. Press Action next to her to invite her.} # speaker: {parent2_name}
+- "ask_friend3":
+  { hint == "1":One more friend to invite! Who likes basketball?|{friend3_name} is at the basketball court. Press Action next to her to invite her.} # speaker: {parent2_name}
+- "find_basket":
+  { hint == "1":My berry basket is where you like to slide and swing.|Go to the playground. The basket is on the ground near the slide.} # speaker: {parent2_name}
+- "tell_mom":
+  { hint == "1":Is everyone coming? {parent2_name} can't wait to hear!|{parent2_name} is by our front door. Press Action next to her to tell her.} # speaker: {parent_name}
+}
+-> END
+
+=== q_garden_locked ===
+~ outcome = ""
+{ stage != "done":
+  # speaker: {leader}
+  Tag can wait! First we have to find {pet}.
+  -> END
+}
+# speaker: {parent2_name}
+Is everyone coming to play tag? Ask {friend1_name}, {friend2_name} and {friend3_name}, and find my berry basket!
+# speaker: {parent2_name}
+Or do you want to stack pancakes first?
++ [Stack pancakes!]
+  ~ outcome = "stack"
+  # speaker: {parent2_name}
+  Drop each one right in the middle, or the tower will lean!
++ [We're on it!]
+  # speaker: {parent2_name}
+  Hurry back!
+- -> END
+
+// Mom has two games by now, so she asks which one
+=== q_garden_invite ===
+~ outcome = ""
+# speaker: {parent2_name}
+What should we play today?
++ [Strawberry tag!]
+  ~ outcome = "tag"
+  # speaker: {parent2_name}
+  On your mark, get set, hug!
++ [Stack pancakes!]
+  ~ outcome = "stack"
+  # speaker: {parent2_name}
+  Drop each one right in the middle, or the tower will lean!
++ [Maybe later]
+  # speaker: {parent2_name}
+  Okay! I'll be right here.
 - -> END
 
 // ---------------------------------------------------------------- the mystery key

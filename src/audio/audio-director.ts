@@ -2,7 +2,7 @@ import * as Phaser from 'phaser';
 import { bus } from '../services/event-bus';
 import type { Stage } from '../services/quest';
 import {
-  AMBIENCE_LOOP, AudioSettings, FLAP_VOLUME, GAMES, GAME_MUSIC, GamesOn, HOP_VOLUME, THROW_VOLUME, LOOP_START, MUTE_KEY, SCENE_MUSIC, VOLUME, WORLD_GAMES, barkRate, boingRate, cueForArrow, cueForChase, cueForFishing, cueForGolf, cueForDialogue, cueForLava, cueForPancakes, cueForSnowball, cueForParty, cuesForDrone, cueForRide, cueForShot, cueForStage, cueForStep, jingleFor, musicFor, type AmbienceKey, type GameId, type MusicKey, type SoundKey,
+  AMBIENCE_LOOP, AudioSettings, BERRY_VOLUME, FLAP_VOLUME, GAMES, GAME_MUSIC, GamesOn, HOP_VOLUME, THROW_VOLUME, LOOP_START, MUTE_KEY, SCENE_MUSIC, VOLUME, WORLD_GAMES, barkRate, boingRate, cueForArrow, cueForChase, cueForFishing, cueForGarden, cueForGolf, cueForDialogue, cueForLava, cueForPancakes, cueForSnowball, cueForParty, cuesForDrone, cueForRide, cueForShot, cueForStage, cueForStep, jingleFor, musicFor, type AmbienceKey, type GameId, type MusicKey, type SoundKey,
 } from '../services/audio-plan';
 import { Fader } from '../services/fader';
 import { scenario } from '../services/scenarios';
@@ -13,6 +13,7 @@ import type { ChaseEvent } from '../services/bird-chase';
 import type { FishingEvent } from '../services/fishing';
 import type { PancakeEvent } from '../services/pancakes';
 import type { SnowballEvent } from '../services/snowball';
+import type { GardenEvent } from '../services/garden';
 import type { LavaEvent } from '../services/lava';
 import type { PartyEvent } from '../services/party';
 import { currentParty } from '../services/parties';
@@ -191,6 +192,11 @@ export class AudioDirector {
       if (cue) this.sfx(cue, e.kind === 'throw' ? THROW_VOLUME : VOLUME.sfx);
     });
     bus.on('snowball-over', () => this.sfx('sfx-goal'));
+    bus.on('garden', (e: GardenEvent) => {
+      const cue = cueForGarden(e);
+      if (cue) this.sfx(cue, e.kind === 'berry' ? BERRY_VOLUME : VOLUME.sfx);
+    });
+    bus.on('garden-over', () => this.sfx('sfx-goal'));
     bus.on('golf-shot', (e: string) => {
       const cue = cueForGolf(e);
       if (cue) this.sfx(cue);

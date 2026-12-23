@@ -241,6 +241,16 @@ or topple together. The tallest tower is saved on the device (`twin-adventure.pa
 to tune are at the top of `services/pancakes.ts`; the screen is `ui/pancake-stack.ts`, with the
 pancakes drawn in code (`objects/pancake-pictures.ts`).
 
+**Strawberry tag with Mom.** Talk to Mom once every friend is invited. First come the cards: each
+player picks Mom, a twin or a friend, and the game plays everyone else (in 2P the first to pick
+someone gets them). Then Mom runs through a hedge maze picking strawberries while the other five
+chase her. Everyone keeps running until a hedge stops them; the arrow keys, a stick or a swipe turns
+them, and in 2P each half of the screen is one player's. Catching Mom is a group hug, and three hugs
+win for the chasers. A soap bucket turns it around for a few seconds: whoever Mom tags trots back to
+the picnic blanket covered in bubbles. Every berry picked wins for Mom. Each garden is a new maze
+made from a seed. The numbers to tune are at the top of `services/garden.ts`; the screen is
+`ui/garden-maze.ts`.
+
 **Trampoline.** A round trampoline stands in the next-door neighbor's backyard (the map's
 `trampoline` marker), through the gate in their side yard. Standing on the mat, a twin hops by
 itself; Jump (Space, J, controller B or the touch button) makes a big bounce, and pressing Jump

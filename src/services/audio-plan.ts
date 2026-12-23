@@ -15,6 +15,7 @@ import type { PancakeEvent } from './pancakes';
 import type { LavaEvent } from './lava';
 import type { DroneEvent } from './drone';
 import type { SnowballEvent } from './snowball';
+import type { GardenEvent } from './garden';
 import type { Surface } from './footsteps';
 import type { PartyEvent } from './party';
 
@@ -82,6 +83,7 @@ export const GAME_MUSIC = {
   drone: { key: 'music-drone', seconds: 51 },
   pancakes: { key: 'music-pancakes', seconds: 44 },
   snowball: { key: 'music-snowball', seconds: 40 },
+  garden: { key: 'music-garden', seconds: 43 },
   trampoline: { key: 'music-trampoline', seconds: 30 },
   'family-ride': { key: 'music-family-ride', seconds: 50 },
 } as const;
@@ -302,6 +304,20 @@ export function cueForSnowball(e: SnowballEvent): SoundKey | null {
 }
 /** A throw is quiet: there are a lot of them. */
 export const THROW_VOLUME = 0.25;
+
+/** The sound in strawberry tag: a tick for a berry, a splash for soap, a puff of bubbles, and a sparkle for a hug. */
+export function cueForGarden(e: GardenEvent): SoundKey | null {
+  switch (e.kind) {
+    case 'count': case 'berry': return 'sfx-tap';
+    case 'go': return 'sfx-swap';
+    case 'bath': return 'sfx-splash';
+    case 'bubbles': return 'sfx-puff';
+    case 'hug': return 'sfx-clue';
+    default: return null; // the round's end has its own sound
+  }
+}
+/** Berries come three or four a second, so they tick softly. */
+export const BERRY_VOLUME = 0.22;
 
 /** The sound for something at the pancake table: a tap for a landing, a sparkle for a perfect one, a boing for a flop or a tumbling tower. */
 export function cueForPancakes(e: PancakeEvent): SoundKey | null {

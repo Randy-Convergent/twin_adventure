@@ -1,7 +1,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import {
-  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, GAMES, GAME_MUSIC, GamesOn, LOOP_START, WORLD_GAMES, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForFishing, cueForLava, cueForPancakes, cueForSnowball, cuesForDrone, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
+  AMBIENCE, AMBIENCE_LOOP, AUDIO_KEYS, AudioSettings, GAMES, GAME_MUSIC, GamesOn, LOOP_START, WORLD_GAMES, VOLUME, barkRate, boingRate, cueForStep, PET_MUSIC, SCENE_MUSIC, cueForArrow, cueForChase, cueForFishing, cueForGarden, cueForLava, cueForPancakes, cueForSnowball, cuesForDrone, cueForGolf, cueForDialogue, cueForRide, cueForShot, cueForStage, jingleFor, musicFor, type KeyValueStore,
 } from '../../src/services/audio-plan';
 import { SCENARIOS } from '../../src/services/scenarios';
 import { SIDE_QUESTS } from '../../src/services/quests';
@@ -265,6 +265,17 @@ describe('snowball sounds', () => {
     expect(cueForSnowball({ kind: 'splat', twin: 1 })).toBe('sfx-puff');
     expect(cueForSnowball({ kind: 'lob', spot: 1, twin: 0 })).toBeNull();
     expect(cueForSnowball({ kind: 'over' })).toBeNull();
+  });
+});
+
+describe('strawberry tag sounds', () => {
+  it('ticks for a berry, splashes for the soap, puffs for bubbles and sparkles for a hug', () => {
+    const cell = { x: 1, y: 1 };
+    expect(cueForGarden({ kind: 'berry', cell })).toBe('sfx-tap');
+    expect(cueForGarden({ kind: 'bath', cell })).toBe('sfx-splash');
+    expect(cueForGarden({ kind: 'bubbles', who: 'twin1' })).toBe('sfx-puff');
+    expect(cueForGarden({ kind: 'hug', who: 'friend2' })).toBe('sfx-clue');
+    expect(cueForGarden({ kind: 'over', won: true })).toBeNull();
   });
 });
 

@@ -164,13 +164,14 @@ and side quests unlock the minigames.
 | Drone photo hunt | the back deck | "Dad's photo list" (Dad, after golf) | Fly high over the neighborhood, frame five things on a list and snap; 1 to 3 stars each; a photo wall at the end; in 2P one flies and one snaps |
 | Snowball fight | at the snow fort by the basketball court, only while the Snow look is on | "Warm mittens first" (Mom and Dad, who come over and start it when the Christmas ending has brought the snow; with the snow switched on by hand, either of them offers it) | Throw soft snowballs at family and friends who pop up behind snow walls; each hit is a snowy hat and a giggle; duck when one comes back; in 2P the twins are one team |
 | Mom's pancake stack | from Mom's invite | "A pancake breakfast" (Mom, after the bikes) | Drop sliding pancakes onto a tower that sways and can tip over; reach the goal for syrup; in 2P the twins share one tower |
+| Strawberry tag with Mom | from Mom's invite | "Everyone is invited" (Mom, after the pancakes) | A hedge maze: Mom picks strawberries while the twins, Ellie, Marge and Olivia chase her. Each player picks who to be and the game plays the rest. Three hugs win for the chasers, every berry for Mom; soap lets her chase them for a moment, for a bubble bath |
 
 5. The turn-based "Grumpy meter" challenges with critters and bosses. (Dropped: replaced by minigames)
 6. More minigames from the backlog, each with its own unlock quest. (Planned)
 
 ### R9. Items (Partly built)
 
-1. WHEN a twin walks over a quest item (a clue, a basketball, arrows, helmets, an apple, golf balls, a feather, a stopwatch, a fishing pole, a photo list, a basket of eggs, a bucket of blueberries) THE system SHALL pick it up and move the quest on. (Built)
+1. WHEN a twin walks over a quest item (a clue, a basketball, arrows, helmets, an apple, golf balls, a feather, a stopwatch, a fishing pole, a photo list, a basket of eggs, a bucket of blueberries, a berry basket) THE system SHALL pick it up and move the quest on. (Built)
 2. THE system SHALL keep an inventory with icons, counts and descriptions, and hidden collectibles. (Planned; needed for a store with shopping)
 
 ### R10. Rewards (Partly built)
