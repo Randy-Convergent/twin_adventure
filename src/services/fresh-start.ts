@@ -5,16 +5,14 @@
  *
  * Why load the page again? Settings, stickers and quests also live in the running game's memory. A
  * new page has none of that, so nothing old can be missed. The old page still gets a moment to run
- * while the browser leaves it, and World autosaves on the way out, so saving is switched off first
- * and the erasing is done once more as the very last thing.
+ * while the browser leaves it, and World autosaves on the way out, so saving is switched off as soon
+ * as everything is erased.
  */
 export interface FreshStartHooks {
   /** Erase everything kept; false if the browser refused. */
   erase(): boolean;
   /** Switch saving off in this page. */
   stopSaving(): void;
-  /** Run this as the page goes away. */
-  onLeave(run: () => void): void;
   /** Tell the game's other open tabs, which would save their old adventure again. */
   tellOthers(): void;
   /** Load the page again. */
@@ -33,7 +31,6 @@ export function createFreshStart(hooks: FreshStartHooks): FreshStart {
     begin(failed) {
       if (!hooks.erase()) return failed();
       hooks.stopSaving();
-      hooks.onLeave(() => void hooks.erase());
       hooks.tellOthers();
       hooks.reload();
     },

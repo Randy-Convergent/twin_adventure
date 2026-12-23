@@ -56,7 +56,6 @@ const freshStart = createFreshStart({
     }
   },
   stopSaving: closeStorage,
-  onLeave: (run) => window.addEventListener('pagehide', run),
   tellOthers: () => tabs?.postMessage('fresh-start'),
   reload: () => window.location.replace(window.location.pathname),
 });
