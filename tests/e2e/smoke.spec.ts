@@ -3398,6 +3398,21 @@ test('strawberry tag for two: each girl picks and steers with her own controller
   await pad(0, [], 0, -0.9);
   await pad(1, [], 0.9);
   await expect.poll(game).toMatchObject({ mom: 'up', ellie: 'right' });
+  // a group hug forgets where everyone was going, but a stick or key still held sends them off again
+  const forget = () => page.evaluate(() => {
+    const g = (window as any).game.scene.getScene('hud').garden.game;
+    g.mom.want = g.chasers[2].want = undefined;
+  });
+  await forget();
+  await expect.poll(game).toMatchObject({ mom: 'up', ellie: 'right' });
+  await pad(0, []);
+  await pad(1, []);
+  await page.keyboard.down('KeyA');
+  await page.keyboard.down('ArrowUp');
+  await forget();
+  await expect.poll(game).toMatchObject({ mom: 'left', ellie: 'up' });
+  await page.keyboard.up('KeyA');
+  await page.keyboard.up('ArrowUp');
   await pad(0, []);
   await pad(1, []);
 

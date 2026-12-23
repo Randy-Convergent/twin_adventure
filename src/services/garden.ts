@@ -329,6 +329,14 @@ export class GardenGame {
     if (r) r.want = way;
   }
 
+  /**
+   * A key or stick that is still held down. A group hug and a bath forget where everyone was
+   * going, so this sends a player off again; a newer turn they asked for is left alone.
+   */
+  hold(player: number, way: Way): void {
+    if (![this.mom, ...this.chasers].some((x) => x.player === player && x.want)) this.steer(player, way);
+  }
+
   step(deltaMs: number): GardenEvent[] {
     const events: GardenEvent[] = [];
     for (let left = deltaMs; left > 0 && this.phase !== 'over'; left -= MAX_STEP_MS) this.tick(Math.min(left, MAX_STEP_MS), events);

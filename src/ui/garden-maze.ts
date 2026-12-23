@@ -107,6 +107,8 @@ export class GardenMaze {
   choices?: ChoiceButtons;
   /** Which way each controller's stick was pushed last frame, so one push is one move along the cards. 'held': left over from before, until it is let go. */
   private sticks: (Way | 'held' | undefined)[] = [];
+  /** The direction keys held down now, the newest last. */
+  private keys = new Map<string, { player: number; way: Way }>();
   private fingers = new Map<number, Finger>();
   private wait?: Phaser.Time.TimerEvent;
 
@@ -114,7 +116,12 @@ export class GardenMaze {
     private readonly scene: Phaser.Scene,
     /** Called once the game closes, so the scene can hand the controls back. */
     private readonly onClose: () => void,
-  ) {}
+  ) {
+    scene.input.keyboard?.on('keyup', (e: KeyboardEvent) => this.keys.delete(e.code));
+    const letGo = () => this.keys.clear(); // a key let go in another window sends no keyup here
+    scene.game.events.on(Phaser.Core.Events.BLUR, letGo);
+    scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => scene.game.events.off(Phaser.Core.Events.BLUR, letGo));
+  }
 
   get isOpen(): boolean {
     return !!this.root;
@@ -150,6 +157,7 @@ export class GardenMaze {
     this.soap = [];
     this.looks.clear();
     this.fingers.clear();
+    this.keys.clear();
     this.game = undefined;
     this.onClose();
   }
@@ -160,7 +168,13 @@ export class GardenMaze {
     const k = gardenKey(e, this.players === 2 ? 2 : 1);
     if (!k) return false;
     if (k === 'quit') this.close();
-    else if (!e.repeat) this.input(k.player, k.do);
+    else if (!e.repeat) {
+      if (k.do !== 'pick') {
+        this.keys.delete(e.code);
+        this.keys.set(e.code, { player: k.player, way: k.do });
+      }
+      this.input(k.player, k.do);
+    }
     return true;
   }
 
@@ -179,6 +193,7 @@ export class GardenMaze {
     const pushed = way !== this.sticks[n];
     this.sticks[n] = way;
     if (way && pushed) this.input(player, way);
+    else if (way && !this.picks) this.game!.hold(player, way);
     if (a) this.input(player, 'pick');
   }
 
@@ -187,6 +202,7 @@ export class GardenMaze {
     const g = this.game;
     if (!this.root || !g) return;
     this.clock += deltaMs;
+    if (!this.picks) for (const k of [...this.keys.values()].reverse()) g.hold(k.player, k.way);
     if (!this.picks) for (const e of g.step(deltaMs)) this.happened(e);
     if (this.root) this.place(deltaMs);
   }

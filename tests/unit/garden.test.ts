@@ -109,6 +109,24 @@ describe('running', () => {
   });
 });
 
+describe('holding a direction', () => {
+  it('sends a player off again after a group hug, but never undoes a newer turn', () => {
+    const g = playing(['mom'], 5);
+    g.steer(0, 'left');
+    g.hold(0, 'right');
+    expect(g.mom.want).toBe('left');
+    put(g, 0, g.mom.cell);
+    expect(run(g, 16)).toContainEqual({ kind: 'hug', who: 'twin1' });
+    g.hold(0, 'right'); // not during the hug itself
+    run(g, HUG_MS);
+    expect(g.phase).toBe('ready');
+    expect(g.mom.want).toBeUndefined();
+    g.hold(0, 'right');
+    run(g, READY_MS + 200);
+    expect(g.mom.way).toBe('right');
+  });
+});
+
 describe('the chasers', () => {
   it('are all five there, whoever the players are, and the friends leave the blanket one after another', () => {
     for (const roles of [['mom'], ['twin1'], ['friend3', 'mom']] as Who[][]) {
