@@ -6,7 +6,7 @@ import { faceFor, family, nameVars } from '../../src/services/family';
 import { CLOSER, EXPLORE_KNOT, EXPLORE_WAITS, HintClock, STEP_WAITS, hintTime, hintTopic, type HintTopic } from '../../src/services/hints';
 import { INTRO_QUEST, ORDER, STAGES } from '../../src/services/quest';
 import { QuestLog } from '../../src/services/quest-log';
-import { SIDE_QUESTS, allQuests } from '../../src/services/quests';
+import { KEY_QUEST, SIDE_QUESTS, allQuests } from '../../src/services/quests';
 import { SCENARIOS, setScenario } from '../../src/services/scenarios';
 
 const [FIRST, SECOND, LATER] = STEP_WAITS as [number, number, number];
@@ -83,6 +83,8 @@ describe('what a hint is about', () => {
 
   it('is someone with a quest to offer when none is going, and nothing once all are done', () => {
     const l = log(done);
+    expect(hintTopic(l)).toMatchObject({ knot: 'q_key_stuck', vars: { step: 'look' } }); // the pet's key comes first
+    l.complete(KEY_QUEST.id);
     expect(hintTopic(l)).toMatchObject({ knot: EXPLORE_KNOT, waits: EXPLORE_WAITS });
     for (const q of SIDE_QUESTS) l.complete(q.id);
     expect(hintTopic(l)).toBeUndefined();
@@ -133,7 +135,7 @@ describe('what people say in a hint', () => {
 
   it('covers every step of every side quest, with a clearer second hint', () => {
     const story = load('quests');
-    for (const q of SIDE_QUESTS) {
+    for (const q of [...SIDE_QUESTS, KEY_QUEST]) {
       for (const st of q.steps) {
         const [a, b] = ['1', '2'].map((n) => hint(story, `q_${q.id}_stuck`, { stage: 'done', step: st.id, hint: n }, st.target));
         expect(a, `${q.id}.${st.id}`).not.toBe(b);

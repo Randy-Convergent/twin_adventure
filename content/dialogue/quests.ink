@@ -668,6 +668,49 @@ The griddle is hot! Who wants to stack pancakes?
   Okay! Come back when you're hungry.
 - -> END
 
+// ---------------------------------------------------------------- the mystery key
+// Nobody gives this one: the pet that came home found an old key. The key opens a box with the
+// sticker book in it.
+=== q_key_look ===
+# speaker: {leader}
+What do you have there, {pet}? Something shiny... It's an old key!
+# speaker: {other}
+There's a tag on it. It says, "Look by the sign where silly fish splash."
+# speaker: {leader}
+It's a riddle! Where do fish splash around here?
+-> END
+
+=== q_key_fish_sign ===
+# speaker: {other}
+Look! There's a note tucked behind the fishing sign!
+# speaker: {leader}
+"Good job! Now look where long tails swish and big teeth crunch."
+# speaker: {other}
+Long tails? Big teeth? Who could that be?
+-> END
+
+=== q_key_open_box ===
+# speaker: {other}
+An old box by the horses! It has a keyhole. Try {pet}'s key!
+# speaker: {leader}
+Click! It's a sticker book! "For two explorers who bring lost friends home."
+# speaker: {other}
+We have some stickers already! But look at all the empty spots. Let's fill them up!
+# speaker: {leader}
+Who hid it here? It isn't signed. There's only a muddy paw print...
+-> END
+
+=== q_key_stuck ===
+{ step:
+- "look":
+  { hint == "1":{pet} found something shiny! Come home and take a look.|{pet} is close to our front door. Walk up and press Action to see the shiny thing.} # speaker: {parent2_name}
+- "fish_sign":
+  { hint == "1":Silly fish? {friend3_name} says the creek is full of them!|There's a fishing sign where the big field meets the creek. Go look at it!} # speaker: {parent_name}
+- "open_box":
+  { hint == "1":Long tails and big teeth? I know someone like that. They love apples!|It's the horses! Go through the gate behind our house. The box is above the horse fence.} # speaker: {parent2_name}
+}
+-> END
+
 // ---------------------------------------------------------------- a surprise in the backyard
 // The birthday ending (src/services/birthday.ts). Nobody gives the surprise away! The words said
 // at the party are in content/birthday.json.

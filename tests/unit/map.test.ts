@@ -4,6 +4,7 @@ import { FISHING_SPOT } from '../../src/services/fishing';
 import { DECK_H, DECK_SPOT, DECK_W, SUBJECT_DEFS, findSubjects, reachable as canPhotograph } from '../../src/services/drone';
 import { birthdayParty } from '../../src/services/birthday';
 import { christmasParty } from '../../src/services/christmas';
+import { KEY_QUEST } from '../../src/services/quests';
 import { sidewalks, startTiles } from '../../src/services/strollers';
 
 // The generated map must keep every story spot on a walkable tile that the twins can reach
@@ -285,6 +286,14 @@ describe('neighborhood map', () => {
     for (const [name, [x, y]] of Object.entries(markers)) {
       expect(seen.has(y * W + x), `${name} at ${x},${y}`).toBe(true);
     }
+  });
+
+  it('hides the mystery key\'s box where the twins can walk, next to the horses\' field', () => {
+    const { marker, dx = 0, dy = 0 } = KEY_QUEST.items![0]!.spot as { marker: string; dx?: number; dy?: number };
+    const area = map.layers.find((l: { name: string }) => l.name === 'markers').objects.find((o: { name: string }) => o.name === marker);
+    const x = Math.floor(area.x / map.tilewidth) + dx, y = Math.floor(area.y / map.tileheight) + dy;
+    expect(reachable().has(y * W + x), `${x},${y}`).toBe(true);
+    expect(blocked(x, y - 1) || blocked(x, y + 1) || blocked(x + 1, y)).toBe(false); // in the open, easy to see
   });
 
   it('has a little free library the twins can walk up to', () => {

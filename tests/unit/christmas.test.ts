@@ -60,7 +60,7 @@ describe('the Christmas quest', () => {
   it('leaves a save it was in the middle of when its days are over, and a preview hides only its own party', () => {
     const saved = { [INTRO_QUEST]: { state: 'done' as const }, [CHRISTMAS_QUEST]: { state: 'active' as const, step: 'to_tree' }, [PARTY_QUEST]: { state: 'done' as const } };
     const later = new QuestLog(allQuests(SCENARIOS[0]!), saved);
-    expect(later.tracked()).toBeUndefined();
+    expect(later.tracked()?.id).toBe('key'); // the mystery key, which waits for the twins behind any party
     expect(Object.keys(later.toSave())).not.toContain(CHRISTMAS_QUEST);
     expect(Object.keys(questsToSave(saved, [CHRISTMAS_QUEST]))).toEqual([INTRO_QUEST, PARTY_QUEST]);
   });
@@ -70,7 +70,7 @@ describe('the Christmas quest', () => {
     expect(l.tracked()?.id).toBe(CHRISTMAS_QUEST);
     l.remove(CHRISTMAS_QUEST);
     l.remove(CHRISTMAS_QUEST); // once is enough
-    expect(l.tracked()).toBeUndefined();
+    expect(l.tracked()?.id).toBe('key');
     expect(l.state(INTRO_QUEST)).toBe('done');
     expect(l.quests.map((q) => q.id)).toEqual(allQuests(SCENARIOS[0]!).map((q) => q.id));
   });

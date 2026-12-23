@@ -31,7 +31,9 @@ changes what the game does, update its status there and in the spec.
 - **Every new minigame ships with a quest that unlocks it** (the parent's rule). Add an entry to
   `SIDE_QUESTS` with `unlocks: '<minigame>'`, its knots in `quests.ink`, and gate the minigame's
   trigger in World with `this.open('<minigame>')` (a locked minigame plays its `q_<quest>_locked`
-  hint instead). The pause menu's "Unlock all games" switch (Quests page) opens everything.
+  hint instead). The mystery key (`KEY_QUEST`) is
+  the one side quest with no giver: the found pet starts it, and it opens the sticker book.
+  The pause menu's "Unlock all games" switch (Quests page) opens everything.
 
 ## How work is done (the parent's standing instructions)
 

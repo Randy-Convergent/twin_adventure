@@ -37,7 +37,7 @@ import { isChaseRole, type ChaseRole } from '../services/bird-chase';
 import { isHorse, type HorseKey } from '../services/horse-ride';
 import { shootingOrder } from '../services/hoops';
 import { MENU_KEYS, type QuestLine } from '../services/menu';
-import { saveUnlockAll, setUnlockAll, unlockAllOn } from '../services/quests';
+import { saveUnlockAll, setUnlockAll, stickerBookOpen, unlockAllOn } from '../services/quests';
 import type { MapView } from '../services/map-view';
 import { DoubleTap, popoutFraction } from '../services/teleport';
 import { useUiCamera, viewSize } from '../ui/view';
@@ -171,6 +171,7 @@ export class HudScene extends Phaser.Scene {
       setUnlockAll: (on) => {
         setUnlockAll(on);
         saveUnlockAll(storage(), on);
+        this.showStickerButton();
         bus.emit('unlock-all', on);
       },
       exportSave: () => {
@@ -276,12 +277,12 @@ export class HudScene extends Phaser.Scene {
         sl.setVisible(stage !== 'done');
         (this.children.getByName(`slotbg${i}`) as Phaser.GameObjects.Rectangle | null)?.setVisible(stage !== 'done');
       });
-      this.stickerButton.setVisible(stage === 'done');
       this.updateGoal();
     };
     const onGoal = (goal: string, lines: QuestLine[]) => {
       this.goalText = goal;
       this.questLines = lines;
+      this.showStickerButton();
       this.updateGoal();
     };
     const onSticker = (names: string[]) => this.stickerNote(names);
@@ -439,6 +440,11 @@ export class HudScene extends Phaser.Scene {
     else if (mini === this.pancakes) this.pancakes.open(order, scenario().pet !== 'lilly' || this.stage === 'done');
     else if (!(mini instanceof DroneFlight)) mini.open(order);
     this.setTouchVisible(false);
+  }
+
+  /** The sticker book's button shows once the twins have the book. */
+  private showStickerButton(): void {
+    this.stickerButton.setVisible(stickerBookOpen((id) => this.questLines.find((q) => q.id === id)?.state, unlockAllOn()));
   }
 
   /** Pause the game and open the sticker book (the button under the menu button, or B). */
