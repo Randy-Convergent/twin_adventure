@@ -1800,7 +1800,16 @@ test('cars drive by, stop for a twin in the road, are solid, and drive on when t
   await page.screenshot({ path: 'test-results/car-waits.png' });
   // she walks right up to it and bumps into it, like a parked car
   await page.keyboard.down(waiting.y < waiting.twin.y ? 'ArrowUp' : 'ArrowDown');
-  await page.waitForTimeout(900);
+  // until she gets no further (a slow machine covers less ground in a set time)
+  let was = Infinity;
+  await expect.poll(async () => {
+    const { y, twin } = (await car())!;
+    const gap = Math.abs(y - twin.y);
+    const still = gap < 80 && gap === was;
+    was = gap;
+    return still;
+  }, { intervals: [250], timeout: 10_000 }).toBe(true);
+  await page.waitForTimeout(700); // and she keeps pushing, with her twin close behind: still no way through
   const bumped = (await car())!;
   expect(bumped.id).toBe(waiting.id);
   expect(bumped.y).toBe(waiting.y);

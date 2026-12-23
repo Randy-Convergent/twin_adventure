@@ -90,8 +90,10 @@ export class Cars {
     // solid like a parked car, unless a twin was dropped inside it
     const inner = { x: f.x + DEEP, y: f.y + DEEP, w: f.w - 2 * DEEP, h: f.h - 2 * DEEP };
     body.enable = !this.twins.some((t) => {
+      // worked out from the picture: right after body.reset() (which moves the twin behind every
+      // frame) the body's own x and y leave its offset out until the next physics step
       const b = t.body as Phaser.Physics.Arcade.Body;
-      return hits(inner, { x: b.x, y: b.y, w: b.width, h: b.height });
+      return hits(inner, { x: t.x - t.displayOriginX + b.offset.x, y: t.y - t.displayOriginY + b.offset.y, w: b.width, h: b.height });
     });
   }
 
