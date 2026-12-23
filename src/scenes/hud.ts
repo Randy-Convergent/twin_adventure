@@ -796,6 +796,7 @@ export class HudScene extends Phaser.Scene {
     });
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (this.inDialogue && !this.menu.isOpen && this.menuClosedFrame !== this.game.loop.frame && !this.choiceButtons.length
+        && this.pickedFrame !== this.game.loop.frame // the tap that picked an answer doesn't also skip the reply
         && over.every((o) => !this.touchUi.includes(o) && o !== this.mute && o !== this.mapButton && o !== this.menuButton)) {
         void p;
         this.advance();
@@ -940,7 +941,11 @@ export class HudScene extends Phaser.Scene {
     });
   }
 
+  /** The frame the last answer was picked in: its tap reaches the whole screen's handler next, with the buttons already gone. */
+  private pickedFrame = -1;
+
   private pickChoice(i: number): void {
+    this.pickedFrame = this.game.loop.frame;
     this.clearChoices();
     this.dialogue.choose(i);
     this.show(this.dialogue.next());

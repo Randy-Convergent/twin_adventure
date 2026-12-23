@@ -10,8 +10,8 @@ import { KEYS, keyButton, type Push } from './players';
 export type ChoiceInput = 'prev' | 'next' | 'ok';
 
 /**
- * For this long after the buttons appear, keys and controllers do nothing: the twins may still be
- * tapping away at the game that just ended, and its last hop mustn't also pick a button.
+ * For this long after the buttons appear, taps, keys and controllers do nothing: the twins may still
+ * be tapping away at the game that just ended, and its last hop mustn't also pick a button.
  */
 export const SETTLE_MS = 700;
 
@@ -44,9 +44,14 @@ export class Choice {
     this.age += ms;
   }
 
+  /** Do presses count yet? A tap on a button asks this too (it needs no picking first). */
+  get ready(): boolean {
+    return this.age >= this.settle;
+  }
+
   /** One new press. Returns true when it chooses the picked button. */
   input(i: ChoiceInput): boolean {
-    if (this.age < this.settle) return false;
+    if (!this.ready) return false;
     if (i === 'ok') return true;
     this.picked = Math.max(0, Math.min(this.count - 1, this.picked + (i === 'prev' ? -1 : 1)));
     return false;

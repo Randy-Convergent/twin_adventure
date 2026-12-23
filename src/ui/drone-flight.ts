@@ -72,7 +72,7 @@ export class DroneFlight {
   private hidden: Phaser.GameObjects.GameObject[] = [];
   private readonly held = new Set<string>();
   /** The finger (or mouse) that is steering, and each controller's stick. */
-  private finger?: Phaser.Input.Pointer;
+  private finger?: { p: Phaser.Input.Pointer; since: number };
   private sticks: Point[] = [];
   private snappedAt = -SHUTTER_MS;
   private endedAt = 0;
@@ -180,8 +180,10 @@ export class DroneFlight {
     if (k.x || k.y) return k;
     const stick = this.sticks.find((s) => s && (s.x || s.y));
     if (stick) return stick;
-    const f = this.finger;
-    if (!f?.isDown) return { x: 0, y: 0 };
+    const f = this.finger?.p;
+    // Phaser uses the same Pointer again for the next touch, so check that this is still the touch that
+    // began on the sky: a tap on Snap must not pull the drone toward the button
+    if (!f?.isDown || f.downTime !== this.finger!.since) return { x: 0, y: 0 };
     const { width, height } = viewSize(this.scene);
     const at = f.positionToCamera(this.scene.cameras.main) as Phaser.Math.Vector2;
     const d = { x: (at.x - width / 2) / FULL_TILT, y: (at.y - height / 2) / FULL_TILT };
@@ -346,7 +348,7 @@ export class DroneFlight {
     const [cx, cy] = [width / 2, height / 2];
     // see-through, but it takes the taps: hold a finger anywhere and the drone flies that way
     const sky = s.add.rectangle(0, 0, width, height, PANEL, 0.001).setOrigin(0, 0).setInteractive();
-    sky.on('pointerdown', (p: Phaser.Input.Pointer) => { this.finger = p; });
+    sky.on('pointerdown', (p: Phaser.Input.Pointer) => { this.finger = { p, since: p.downTime }; });
     this.root = s.add.container(0, 0, [sky]).setDepth(300);
 
     this.flash = s.add.rectangle(cx, cy, FINDER_W, FINDER_H, 0xffffff).setAlpha(0);

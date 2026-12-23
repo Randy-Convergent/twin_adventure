@@ -142,7 +142,7 @@ export class RidingTrail {
   key(e: KeyboardEvent): boolean {
     const i = rideKey(e.key);
     if (!this.root || !i) return false;
-    this.press(i);
+    if (!(e.repeat && i !== 'quit')) this.press(i); // holding a key down is one hop, not many
     return true;
   }
 

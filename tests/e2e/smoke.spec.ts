@@ -1495,6 +1495,71 @@ async function levelGame(page: Page) {
   return { errors, look, start, settled, walking, pad, tap };
 }
 
+test('a tap only does what it was meant for: at the end of a game, on an answer, and on Snap', async ({ page }) => {
+  await page.addInitScript(() => localStorage.setItem('twin-adventure.text-speed', 'instant'));
+  const { errors, tap, walking } = await levelGame(page);
+  await page.evaluate(() => localStorage.setItem('twin-adventure.level-card', 'off'));
+  const hud = <T,>(f: (h: any) => T) => page.evaluate(`(${f})(window.game.scene.getScene('hud'))`) as Promise<T>;
+
+  // a game ends while a girl is still tapping: a tap where "Done" appears does nothing for a moment
+  await page.evaluate(() => {
+    const h = (window as any).game.scene.getScene('hud');
+    h.openGame(h.hoops, 'hoops-close', 0);
+    h.hoops.game.phase = 'over';
+    h.hoops.showEnd();
+    h.hoops.choices.choice.age = -300; // (a slow machine takes a while to tap)
+  });
+  await tap(130, 20);
+  await page.waitForTimeout(200);
+  expect(await hud((h) => h.hoops.isOpen && !!h.hoops.choices)).toBe(true);
+  await endButtons(page, 'hoops');
+  await tap(130, 20);
+  await expect.poll(() => hud((h) => h.hoops.isOpen)).toBe(false);
+  await walking();
+
+  // the tap that picks an answer doesn't also skip the reply
+  await page.evaluate(() => (window as any).game.scene.getScene('world').talk('q_pancakes_invite'));
+  await expect(async () => {
+    await page.keyboard.press('Space');
+    expect(await hud((h) => h.choiceButtons.length)).toBe(2);
+  }).toPass({ timeout: 10_000 });
+  const later = await page.evaluate(() => {
+    const h = (window as any).game.scene.getScene('hud');
+    const b = h.choiceButtons[1];
+    const r = document.querySelector('canvas')!.getBoundingClientRect();
+    return { x: r.left + (r.width * b.x * 2) / h.scale.width, y: r.top + (r.height * b.y * 2) / h.scale.height };
+  });
+  await page.mouse.click(later.x, later.y);
+  await expect.poll(() => hud((h) => h.choiceButtons.length)).toBe(0);
+  await page.waitForTimeout(200);
+  expect(await hud((h) => (h.inDialogue ? h.body.text : 'over'))).toContain('hungry');
+  await page.keyboard.press('Space');
+  await walking();
+
+  // the drone flies toward a held finger, and holding Snap afterwards doesn't pull it over there
+  await page.evaluate(() => (window as any).game.scene.getScene('world').flyDrone(0));
+  await expect.poll(() => hud((h) => h.drone.game.phase), { timeout: 10_000 }).toBe('flying');
+  const spots = await page.evaluate(() => {
+    const h = (window as any).game.scene.getScene('hud');
+    const r = document.querySelector('canvas')!.getBoundingClientRect();
+    const b = h.drone.shutter;
+    return { snap: { x: r.left + (r.width * b.x * 2) / h.scale.width, y: r.top + (r.height * b.y * 2) / h.scale.height }, sky: { x: r.left + r.width * 0.5, y: r.top + r.height * 0.3 } };
+  });
+  await page.mouse.move(spots.sky.x, spots.sky.y);
+  await page.mouse.down();
+  await expect.poll(() => hud((h) => h.drone.steer().y)).toBeLessThan(0);
+  await page.mouse.up();
+  await expect.poll(() => hud((h) => h.drone.steer().y)).toBe(0);
+  await page.mouse.move(spots.snap.x, spots.snap.y);
+  await page.mouse.down();
+  await expect.poll(() => hud((h) => h.input.activePointer.isDown)).toBe(true);
+  expect(await hud((h) => h.drone.steer())).toEqual({ x: 0, y: 0 });
+  await page.mouse.up();
+  await page.keyboard.press('Escape');
+  await walking();
+  expect(errors).toEqual([]);
+});
+
 test('Easy, Medium or Hard: the card before a game works by touch, keys and controllers, is remembered, and "Level" changes it after a round', async ({ page }) => {
   const { errors, look, start, settled, walking, pad, tap } = await levelGame(page);
 

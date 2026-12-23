@@ -55,4 +55,11 @@ describe('picking a button', () => {
     c.tick(1);
     expect(c.input('ok')).toBe(true);
   });
+
+  it('is ready for a tap at the same moment as for keys', () => {
+    const c = new Choice(2);
+    expect(c.ready).toBe(false);
+    c.tick(SETTLE_MS);
+    expect(c.ready).toBe(true);
+  });
 });

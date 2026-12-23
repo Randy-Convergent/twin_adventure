@@ -121,7 +121,7 @@ export class ArcheryRange {
   key(e: KeyboardEvent): boolean {
     const i = archeryKey(e.key);
     if (!this.root || !i) return false;
-    this.press(i);
+    if (!(e.repeat && i !== 'quit')) this.press(i); // holding a key down is one shot, not many
     return true;
   }
 
