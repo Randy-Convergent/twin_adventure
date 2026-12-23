@@ -187,7 +187,8 @@ and side quests unlock the minigames.
 3. IF a save is missing, broken or from an unknown version THEN THE system SHALL start fresh without crashing. (Built)
 4. WHEN the parent chooses "Save file" in the pause menu THE system SHALL download everything the game keeps (every `twin-adventure.*` key) as one file, and load such a file back. (Built)
 5. THE system SHALL keep a cloud copy per family member, newest wins, through a Cloudflare Worker with Durable Objects. (Planned; needs the parent's okay because it adds a network call)
-6. Three save slots. (Dropped for now: one autosave plus the save file)
+6. WHEN someone chooses "Fresh start" on the Save file page and says yes twice THE system SHALL erase everything the game keeps on that device and open the title screen as on a first visit. (Built)
+7. Three save slots. (Dropped for now: one autosave plus the save file)
 
 ### R12. Controls and reading support (Partly built)
 

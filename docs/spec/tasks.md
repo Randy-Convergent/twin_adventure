@@ -37,6 +37,7 @@
 ### Quests, saves and minigames
 
 - [x] Saved games: autosave, Continue, save file (#58) — _R11_
+- [x] Fresh start: erase everything on the device — _R11.6_
 - [x] Quest system: the intro quest, the open world after it (#65) — _R6.1 to R6.3_
 - [x] Minigame unlock quests, HUD quest tracker, Quests page, "Unlock all games" (#68) — _R6.4 to R6.6, R8.2, R8.3_
 - [x] Mom and Dad say new things once the pet is home (#70) — _R7.5_

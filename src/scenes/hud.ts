@@ -178,6 +178,7 @@ export class HudScene extends Phaser.Scene {
         bus.emit('save-now'); // World writes the latest save first
         downloadText(exportFileName(), exportFile(storage()));
       },
+      freshStart: (failed) => bus.emit('fresh-start', failed), // main.ts erases and loads the page again
       importSave: (failed) => pickTextFile((text) => {
         const save = importFile(storage(), text);
         if (!save) return failed();

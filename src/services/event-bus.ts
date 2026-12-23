@@ -58,6 +58,7 @@ import * as Phaser from 'phaser';
  *   hud-ready (the HUD has started: World answers with quest-updated and clue-collected, for a saved game)
  *   save-now (write the autosave now, e.g. before the pause menu downloads a save file)
  *   load-save (a save file was loaded: World starts again from it; see services/save.ts)
+ *   fresh-start (failed: erase everything the game keeps and load the page again; `failed` runs if it can't; see services/fresh-start.ts)
  *   settings-loaded (a save file replaced the stored settings: the audio director reads them again)
  *   look-changed (the snow, the Christmas lights or the time of day was changed on the Settings page: World dresses the neighborhood)
  *   quest-goal (goal, lines: the HUD's goal line and the Quests page's list, names still in {braces})

@@ -54,7 +54,9 @@ leash keeps both twins on screen. Either twin can talk or pick up a clue. Swappi
 
 **Pause menu.** Resume, Map, Quests, Controls, Settings, Save file, Start over (which asks
 first) and Title screen. Settings has the sound and volume, the text speed (slow, normal, fast or
-all at once) and the yellow arrow on or off.
+all at once) and the yellow arrow on or off. Start over begins the adventure again but keeps stickers,
+scores and settings. Fresh start, on the Save file page, asks twice, then erases everything the game keeps on that
+device and opens it like the first time.
 
 ## Develop
 

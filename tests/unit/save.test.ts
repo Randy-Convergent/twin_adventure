@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { ORDER } from '../../src/services/quest';
 import {
-  FILE_KIND, INTRO_QUEST, SAVE_KEY, canContinue, clearSave, exportFile, exportFileName, importFile, introEntry, introStage,
+  FILE_KIND, INTRO_QUEST, SAVE_KEY, canContinue, clearSave, eraseAll, exportFile, exportFileName, importFile, introEntry, introStage,
   latestSave, loadSave, newer, parseSave, setResume, takeResume, writeSave, type SaveStore,
 } from '../../src/services/save';
 
@@ -37,6 +37,20 @@ describe('saved game', () => {
     expect(canContinue(save)).toBe(true);
     clearSave(store);
     expect(loadSave(store)).toBeNull();
+  });
+
+  it('erases every key the game keeps, and no other', () => {
+    const store = new MemoryStore();
+    writeSave(store, mid, 1000);
+    for (const k of ['stickers', 'fish-book', 'unlock-all', 'volume', 'something-new']) store.setItem(`twin-adventure.${k}`, '1');
+    store.setItem('someone-else', 'keep');
+    expect(eraseAll(store)).toBe(true);
+    expect([...store.data.keys()]).toEqual(['someone-else']);
+    expect(latestSave()).toBeNull();
+    expect(eraseAll(null)).toBe(true);
+    store.setItem('twin-adventure.volume', '1');
+    store.removeItem = () => { throw new Error('no'); };
+    expect(eraseAll(store)).toBe(false);
   });
 
   it('ignores a broken, foreign or future save instead of failing', () => {
