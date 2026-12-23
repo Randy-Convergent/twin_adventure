@@ -157,7 +157,7 @@ and side quests unlock the minigames.
 | Trampoline | the neighbor's backyard | "Can we bounce?" (Ellie) | Timed jumps bounce higher, four levels |
 | Bikes | past the home driveway | "Helmets first" (Mom) | Ride faster; Mom and Dad can lead a family ride to the roundabout and back |
 | Horse ride | inside the pasture | "An apple for the horses" (Dad, after archery) | Side-view trail, hop logs, collect apples |
-| Golf | from Dad's invite | "Dad's lucky golf balls" (Dad) | A driving range or a made-up three-hole course, aim then power |
+| Golf | from Dad's invite | "Dad's lucky golf balls" (Dad) | A driving range, or nine holes modeled on the front nine of Wildwood Golf Course; aim then power, with a mark on the meter. A round can be stopped after any swing and carried on later |
 | Bird chase | Cubby, by the front door | "The little blue feather" (Marge, after the library) | Cubby dreams she can fly: tap to flap as Cubby or as the bird, collect stars; the bird always gets away |
 | Fishing | the fish sign on the creek bank | "The fish with a mustache" (Olivia, after basketball) | Drop a cracker (no hook), bring up a silly fish, let it go; deeper fish are worth more stars; a fish book of ten kinds |
 | The floor is lava | the playground | "Ellie's lost stopwatch" (Ellie, after the trampoline) | Hop from the picnic table to the slide before time runs out; bark chips sink and tires bob; a 2P race in two lanes |
@@ -245,7 +245,8 @@ and side quests unlock the minigames.
 1. THE game SHALL offer three lost-pet scenarios (Lilly, Stormy, Cubby) as data: which pet is lost, three clues with icons and places, the hiding spot and which pet leads the way. (Built)
 2. WHEN the twins find the pet THE system SHALL play a reunion, and the pet SHALL follow them home. (Built)
 3. THE places SHALL be map markers or props plus a tile offset, moved onto ground the twins can reach. (Built)
-4. WHEN the twins come close to the second or third clue, or partway along the last walk, THE lost pet SHALL be there, do something silly and dash off before they can catch it, toward where the story goes next. (Built)
+4. AT the end of the opening talk THE twins SHALL choose which of the first two clues to follow first, and their friends SHALL answer to match. The choice is saved. (Built)
+5. WHEN the twins come close to the second or third clue, or partway along the last walk, THE lost pet SHALL be there, do something silly and dash off before they can catch it, toward where the story goes next. (Built)
 
 ### R20. A living neighborhood (Partly built)
 

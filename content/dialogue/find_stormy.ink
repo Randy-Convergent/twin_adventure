@@ -19,6 +19,11 @@ VAR pet = "Stormy"
 VAR guide = "Lilly"
 // which hint this is when the twins are stuck: "1" a nudge, "2" exactly where to go
 VAR hint = "1"
+// which clue the twins follow first: "field" (clue 1, near home) or "street" (clue 2). Their friends
+// answer differently, because the clue that comes next is a different one
+VAR route = "field"
+// set by the choice at the end of the opening talk, for the game to act on: "field" or "street"
+VAR outcome = ""
 
 === intro ===
 # speaker: {parent2_name}
@@ -33,7 +38,19 @@ Maybe she's chasing something again. Let's go find her!
 She can't have gone far. Look around for clues, and ask your friends.
 # speaker: {parent_name}
 {dog} and I will stay here in case she comes back. Good luck, you two!
--> END
+# speaker: {leader}
+Where should we look first?
+-> choice
+= choice
++ [The little library box]
+  ~ outcome = "field"
+  # speaker: {other}
+  Good idea! She loves to sit there.
++ [Up the street]
+  ~ outcome = "street"
+  # speaker: {other}
+  Good idea! Butterflies love those front yards.
+- -> END
 
 === parent ===
 { stage:
@@ -85,14 +102,27 @@ She loves sitting on top of it. Let's ask {friend1_name}. She sees everything fr
 === friend1 ===
 { stage:
 - "ask_friend1":
-  # speaker: {friend1_name}
-  Hi {leader}! Hi {other}! What's wrong?
-  # speaker: {leader}
-  {cat} is missing! Have you seen her?
-  # speaker: {friend1_name}
-  YES! A fluffy gray cat was chasing a butterfly this morning!
-  # speaker: {friend1_name}
-  She went up the street, past the muddy spot.
+  { route == "street":
+    # speaker: {friend1_name}
+    {friend2_name} just called me on the walkie-talkie. {cat} is on the run!
+    # speaker: {leader}
+    Did she come this way?
+    # speaker: {friend1_name}
+    YES! She chased a butterfly right over my flowers. They went to see the goats!
+    # speaker: {other}
+    The goats? {cat} is scared of goats!
+    # speaker: {friend1_name}
+    Not when there's a butterfly! Go check the goat fence!
+  - else:
+    # speaker: {friend1_name}
+    Hi {leader}! Hi {other}! What's wrong?
+    # speaker: {leader}
+    {cat} is missing! Have you seen her?
+    # speaker: {friend1_name}
+    YES! A fluffy gray cat was chasing a butterfly this morning!
+    # speaker: {friend1_name}
+    She went up the street, past the muddy spot.
+  }
   -> choice
 - "done":
   { shuffle:
@@ -110,10 +140,10 @@ She loves sitting on top of it. Let's ask {friend1_name}. She sees everything fr
   -> END
 }
 = choice
-* [Thanks, {friend1_name}!]
++ [Thanks, {friend1_name}!]
   # speaker: {friend1_name}
   Good luck! Tell me when you find her!
-* [Want to help us look?]
++ [Want to help us look?]
   # speaker: {friend1_name}
   I have to stay home, but I'll keep watch from here!
 - -> END
@@ -128,14 +158,23 @@ Too small for {dog}. These are {cat}'s! They go toward {friend2_name}'s house.
 === friend2 ===
 { stage:
 - "ask_friend2":
-  # speaker: {friend2_name}
-  Are you looking for {cat}? A gray cat zoomed right past my bike!
-  # speaker: {friend2_name}
-  She was chasing a butterfly over by the goats.
-  # speaker: {other}
-  The goats? {cat} is scared of goats!
-  # speaker: {friend2_name}
-  Not when there's a butterfly! Go check the goat fence!
+  { route == "street":
+    # speaker: {friend2_name}
+    Are you looking for {cat}? A gray cat zoomed right past my bike!
+    # speaker: {friend2_name}
+    She was chasing a butterfly back to your house, by the little library box.
+    # speaker: {other}
+    She loves that box! Let's go!
+  - else:
+    # speaker: {friend2_name}
+    Are you looking for {cat}? A gray cat zoomed right past my bike!
+    # speaker: {friend2_name}
+    She was chasing a butterfly over by the goats.
+    # speaker: {other}
+    The goats? {cat} is scared of goats!
+    # speaker: {friend2_name}
+    Not when there's a butterfly! Go check the goat fence!
+  }
 - "done":
   { shuffle:
   - {pet} is safe! Best day ever! # speaker: {friend2_name}
@@ -228,8 +267,15 @@ That's {cat}'s fur! She squeezed through here. Let's ask {friend3_name}. She kno
 }
 -> END
 
-=== seen_clue2 ===
+=== seen_clue1 ===
 // Near misses (src/services/near-miss.ts): the twins see {cat}, and she dashes off
+# speaker: {other}
+{cat}! She's right there, by the library box!
+# speaker: {cat}
+Mrrp! (A butterfly lands on her tail. She spins around and around, then runs after it!)
+-> END
+
+=== seen_clue2 ===
 # speaker: {leader}
 It's {cat}! She's sneaking up on a butterfly.
 # speaker: {cat}

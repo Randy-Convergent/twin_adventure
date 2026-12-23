@@ -26,6 +26,11 @@ VAR pet = "Lilly"
 VAR guide = "Stormy"
 // which hint this is when the twins are stuck: "1" a nudge, "2" exactly where to go
 VAR hint = "1"
+// which clue the twins follow first: "field" (clue 1, near home) or "street" (clue 2). Their friends
+// answer differently, because the clue that comes next is a different one
+VAR route = "field"
+// set by the choice at the end of the opening talk, for the game to act on: "field" or "street"
+VAR outcome = ""
 
 === intro ===
 # speaker: {parent2_name}
@@ -40,7 +45,19 @@ Don't worry, {dog}. We'll find you!
 She can't have gone far. Look around for clues, and ask your friends.
 # speaker: {parent_name}
 We'll stay here in case she comes back. Good luck, you two!
--> END
+# speaker: {leader}
+Where should we look first?
+-> choice
+= choice
++ [The field by our house]
+  ~ outcome = "field"
+  # speaker: {other}
+  Good idea! She loves to run there.
++ [Up the street]
+  ~ outcome = "street"
+  # speaker: {other}
+  Good idea! There is lots to sniff up there.
+- -> END
 
 === parent ===
 { stage:
@@ -92,14 +109,25 @@ She went this way. Let's ask {friend1_name} across the street. She sees everythi
 === friend1 ===
 { stage:
 - "ask_friend1":
-  # speaker: {friend1_name}
-  Hi {leader}! Hi {other}! What's wrong?
-  # speaker: {leader}
-  {dog} ran away! Have you seen her?
-  # speaker: {friend1_name}
-  YES! A big golden dog zoomed past, chasing a squirrel!
-  # speaker: {friend1_name}
-  They ran up the street. Watch out, the grass is muddy!
+  { route == "street":
+    # speaker: {friend1_name}
+    {friend2_name} just called me on the walkie-talkie. {dog} is on the run!
+    # speaker: {leader}
+    Did she come this way?
+    # speaker: {friend1_name}
+    YES! She zoomed past with a yellow ball in her mouth!
+    # speaker: {friend1_name}
+    She took the path by your house, up to the court!
+  - else:
+    # speaker: {friend1_name}
+    Hi {leader}! Hi {other}! What's wrong?
+    # speaker: {leader}
+    {dog} ran away! Have you seen her?
+    # speaker: {friend1_name}
+    YES! A big golden dog zoomed past, chasing a squirrel!
+    # speaker: {friend1_name}
+    They ran up the street. Watch out, the grass is muddy!
+  }
   -> choice
 - "done":
   { shuffle:
@@ -117,10 +145,10 @@ She went this way. Let's ask {friend1_name} across the street. She sees everythi
   -> END
 }
 = choice
-* [Thanks, {friend1_name}!]
++ [Thanks, {friend1_name}!]
   # speaker: {friend1_name}
   Good luck! Tell me when you find her!
-* [Want to help us look?]
++ [Want to help us look?]
   # speaker: {friend1_name}
   I have to stay home, but I'll keep watch from here!
 - -> END
@@ -135,14 +163,23 @@ They go up the street toward {friend2_name}'s house. Let's ask her!
 === friend2 ===
 { stage:
 - "ask_friend2":
-  # speaker: {friend2_name}
-  Hey! Are you looking for {dog}? She was just here!
-  # speaker: {friend2_name}
-  She sniffed my bike, then ran down the path to the court with something yellow in her mouth.
-  # speaker: {other}
-  Her tennis ball! She never goes anywhere without it.
-  # speaker: {friend2_name}
-  Then follow the ball!
+  { route == "street":
+    # speaker: {friend2_name}
+    Hey! Are you looking for {dog}? She was just here! She sniffed my bike and licked my nose.
+    # speaker: {friend2_name}
+    Then a squirrel ran by. They raced back to the field by your house!
+    # speaker: {other}
+    Back home? Silly {dog}! Let's go!
+  - else:
+    # speaker: {friend2_name}
+    Hey! Are you looking for {dog}? She was just here!
+    # speaker: {friend2_name}
+    She sniffed my bike, then ran down the path to the court with something yellow in her mouth.
+    # speaker: {other}
+    Her tennis ball! She never goes anywhere without it.
+    # speaker: {friend2_name}
+    Then follow the ball!
+  }
 - "done":
   { shuffle:
   - {pet} is safe! Best day ever! # speaker: {friend2_name}
@@ -233,8 +270,15 @@ She must be close. {friend3_name} is shooting hoops at the court. Maybe she saw 
 }
 -> END
 
-=== seen_clue2 ===
+=== seen_clue1 ===
 // Near misses (src/services/near-miss.ts): the twins see {dog}, and she dashes off
+# speaker: {leader}
+There's {dog}! She's digging a hole. Dirt is flying everywhere!
+# speaker: {dog}
+WOOF! (She sees you. She thinks it's a game, and off she runs!)
+-> END
+
+=== seen_clue2 ===
 # speaker: {other}
 Look! There's {dog}! She's rolling in the mud!
 # speaker: {dog}

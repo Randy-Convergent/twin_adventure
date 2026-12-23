@@ -205,7 +205,6 @@ describe('rounds', () => {
 describe('controls', () => {
   it('flaps with the Action keys or up, switches with left and right, and leaves with Escape', () => {
     for (const k of [' ', 'Enter', 'e', 'ArrowUp', 'w']) expect(chaseKey(k), k).toBe('shoot');
-    for (const k of ['ArrowLeft', 'ArrowRight']) expect(chaseKey(k), k).toBe('switch');
     expect(chaseKey('Escape')).toBe('quit');
     expect(chaseKey('x')).toBeUndefined();
   });

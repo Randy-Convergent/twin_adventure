@@ -5,6 +5,7 @@ import { family } from '../services/family';
 import {
   HIGH_APPLE, HOP_MS, RideGame, TRAIL_LENGTH, apples, ridingHorses, rideKey, rideWords, roundMessage, type HorseKey, type RideEvent, type RideInput,
 } from '../services/horse-ride';
+import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
 const SKY = 0x9fd3f0;
@@ -76,6 +77,8 @@ export class RidingTrail {
   private word!: Phaser.GameObjects.Text;
   private hopButton!: Phaser.GameObjects.Container;
   private endPanel?: Phaser.GameObjects.Container;
+  /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
+  choices?: ChoiceButtons;
   private wait?: Phaser.Time.TimerEvent;
 
   constructor(
@@ -111,6 +114,7 @@ export class RidingTrail {
     this.root.destroy();
     this.root = undefined;
     this.endPanel = undefined;
+    this.choices = undefined;
     this.items = [];
     this.game = undefined;
     this.onClose();
@@ -225,6 +229,7 @@ export class RidingTrail {
     this.game!.again(Math.floor(Math.random() * 1_000_000));
     this.endPanel?.destroy();
     this.endPanel = undefined;
+    this.choices = undefined;
     this.startRider();
   }
 
@@ -244,8 +249,10 @@ export class RidingTrail {
     panel.add(s.add.text(0, -10, this.names.map((n, i) => `${n}: ${apples(g.scores[i]!)}`).join('   ·   '), {
       fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center',
     }).setOrigin(0.5));
-    panel.add(this.button(-80, 40, 140, 'Ride again', () => this.press('shoot'), true));
-    panel.add(this.button(80, 40, 140, 'Done', () => this.press('quit')));
+    this.choices = new ChoiceButtons(s, panel, 40, 140, [
+      { label: 'Ride again', run: () => this.press('shoot') },
+      { label: 'Done', run: () => this.press('quit') },
+    ]);
     this.endPanel = panel;
     this.root!.add(panel);
     this.drawBoard();

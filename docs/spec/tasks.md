@@ -44,7 +44,7 @@
 - [x] Basketball (#48), archery (#51), trampoline (#53) — _R8.4_
 - [x] Bikes (#54) and the family bike ride (#59, #63) — _R8.4_
 - [x] Horse ride (#55, #60) — _R8.4_
-- [x] Golf: rules (#64), screen (#67), unlock quest and Dad's invite (#69) — _R8.4_
+- [x] Golf: rules (#64), screen (#67), unlock quest and Dad's invite (#69), a view that follows the ball and a power mark (#84), nine holes with a scorecard and carrying on later — _R8.4_
 - [x] Original music, effects, mute (#3); volume steps in the pause menu (#19) — _R13_
 - [x] A tune for each minigame — _R13.5_
 
@@ -54,6 +54,8 @@
   cars (#72). — _R20.2_
 - [ ] B2. Recheck on the iPad that Dad no longer talks about the lost pet once games are unlocked
   (fixed in #69 and #70; rechecked in a desktop browser on December 22). Close in the backlog if it holds. — _R7.5, R8.3_
+- [x] B3. The buttons at the end of a minigame can be picked with the direction keys and
+  controllers, by either player (#94). — _R8.1_
 
 ## Next (birthday scope)
 

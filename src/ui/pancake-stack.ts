@@ -9,6 +9,7 @@ import {
   type Pancake, type PancakeEvent,
 } from '../services/pancakes';
 import { storage } from '../services/storage';
+import { ChoiceButtons } from './choice-buttons';
 import { viewSize } from './view';
 
 const SKY_TOP = 0x9fd8f5;
@@ -79,6 +80,8 @@ export class PancakeStack {
   private word!: Phaser.GameObjects.Text;
   private dropButton!: Phaser.GameObjects.Container;
   private endPanel?: Phaser.GameObjects.Container;
+  /** The end panel's buttons, while it is up: the HUD scene sends keys and controllers to them. */
+  choices?: ChoiceButtons;
   private wait?: Phaser.Time.TimerEvent;
 
   constructor(
@@ -112,6 +115,7 @@ export class PancakeStack {
     this.root.destroy();
     this.root = undefined;
     this.endPanel = undefined;
+    this.choices = undefined;
     this.stack = [];
     this.twins = [];
     this.game = undefined;
@@ -274,6 +278,7 @@ export class PancakeStack {
     this.game!.again(newSeed());
     this.endPanel?.destroy();
     this.endPanel = undefined;
+    this.choices = undefined;
     this.startRound();
   }
 
@@ -291,8 +296,10 @@ export class PancakeStack {
     }).setOrigin(0.5).setStroke('#000000', 3));
     const facts = [`Perfect drops: ${g.perfects}`, ...(this.tallest ? [`Tallest tower: ${this.tallest}`] : [])];
     panel.add(s.add.text(0, -8, facts.join('   ·   '), { fontFamily: FONT, fontSize: '14px', color: '#ffffff' }).setOrigin(0.5));
-    panel.add(this.button(-72, 42, 130, 'Stack again', () => this.press('shoot'), true));
-    panel.add(this.button(72, 42, 130, 'Done', () => this.press('quit')));
+    this.choices = new ChoiceButtons(s, panel, 42, 130, [
+      { label: 'Stack again', run: () => this.press('shoot') },
+      { label: 'Done', run: () => this.press('quit') },
+    ]);
     this.endPanel = panel;
     this.add(panel);
   }

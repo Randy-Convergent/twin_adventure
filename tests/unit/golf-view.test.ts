@@ -1,12 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import { clubFor, distance, lieAt, targetFor, type Hole, type Point } from '../../src/services/golf';
+import { clubAt, lieAt, reachOf, targetFor, type Hole, type Point } from '../../src/services/golf';
 import { HOLES } from '../../src/services/golf-holes';
 import { frameFor, type Frame } from '../../src/services/golf-view';
 
 const ASPECT = 406 / 344;
 const frame = (h: Hole, ball: Point) => {
-  const club = clubFor(lieAt(h, ball), distance(ball, h.pin));
-  return frameFor(h, ball, targetFor(h, ball), club.id, club.max, ASPECT);
+  const club = clubAt(h, ball);
+  return frameFor(h, ball, targetFor(h, ball), club.id, reachOf(h, club, lieAt(h, ball)), ASPECT);
 };
 const sees = (f: Frame, p: Point) => p.x >= f.x && p.x <= f.x + f.w && p.y >= f.y && p.y <= f.y + f.h;
 

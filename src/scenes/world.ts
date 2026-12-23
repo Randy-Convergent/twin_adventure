@@ -16,7 +16,7 @@ import { consume, inputState } from '../services/input-state';
 import {
   KEYS, NO_INPUT, PadReader, connectedPads, keyAxes, keyButton, leash, padsForTwo, playerCount, type PlayerCount, type PlayerInput,
 } from '../services/players';
-import { CLUE_SLOTS, Quest, STAGES, type ClueSlot, type Stage } from '../services/quest';
+import { CLUE_SLOTS, INTRO_QUEST, Quest, STAGES, isRoute, type ClueSlot, type Stage } from '../services/quest';
 import {
   UNLOCK_NAMES, allQuests, cubbyKnot, isUnlocked, loadUnlockAll, parent2PancakeKnot, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, unlockAllOn, type Minigame,
 } from '../services/quests';
@@ -209,7 +209,8 @@ export class WorldScene extends Phaser.Scene {
     bus.emit('update-safe', false); // see services/update-gate.ts
     this.resume = takeResume();
     this.scenario = scenario();
-    this.quest = new Quest(this.resume?.quests ?? {}, [...allQuests(this.scenario), ...PARTIES.filter(partyOpen).map((p) => p.quest)]);
+    const route = this.resume?.quests[INTRO_QUEST]?.route;
+    this.quest = new Quest(this.resume?.quests ?? {}, [...allQuests(this.scenario, isRoute(route) ? route : undefined), ...PARTIES.filter(partyOpen).map((p) => p.quest)]);
     this.quest.log.follow(this.resume?.tracked);
     setUnlockAll(loadUnlockAll(storage()));
     this.questItemSprites.clear();
@@ -1230,7 +1231,7 @@ export class WorldScene extends Phaser.Scene {
       (t.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
       t.animate(0, 0);
     }
-    bus.emit('dialogue-start', knot, { ...nameVars(this.leader), stage: this.quest.stage });
+    bus.emit('dialogue-start', knot, { ...nameVars(this.leader), stage: this.quest.stage, route: this.quest.route });
   }
 
   /** Stop the twins and ask the HUD to open the library's shelf. Like a conversation, it holds the game still. */
@@ -1758,7 +1759,10 @@ export class WorldScene extends Phaser.Scene {
       }
       return;
     }
-    if (knot === 'intro') q.handle({ type: 'talked', who: 'parent' });
+    if (knot === 'intro') {
+      if (isRoute(outcome)) q.choose(outcome, this.scenario.goals); // where the twins said they would look first
+      q.handle({ type: 'talked', who: 'parent' });
+    }
     else if (knot === 'parent2') q.handle({ type: 'talked', who: 'parent' });
     else if (knot === 'friend1' || knot === 'friend2' || knot === 'friend3' || knot === 'parent') q.handle({ type: 'talked', who: knot });
     else if (knot === 'reunion') {
@@ -1807,14 +1811,16 @@ export class WorldScene extends Phaser.Scene {
   // ------------------------------------------------------------------ near misses
   /** Work out where the lost pet turns up in this stage, and put it at the first place (or its hiding place). */
   private planSightings(stage: Stage): void {
-    this.sightings = this.scenario.sightings.filter((s) => s.stage === stage).flatMap((s) => {
+    // the first clue is a mystery: the pet isn't seen until the second one
+    const first = stage !== 'find_pet' && !this.quest.clues.size;
+    this.sightings = (first ? [] : this.scenario.sightings).filter((s) => s.stage === stage).flatMap((s) => {
       const at = this.spots.get(stage === 'find_pet' ? s.knot : stage.slice('find_'.length));
       return at ? [{ knot: s.knot, at, away: this.spots.get(`${s.knot}_away`) }] : [];
     });
-    const first = this.sightings[0]?.at ?? (stage === 'find_pet' ? this.spots.get('hide') : undefined);
-    if (first) {
+    const wait = this.sightings[0]?.at ?? (stage === 'find_pet' ? this.spots.get('hide') : undefined);
+    if (wait) {
       this.dash = undefined;
-      this.restLostPet(first);
+      this.restLostPet(wait);
     }
   }
 
