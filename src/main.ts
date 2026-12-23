@@ -9,6 +9,9 @@ import { EndScene } from './scenes/end';
 import { PartyScene } from './scenes/party';
 import { bus } from './services/event-bus';
 import { createUpdateGate } from './services/update-gate';
+import { createFreshStart } from './services/fresh-start';
+import { eraseAll } from './services/save';
+import { closeStorage } from './services/storage';
 
 // Text is drawn at UI_ZOOM resolution so it stays sharp under the zoomed UI camera.
 type TextFactory = (x: number, y: number, text: string | string[], style?: Phaser.Types.GameObjects.Text.TextStyle) => Phaser.GameObjects.Text;
@@ -39,6 +42,27 @@ const game = new Phaser.Game({
 
 // Exposed for the Playwright smoke test and for poking around in the browser console.
 (window as unknown as { game: Phaser.Game }).game = game;
+
+// "Fresh start" on the pause menu's Save file page (see services/fresh-start.ts). The page loads
+// again without anything after the ? in its address, so it opens on the title screen.
+const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('twin-adventure') : undefined;
+const freshStart = createFreshStart({
+  // not storage(), which gives nothing once saving has stopped
+  erase: () => {
+    try {
+      return eraseAll(window.localStorage);
+    } catch {
+      return eraseAll(null); // the browser keeps nothing for this game
+    }
+  },
+  stopSaving: closeStorage,
+  tellOthers: () => tabs?.postMessage('fresh-start'),
+  reload: () => window.location.replace(window.location.pathname),
+});
+bus.on('fresh-start', (failed: () => void) => freshStart.begin(failed));
+tabs?.addEventListener('message', (e) => {
+  if (e.data === 'fresh-start') freshStart.heard();
+});
 
 // Offline support: the service worker caches the game after the first visit. It checks for a
 // new version on launch, whenever the app comes back to the front (an iPad Home Screen app is

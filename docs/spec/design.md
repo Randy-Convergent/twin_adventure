@@ -66,6 +66,7 @@ Vitest file in `tests/unit/`:
 | `scenarios.ts` | The three lost-pet scenarios as data. |
 | `near-miss.ts` | Near misses in the lost-pet stories: how close the twins get, the pet's dash, and when one was walked around. |
 | `stickers.ts` | The sticker book: which stickers there are (made from the quest data, so a new minigame gets one), how each is earned, hints for missing ones, and keeping them. |
+| `fresh-start.ts` | Erasing everything the game keeps: saving is switched off, other open tabs are told, the page loads again. |
 | `save.ts`, `storage.ts` | The autosave document, the save file, versioning and `newer` (last write wins, ready for cloud saves). |
 | `players.ts`, `input-state.ts` | 2P keys, gamepads, who steers whom, the leash. |
 | `grid.ts`, `teleport.ts`, `map-view.ts` | Walkable grid, path finding, snapping to open ground, double-tap teleport, map framing. |
@@ -147,7 +148,8 @@ button.
   state, step?, count? } }, position, savedAt }`. The intro quest's id is `lost_pet` and its steps
   are the story stages. Other keys: `twin-adventure.books-read`, `twin-adventure.unlock-all`,
   sound settings, `twin-adventure.text-speed`, `twin-adventure.guide-arrow`, `twin-adventure.look-*` (the seasonal looks), `twin-adventure.time-of-day`, the 1P/2P choice, the next scenario. The save file is all `twin-adventure.*`
-  keys as one JSON document.
+  keys as one JSON document. A fresh start (`fresh-start.ts`) erases all of them and loads the page again, so nothing
+  is left in memory either.
 - **Scenario:** pet, clues (icon and place), hiding place, which pet guides, music and jingle.
 - **Book** (`content/books.json`): title, cover, pages; a page is a string or `{ text, picture }`.
 - **Family** (`content/family.json`): display names, sprite and portrait keys. The game can be

@@ -91,6 +91,23 @@ export function clearSave(store: SaveStore | null): void {
   }
 }
 
+/** Erase everything the game keeps (every `twin-adventure.*` key, never another site's). False if the browser refused. */
+export function eraseAll(store: SaveStore | null): boolean {
+  latest = null;
+  if (!store) return true; // nothing is kept here
+  try {
+    const keys: string[] = [];
+    for (let i = 0; i < store.length; i++) {
+      const k = store.key(i);
+      if (k?.startsWith(KEY_PREFIX)) keys.push(k);
+    }
+    for (const k of keys) store.removeItem(k);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 /** A save from its JSON text, checked field by field; null if it isn't one. */
 export function parseSave(text: string): SaveData | null {
   let v: unknown;

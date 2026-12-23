@@ -1685,6 +1685,86 @@ test('the adventure is saved: a reload offers to continue where the twins were',
   expect(errors).toEqual([]);
 });
 
+test('a fresh start erases everything the game keeps, here and in another open tab, and opens like the first visit', async ({ browser, baseURL }) => {
+  // its own browser context, without the settings the other tests put in place on every load
+  const context = await browser.newContext({ baseURL, viewport: { width: 1194, height: 834 } });
+  const page = await context.newPage();
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const keys = (p: Page) => p.evaluate(() => Object.keys(localStorage));
+  const labels = () => page.evaluate(() => (window as any).game.scene.getScene('hud').menu.buttons.map((b: any) => b.box.list[1].text) as string[]);
+  const tap = async (label: string) => {
+    const at = await page.evaluate((label) => {
+      const hud = (window as any).game.scene.getScene('hud');
+      const b = hud.menu.buttons.find((b: any) => b.box.list[1].text === label);
+      return { x: (b.box.x * 2) / hud.scale.width, y: (b.box.y * 2) / hud.scale.height };
+    }, label);
+    const box = (await page.locator('canvas').boundingBox())!;
+    await page.mouse.click(box.x + box.width * at.x, box.y + box.height * at.y);
+    await page.waitForTimeout(100);
+  };
+  const begin = async (p: Page) => {
+    await expect.poll(() => activeScenes(p), { timeout: 20_000 }).toContain('title');
+    await p.locator('canvas').click({ position: { x: 60, y: 60 } });
+    await expect.poll(() => activeScenes(p), { timeout: 20_000 }).toContain('hud');
+  };
+
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  expect(await keys(page)).toEqual([]); // a first visit
+  await page.evaluate(() => {
+    const put = (k: string, v: string) => localStorage.setItem(`twin-adventure.${k}`, v);
+    put('save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' }, hoops: { state: 'done' } } }));
+    put('stickers', '["horse"]');
+    put('unlock-all', '1');
+    put('fish-book', '["queen"]');
+    put('pancakes', '8');
+    put('volume', '0.25');
+    put('text-speed', 'fast');
+  });
+  await page.goto('/?from=elsewhere');
+  await begin(page);
+  // the game is open in a second tab too, in the middle of the same adventure
+  const other = await context.newPage();
+  await other.goto('/');
+  await begin(other);
+  await page.bringToFront();
+
+  await page.keyboard.press('Escape');
+  await tap('Save file');
+  await tap('Fresh start');
+  expect(await labels()).toEqual(['No, keep it all', 'Yes, erase it all']);
+  await tap('No, keep it all');
+  expect(await labels()).toContain('Download save file');
+  await tap('Fresh start');
+  await tap('Yes, erase it all');
+  expect(await labels()).toEqual(['Erase everything', 'No, keep it all']); // traded places
+  await page.keyboard.press('Enter'); // "No" is the one picked
+  expect(await labels()).toContain('Download save file');
+  expect(await keys(page)).toContain('twin-adventure.save');
+
+  await tap('Fresh start');
+  await tap('Yes, erase it all');
+  await tap('Erase everything');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(other).toHaveURL(/\/$/);
+  for (const p of [page, other]) {
+    await expect.poll(() => activeScenes(p).catch(() => []), { timeout: 20_000 }).toEqual(['title']);
+  }
+  await page.waitForTimeout(11_000); // longer than the 10 seconds between autosaves
+  expect(await keys(page)).toEqual([]);
+  // a new adventure, with nothing carried over
+  await begin(page);
+  await expect.poll(() => stage(page)).toBe('intro');
+  await expect.poll(async () => JSON.parse(await page.evaluate(() => localStorage.getItem('twin-adventure.save') ?? '{}')).quests?.lost_pet?.state, { timeout: 15_000 }).toBe('active');
+  expect(await page.evaluate(() => (window as any).game.sound.volume)).toBe(1);
+  for (const k of ['stickers', 'unlock-all', 'fish-book', 'pancakes', 'volume', 'text-speed']) {
+    expect([null, '[]'], k).toContain(await page.evaluate((k) => localStorage.getItem(`twin-adventure.${k}`), k));
+  }
+  expect(errors).toEqual([]);
+  await context.close();
+});
+
 test('golf with Dad: the range and the course open, a swing is two presses, and Done hands the game back', async ({ page }) => {
   const errors: string[] = [];
   page.on('pageerror', (e) => errors.push(e.message));

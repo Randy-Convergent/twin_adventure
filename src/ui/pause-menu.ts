@@ -30,6 +30,8 @@ export interface PauseMenuHandlers {
   exportSave(): void;
   /** Ask for a save file and load it; `failed` runs if the file isn't a save file. */
   importSave(failed: () => void): void;
+  /** Erase everything the game keeps and open it like new; `failed` runs if the browser refuses. */
+  freshStart(failed: () => void): void;
 }
 
 const PANEL = 0x1d1b2e;
@@ -45,7 +47,7 @@ type Button = { box: Phaser.GameObjects.Container; bg: Phaser.GameObjects.Rectan
 /**
  * The pause menu: a dark panel over the game with big buttons (tap them, or use the arrow keys and
  * Enter). Pages: the main list, Controls, Settings (sound, text speed, the yellow arrow, the snow, Christmas lights, day and night), Save file (download or load
- * one), and "Are you sure?" before starting over.
+ * one, or a fresh start, which asks twice), and "Are you sure?" before starting over.
  *
  * Phaser idea: everything sits in one Container at a high depth, drawn by the HUD scene (which keeps
  * running) while the World scene is paused underneath. A full-screen interactive rectangle at the back
@@ -207,8 +209,40 @@ export class PauseMenu {
     this.button(width / 2, 216, 260, 'Load a save file', () => {
       this.handlers.importSave(() => note.setText("That file isn't a save file from this game.\nNothing was changed."));
     });
-    this.button(width / 2, 272, 180, 'Back', () => this.showMain());
+    this.button(width / 2 - 100, 272, 180, 'Back', () => this.showMain());
+    this.button(width / 2 + 100, 272, 180, 'Fresh start', () => this.showFreshStart());
     this.highlight(0);
+  }
+
+  /** What a fresh start erases, and the first of two questions. "No" is picked to start with on both. */
+  private showFreshStart(): void {
+    this.reset('confirm', 'Fresh start?');
+    const { width } = viewSize(this.scene);
+    this.add(this.scene.add.text(width / 2, 130, [
+      'This erases everything the game keeps on this device:',
+      'the adventure, quests, stickers, books, fish, scores',
+      'and settings. The game will be like new.',
+      '',
+      'To keep a copy, download a save file first.',
+    ], { fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center' }).setOrigin(0.5));
+    this.button(width / 2 - 100, 220, 180, 'No, keep it all', () => this.showSave());
+    this.button(width / 2 + 100, 220, 180, 'Yes, erase it all', () => this.showFreshStartSure());
+    this.highlight(0);
+  }
+
+  /** The second question. The buttons trade places, so a quick double tap lands on "No". */
+  private showFreshStartSure(): void {
+    this.reset('confirm', 'Are you really sure?');
+    const { width } = viewSize(this.scene);
+    const note = this.scene.add.text(width / 2, 130, "Everything will be gone.\nYou can't undo this.", {
+      fontFamily: FONT, fontSize: '14px', color: '#ffffff', align: 'center',
+    }).setOrigin(0.5);
+    this.add(note);
+    this.button(width / 2 - 100, 220, 180, 'Erase everything', () => {
+      this.handlers.freshStart(() => note.setText("This browser wouldn't erase it.\nClose the game, open it and try again."));
+    });
+    this.button(width / 2 + 100, 220, 180, 'No, keep it all', () => this.showSave());
+    this.highlight(1);
   }
 
   private showConfirm(action: 'restart'): void {
