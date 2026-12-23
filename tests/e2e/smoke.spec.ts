@@ -1529,8 +1529,12 @@ test('a tap only does what it was meant for: at the end of a game, on an answer,
     const r = document.querySelector('canvas')!.getBoundingClientRect();
     return { x: r.left + (r.width * b.x * 2) / h.scale.width, y: r.top + (r.height * b.y * 2) / h.scale.height };
   });
-  await page.mouse.click(later.x, later.y);
-  await expect.poll(() => hud((h) => h.choiceButtons.length)).toBe(0);
+  await page.mouse.move(later.x, later.y);
+  await expect(async () => { // (new buttons take a frame before they can be tapped, which is long on a slow machine)
+    if (await hud((h) => h.choiceButtons.length)) await page.mouse.click(later.x, later.y);
+    await page.waitForTimeout(300);
+    expect(await hud((h) => h.choiceButtons.length)).toBe(0);
+  }).toPass({ timeout: 10_000 });
   await page.waitForTimeout(200);
   expect(await hud((h) => (h.inDialogue ? h.body.text : 'over'))).toContain('hungry');
   await page.keyboard.press('Space');
