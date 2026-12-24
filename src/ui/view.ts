@@ -79,7 +79,7 @@ export function onNewSize(scene: Phaser.Scene, redraw: () => void): void {
   const check = () => {
     // The event also comes when nothing changed, and when only the canvas got finer or coarser (above).
     const now = viewSize(scene);
-    if (Math.abs(now.width - width) < 1 && Math.abs(now.height - height) < 1 && (sharp === 1 || wanted(scene) === fine)) return;
+    if (Math.abs(now.width - width) < 1 && Math.abs(now.height - height) < 1 && (tooSlow || wanted(scene) === fine)) return;
     stop();
     redraw();
   };

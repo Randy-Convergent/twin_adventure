@@ -1603,7 +1603,7 @@ test('opened with the iPad upright and then turned, the title screen shows every
 });
 
 test('the title screen has a canvas as fine as the screen, also after the window grows, and the map has the usual one', async ({ page }) => {
-  await page.setViewportSize({ width: 704, height: 396 }); // small: without a graphics chip a big fine canvas is too slow, and is given up
+  await page.setViewportSize({ width: 560, height: 315 }); // small: without a graphics chip a big fine canvas is too slow, and is given up
   await page.goto('/');
   await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
   /** The canvas's height, how high it should be to match the screen, and the screen's height in points. */
@@ -1611,7 +1611,7 @@ test('the title screen has a canvas as fine as the screen, also after the window
     const s = (window as any).game.scene.getScene(key);
     return [s.game.canvas.height, Math.round(window.innerHeight * devicePixelRatio), Math.round(s.scale.height / s.cameras.main.zoom)];
   }, scene);
-  await expect.poll(() => canvas('title')).toEqual([792, 792, 360]);
+  await expect.poll(() => canvas('title')).toEqual([720, 630, 360]); // the usual canvas is already finer than this window
   await page.setViewportSize({ width: 800, height: 450 }); // the same shape, so only the fineness changes
   await expect.poll(() => canvas('title')).toEqual([900, 900, 360]);
   await page.keyboard.press('Enter');
