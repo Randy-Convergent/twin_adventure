@@ -59,7 +59,7 @@ export class TitleScene extends Phaser.Scene {
         .setOrigin(0.5).setStroke('#000000', 4);
       const b = this.add.container(width / 2 + (i - (SCENARIOS.length - 1) / 2) * 124, PETS_Y, [bg, pic, name])
         .setSize(112, 44).setInteractive({ useHandCursor: true });
-      b.on('pointerdown', () => show(sc));
+      b.on('pointerdown', () => { if (!this.asking) show(sc); });
       return { sc, bg, b };
     });
     const show = (sc: Scenario) => {
@@ -114,7 +114,7 @@ export class TitleScene extends Phaser.Scene {
       pText.setText(n === 2 ? '2 players' : '1 player');
       pBg.setFillStyle(n === 2 ? 0x3a7d44 : 0x1d1b2e, n === 2 ? 0.95 : 0.85);
     };
-    playersButton.on('pointerdown', () => showPlayers(players === 1 ? 2 : 1));
+    playersButton.on('pointerdown', () => { if (!this.asking) showPlayers(players === 1 ? 2 : 1); });
     showPlayers(players);
     this.togglePlayers = () => showPlayers(players === 1 ? 2 : 1);
 
@@ -178,7 +178,8 @@ export class TitleScene extends Phaser.Scene {
    */
   private ask(pet: string, keep: () => void, startNew: () => void): ChoiceButtons {
     const { width, height } = viewSize(this);
-    // an interactive picture on top keeps taps from reaching the buttons under it
+    // An interactive picture on top keeps taps from reaching the buttons under it. (Phaser only counts it
+    // from the next frame on, so those buttons check `asking` too.)
     this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.6).setInteractive();
     const y = PETS_Y - 58;
     const panel = this.add.container(width / 2, y, [
