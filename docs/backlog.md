@@ -12,6 +12,7 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 
 | Bug | Status | Notes |
 |---|---|---|
+| The twins' eyes looked half shut and smeared on the title screen and the Christmas card | **Done** | Those screens drew the small walking frames at up to twice their size. They now use a standing picture of each person exported from the same drawings at exactly the size it is shown (`src/objects/standing.ts`). The drawings themselves are unchanged. |
 | The Christmas and birthday endings filled only part of the screen when the phone was turned after opening them | **Done** (#136) | They are drawn again for the new size, as far along as they were. So is "Lilly is home!". |
 | Picking another pet on the title screen replaced the saved adventure without asking | **Done** (#135) | It asks first. "Keep playing" is picked to start with, and a second tap in the same place can't answer. |
 | Opening the game with the iPad upright and then turning it left the bottom of the title screen out of sight (the line-up, "Tap to start", the players button) | **Done** (#134) | The title screen is drawn again when the screen changes shape, and keeps the pet and the number of players that were picked. |

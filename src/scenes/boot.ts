@@ -8,6 +8,7 @@ import { preview } from '../services/party';
 import { PARTIES, setParty } from '../services/parties';
 import { family, portraitKeys } from '../services/family';
 import { CAT, DOG, PERSON, makeAnims } from '../objects/character';
+import { PEOPLE, loadStanding } from '../objects/standing';
 import { NEIGHBOR_DOG, WALKERS } from '../objects/neighbors';
 import { CARS } from '../objects/cars';
 import { ANIMALS, makeAnimalAnims } from '../objects/herd';
@@ -34,9 +35,10 @@ export class BootScene extends Phaser.Scene {
     this.load.image('tiles', 'tilesets/neighborhood.png');
     this.load.spritesheet('tilesheet', 'tilesets/neighborhood.png', { frameWidth: 64, frameHeight: 64 });
     this.load.tilemapTiledJSON('map', `maps/${family.map}.tmj`);
-    for (const key of ['twin1', 'twin2', 'parent', 'parent2', 'friend1', 'friend2', 'friend3']) {
+    for (const key of PEOPLE) {
       this.load.spritesheet(key, `sprites/${key}.png`, { frameWidth: 64, frameHeight: 96 });
     }
+    loadStanding(this); // the same people, larger, for the title screen and the endings
     // the made-up neighbors who walk the sidewalks (objects/neighbors.ts) and the dog walker's dog
     for (const { key } of WALKERS) this.load.spritesheet(key, `sprites/${key}.png`, { frameWidth: 64, frameHeight: 96 });
     this.load.spritesheet(CARS.key, 'sprites/cars.png', { frameWidth: CARS.frameWidth, frameHeight: CARS.frameHeight }); // cars that drive by
@@ -62,7 +64,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
-    for (const key of ['twin1', 'twin2', 'parent', 'parent2', 'friend1', 'friend2', 'friend3']) makeAnims(this, key, PERSON);
+    for (const key of PEOPLE) makeAnims(this, key, PERSON);
     makeAnims(this, 'lilly', DOG, 10);
     for (const { key, rate } of WALKERS) makeAnims(this, key, PERSON, rate);
     makeAnims(this, NEIGHBOR_DOG, DOG, 10);

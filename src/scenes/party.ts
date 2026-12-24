@@ -5,6 +5,7 @@ import { afterParty, credits, isPlaceholder, letterPages, named, PartyShow, prev
 import { currentParty } from '../services/parties';
 import { birthdayLook } from '../objects/birthday-look';
 import { christmasLook } from '../objects/christmas-look';
+import { addStanding } from '../objects/standing';
 import { PARTY_COLORS, type PartyLook, type PartyProps } from '../objects/party-look';
 import { bus } from '../services/event-bus';
 import { faceFor, family } from '../services/family';
@@ -318,11 +319,11 @@ export class PartyScene extends Phaser.Scene {
     const mid = viewSize(this).width / 2;
     const stand = (sprite: string, x: number, y: number, scale: number) => {
       this.add.ellipse(mid + x, y - 1, 40 * scale, 9 * scale, 0x000000, 0.25);
-      return this.add.sprite(mid + x, y, sprite, 0).setOrigin(0.5, 1).setScale(scale).setData('y', y);
+      return addStanding(this, mid + x, y, sprite, scale).setOrigin(0.5, 1).setData('y', y);
     };
     this.people = GUESTS.map((g) => stand(g.who.sprite, g.x, this.floor + 16, 1));
     const { x, dy } = this.look.twins;
-    this.twins = family.twins.map((t, i) => stand(t.sprite, i ? x : -x, this.floor + dy, 1.05));
+    this.twins = family.twins.map((t, i) => stand(t.sprite, i ? x : -x, this.floor + dy, 1));
     for (const p of PETS) stand(p.sprite, p.x, this.floor + 52, p.scale).play(p.anim).setDepth(6);
   }
 

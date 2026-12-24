@@ -15,6 +15,7 @@ import { castLayout, castMembers } from '../services/cast';
 import { addMuteButton } from '../audio/mute-button';
 import { ChoiceButtons } from '../ui/choice-buttons';
 import { MUTE_KEY } from '../services/audio-plan';
+import { addStanding } from '../objects/standing';
 import { onNewSize, useUiCamera, viewSize } from '../ui/view';
 
 /** The row of pet buttons: how far down it is (points) and how big an area around it is only for picking a pet. */
@@ -92,8 +93,10 @@ export class TitleScene extends Phaser.Scene {
     const cast = castMembers();
     castLayout(cast.length, width).forEach((x, i) => {
       const m = cast[i]!;
-      const s = this.add.sprite(x, m.pet ? feet + 4 : feet, m.sprite, m.frame).setOrigin(0.5, 1).setScale(m.pet ? 0.7 : 0.75);
-      if (m.anim) s.play(m.anim);
+      if (m.pet) {
+        const s = this.add.sprite(x, feet + 4, m.sprite, m.frame).setOrigin(0.5, 1).setScale(0.7);
+        if (m.anim) s.play(m.anim);
+      } else addStanding(this, x, feet, m.sprite, 0.75).setOrigin(0.5, 1);
       this.add.text(x, feet + 8, m.name, { fontFamily: FONT, fontSize: '13px', color: '#ffffff', fontStyle: 'bold' })
         .setOrigin(0.5, 0).setStroke('#000000', 4);
     });
