@@ -12,6 +12,7 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 
 | Bug | Status | Notes |
 |---|---|---|
+| Picking another pet on the title screen replaced the saved adventure without asking | **Done** (#135) | It asks first. "Keep playing" is picked to start with, and a second tap in the same place can't answer. |
 | Opening the game with the iPad upright and then turning it left the bottom of the title screen out of sight (the line-up, "Tap to start", the players button) | **Done** (#134) | The title screen is drawn again when the screen changes shape, and keeps the pet and the number of players that were picked. |
 | The Quests page showed only the first seven quests, so once several were done it hid the ones still to do (and always the mystery key) | **Done** (#134) | What the twins can do now comes first, then the finished ones; "... and 8 more" when they don't all fit. |
 | The joystick could stay pressed when the game went into the background | **Done** (#134) | It is let go when the game is hidden. |
