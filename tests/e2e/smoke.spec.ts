@@ -1603,20 +1603,20 @@ test('opened with the iPad upright and then turned, the title screen shows every
 });
 
 test('the title screen has a canvas as fine as the screen, also after the window grows, and the map has the usual one', async ({ page }) => {
-  await page.setViewportSize({ width: 960, height: 540 });
+  await page.setViewportSize({ width: 704, height: 396 }); // small: without a graphics chip a big fine canvas is too slow, and is given up
   await page.goto('/');
   await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
   /** The canvas's height, how high it should be to match the screen, and the screen's height in points. */
   const canvas = (scene: string) => page.evaluate((key) => {
     const s = (window as any).game.scene.getScene(key);
-    return [s.scale.height, Math.round(window.innerHeight * devicePixelRatio), Math.round(s.scale.height / s.cameras.main.zoom)];
+    return [s.game.canvas.height, Math.round(window.innerHeight * devicePixelRatio), Math.round(s.scale.height / s.cameras.main.zoom)];
   }, scene);
-  await expect.poll(() => canvas('title')).toEqual([1080, 1080, 360]);
-  await page.setViewportSize({ width: 1280, height: 720 }); // the same shape, so only the fineness changes
-  await expect.poll(() => canvas('title')).toEqual([1440, 1440, 360]);
+  await expect.poll(() => canvas('title')).toEqual([792, 792, 360]);
+  await page.setViewportSize({ width: 800, height: 450 }); // the same shape, so only the fineness changes
+  await expect.poll(() => canvas('title')).toEqual([900, 900, 360]);
   await page.keyboard.press('Enter');
   await expect.poll(() => activeScenes(page)).toContain('hud');
-  await expect.poll(() => canvas('hud')).toEqual([720, 1440, 360]);
+  await expect.poll(() => canvas('hud')).toEqual([720, 900, 360]);
 });
 
 test('starting with another pet asks before it replaces the saved adventure, by touch, keys and controller', async ({ page }) => {
