@@ -970,13 +970,17 @@ def cube_shelf(img, d, w, h):
             else:  # gray bins
                 d.rectangle([x + 2, y + 4, x + 38, y + 29], fill=(208, 208, 208), outline=INK)
                 d.rectangle([x + 14, y + 9, x + 26, y + 13], fill=(150, 150, 154))
-    # a pale blue bunny blanket, folded on top
-    d.rounded_rectangle([12, 6, 84, 44], 9, fill=(168, 204, 220), outline=INK, width=2)
-    d.line([(16, 34), (80, 34)], fill=(132, 174, 194), width=2)
-    for x, y in ((28, 20), (49, 24), (69, 19)):
-        d.ellipse([x - 5, y - 2, x + 5, y + 6], fill=(250, 246, 240))
-        d.ellipse([x - 4, y - 9, x - 1, y], fill=(250, 246, 240))
-        d.ellipse([x + 1, y - 9, x + 4, y], fill=(250, 246, 240))
+    # a pale blue blanket, folded flat on top: white unicorns with pink manes, and little stars
+    d.rounded_rectangle([8, 24, 89, 52], 5, fill=(168, 204, 220), outline=INK, width=2)
+    d.line([(11, 47), (86, 47)], fill=(132, 174, 194), width=2)
+    for x in (22, 48, 74):
+        d.line([(x - 5, 32), (x - 9, 26)], fill=(236, 186, 84), width=2)  # horn
+        d.line([(x + 1, 30), (x + 5, 41)], fill=(236, 132, 168), width=4)  # mane
+        d.polygon([(x - 6, 33), (x, 30), (x + 3, 42), (x - 3, 42), (x - 4, 38), (x - 10, 39), (x - 11, 36)], fill=(252, 250, 246))
+        d.point((x - 4, 35), fill=INK)
+    for x, y in ((35, 29), (34, 41), (61, 29), (60, 41), (84, 41), (12, 42)):
+        d.line([(x - 2, y), (x + 2, y)], fill=(255, 236, 160))
+        d.line([(x, y - 2), (x, y + 2)], fill=(255, 236, 160))
 
 
 @thing(300, 166)

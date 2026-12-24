@@ -205,7 +205,7 @@ These flowers never need water. That's my kind of plant. # speaker: {leader}
 -> END
 
 === house_tall_shelf ===
-Fifteen little cubbies, and every one has a treasure in it. # speaker: {leader}
+I count fifteen little cubbies. I counted twice to be sure! # speaker: {leader}
 -> END
 
 === house_mini_trampoline ===
@@ -246,7 +246,7 @@ Yarn! We could knit a hat. A very tiny hat for {cat}. # speaker: {leader}
 -> END
 
 === house_cube_shelf ===
-There are bunnies on this blanket. I count three. # speaker: {leader}
+Unicorns AND stars on one blanket. That's the best kind! # speaker: {leader}
 -> END
 
 === house_front_desk ===
