@@ -1685,7 +1685,7 @@ test('starting with another pet asks before it replaces the saved adventure, by 
   await expect.poll(asking).toMatchObject({ picked: 0, ready: true });
   await press([], 1);
   await expect.poll(asking).toMatchObject({ picked: 1 });
-  await press([0]);
+  await press([9]); // Start answers too
   await expect.poll(() => activeScenes(page)).toContain('world');
   await expect.poll(chosen).toEqual(['stormy', 'intro']);
 

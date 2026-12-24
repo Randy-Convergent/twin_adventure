@@ -213,7 +213,7 @@ export class TitleScene extends Phaser.Scene {
     this.pads.forEach((r, i) => {
       r.read(pads[i]);
       const p = r.pressed;
-      if (this.asking) return this.asking.pad(r.push, p.has(PAD.a));
+      if (this.asking) return this.asking.pad(r.push, p.has(PAD.a) || p.has(PAD.start));
       if (r.push) this.pickPet(choicePush(r.push) === 'prev' ? -1 : 1);
       if (p.has(PAD.y)) this.togglePlayers();
       if (p.has(PAD.a) || p.has(PAD.start)) this.start();
