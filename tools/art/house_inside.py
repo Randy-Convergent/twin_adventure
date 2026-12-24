@@ -118,12 +118,12 @@ def floor_wood(size, rnd):
     return img
 
 
-def floor_carpet(size, rnd):
-    img = Image.new("RGB", size, (190, 180, 167))
+def floor_carpet(size, rnd, color=(190, 180, 167)):
+    img = Image.new("RGB", size, color)
     px = img.load()
     for _ in range(size[0] * size[1] // 9):
         x, y = rnd.randrange(size[0]), rnd.randrange(size[1])
-        px[x, y] = shade((190, 180, 167), rnd.choice((0.93, 0.96, 1.05)))
+        px[x, y] = shade(color, rnd.choice((0.93, 0.96, 1.05)))
     return img
 
 
@@ -167,6 +167,7 @@ def rooms(house):
     art = Image.new("RGB", (w, h), INK)
     kinds = {"wood": floor_wood((w, h), rnd), "carpet": floor_carpet((w, h), rnd)}
     kinds["stairs"] = kinds["carpet"]
+    kinds["carpet_brown"] = floor_carpet((w, h), random.Random(8), (166, 153, 143))
     for f in house["floors"]:
         r = [round(v * T) for v in f["rect"]]
         fd.rectangle([r[0], r[1], r[2] - 1, r[3] - 1], fill=255)
@@ -224,6 +225,16 @@ def rooms(house):
     d.rectangle([pantry[0] * T + 6, pantry[1] * T + 1, pantry[2] * T - 6, pantry[1] * T + 8], fill=WHITE, outline=INK)
     x0, y0, x1, y1 = rects["side_hall"]
     wall_door(d, x0 + 160, y0 - 1)
+    # the front room: its doorway's white frame, and its window on our side of the room, where only the
+    # top of the frame and the dark curtains show
+    x0, y0, x1, y1 = rects["front_room_door"]
+    d.rectangle([x0 - 2, y1 - 3, x1 + 2, y1 + 8], fill=TRIM, outline=INK, width=2)
+    d.rectangle([x0, y0, x0 + 3, y1 - 4], fill=(112, 102, 96))
+    x0, y0, x1, y1 = rects["front_room"]
+    a, b = round(5.4 * T), round(8.6 * T)
+    d.rectangle([a, y1 - 1, b, y1 + 11], fill=TRIM, outline=INK, width=2)
+    for x in range(a + 4, b - 6, 8):
+        d.ellipse([x, y1 - 1, x + 9, y1 + 8], fill=(86, 84, 90), outline=INK)
     # windows, then what hangs around them
     wins = {v["id"]: v["rect"] for v in house["windows"]}
     for k, bars in (("living_window", 3), ("slider", 2), ("kitchen_window", 1), ("bathroom_window", 1)):
@@ -693,17 +704,6 @@ def leashes(img, d, w, h):
         d.line([(w - 5, 9), (x, 20), (x - 2, n), (x + 5, n + 7), (x + 7, 22), (w - 5, 10)], fill=c, width=4, joint="curve")
 
 
-@thing(22, 156)
-def glass_doors(img, d, w, h):
-    """Two glass doors with white curtains in the hall's left wall, closed, seen from the edge."""
-    d.rectangle([0, 0, w - 3, h - 1], fill=TRIM, outline=INK, width=2)
-    for y0, y1 in ((8, h // 2 - 2), (h // 2 + 2, h - 8)):
-        d.rectangle([9, y0, w - 4, y1], fill=WHITE, outline=INK, width=2)
-        d.rectangle([12, y0 + 7, w - 7, y1 - 7], fill=(196, 210, 220))
-    for y in (h // 2 - 12, h // 2 + 8):
-        d.ellipse([w - 7, y, w, y + 7], fill=INK)
-
-
 @thing(112, 58)
 def mat(img, d, w, h):
     d.rounded_rectangle([1, 1, w - 2, h - 2], 4, fill=(74, 68, 66), outline=INK, width=2)
@@ -763,6 +763,251 @@ def vase(img, d, w, h):
     d.rounded_rectangle([12, 56, w - 13, h - 2], 8, fill=(66, 46, 42), outline=INK, width=2)
     for y, c in ((74, (178, 90, 60)), (86, (96, 128, 92)), (98, (178, 90, 60))):
         d.line([(14, y), (w - 15, y)], fill=c, width=4)
+
+
+# ------------------------------------------------------------------ front room
+BOOKS = [(52, 58, 84), (120, 48, 52), (58, 96, 82), (206, 190, 156), (44, 44, 54), (176, 116, 62), (92, 112, 150), (222, 216, 204), (104, 72, 110)]
+
+
+def book_row(d, x0, x1, foot, tall, rnd):
+    """Books standing in a row (no words on them)."""
+    x = x0
+    while x < x1 - 3:
+        w, h = min(rnd.randint(3, 6), x1 - x), tall - rnd.randint(0, 5)
+        c = rnd.choice(BOOKS)
+        d.rectangle([x, foot - h, x + w - 1, foot], fill=c)
+        d.line([(x, foot - h), (x, foot)], fill=shade(c, 0.65))
+        if w > 4:
+            d.line([(x + 1, foot - h + 4), (x + w - 1, foot - h + 4)], fill=shade(c, 1.5))
+        x += w
+
+
+@thing(168, 152)
+def bookcases(img, d, w, h):
+    rnd = random.Random(21)
+    top = 32
+    for k in range(2):
+        a = 1 + k * 83
+        d.rectangle([a, top, a + 82, h - 2], fill=(206, 164, 112), outline=INK, width=2)
+        for r in range(4):
+            y = top + 6 + r * 28
+            d.rectangle([a + 6, y, a + 77, y + 23], fill=(94, 78, 66))
+            book_row(d, a + 7, a + 76 - rnd.randint(0, 12), y + 23, 20, rnd)
+    # on top: a ship picture, a long row of matching old books, and a gold clock under glass
+    d.rectangle([8, 8, 32, top], fill=(48, 44, 50), outline=INK)
+    d.rectangle([12, 12, 28, top - 4], fill=(226, 218, 200))
+    d.polygon([(15, 24), (20, 15), (25, 24)], fill=(150, 140, 128))
+    d.line([(14, 26), (26, 26)], fill=(92, 84, 80), width=2)
+    for k in range(13):
+        x = 38 + k * 6
+        d.rectangle([x, 12, x + 5, top], fill=(44, 66, 58), outline=(28, 40, 38))
+        for y in (16, 26):
+            d.line([(x + 1, y), (x + 4, y)], fill=(214, 180, 96))
+    d.rounded_rectangle([130, 1, 154, top - 3], 11, fill=(214, 228, 232), outline=METAL_DK, width=2)
+    d.rectangle([128, top - 5, 156, top], fill=(206, 166, 84), outline=INK)
+    d.ellipse([134, 5, 150, 21], fill=(252, 248, 236), outline=(190, 146, 66), width=2)
+    d.line([(142, 13), (142, 8)], fill=INK)
+    d.line([(142, 13), (146, 14)], fill=INK)
+    for x in (137, 142, 147):
+        d.ellipse([x - 2, 23, x + 2, 27], fill=(226, 186, 96))
+
+
+@thing(98, 152)
+def tall_shelf(img, d, w, h):
+    d.rectangle([1, 1, w - 2, h - 2], fill=WHITE, outline=INK, width=2)
+    rnd = random.Random(5)
+    for r in range(5):
+        for c in range(3):
+            x, y = 6 + c * 30, 6 + r * 29
+            d.rectangle([x, y, x + 25, y + 24], fill=(150, 146, 146), outline=WHITE_DK)
+            d.rectangle([x + 1, y + 1, x + 24, y + 5], fill=(122, 118, 120))
+            foot, kind = y + 24, (r * 3 + c) % 7
+            if kind == 0:  # board games in a pile
+                for k, col in enumerate(((86, 130, 160), (222, 190, 110), (150, 84, 90))):
+                    d.rectangle([x + 3, foot - 6 - k * 6, x + 22, foot - k * 6], fill=col, outline=INK)
+            elif kind == 1:
+                d.rectangle([x + 4, foot - 14, x + 21, foot], fill=(58, 58, 68), outline=INK)
+            elif kind == 2:  # a rolled-up bag
+                d.ellipse([x + 3, foot - 14, x + 23, foot], fill=(66, 92, 140), outline=INK)
+            elif kind == 3:
+                book_row(d, x + 3, x + 22, foot - 1, 17, rnd)
+            elif kind == 4:  # a pink basket
+                d.rectangle([x + 3, foot - 13, x + 22, foot], fill=(222, 96, 130), outline=INK)
+                for k in range(3):
+                    d.ellipse([x + 6 + k * 5, foot - 9, x + 9 + k * 5, foot - 5], fill=(150, 56, 88))
+            elif kind == 5:  # little jars
+                for k, col in enumerate(((214, 170, 110), (110, 160, 140), (236, 226, 206))):
+                    d.rectangle([x + 3 + k * 7, foot - 9, x + 8 + k * 7, foot], fill=col, outline=INK)
+            else:  # a hat
+                d.ellipse([x + 3, foot - 5, x + 23, foot], fill=(196, 160, 116), outline=INK)
+                d.pieslice([x + 7, foot - 14, x + 19, foot + 6], 180, 360, fill=(196, 160, 116), outline=INK)
+
+
+@thing(80, 86)
+def mini_trampoline(img, d, w, h):
+    shadow(img, 8, h - 10, w - 6, h - 1)
+    d.ellipse([1, 1, w - 2, h - 3], fill=(236, 108, 138), outline=INK, width=2)
+    for k in range(28):  # the cover's gathers
+        a = k * math.tau / 28
+        d.line([(w / 2 + math.cos(a) * 28, h / 2 + math.sin(a) * 31), (w / 2 + math.cos(a) * 36, h / 2 + math.sin(a) * 38)], fill=(204, 80, 112))
+    d.ellipse([13, 13, w - 14, h - 16], fill=(44, 44, 52), outline=INK, width=2)
+    d.arc([20, 20, w - 21, h - 23], 200, 280, fill=(78, 78, 90), width=3)
+
+
+@thing(48, 48)
+def dartboard(img, d, w, h):
+    d.ellipse([1, 1, w - 2, h - 2], fill=(34, 34, 40), outline=INK)
+    for k in range(20):
+        a = k * 18 - 9
+        d.pieslice([6, 6, w - 7, h - 7], a, a + 18, fill=((236, 220, 180), (48, 46, 50))[k % 2])
+        for r in (6, 14):
+            d.arc([r, r, w - 1 - r, h - 1 - r], a, a + 18, fill=((190, 60, 56), (64, 134, 84))[k % 2], width=2)
+    d.ellipse([20, 20, w - 21, h - 21], fill=(64, 134, 84), outline=INK)
+    d.ellipse([22, 22, w - 23, h - 23], fill=(200, 60, 56))
+
+
+@thing(50, 62)
+def navy_wings(img, d, w, h):
+    """A grandpa's ribbons and gold pilot wings, in a frame."""
+    gold, gold_dk = (240, 200, 96), (170, 124, 44)
+    d.rectangle([1, 1, w - 2, h - 2], fill=(120, 84, 56), outline=INK, width=2)
+    d.rectangle([5, 5, w - 6, h - 6], fill=(34, 46, 82), outline=(214, 180, 96))
+    bars = [((190, 52, 56), (244, 236, 220)), ((90, 140, 200), (244, 236, 220)), ((240, 200, 96), (64, 124, 84)), ((64, 124, 84), (240, 200, 96)), ((190, 52, 56), (240, 200, 96))]
+    for k, (a, b) in enumerate(bars):  # two on top, three below
+        x, y = (14 + k * 11, 11) if k < 2 else (8 + (k - 2) * 11, 18)
+        d.rectangle([x, y, x + 10, y + 5], fill=a)
+        d.rectangle([x + 4, y, x + 6, y + 5], fill=b)
+    for s in (-1, 1):
+        for k, (reach, y) in enumerate(((17, 35), (14, 39), (10, 43))):
+            d.line([(25 + s * 3, 40 + k), (25 + s * reach, y)], fill=gold_dk, width=5)
+            d.line([(25 + s * 3, 40 + k), (25 + s * reach, y)], fill=gold, width=3)
+    d.polygon([(21, 36), (29, 36), (29, 43), (25, 48), (21, 43)], fill=gold, outline=gold_dk)
+
+
+@thing(58, 114)
+def hiking_packs(img, d, w, h):
+    """Two big backpacks for hiking, hung one over the other on the wall."""
+    d.rectangle([24, 0, 34, 6], fill=METAL_DK, outline=INK)
+    for x, y, bw, bh, c in ((12, 58, 34, 52, (184, 84, 56)), (8, 6, 42, 60, (52, 144, 184))):
+        for sx, tx in ((x + 3, x - 4), (x + bw - 3, x + bw + 4)):
+            d.line([(sx, y + 14), (tx, y + bh - 6)], fill=(50, 50, 60), width=4)
+        d.rounded_rectangle([x, y, x + bw, y + bh], 12, fill=c, outline=INK, width=2)
+        d.rounded_rectangle([x + 3, y + 2, x + bw - 3, y + 17], 8, fill=shade(c, 1.15), outline=INK)
+        d.rounded_rectangle([x + 7, y + bh // 2, x + bw - 7, y + bh - 6], 6, fill=shade(c, 0.85), outline=INK)
+        for sx in (x + 11, x + bw - 12):
+            d.line([(sx, y + 17), (sx, y + bh // 2)], fill=(232, 226, 212), width=2)
+
+
+@thing(68, 122)
+def glass_doors(img, d, w, h):
+    """One of the front room's two glass doors, folded open against the wall: a white curtain behind its glass."""
+    d.rectangle([1, 1, w - 2, h - 2], fill=WHITE, outline=INK, width=2)
+    d.rectangle([11, 10, w - 12, h - 20], fill=(226, 232, 236), outline=TRIM_DK, width=2)
+    for x in range(17, w - 14, 7):
+        d.line([(x, 13), (x, h - 23)], fill=(202, 210, 216), width=2)
+    d.rectangle([12, 11, w - 13, 20], fill=(244, 246, 248), outline=(202, 210, 216))
+    d.ellipse([3, h // 2 + 6, 10, h // 2 + 13], fill=INK)
+    for y in (18, h - 34):
+        d.rectangle([w - 5, y, w - 2, y + 12], fill=INK)
+
+
+@thing(106, 68)
+def dog_bed(img, d, w, h):
+    shadow(img, 2, h - 16, w - 2, h - 1)
+    d.rounded_rectangle([1, 3, w - 2, h - 4], 14, fill=(74, 75, 84), outline=INK, width=2)
+    d.rounded_rectangle([6, 6, w - 7, h - 18], 12, fill=(112, 113, 122), outline=INK)
+    d.rounded_rectangle([16, 15, w - 17, h - 17], 9, fill=(92, 93, 102), outline=INK)
+    for x, y in ((34, 26), (52, 34), (70, 26)):
+        d.arc([x, y, x + 14, y + 8], 180, 340, fill=(116, 117, 126), width=2)
+    d.line([(36, h - 11), (w - 37, h - 11)], fill=(100, 101, 110), width=2)
+
+
+@thing(238, 176)
+def bed(img, d, w, h):
+    """A big bed, all made up, its pillows at the right by the wall."""
+    d.rectangle([3, 60, w - 3, h - 2], fill=(60, 56, 62), outline=INK, width=2)
+    d.rounded_rectangle([2, 14, w - 3, h - 12], 10, fill=(236, 233, 226), outline=INK, width=2)
+    d.line([(150, h - 34), (w - 6, h - 34)], fill=(206, 202, 196), width=2)
+    for y in (20, 80):
+        d.rounded_rectangle([w - 58, y, w - 9, y + 54], 12, fill=(92, 94, 108), outline=INK, width=2)
+        d.arc([w - 52, y + 6, w - 16, y + 48], 190, 280, fill=(122, 124, 138), width=3)
+    green = (172, 200, 162)
+    d.rounded_rectangle([1, 11, 160, h - 8], 10, fill=green, outline=INK, width=2)  # a soft green quilt
+    for x in range(26, 140, 28):
+        d.line([(x, 16), (x, h - 14)], fill=shade(green, 0.9), width=2)
+    for y in range(36, h - 36, 28):
+        d.line([(6, y), (138, y)], fill=shade(green, 0.9), width=2)
+    d.rectangle([140, 13, 159, h - 10], fill=(226, 236, 218), outline=INK)
+    d.line([(4, h - 34), (138, h - 34)], fill=shade(green, 0.78), width=2)
+    d.rounded_rectangle([12, 9, 62, h - 6], 6, fill=(242, 212, 146), outline=INK, width=2)  # a yellow blanket across the foot
+    for x in (24, 37, 50):
+        d.line([(x, 14), (x, h - 12)], fill=(222, 188, 120), width=2)
+    d.line([(14, h - 34), (60, h - 34)], fill=(204, 168, 104), width=2)
+
+
+@thing(60, 70)
+def side_table(img, d, w, h):
+    box(d, 2, 22, w - 3, h - 2, (150, 154, 160), (124, 128, 136), 28)
+    panel(d, 8, h - 27, w - 9, h - 10, (136, 140, 148))
+    d.ellipse([w // 2 - 3, h - 21, w // 2 + 3, h - 15], fill=INK)
+    d.ellipse([12, 14, 48, 38], fill=(150, 100, 62), outline=INK, width=2)  # a woven basket with yarn in it
+    for x, y, c in ((18, 10, (190, 84, 96)), (30, 8, (96, 140, 176)), (25, 16, (240, 204, 120))):
+        d.ellipse([x, y, x + 14, y + 13], fill=c, outline=INK)
+        d.arc([x + 3, y + 3, x + 12, y + 11], 160, 320, fill=shade(c, 1.25))
+    d.arc([12, 14, 48, 38], 0, 180, fill=(188, 136, 88), width=4)
+
+
+@thing(98, 128)
+def cube_shelf(img, d, w, h):
+    box(d, 1, 26, w - 2, h - 2, TRIM, WHITE, 76)
+    for r in range(2):
+        for c in range(2):
+            x, y = 7 + c * 43, 56 + r * 35
+            d.rectangle([x, y, x + 40, y + 30], fill=(150, 146, 146), outline=WHITE_DK)
+            if (r, c) == (0, 1):  # a cozy red blanket
+                d.rounded_rectangle([x + 5, y + 10, x + 35, y + 29], 6, fill=(132, 46, 62), outline=INK)
+                d.line([(x + 9, y + 19), (x + 31, y + 19)], fill=(168, 74, 88), width=2)
+            else:  # gray bins
+                d.rectangle([x + 2, y + 4, x + 38, y + 29], fill=(208, 208, 208), outline=INK)
+                d.rectangle([x + 14, y + 9, x + 26, y + 13], fill=(150, 150, 154))
+    # a pale blue bunny blanket, folded on top
+    d.rounded_rectangle([12, 6, 84, 44], 9, fill=(168, 204, 220), outline=INK, width=2)
+    d.line([(16, 34), (80, 34)], fill=(132, 174, 194), width=2)
+    for x, y in ((28, 20), (49, 24), (69, 19)):
+        d.ellipse([x - 5, y - 2, x + 5, y + 6], fill=(250, 246, 240))
+        d.ellipse([x - 4, y - 9, x - 1, y], fill=(250, 246, 240))
+        d.ellipse([x + 1, y - 9, x + 4, y], fill=(250, 246, 240))
+
+
+@thing(300, 166)
+def corner_desk(img, d, w, h):
+    """An L-shaped desk: along the window on our side, and up the right wall."""
+    cream, side = (226, 214, 194), (196, 182, 162)
+    # a dark wooden chair, tucked in on the far side
+    d.rounded_rectangle([84, 40, 136, 104], 6, fill=(74, 56, 48), outline=INK, width=2)
+    for y in (49, 63, 77):
+        d.rectangle([91, y, 129, y + 8], fill=(104, 80, 66), outline=INK)
+    d.rectangle([2, 86, w - 2, h - 2], fill=side, outline=INK, width=2)
+    d.polygon([(2, 86), (212, 86), (218, 80), (218, 12), (224, 6), (w - 2, 6), (w - 2, h - 34), (2, h - 34)], fill=cream, outline=INK)
+    d.line([(5, 89), (210, 89)], fill=shade(cream, 1.08), width=2)
+    for a, b in ((10, 82), (w - 86, w - 10)):  # drawers
+        panel(d, a, h - 29, b, h - 8, (212, 199, 178))
+        d.line([((a + b) // 2 - 8, h - 19), ((a + b) // 2 + 8, h - 19)], fill=INK, width=2)
+    d.rectangle([90, h - 29, w - 94, h - 5], fill=(84, 76, 74))
+    # the back of a screen, a silver lamp, pencils, a drawing and a little pile of books
+    d.rounded_rectangle([146, 58, 210, 104], 3, fill=(48, 50, 60), outline=INK, width=2)
+    d.rectangle([172, 102, 184, 114], fill=(48, 50, 60), outline=INK)
+    d.ellipse([240, 36, 272, 50], fill=METAL, outline=INK, width=2)
+    d.line([(262, 42), (262, 4), (244, 4)], fill=METAL_DK, width=4)
+    d.polygon([(238, 4), (250, 4), (254, 16), (234, 16)], fill=METAL, outline=INK)
+    d.ellipse([239, 14, 249, 23], fill=(255, 240, 190), outline=INK)
+    for x, c in ((276, (240, 190, 80)), (281, (90, 150, 200)), (286, (206, 90, 100))):
+        d.line([(x + 1, 66), (x, 50)], fill=c, width=3)
+    d.rounded_rectangle([272, 60, 291, 78], 3, fill=(52, 52, 62), outline=INK, width=2)
+    d.rectangle([232, 62, 260, 82], fill=(250, 248, 240), outline=INK)
+    d.arc([238, 67, 254, 83], 180, 350, fill=(120, 150, 190), width=2)
+    for k, c in enumerate(((92, 112, 150), (176, 84, 76), (222, 206, 160))):
+        d.rectangle([28 + k * 2, 108 - k * 7, 72 - k * 3, 115 - k * 7], fill=c, outline=INK)
 
 
 def pack(images):

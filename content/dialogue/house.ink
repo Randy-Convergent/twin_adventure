@@ -164,7 +164,7 @@ That's the door to the garage. It's full of bikes and boxes. # speaker: {leader}
 -> END
 
 === house_glass_doors ===
-The curtains are closed. Let's not bother anybody in there. # speaker: {leader}
+Two glass doors that open at the same time. So fancy! # speaker: {leader}
 -> END
 
 === house_side_door ===
@@ -193,6 +193,67 @@ Um. Knock first next time! # speaker: {leader}
 
 === house_vase ===
 These flowers never need water. That's my kind of plant. # speaker: {leader}
+-> END
+
+// ---------------------------------------------------------------- front room
+=== house_bookcases ===
+{ shuffle:
+- So many books! I bet it would take a hundred years to read them all. # speaker: {leader}
+- Shh. Listen. The gold clock goes tick, tick, tick. # speaker: {other}
+- These old books all match. They look like they know secrets. # speaker: {leader}
+}
+-> END
+
+=== house_tall_shelf ===
+Fifteen little cubbies, and every one has a treasure in it. # speaker: {leader}
+-> END
+
+=== house_mini_trampoline ===
+{ shuffle:
+- Boing, boing... It's a trampoline just my size! # speaker: {leader}
+- The big one is outside. This one is for rainy days. # speaker: {other}
+- See the dartboard up there? The red dot in the middle is the best spot. # speaker: {leader}
+}
+-> END
+
+// The family's own story, told by the parent. Keep it to exactly these facts.
+=== house_navy_wings ===
+These are Grandpa Ralph's Navy ribbons and gold pilot wings. # speaker: {leader}
+He flew planes in Korea and Vietnam. # speaker: {other}
+He served for 30 years and retired as a captain. # speaker: {leader}
+-> END
+
+=== house_hiking_packs ===
+{ shuffle:
+- These are for hiking. This one is almost as big as me! # speaker: {leader}
+- Snacks go in first. That's the most important hiking rule. # speaker: {other}
+}
+-> END
+
+=== house_dog_bed ===
+{ shuffle:
+- This is {dog}'s bed. It's squishy. I checked. # speaker: {leader}
+- {dog} has the softest bed in the whole house. # speaker: {other}
+}
+-> END
+
+=== house_bed ===
+{ sky == "night":This bed looks so cozy. I could fall asleep right... now.|One big flop? No. Somebody just made it.} # speaker: {leader}
+-> END
+
+=== house_side_table ===
+Yarn! We could knit a hat. A very tiny hat for {cat}. # speaker: {leader}
+-> END
+
+=== house_cube_shelf ===
+There are bunnies on this blanket. I count three. # speaker: {leader}
+-> END
+
+=== house_front_desk ===
+{ shuffle:
+- This desk goes around the corner. We could both draw at the same time! # speaker: {leader}
+- Paper, pencils and a good lamp. Let's draw something later. # speaker: {other}
+}
 -> END
 
 // ---------------------------------------------------------------- the pets, when they are in

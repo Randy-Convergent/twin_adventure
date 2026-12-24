@@ -74,6 +74,7 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 | Skateboarding, and a game at the local skate park | **Idea** | Skateboards for the twins, and a minigame at the skate park. Needs its own unlock quest and tune. |
 | Roller blading, and a roller derby game at a roller rink | **Idea** | Roller blades for the twins, and a derby at the rink with playful bumping, as in real roller derby (the parent said some hitting and bumping is fine here). Needs its own unlock quest and tune. |
 | Kayaking | **Idea** | A kayaking minigame. Needs its own unlock quest and tune. |
+| Fly a Navy plane, like their grandpa | **Idea** | A flying minigame, non-violent. Ideas, not decided: loops, flying through rings, a landing on an aircraft carrier, and a quest that starts at the ribbons and wings in the front room of the house. Needs its own unlock quest and tune. |
 | More stages for Cubby and the bird | **Open** | After Christmas. More stages to fly through in the bird chase. |
 | A camera and a photo album | **Open** | After Christmas. The twins earn a camera through a quest. The pictures they take with it are saved in a photo album to look at later, and so are the pictures from the drone. |
 
@@ -97,7 +98,7 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 
 | Idea | Status | Notes |
 |---|---|---|
-| Inside the family's house | **In review** | Walk up against the front door to go in: a hall, living room, dining room, kitchen, bathroom and closet, with about 30 things to look at and the pets that are home. The Christmas tree and stockings are out while the Christmas lights are on. The stairs, the garage and the room behind the glass doors stay closed for now. |
+| Inside the family's house | **In review** | Walk up against the front door to go in: a hall, living room, dining room, kitchen, bathroom, closet and front room, with about 40 things to look at and the pets that are home. The Christmas tree and stockings are out while the Christmas lights are on. The stairs and the garage stay closed for now. |
 | A surprise relative inside the house | **Idea** | Can be built once the house interior is in. |
 | Friends' houses, when a friend invites the twins in | **Idea** | |
 | The local grocery store, with shopping | **Idea** | Extends the map. Needs money and a real inventory first. |

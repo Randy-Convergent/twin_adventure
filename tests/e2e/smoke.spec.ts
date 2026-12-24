@@ -4956,6 +4956,10 @@ test('inside the house: in at the front door, look at things, pause, swap, and o
     expect((await inHouse(page)).talking).toBe(false);
   }).toPass({ timeout: 10_000 });
 
+  // the glass doors by the entry are open: walk in from the hall
+  await stand(11, 24.2, 'left');
+  await hold(page, 'ArrowLeft', async () => (await inHouse(page)).feet[0]!.x < 9 * 64);
+
   // the map is for outside, and says so
   await page.waitForTimeout(100);
   await page.keyboard.press('m');
