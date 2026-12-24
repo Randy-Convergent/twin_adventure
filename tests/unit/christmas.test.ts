@@ -22,6 +22,13 @@ describe('when the Christmas party can be found', () => {
     expect(isOpen(on('2031-01-07', '00:01'), days)).toBe(false);
   });
 
+  it('is open from December 23 through January 6 this year', () => {
+    expect(isOpen(on('2026-12-22', '23:59'), christmas)).toBe(false);
+    expect(isOpen(on('2026-12-23', '00:01'), christmas)).toBe(true);
+    expect(isOpen(on('2027-01-06', '23:59'), christmas)).toBe(true);
+    expect(isOpen(on('2027-01-07', '00:01'), christmas)).toBe(false);
+  });
+
   it('has real dates, in order, and is over before the birthday party opens', () => {
     for (const d of [christmas.opens, christmas.closes!]) {
       expect(d).toMatch(/^\d{4}-\d{2}-\d{2}$/);
