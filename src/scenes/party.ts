@@ -15,7 +15,7 @@ import { startNight } from '../services/daylight';
 import { setAllLooks } from '../services/looks';
 import { latestSave, setResume } from '../services/save';
 import { storage } from '../services/storage';
-import { onNewSize, useUiCamera, viewSize } from '../ui/view';
+import { onNewSize, useSharpUiCamera, viewSize } from '../ui/view';
 
 const PANEL = 0x1d1b2e;
 const CREAM = 0xf4e9c8;
@@ -89,7 +89,7 @@ export class PartyScene extends Phaser.Scene {
 
   create(): void {
     bus.emit('update-safe', false); // a new version must not reload the page in the middle of the party
-    useUiCamera(this);
+    useSharpUiCamera(this);
     this.party = currentParty();
     this.look = LOOKS[this.party.id]!;
     this.previewing = preview(this.party) !== undefined;
@@ -323,7 +323,7 @@ export class PartyScene extends Phaser.Scene {
     };
     this.people = GUESTS.map((g) => stand(g.who.sprite, g.x, this.floor + 16, 1));
     const { x, dy } = this.look.twins;
-    this.twins = family.twins.map((t, i) => stand(t.sprite, i ? x : -x, this.floor + dy, 1));
+    this.twins = family.twins.map((t, i) => stand(t.sprite, i ? x : -x, this.floor + dy, 1.05));
     for (const p of PETS) stand(p.sprite, p.x, this.floor + 52, p.scale).play(p.anim).setDepth(6);
   }
 

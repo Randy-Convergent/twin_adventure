@@ -7,7 +7,7 @@ import { addMuteButton } from '../audio/mute-button';
 import { MUTE_KEY } from '../services/audio-plan';
 import { itemKey, makeQuestItemTextures } from '../objects/quest-items';
 import { addStanding } from '../objects/standing';
-import { onNewSize, useUiCamera, viewSize } from '../ui/view';
+import { onNewSize, useSharpUiCamera, viewSize } from '../ui/view';
 import { latestSave, loadSave, setResume } from '../services/save';
 import { storage } from '../services/storage';
 import { PAD, PadReader, playerCount } from '../services/players';
@@ -30,7 +30,7 @@ export class EndScene extends Phaser.Scene {
     this.pads = [new PadReader(), new PadReader()];
     this.goOn = undefined;
     bus.emit('update-safe', true); // see services/update-gate.ts
-    useUiCamera(this);
+    useSharpUiCamera(this);
     const { width, height } = viewSize(this);
     this.cameras.main.setBackgroundColor('#1d1b2e');
     this.cameras.main.fadeIn(800);
