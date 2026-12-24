@@ -34,6 +34,9 @@ const startNewOne = async (p: Page) => {
 const playing = (p: Page) => p.evaluate(() => (window as any).game.sound.getAllPlaying().map((s: any) => s.key).filter((k: string) => k.startsWith('music-')) as string[]);
 
 test.beforeEach(async ({ page }) => {
+  // The day matters: from December 24 to January 6, and from March 21, a party is on and Mom and Dad talk
+  // about that instead of their own quests. So every test starts on an ordinary day, unless it sets another.
+  await page.clock.setSystemTime(new Date('2026-12-23T12:00:00'));
   await page.addInitScript(() => localStorage.setItem('twin-adventure.unlock-all', '1'));
   // and no cars drive by, so none can stop in a test's way (the test about cars turns them on again)
   await page.addInitScript(() => localStorage.setItem('twin-adventure.traffic', 'off'));
