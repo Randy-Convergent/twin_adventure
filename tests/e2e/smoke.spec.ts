@@ -21,6 +21,12 @@ const stage = (p: Page) => p.evaluate(() => {
 });
 const warp = (p: Page, m: string) => p.evaluate((m) => (window as any).game.scene.getScene('world').debugWarp(m), m);
 const activeScenes = (p: Page) => p.evaluate(() => (window as any).game.scene.getScenes(true).map((s: any) => s.sys.settings.key));
+/** The title screen asks "Start a new adventure?" (another pet is picked than the saved one's): yes, the answer on the right. */
+const startNewOne = async (p: Page) => {
+  await expect.poll(() => p.evaluate(() => (window as any).game.scene.getScene('title').asking?.choice.ready)).toBe(true);
+  await p.keyboard.press('ArrowRight');
+  await p.keyboard.press('Enter');
+};
 
 // Every minigame stays locked until its quest is done. The minigame tests below turn on the pause
 // menu's "Unlock all games" switch (its saved setting) so they can go straight to the game.
@@ -28,6 +34,9 @@ const activeScenes = (p: Page) => p.evaluate(() => (window as any).game.scene.ge
 const playing = (p: Page) => p.evaluate(() => (window as any).game.sound.getAllPlaying().map((s: any) => s.key).filter((k: string) => k.startsWith('music-')) as string[]);
 
 test.beforeEach(async ({ page }) => {
+  // The day matters: from December 24 to January 6, and from March 21, a party is on and Mom and Dad talk
+  // about that instead of their own quests. So every test starts on an ordinary day, unless it sets another.
+  await page.clock.setSystemTime(new Date('2026-12-23T12:00:00'));
   await page.addInitScript(() => localStorage.setItem('twin-adventure.unlock-all', '1'));
   // and no cars drive by, so none can stop in a test's way (the test about cars turns them on again)
   await page.addInitScript(() => localStorage.setItem('twin-adventure.traffic', 'off'));
@@ -1593,6 +1602,110 @@ test('opened with the iPad upright and then turned, the title screen shows every
   expect(errors).toEqual([]);
 });
 
+test('starting with another pet asks before it replaces the saved adventure, by touch, keys and controller', async ({ page }) => {
+  test.setTimeout(120_000); // three visits
+  const errors: string[] = [];
+  page.on('pageerror', (e) => errors.push(e.message));
+  const SAVE = 'twin-adventure.save';
+  await page.addInitScript(([key]) => {
+    localStorage.setItem(key!, JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'active', step: 'find_clue2' } } }));
+    const w = window as any;
+    w.fakePads = [];
+    Object.defineProperty(navigator, 'getGamepads', { value: () => w.fakePads });
+  }, [SAVE]);
+  /** Open the title screen with Lilly's adventure saved. */
+  const open = async () => {
+    await page.goto('/');
+    await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  };
+  /** The question: is it on the screen, which answer is picked, and do presses count yet? */
+  const asking = () => page.evaluate(() => {
+    const a = (window as any).game.scene.getScene('title').asking;
+    return a ? { picked: a.picked, ready: a.choice.ready } : undefined;
+  });
+  const chosen = () => page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return w.quest ? [w.scenario.id, w.stage] : undefined;
+  });
+  /** Click a place on the title screen, in its own points, from the middle of the top. */
+  const click = async (dx: number, y: number) => {
+    const at = await page.evaluate(([dx, y]) => {
+      const { canvas, scale } = (window as any).game;
+      const b = canvas.getBoundingClientRect();
+      return { x: b.left + b.width / 2 + dx! * 2 * b.width / scale.width, y: b.top + y! * 2 * b.height / scale.height };
+    }, [dx, y]);
+    await page.mouse.click(at.x, at.y);
+  };
+
+  // touch: pick Stormy (the middle button), miss the pet buttons by a little, then tap to start
+  await open();
+  await click(0, 192);
+  await click(62, 192); // between two pet buttons
+  await page.waitForTimeout(200);
+  expect(await asking()).toBeUndefined();
+  await click(90, 300);
+  await expect.poll(asking).toMatchObject({ picked: 0 });
+  await click(91, 192); // too soon
+  await expect.poll(asking).toMatchObject({ ready: true });
+  await click(90, 300); // a second tap in the same place answers nothing
+  await page.waitForTimeout(200);
+  expect(await asking()).toMatchObject({ picked: 0 });
+  expect(await activeScenes(page)).toEqual(['title']);
+  await page.screenshot({ path: 'test-results/title-ask.png' });
+  await click(91, 192); // "Start a new one"
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  await expect.poll(chosen).toEqual(['stormy', 'intro']);
+
+  // keys: pressing the start key again and again keeps the saved adventure
+  await open();
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('Space');
+  await expect.poll(asking).toMatchObject({ picked: 0 });
+  await page.keyboard.press('Space'); // too soon
+  await expect.poll(asking).toMatchObject({ ready: true });
+  await page.keyboard.press('Space');
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  await expect.poll(chosen).toEqual(['lilly', 'find_clue2']);
+
+  // a controller: right, A, then right and A for a new one
+  await open();
+  const press = async (down: number[], x = 0) => {
+    for (const on of [true, false]) {
+      await page.evaluate(([down, x]) => {
+        (window as any).fakePads = [{
+          id: 'Xbox 360 Controller (XInput STANDARD GAMEPAD)', index: 0, connected: true, mapping: 'standard', axes: [x, 0, 0, 0],
+          buttons: Array.from({ length: 17 }, (_, i) => ({ pressed: (down as number[]).includes(i), value: 0 })),
+        }];
+      }, on ? [down, x] : [[], 0]);
+      // a few frames: a press shorter than a frame is never seen
+      await page.evaluate(() => {
+        const loop = (window as any).game.loop;
+        const from = loop.frame;
+        return new Promise<void>((done) => {
+          const look = () => (loop.frame >= from + 2 ? done() : setTimeout(look, 10));
+          look();
+        });
+      });
+    }
+  };
+  await press([]); // (what is held when a controller first shows up doesn't count)
+  await press([], 1);
+  await press([0]);
+  await expect.poll(asking).toMatchObject({ picked: 0, ready: true });
+  await press([], 1);
+  await expect.poll(asking).toMatchObject({ picked: 1 });
+  await press([9]); // Start answers too
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  await expect.poll(chosen).toEqual(['stormy', 'intro']);
+
+  // the saved adventure's own pet just carries on
+  await open();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('world');
+  await expect.poll(chosen).toEqual(['lilly', 'find_clue2']);
+  expect(errors).toEqual([]);
+});
+
 test('the joystick is let go when the game goes into the background', async ({ page }) => {
   const { errors } = await levelGame(page);
   const box = (await page.locator('canvas').boundingBox())!;
@@ -2323,8 +2436,10 @@ test('a new adventure starts at the front door, for every lost pet and one or tw
   // each start picks the next pet, so it is a new adventure even though the one before was saved far from home
   for (const [players, pet] of [[1, 'lilly'], [2, 'stormy'], [1, 'cubby'], [2, 'lilly']] as const) {
     await page.keyboard.press(String(players));
-    if (pet !== 'lilly' || players === 2) await page.keyboard.press('ArrowRight');
+    const another = pet !== 'lilly' || players === 2;
+    if (another) await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
+    if (another) await startNewOne(page);
     await expect.poll(() => activeScenes(page)).toContain('world');
     await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(true);
     expect(await page.evaluate(() => (window as any).game.scene.getScene('world').scenario.id)).toBe(pet);
@@ -4126,6 +4241,7 @@ async function playParty(page: Page, id: string, file: string, other: string) {
     await expect.poll(() => activeScenes(page)).toEqual(['title']);
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
+    await startNewOne(page);
     await expect.poll(() => activeScenes(page)).toContain('hud');
     expect(await dressed()).toEqual({ snow: false, lights: false, night: false });
   }

@@ -13,8 +13,13 @@ import { PAD, PadReader, loadPlayerCount, playerCount, savePlayerCount, setPlaye
 import { padSeats, readPads } from '../services/pads';
 import { castLayout, castMembers } from '../services/cast';
 import { addMuteButton } from '../audio/mute-button';
+import { ChoiceButtons } from '../ui/choice-buttons';
 import { MUTE_KEY } from '../services/audio-plan';
 import { useUiCamera, viewSize } from '../ui/view';
+
+/** The row of pet buttons: how far down it is (points) and how big an area around it is only for picking a pet. */
+const PETS_Y = 192;
+const PETS_AREA = { w: 380, h: 56 };
 
 export class TitleScene extends Phaser.Scene {
   constructor() {
@@ -52,9 +57,9 @@ export class TitleScene extends Phaser.Scene {
       if (look.kind === 'dog') pic.setFrame(look.restFrame).setY(10);
       const name = this.add.text(12, 0, petName(sc.pet), { fontFamily: FONT, fontSize: '14px', color: '#ffffff', fontStyle: 'bold' })
         .setOrigin(0.5).setStroke('#000000', 4);
-      const b = this.add.container(width / 2 + (i - (SCENARIOS.length - 1) / 2) * 124, 192, [bg, pic, name])
+      const b = this.add.container(width / 2 + (i - (SCENARIOS.length - 1) / 2) * 124, PETS_Y, [bg, pic, name])
         .setSize(112, 44).setInteractive({ useHandCursor: true });
-      b.on('pointerdown', () => show(sc));
+      b.on('pointerdown', () => { if (!this.asking) show(sc); });
       return { sc, bg, b };
     });
     const show = (sc: Scenario) => {
@@ -109,7 +114,7 @@ export class TitleScene extends Phaser.Scene {
       pText.setText(n === 2 ? '2 players' : '1 player');
       pBg.setFillStyle(n === 2 ? 0x3a7d44 : 0x1d1b2e, n === 2 ? 0.95 : 0.85);
     };
-    playersButton.on('pointerdown', () => showPlayers(players === 1 ? 2 : 1));
+    playersButton.on('pointerdown', () => { if (!this.asking) showPlayers(players === 1 ? 2 : 1); });
     showPlayers(players);
     this.togglePlayers = () => showPlayers(players === 1 ? 2 : 1);
 
@@ -126,22 +131,32 @@ export class TitleScene extends Phaser.Scene {
       savePlayerCount(storage(), players);
       this.scene.start('world');
     };
-    // a tap on the sound button or a pet button should not start the game
+    // Starting with another pet than the saved adventure's would replace that adventure, so ask first.
+    this.asking = undefined;
+    const tryStart = () => {
+      if (started || this.asking) return;
+      if (savedScenario && chosen !== savedScenario) this.asking = this.ask(petName(savedScenario.pet), () => { show(savedScenario); go(); }, go);
+      else go();
+    };
+    // a tap on the sound button or a pet button should not start the game, and nor should a tap that just
+    // misses a pet button (the question's buttons come up in that same place, see `ask`)
     const pets = [...buttons.map((x) => x.b as Phaser.GameObjects.GameObject), playersButton];
-    this.input.on('pointerdown', (_p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
-      if (!over.includes(mute) && !over.some((o) => pets.includes(o))) go();
+    this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
+      const nearPets = Math.abs(p.worldX - width / 2) < PETS_AREA.w / 2 && Math.abs(p.worldY - PETS_Y) < PETS_AREA.h / 2;
+      if (!nearPets && !over.includes(mute) && !over.some((o) => pets.includes(o))) tryStart();
     });
     // the arrow keys or WASD pick the pet, 2 toggles two players; any other key starts
     this.input.keyboard?.on('keydown', (e: KeyboardEvent) => {
+      if (this.asking) return void this.asking.key(e);
       const c = choiceKey(e);
       if (c === 'prev') show(stepScenario(chosen, -1));
       else if (c === 'next') show(stepScenario(chosen, 1));
       else if (e.key === '1' || e.key === '2') showPlayers(e.key === '2' ? 2 : 1);
-      else if (e.key.toLowerCase() !== MUTE_KEY) go();
+      else if (e.key.toLowerCase() !== MUTE_KEY) tryStart();
     });
     // a controller: the stick or d-pad picks the pet, Y switches 1 or 2 players, A or Start starts
     this.pickPet = (by) => show(stepScenario(chosen, by));
-    this.start = go;
+    this.start = tryStart;
 
     // Opened with the iPad held upright, everything is laid out for a tall screen, and once it is turned
     // the bottom of it (the line-up, the players button) would be out of sight. So draw it all again.
@@ -152,6 +167,34 @@ export class TitleScene extends Phaser.Scene {
     this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, redraw));
   }
 
+  /** The buttons of the question below, while it is on the screen: they get every key and controller. */
+  private asking?: ChoiceButtons;
+
+  /**
+   * "Start a new adventure?" over the title screen. Keeping the saved one is picked to start with.
+   *
+   * A second tap in the same place can't answer it: a tap that opens it is never near the pet buttons,
+   * and that is right where both answers are. They also wait a moment before they take any press.
+   */
+  private ask(pet: string, keep: () => void, startNew: () => void): ChoiceButtons {
+    const { width, height } = viewSize(this);
+    // An interactive picture on top keeps taps from reaching the buttons under it. (Phaser only counts it
+    // from the next frame on, so those buttons check `asking` too.)
+    this.add.rectangle(width / 2, height / 2, width, height, 0x000000, 0.6).setInteractive();
+    const y = PETS_Y - 58;
+    const panel = this.add.container(width / 2, y, [
+      this.add.rectangle(0, 0, 440, 190, 0x1d1b2e, 0.98).setStrokeStyle(3, 0xf4e9c8),
+      this.add.text(0, -68, 'Start a new adventure?', { fontFamily: FONT, fontSize: '22px', color: '#ffd166', fontStyle: 'bold' }).setOrigin(0.5),
+      this.add.text(0, -10, `Your adventure with ${pet} is saved.\nIf you start a new one, the old one will be gone.\nYou will keep your stickers.`, {
+        fontFamily: FONT, fontSize: '15px', color: '#ffffff', align: 'center', lineSpacing: 4,
+      }).setOrigin(0.5),
+    ]);
+    return new ChoiceButtons(this, panel, PETS_Y - y, 168, [
+      { label: 'Keep playing', run: keep },
+      { label: 'Start a new one', run: startNew },
+    ]);
+  }
+
   private pads = [new PadReader(), new PadReader()];
   /** Is a controller connected? Then the prompt says which button starts. */
   private padsIn = false;
@@ -160,7 +203,8 @@ export class TitleScene extends Phaser.Scene {
   private togglePlayers: () => void = () => undefined;
   private start: () => void = () => undefined;
 
-  update(): void {
+  update(_time: number, delta: number): void {
+    this.asking?.tick(delta);
     padSeats.deal(); // who gets which controller is settled when the game starts
     const pads = readPads(playerCount());
     if (pads.some((p) => p) !== this.padsIn) {
@@ -170,6 +214,7 @@ export class TitleScene extends Phaser.Scene {
     this.pads.forEach((r, i) => {
       r.read(pads[i]);
       const p = r.pressed;
+      if (this.asking) return this.asking.pad(r.push, p.has(PAD.a) || p.has(PAD.start));
       if (r.push) this.pickPet(choicePush(r.push) === 'prev' ? -1 : 1);
       if (p.has(PAD.y)) this.togglePlayers();
       if (p.has(PAD.a) || p.has(PAD.start)) this.start();

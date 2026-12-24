@@ -191,7 +191,7 @@ and side quests unlock the minigames.
 **User story:** As a twin, I want my game saved, so I can stop at bedtime and go on tomorrow.
 
 1. WHEN the story moves on, a quest changes, or the app goes to the background THE system SHALL autosave one versioned JSON document (scenario, every quest's state and step, where the twins stand, `savedAt`). (Built)
-2. WHEN a save exists THE title screen SHALL offer Continue. (Built)
+2. WHEN a save exists THE title screen SHALL offer Continue, and SHALL ask before a new adventure with another pet replaces it. (Built)
 3. IF a save is missing, broken or from an unknown version THEN THE system SHALL start fresh without crashing. (Built)
 4. WHEN the parent chooses "Save file" in the pause menu THE system SHALL download everything the game keeps (every `twin-adventure.*` key) as one file, and load such a file back. (Built)
 5. THE system SHALL keep a cloud copy per family member, newest wins, through a Cloudflare Worker with Durable Objects. (Planned; needs the parent's okay because it adds a network call)
