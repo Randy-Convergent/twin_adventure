@@ -34,6 +34,9 @@ the sprites and portraits:
 python3 tools/art/import_sheets.py --src ~/TwinAdventurePrivate/character-art
 ```
 
+Each person's standing frame is also written larger to `sprites/standing/`: 96 x 144 for the title
+screen and 128 x 192 for the endings, exactly the sizes they are drawn (`src/objects/standing.ts`).
+
 It lists what it wrote in `tools/art/drawn_art.json`; `npm run art` and `make_portraits.py` skip
 those files so the drawings are never overwritten (`make_portraits.py --force` overrides). To
 redo one character, replace its `<name>-sheet.png` or `<name>-portrait.png` and run it again.

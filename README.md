@@ -362,7 +362,8 @@ rembg.
   - The people, Lilly and the cats are drawn with an image model from the private
     `sprite-prompts.md` (`<name>-sheet.png` and `<name>-portrait.png`).
   - It slices the sheets into the game's frames, scales each kind by one factor so heights stay
-    true, stands every frame on one baseline, writes 192 px portraits, and records the keys in
+    true, stands every frame on one baseline, writes each person's standing frame larger
+    for the title and the endings (`sprites/standing/`), writes 192 px portraits, and records the keys in
     `tools/art/drawn_art.json`.
   - See `docs/swapping-art-and-map.md` for the frame layouts.
 - **Home Screen icon:** `python3 tools/art/make_app_icon.py --src <private character-art folder>`

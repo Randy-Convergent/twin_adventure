@@ -6,6 +6,7 @@ import { PETS, scenario } from '../services/scenarios';
 import { addMuteButton } from '../audio/mute-button';
 import { MUTE_KEY } from '../services/audio-plan';
 import { itemKey, makeQuestItemTextures } from '../objects/quest-items';
+import { addStanding } from '../objects/standing';
 import { onNewSize, useUiCamera, viewSize } from '../ui/view';
 import { latestSave, loadSave, setResume } from '../services/save';
 import { storage } from '../services/storage';
@@ -33,8 +34,8 @@ export class EndScene extends Phaser.Scene {
     const { width, height } = viewSize(this);
     this.cameras.main.setBackgroundColor('#1d1b2e');
     this.cameras.main.fadeIn(800);
-    this.add.sprite(width / 2 - 50, height / 2 - 40, 'twin1', 0).setScale(1);
-    this.add.sprite(width / 2 + 50, height / 2 - 40, 'twin2', 0).setScale(1);
+    addStanding(this, width / 2 - 50, height / 2 - 40, 'twin1');
+    addStanding(this, width / 2 + 50, height / 2 - 40, 'twin2');
     // the pet that was lost sits between the twins, and the one that showed the way beside them
     const sc = scenario();
     const lost = PETS[sc.pet];
