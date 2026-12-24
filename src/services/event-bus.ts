@@ -64,6 +64,8 @@ import * as Phaser from 'phaser';
  *   bike (riding: a twin hopped on a bike, or off it)
  *   car-beep (a car waiting for someone in the road gives a friendly beep, for its sound)
  *   family-ride (on: Mom and Dad set off on the family bike ride, or it ended)
+ *   house-enter (the twins walked in at their front door: World goes to sleep and the inside of the house starts)
+ *   house-leave (leader: they went out again, with this twin in front: World wakes up)
  *   hud-ready (the HUD has started: World answers with quest-updated and clue-collected, for a saved game)
  *   save-now (write the autosave now, e.g. before the pause menu downloads a save file)
  *   load-save (a save file was loaded: World starts again from it; see services/save.ts)

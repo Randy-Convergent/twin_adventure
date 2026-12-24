@@ -12,11 +12,8 @@ import { OutdoorSounds } from '../objects/outdoor-sounds';
 import { startTiles, type PathMap } from '../services/strollers';
 import { bus } from '../services/event-bus';
 import { family, nameVars } from '../services/family';
-import { consume, inputState } from '../services/input-state';
-import {
-  KEYS, NO_INPUT, PadReader, keyAxes, keyButton, leash, playerCount, type PlayerCount, type PlayerInput,
-} from '../services/players';
-import { readPads } from '../services/pads';
+import { leash, playerCount, type PlayerCount, type PlayerInput } from '../services/players';
+import { Controls } from '../objects/controls';
 import { CLUE_SLOTS, INTRO_QUEST, Quest, STAGES, isRoute, type ClueSlot, type Stage } from '../services/quest';
 import {
   HOME_PET, KEY_QUEST, SIDE_QUESTS, SNOW_QUEST, allQuests, cubbyKnot, giverNames, isUnlocked, loadUnlockAll, parent2InviteKnot, parentGolfKnot, questItems, questKnot, setUnlockAll, sideQuest, snowTalkDue, stickerBookOpen, stormyKnot, unlockAllOn, unlockName, type Minigame,
@@ -75,6 +72,9 @@ const GUIDE_SPEED = 230;
 const LIBRARY_REACH = REACH + 16;
 /** How often the game autosaves while playing (it also saves at every story step, the menu and app switches). */
 const AUTOSAVE_MS = 10_000;
+
+/** How long a twin walks against the front door before it opens, so brushing past it doesn't take her in. */
+const DOOR_PUSH_MS = 180;
 
 /** The minigame each "open" event starts. */
 const GAME_OF = {
@@ -158,18 +158,18 @@ export class WorldScene extends Phaser.Scene {
   /** Footsteps and the creek (it only tells the audio director about them). */
   private outdoors?: OutdoorSounds;
   private talking = false;
+  /** The twins are inside the house (scenes/house.ts), and this scene sleeps. */
+  private indoors = false;
+  /** The arrow over our front door while a twin could walk in, and how long she has pushed against it (ms). */
+  private doorHint?: Phaser.GameObjects.Text;
+  private pushing = 0;
   private dialogueEndFrame = -1;
   /** One or two players (chosen on the title screen). With two, each steers one twin. */
   private players: PlayerCount = 1;
-  /** Keys held down right now (KeyboardEvent.code). */
-  private held = new Set<string>();
-  /** With two players, whose twin the iPad's touch controls steer. */
-  private toucher = 0;
+  /** Keys, controllers and touch, as what each player does. */
+  private controls!: Controls;
   /** What the HUD's flashlight button was last told (dark, on), so it hears of changes only. */
   private lightTold = '';
-  /** Button presses waiting for the next frame, per player (two players only; one player uses inputState). */
-  private pending = [{ action: false, jump: false, swap: false, light: false }, { action: false, jump: false, swap: false, light: false }];
-  private pads = [new PadReader(), new PadReader()];
   /** With two players the camera follows a point halfway between the twins. */
   private camTarget?: Phaser.GameObjects.Zone;
   /** Each twin's hop: the jump, how high it is now, and its shadow on the ground. */
@@ -275,6 +275,8 @@ export class WorldScene extends Phaser.Scene {
     this.talkingTo = undefined;
     this.hintClock = new HintClock();
     this.talking = false;
+    this.indoors = false;
+    this.pushing = 0;
     this.petFollowing = false;
     this.guidePath = [];
     this.guideStep = 0;
@@ -285,10 +287,7 @@ export class WorldScene extends Phaser.Scene {
     this.markers.clear();
     this.leader = 0;
     this.players = playerCount();
-    this.held.clear();
-    for (const p of this.pending) p.action = p.jump = p.swap = p.light = false;
     this.lightTold = '';
-    this.pads = [new PadReader(), new PadReader()];
     this.jumps = [new Jump(), new Jump()];
     this.bounces = [new Bounce(), new Bounce()];
     this.trampoline = undefined;
@@ -439,6 +438,11 @@ export class WorldScene extends Phaser.Scene {
       this.tweens.add({ targets: this.lavaHint, y: slide.y - 192, duration: 400, yoyo: true, repeat: -1 });
     }
 
+    const front = this.markers.get('home_door');
+    this.doorHint = front && this.add.text(front.x, front.y - 116, '▲', { fontFamily: 'sans-serif', fontSize: '28px', color: '#ffd166', fontStyle: 'bold' })
+      .setOrigin(0.5).setStroke('#000', 8).setVisible(false).setDepth(depth.bubble);
+    if (front) this.tweens.add({ targets: this.doorHint, y: front.y - 126, duration: 400, yoyo: true, repeat: -1 });
+
     this.addNeighbors(map, ground, spawn);
     this.buildArcheryTarget(depth.bubble);
     this.addCars(depth.bubble);
@@ -538,50 +542,37 @@ export class WorldScene extends Phaser.Scene {
     cam.ignore(this.mapMarks);
 
     // ---- input
+    // In a conversation Space and Enter move the dialogue on instead (HUD scene), and the press that
+    // closes a conversation does nothing else.
+    this.controls = new Controls(this, this.players, () => this.talking || this.game.loop.frame === this.dialogueEndFrame);
     const kb = this.input.keyboard;
     if (kb) {
-      kb.addCapture('TAB,SPACE,SHIFT');
-      // Movement reads the keys held down each frame. Buttons (Action, Jump, Swap) use key events,
-      // so a quick tap is never missed between frames. In a conversation Space and Enter move the
-      // dialogue on instead (HUD scene), and the press that closes a conversation does nothing else.
-      kb.on('keydown', (e: KeyboardEvent) => {
-        this.held.add(e.code);
-        if (this.talking || this.game.loop.frame === this.dialogueEndFrame) return;
-        if (this.players === 1) {
-          const b = keyButton(KEYS.one, e.code);
-          if (b) inputState[b] = true;
-          return;
-        }
-        ([KEYS.p1, KEYS.p2] as const).forEach((layout, i) => {
-          const b = keyButton(layout, e.code);
-          if (b && b !== 'swap') this.pending[i]![b] = true;
-        });
-      });
-      kb.on('keyup', (e: KeyboardEvent) => this.held.delete(e.code));
-      this.game.events.on(Phaser.Core.Events.BLUR, this.clearHeld, this);
       kb.on('keydown-M', () => this.toggleMap());
       kb.on('keydown-ESC', () => this.mapCam && this.toggleMap());
     }
 
     // ---- events
-    const onEnd = (knot: string, outcome?: string) => this.afterDialogue(knot, outcome ?? '');
+    const onEnd = (knot: string, outcome?: string) => {
+      if (!this.indoors) this.afterDialogue(knot, outcome ?? '');
+    };
     const onSwap = () => this.swap();
     const onMap = () => {
+      if (this.indoors) return;
       this.toggleMap();
-      for (const p of this.pads) p.reset(); // (the B that closed the map isn't also a jump)
+      this.controls.settle(); // (the B that closed the map isn't also a jump)
     };
     const onResize = () => this.fitMapCamera();
     const onPick = (fx: number, fy: number, go: boolean) => this.pickOnMap(fx, fy, go);
     // the pause menu (drawn by the HUD): pausing stops this scene's update, physics, tweens and timers
     const onMenu = (open: boolean) => {
-      this.clearHeld();
+      this.controls.clear();
       // the controller button that closed the menu (A on Resume, B to go back) isn't a gameplay press
-      for (const p of this.pads) p.reset();
+      this.controls.settle();
       if (open) {
         this.save();
-        this.scene.pause();
+        if (!this.indoors) this.scene.pause();
       }
-      else this.scene.resume();
+      else if (!this.indoors) this.scene.resume(); // (it sleeps while the twins are in the house)
     };
     const onLibraryClose = () => this.afterReading();
     const onHoopsClose = () => this.afterReading();
@@ -621,6 +612,8 @@ export class WorldScene extends Phaser.Scene {
       if (this.applyLooks()) this.refreshStage(); // the snowball quest comes and goes with the snow
     };
     bus.on('look-changed', onLook);
+    const onHouseLeave = (leader: number) => this.comeOut(leader);
+    bus.on('house-leave', onHouseLeave);
     bus.on('quest-follow-next', onFollowNext);
     const onHudReady = () => {
       this.lightTold = ''; // tell it on the next frame
@@ -686,11 +679,12 @@ export class WorldScene extends Phaser.Scene {
       bus.off('save-now', onSaveNow);
       bus.off('quest-follow-next', onFollowNext);
       bus.off('look-changed', onLook);
+      bus.off('house-leave', onHouseLeave);
       bus.off('hud-ready', onHudReady);
       document.removeEventListener('visibilitychange', onHidden);
       this.scale.off('resize', onResize);
-      this.game.events.off(Phaser.Core.Events.BLUR, this.clearHeld, this);
       this.scene.stop('hud');
+      this.scene.stop('house');
     });
 
     this.restoreSaved();
@@ -762,7 +756,7 @@ export class WorldScene extends Phaser.Scene {
     this.snowfall?.update(t);
     this.passTime(t, dtMs);
     for (const { of, patch } of this.patches) patch.setVisible(this.looks.snow && of.visible);
-    const inputs = this.readInputs();
+    const inputs = this.controls.read(!!this.mapCam || this.talking);
     if (this.mapCam) this.drawMapMarks();
     if (inputs.some((p) => p.map) && !this.talking) this.toggleMap();
     inputs.forEach((p, i) => {
@@ -806,6 +800,7 @@ export class WorldScene extends Phaser.Scene {
 
     this.closeGatesBehind();
     if (!this.talking) this.checkProximity();
+    this.checkFrontDoor(inputs, dtMs);
     if (this.quest.stage === 'find_pet') this.leadTheWay(dtMs);
     this.watchForStuck(dtMs);
     this.drawGuide();
@@ -822,57 +817,6 @@ export class WorldScene extends Phaser.Scene {
     const s = this.twins[this.leader].sprite;
     const n = this.hintClock.update(dtMs, topic, goal && Phaser.Math.Distance.Between(s.x, s.y, goal.x, goal.y));
     if (topic && n) bus.emit('hint', topic.knot, { ...nameVars(this.leader), stage: this.quest.stage, ...topic.vars, hint: n === 1 ? '1' : '2' });
-  }
-
-  /** Forgets every key held down: a key let go while the game was paused or hidden sends no keyup here. */
-  private clearHeld(): void {
-    this.held.clear();
-    for (const p of this.pending) p.action = p.jump = p.swap = p.light = false;
-  }
-
-  /**
-   * What each player does this frame: keys, controllers and (one player only) the iPad's touch
-   * controls. With one player any controller steers; with two, each twin has her own (services/pads.ts).
-   */
-  private readInputs(): PlayerInput[] {
-    const pads = readPads(this.players);
-    const busy = !!this.mapCam || this.talking;
-    // the button press that closed a conversation (A on a controller) must not also open the next one
-    const quiet = busy || this.game.loop.frame === this.dialogueEndFrame;
-    if (this.players === 1) {
-      const k = keyAxes(KEYS.one, this.held);
-      const p = this.pads[0]!.read(pads[0]);
-      let x = k.x || p.x || inputState.stickX;
-      let y = k.y || p.y || inputState.stickY;
-      const swap = consume('swap') || p.swap;
-      const action = consume('action') || p.action;
-      const jump = consume('jump') || p.jump;
-      const light = consume('light') || p.light;
-      if (busy) x = y = 0;
-      return [{ x, y, swap: !quiet && swap, action: !quiet && action, jump: !quiet && jump, light: !quiet && light, map: p.map }];
-    }
-    // With two players the iPad's touch controls steer player 1, or player 2 while she is the only one
-    // without a controller, so nobody is left standing. Swap does nothing here.
-    const touch = { x: inputState.stickX, y: inputState.stickY, action: consume('action'), jump: consume('jump'), light: consume('light') };
-    consume('swap');
-    this.toucher = pads[0] && !pads[1] ? 1 : 0;
-    return ([KEYS.p1, KEYS.p2] as const).map((layout, i) => {
-      const k = keyAxes(layout, this.held);
-      const p = this.pads[i]!.read(pads[i]);
-      const press = this.pending[i]!;
-      const t = i === this.toucher ? touch : { x: 0, y: 0, action: false, jump: false, light: false };
-      const out: PlayerInput = busy ? { ...NO_INPUT, map: p.map } : {
-        x: k.x || p.x || t.x,
-        y: k.y || p.y || t.y,
-        action: !quiet && (press.action || p.action || t.action),
-        jump: !quiet && (press.jump || p.jump || t.jump),
-        light: !quiet && (press.light || p.light || t.light),
-        swap: false,
-        map: p.map,
-      };
-      press.action = press.jump = press.swap = press.light = false;
-      return out;
-    });
   }
 
   /** Moves twin i for one frame from a player's input. Returns where its feet touch the ground. */
@@ -949,6 +893,71 @@ export class WorldScene extends Phaser.Scene {
     if (this.petFollowing) this.pets[this.scenario.pet].sprite.y += this.petHop.height;
     this.petShadow.setVisible(false);
     this.petHop.land();
+  }
+
+  // ------------------------------------------------------------------ our front door
+  /** Can the twins go in now? Not in the middle of a story scene, a ride or with a pet to bring home to Mom and Dad. */
+  private canGoIn(): boolean {
+    return !this.talking && !this.mapCam && !this.teleporting && !this.petFollowing && !this.ride && !this.visiting
+      && this.quest.stage !== 'intro' && !this.twins.some((_, i) => this.bikes.riding(i) || this.jumps[i]!.airborne);
+  }
+
+  /** A twin who walks up against the front door for a moment goes in, and her sister with her. */
+  private checkFrontDoor(inputs: PlayerInput[], dtMs: number): void {
+    const door = this.markers.get('home_door');
+    const open = !!door && this.canGoIn();
+    const near = (i: number, dx: number, dy: number) => {
+      const s = this.twins[i]!.sprite;
+      return !!door && Math.abs(s.x - door.x) <= dx && Math.abs(s.y - door.y) <= dy;
+    };
+    const steering = this.players === 2 ? [0, 1] : [this.leader];
+    this.doorHint?.setVisible(open && steering.some((i) => near(i, 72, 72)));
+    // (the wall stops her feet at the top of the door step)
+    const in_ = open ? steering.find((i, n) => inputs[n]!.y < -0.5 && near(i, 30, 40) && this.twins[i]!.sprite.y <= door!.y - TILE / 2 + 26) : undefined;
+    this.pushing = in_ === undefined ? 0 : this.pushing + dtMs;
+    if (in_ === undefined || this.pushing < DOOR_PUSH_MS) return;
+    this.pushing = 0;
+    this.goIn(in_);
+  }
+
+  /** Into the house: this scene goes to sleep, and wakes in comeOut just as it was. */
+  private goIn(i: number): void {
+    this.setLeader(i);
+    this.save(); // the save keeps them at the front door, so loading it puts them right outside
+    this.talking = true;
+    for (const t of this.twins) {
+      (t.sprite.body as Phaser.Physics.Arcade.Body).setVelocity(0, 0);
+      t.animate(0, 0);
+    }
+    bus.emit('house-enter');
+    const cam = this.cameras.main;
+    cam.fadeOut(250);
+    cam.once('camerafadeoutcomplete', () => {
+      this.indoors = true;
+      bus.emit('flashlights', false, false); // the lamps are on inside
+      const home = this.quest.stage === 'done';
+      this.scene.launch('house', { leader: this.leader, players: this.players, pets: PET_IDS.filter((id) => home || id !== this.scenario.pet) });
+      this.scene.sleep();
+    });
+  }
+
+  /** Out of the house again, with the twin who led inside in front. */
+  private comeOut(leader: number): void {
+    if (!this.indoors) return;
+    this.scene.wake();
+    this.indoors = false;
+    this.talking = false;
+    this.controls.clear();
+    this.controls.settle();
+    if (leader !== this.leader) {
+      if (this.players === 2) this.leader = leader;
+      else this.swap(false); // (the HUD heard about it when it happened)
+    }
+    for (const t of this.twins) t.face('down');
+    this.lightTold = ''; // the HUD's flashlight button may be needed again
+    this.hintClock.rest();
+    this.cameras.main.fadeIn(250);
+    if (this.applyLooks()) this.refreshStage();
   }
 
   // ------------------------------------------------------------------ interactions
@@ -2474,7 +2483,7 @@ export class WorldScene extends Phaser.Scene {
   /** Tells the HUD when it gets dark or light, and when the flashlight its button is for goes on or off. */
   private tellLights(): void {
     const dark = this.night.dark > 0;
-    const on = flashlightOn(this.players === 1 ? this.leader : this.toucher);
+    const on = flashlightOn(this.players === 1 ? this.leader : this.controls.toucher);
     if (this.lightTold === `${dark} ${on}`) return;
     this.lightTold = `${dark} ${on}`;
     bus.emit('flashlights', dark, on);
@@ -2510,7 +2519,7 @@ export class WorldScene extends Phaser.Scene {
     }
     if (this.talking) return;
     const cam = this.cameras.add(0, 0, 1, 1).setBackgroundColor('#1d1b2e').setRoundPixels(true);
-    cam.ignore([this.guide, ...this.holiday.hidden, ...this.night.hidden, ...(this.snowfall ? [this.snowfall.picture] : []), ...this.npcs.map((n) => n.bubble), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.treeHint ? [this.treeHint] : []), ...(this.keyHint ? [this.keyHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.fortHint ? [this.fortHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...this.parties.flatMap((p) => (p.hint ? [p.hint] : []))]);
+    cam.ignore([this.guide, ...this.holiday.hidden, ...this.night.hidden, ...(this.snowfall ? [this.snowfall.picture] : []), ...this.npcs.map((n) => n.bubble), ...(this.doorHint ? [this.doorHint] : []), ...(this.libraryHint ? [this.libraryHint] : []), ...(this.courtHint ? [this.courtHint] : []), ...(this.archeryHint ? [this.archeryHint] : []), ...(this.rideHint ? [this.rideHint] : []), ...(this.chaseHint ? [this.chaseHint] : []), ...(this.treeHint ? [this.treeHint] : []), ...(this.keyHint ? [this.keyHint] : []), ...(this.fishingHint ? [this.fishingHint] : []), ...(this.lavaHint ? [this.lavaHint] : []), ...(this.fortHint ? [this.fortHint] : []), ...(this.droneHint ? [this.droneHint] : []), ...this.parties.flatMap((p) => (p.hint ? [p.hint] : []))]);
     this.mapCam = cam;
     this.fitMapCamera();
     this.drawMapMarks();
@@ -2756,7 +2765,7 @@ export class WorldScene extends Phaser.Scene {
     });
   }
 
-  private swap(): void {
+  private swap(tell = true): void {
     if (this.talking || this.players === 2) return; // with two players each twin has their own player
     this.landNow();
     this.landFollowers();
@@ -2771,6 +2780,7 @@ export class WorldScene extends Phaser.Scene {
     (now.sprite.body as Phaser.Physics.Arcade.Body).reset(ox, oy);
     now.face(old.dir);
     this.cameras.main.startFollow(now.sprite, true, 0.15, 0.15);
+    if (!tell) return;
     bus.emit('quest-updated', this.quest.stage);
     bus.emit('leader-changed', this.leader);
   }
