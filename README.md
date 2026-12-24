@@ -152,6 +152,13 @@ Each person mentions something new once, before their other lines, and after tha
 turns with their unimportant lines, so nothing a quest needs is ever held back. Any `.ink` line can
 also check `sky` ("day" or "night"), `snow` and `lights` ("yes" or "no").
 
+**Inside the house.** Walking up against the front door takes the twins in (`src/scenes/house.ts`). World
+goes to sleep meanwhile, so the neighborhood is just as they left it when they come out. Where the rooms and
+furniture are is data in `content/house.json`; the rules for walking and looking are in `src/services/house.ts`,
+what the twins say in `content/dialogue/house.ink`, and the pictures are drawn by
+`python3 tools/art/house_inside.py` (needs only Pillow; run it after changing the rooms). A saved game keeps
+the twins on the front step, so older saves need nothing new.
+
 **The little library.** Action at the little free-library box (a prop on the map, by the house)
 opens a shelf of short storybooks to read a page at a time. The stories are original and
 live in `content/books.json`, written for 2nd to 3rd grade readers (short sentences, up to about 55 words a page; the shelf shows four at a time, with arrows to the next shelf); the rules are in
@@ -423,7 +430,7 @@ See [docs/parent-setup.md](docs/parent-setup.md).
 [docs/backlog.md](docs/backlog.md)):
 
 - Activities: laser tag.
-- Places to visit: inside the family's house (with a surprise visitor), friends' houses when
+- Places to visit: upstairs in the family's house (and a surprise visitor), friends' houses when
   invited, a grocery store with shopping (needs money and an inventory), and the school by
   school bus.
 - A livelier neighborhood: more neighbors out walking, and friends who join the group.

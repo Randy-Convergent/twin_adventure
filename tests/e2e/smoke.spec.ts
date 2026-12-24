@@ -4901,3 +4901,125 @@ test("Stormy's cat tree for two: a controller each, half a keyboard each, or a t
   await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').catTree.isOpen)).toBe(false);
   expect(errors).toEqual([]);
 });
+
+/** A game after the intro quest, with the twins on their front step. */
+async function atOurDoor(page: Page, players: 1 | 2 = 1) {
+  await page.addInitScript((n) => {
+    if (localStorage.getItem('twin-adventure.save')) return;
+    localStorage.setItem('twin-adventure.players', String(n));
+    localStorage.setItem('twin-adventure.save', JSON.stringify({ version: 1, scenario: 'lilly', quests: { lost_pet: { state: 'done' } }, position: { x: 84.5 * 64, y: 77.5 * 64 + 16 } }));
+  }, players);
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => stage(page), { timeout: 20_000 }).toBe('done');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking)).toBe(false);
+}
+const inHouse = (p: Page) => p.evaluate(() => {
+  const h = (window as any).game.scene.getScene('house');
+  return { on: h.sys.isActive() as boolean, talking: h.talking as boolean, leader: h.leader as number, feet: h.feet as { x: number; y: number }[], seen: h.seasonThings.filter((t: any) => t.visible).length as number };
+});
+/** Hold a key until something is true. */
+async function hold(p: Page, key: string, until: () => Promise<boolean>) {
+  await p.keyboard.down(key);
+  await expect.poll(until, { timeout: 15_000 }).toBe(true);
+  await p.keyboard.up(key);
+}
+const awake = (p: Page) => p.evaluate(() => {
+  const { scene } = (window as any).game;
+  return scene.isActive('world') && !scene.isActive('house') && !scene.getScene('world').talking as boolean;
+});
+const goIn = async (p: Page, key: string) => {
+  await hold(p, key, async () => (await inHouse(p)).on);
+  expect(await activeScenes(p)).not.toContain('world'); // it sleeps
+};
+
+test('inside the house: in at the front door, look at things, pause, swap, and out again where the twins went in', async ({ page }) => {
+  await atOurDoor(page);
+  await goIn(page, 'ArrowUp');
+  expect(await playing(page)).toHaveLength(1); // the music plays on
+  await expect.poll(() => page.evaluate(() => (window as any).game.sound.getAllPlaying().some((s: any) => s.key.startsWith('amb-')))).toBe(false);
+
+  // up the hall
+  const { y } = (await inHouse(page)).feet[0]!;
+  await hold(page, 'ArrowUp', async () => (await inHouse(page)).feet[0]!.y < y - 100);
+
+  // Action by the sofa says something, and the game stands still while it does
+  const stand = (x: number, ty: number, dir: string) => page.evaluate(([x, ty, dir]) => (window as any).game.scene.getScene('house').debugStand(x, ty, dir), [x, ty, dir] as const);
+  await stand(7, 4.7, 'up');
+  await page.keyboard.press('e');
+  await expect.poll(async () => (await inHouse(page)).talking).toBe(true);
+  expect(await page.evaluate(() => (window as any).game.scene.getScene('hud').knot)).toBe('house_sofa');
+  await expect(async () => {
+    await page.keyboard.press('Space');
+    expect((await inHouse(page)).talking).toBe(false);
+  }).toPass({ timeout: 10_000 });
+
+  // the map is for outside, and says so
+  await page.waitForTimeout(100);
+  await page.keyboard.press('m');
+  await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('hud').knot)).toBe('house_map');
+  await expect(async () => {
+    await page.keyboard.press('Space');
+    expect((await inHouse(page)).talking).toBe(false);
+  }).toPass({ timeout: 10_000 });
+
+  // the pause menu stops the house, not the sleeping neighborhood
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await inHouse(page)).on).toBe(false);
+  // the Christmas things come out with the lights
+  expect((await inHouse(page)).seen).toBe(0);
+  await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.handlers.setLook('lights', true));
+  expect((await inHouse(page)).seen).toBe(3);
+  await page.waitForTimeout(100);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await inHouse(page)).on).toBe(true);
+  expect(await activeScenes(page)).not.toContain('world');
+
+  // swap: the other twin leads, and she still does outside
+  await page.waitForTimeout(100);
+  await page.keyboard.press('q');
+  await expect.poll(async () => (await inHouse(page)).leader).toBe(1);
+  await stand(11.5, 26, 'down');
+  await hold(page, 'ArrowDown', () => awake(page));
+  const out = await page.evaluate(() => {
+    const w = (window as any).game.scene.getScene('world');
+    return { leader: w.leader, x: w.twins[1].sprite.x / 64, y: w.twins[1].sprite.y / 64 };
+  });
+  expect(out.leader).toBe(1);
+  expect(Math.abs(out.x - 84.5)).toBeLessThan(0.6);
+  expect(Math.abs(out.y - 77.5)).toBeLessThan(1);
+  await expect.poll(() => page.evaluate(() => (window as any).game.sound.getAllPlaying().some((s: any) => s.key === 'amb-birds'))).toBe(true);
+  await hold(page, 'ArrowDown', () => page.evaluate((y) => (window as any).game.scene.getScene('world').twins[1].sprite.y / 64 > y + 0.5, out.y)); // and everyone can walk
+
+  // closing the game in the house is fine: it opens again right outside
+  await page.evaluate(() => (window as any).game.scene.getScene('world').debugWarp('home_door'));
+  await goIn(page, 'ArrowUp');
+  await page.reload();
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  await page.waitForTimeout(600);
+  await page.keyboard.press('Enter');
+  await expect.poll(() => stage(page), { timeout: 20_000 }).toBe('done');
+  await goIn(page, 'ArrowUp');
+
+  // and so is leaving for the title screen
+  await page.waitForTimeout(400);
+  await page.keyboard.press('Escape');
+  await expect.poll(async () => (await inHouse(page)).on).toBe(false);
+  await page.evaluate(() => (window as any).game.scene.getScene('hud').menu.handlers.act('title'));
+  await expect.poll(() => activeScenes(page), { timeout: 10_000 }).toEqual(['title']);
+});
+
+test('inside the house with two players: each steers her own twin, and either one can lead the way out', async ({ page }) => {
+  await atOurDoor(page, 2);
+  await goIn(page, 'w');
+  const before = (await inHouse(page)).feet;
+  await hold(page, 'ArrowUp', async () => (await inHouse(page)).feet[1]!.y < before[1]!.y - 60);
+  expect((await inHouse(page)).feet[0]!.y).toBeCloseTo(before[0]!.y, 0);
+  await hold(page, 'w', async () => (await inHouse(page)).feet[0]!.y < before[0]!.y - 20);
+  await hold(page, 's', () => awake(page));
+  // back out on the step, both can walk
+  await hold(page, 'ArrowDown', () => page.evaluate(() => (window as any).game.scene.getScene('world').twins[1].sprite.y > 78.2 * 64));
+});

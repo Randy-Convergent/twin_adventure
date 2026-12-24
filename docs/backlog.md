@@ -96,8 +96,8 @@ in the notes), **Built, needs words** (merged, but the family still has to write
 
 | Idea | Status | Notes |
 |---|---|---|
-| Inside the family's house | **On hold** | An interior map behind the front door. Waiting on the parent's reference pictures of the rooms, which stay out of the repo. |
-| A surprise relative inside the house | **On hold** | Waits with the house interior, which it needs first. |
+| Inside the family's house | **In review** | Walk up against the front door to go in: a hall, living room, dining room, kitchen, bathroom and closet, with about 30 things to look at and the pets that are home. The Christmas tree and stockings are out while the Christmas lights are on. The stairs, the garage and the room behind the glass doors stay closed for now. |
+| A surprise relative inside the house | **Idea** | Can be built once the house interior is in. |
 | Friends' houses, when a friend invites the twins in | **Idea** | |
 | The local grocery store, with shopping | **Idea** | Extends the map. Needs money and a real inventory first. |
 | The twins' school, reached by school bus | **Idea** | The bus loads a school map. |
