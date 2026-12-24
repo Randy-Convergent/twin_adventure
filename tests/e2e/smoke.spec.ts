@@ -21,6 +21,12 @@ const stage = (p: Page) => p.evaluate(() => {
 });
 const warp = (p: Page, m: string) => p.evaluate((m) => (window as any).game.scene.getScene('world').debugWarp(m), m);
 const activeScenes = (p: Page) => p.evaluate(() => (window as any).game.scene.getScenes(true).map((s: any) => s.sys.settings.key));
+/** The title screen asks "Start a new adventure?" (another pet is picked than the saved one's): yes, the answer on the right. */
+const startNewOne = async (p: Page) => {
+  await expect.poll(() => p.evaluate(() => (window as any).game.scene.getScene('title').asking?.choice.ready)).toBe(true);
+  await p.keyboard.press('ArrowRight');
+  await p.keyboard.press('Enter');
+};
 
 // Every minigame stays locked until its quest is done. The minigame tests below turn on the pause
 // menu's "Unlock all games" switch (its saved setting) so they can go straight to the game.
@@ -2430,11 +2436,7 @@ test('a new adventure starts at the front door, for every lost pet and one or tw
     const another = pet !== 'lilly' || players === 2;
     if (another) await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
-    if (another) { // "Start a new adventure?": yes, the answer on the right
-      await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('title').asking?.choice.ready)).toBe(true);
-      await page.keyboard.press('ArrowRight');
-      await page.keyboard.press('Enter');
-    }
+    if (another) await startNewOne(page);
     await expect.poll(() => activeScenes(page)).toContain('world');
     await expect.poll(() => page.evaluate(() => (window as any).game.scene.getScene('world').talking), { timeout: 10_000 }).toBe(true);
     expect(await page.evaluate(() => (window as any).game.scene.getScene('world').scenario.id)).toBe(pet);
@@ -4236,6 +4238,7 @@ async function playParty(page: Page, id: string, file: string, other: string) {
     await expect.poll(() => activeScenes(page)).toEqual(['title']);
     await page.keyboard.press('ArrowRight');
     await page.keyboard.press('Enter');
+    await startNewOne(page);
     await expect.poll(() => activeScenes(page)).toContain('hud');
     expect(await dressed()).toEqual({ snow: false, lights: false, night: false });
   }
