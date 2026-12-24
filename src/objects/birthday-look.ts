@@ -77,11 +77,12 @@ function props(scene: Phaser.Scene, floor: number, candles: number): PartyProps 
     });
   });
   return {
-    did(twin, n) {
+    did(twin, n, before) {
       const f = flames[twin]?.[n];
       if (!f) return;
       scene.tweens.killTweensOf(f);
       f.setVisible(false);
+      if (before) return;
       const smoke = scene.add.circle(f.x, f.y, 3, 0xffffff, 0.6).setDepth(12);
       scene.tweens.add({ targets: smoke, y: f.y - 26, x: f.x + 6, scale: 2, alpha: 0, duration: 700, onComplete: () => smoke.destroy() });
     },

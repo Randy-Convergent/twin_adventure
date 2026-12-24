@@ -5,8 +5,8 @@ export const PARTY_COLORS = [0xffd166, 0xf7a8c4, 0xa9e5cb, 0x8fc7ff, 0xc9a6ff, 0
 
 /** What the twins act on at a party. */
 export interface PartyProps {
-  /** Number `n` on this twin's side is done: put out the candle, or turn on the light. */
-  did(twin: number, n: number): void;
+  /** Number `n` on this twin's side is done: put out the candle, or turn on the light. `before`: it was already, and the party is being drawn again. */
+  did(twin: number, n: number, before?: boolean): void;
   /** Both twins are done. */
   cheer?(): void;
 }

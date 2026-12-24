@@ -6,7 +6,7 @@ import { PETS, scenario } from '../services/scenarios';
 import { addMuteButton } from '../audio/mute-button';
 import { MUTE_KEY } from '../services/audio-plan';
 import { itemKey, makeQuestItemTextures } from '../objects/quest-items';
-import { useUiCamera, viewSize } from '../ui/view';
+import { onNewSize, useUiCamera, viewSize } from '../ui/view';
 import { latestSave, loadSave, setResume } from '../services/save';
 import { storage } from '../services/storage';
 import { PAD, PadReader, playerCount } from '../services/players';
@@ -62,8 +62,9 @@ export class EndScene extends Phaser.Scene {
       .setOrigin(0.5).setAlpha(0);
     this.tweens.add({ targets: again, alpha: 1, delay: 3000, duration: 600 });
     const mute = addMuteButton(this, 28, height - 28);
+    let left = false;
+    onNewSize(this, () => { if (!left) this.scene.restart(); });
     this.time.delayedCall(3000, () => {
-      let left = false;
       const again = () => {
         if (left) return;
         left = true;
