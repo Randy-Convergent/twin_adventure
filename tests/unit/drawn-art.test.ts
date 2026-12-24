@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import { inflateSync } from 'node:zlib';
 import { describe, expect, it } from 'vitest';
+import { PEOPLE, STANDING_WIDTHS } from '../../src/services/people';
 import { family, portraitKeys } from '../../src/services/family';
 
 /** Width and height of a PNG, read from its header. */
@@ -49,6 +50,17 @@ describe('drawn character art', () => {
     }
   });
 
+  it('has larger standing pictures of every person, just as tall in proportion', () => {
+    for (const key of PEOPLE) {
+      const small = standingHeight(`public/assets/sprites/${key}.png`, 64, 96);
+      for (const w of STANDING_WIDTHS) {
+        const path = `public/assets/sprites/standing/${key}-${w}.png`;
+        expect(pngSize(path), path).toEqual([w, w * 1.5]);
+        expect(Math.abs((standingHeight(path, w, w * 1.5) * 64) / w - small), path).toBeLessThanOrEqual(1);
+      }
+    }
+  });
+
   it('has a 192 px portrait for everyone the dialogue can show', () => {
     for (const key of portraitKeys()) expect(pngSize(`public/assets/portraits/${key}.png`), key).toEqual([192, 192]);
     expect(drawn.portraits.every((k) => portraitKeys().includes(k))).toBe(true);
@@ -68,7 +80,7 @@ describe('drawn character art', () => {
   });
 
   it('carries no text or EXIF chunks in the PNGs', () => {
-    const files = [...drawn.sprites.map((k) => `public/assets/sprites/${k}.png`), ...drawn.portraits.map((k) => `public/assets/portraits/${k}.png`)];
+    const files = [...PEOPLE.flatMap((k) => STANDING_WIDTHS.map((w) => `public/assets/sprites/standing/${k}-${w}.png`)), ...drawn.sprites.map((k) => `public/assets/sprites/${k}.png`), ...drawn.portraits.map((k) => `public/assets/portraits/${k}.png`)];
     for (const f of files) {
       const s = readFileSync(f).toString('latin1');
       for (const chunk of ['tEXt', 'iTXt', 'zTXt', 'eXIf']) expect(s.includes(chunk), `${f} ${chunk}`).toBe(false);

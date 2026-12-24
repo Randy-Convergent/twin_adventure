@@ -9,6 +9,10 @@ sprite-prompts.md). This script slices and shrinks them to the game's frame size
 - cats: 3 x 3 grid of 256 x 256 cells -> 64 x 64 frames (rows: sit, left, right)
 - portraits: 768 x 768 -> 192 x 192
 
+Each person's first frame (standing, facing you) is also saved larger in sprites/standing/, at
+exactly the sizes the title screen (96 x 144) and the endings (128 x 192) draw people. Enlarging a
+64 x 96 frame there leaves only a pixel or two for each eye.
+
 Every frame is trimmed to the drawing, scaled by one factor per kind (so the grown-ups stay taller
 than the twins), centred and stood on a common baseline. Saving through a fresh image drops any
 metadata the drawings carried. The keys written are listed in drawn_art.json, which tells
@@ -60,6 +64,7 @@ EXTRA_SCALE = {"marge": 0.88, "ellie": 0.88, "madison": 0.91, "dad": 0.97}
 # repeats frame 12 (sitting, mouth closed) to give the wag two different pictures.
 COPY_FRAMES = {"lilly": {14: 12}}
 PORTRAIT = 192
+STANDING = (1.5, 2)  # how many times larger than a frame the pictures in sprites/standing/ are
 ALPHA_FLOOR = 24  # fainter edge pixels than this become fully clear (no halo on the grass)
 
 
@@ -161,6 +166,13 @@ def slice_sheet(sheet: Image.Image, kind: Kind, copies: dict[int, int] | None = 
     return out
 
 
+def standing(sheet: Image.Image, kind: Kind, times: float, extra: float = 1.0) -> Image.Image:
+    """The first frame (standing, facing you) at `times` the size, in the same place in its frame."""
+    fw, fh = round(kind.frame[0] * times), round(kind.frame[1] * times)
+    big = Kind(kind.cell, kind.grid, (fw, fh), kind.scale * times, round(kind.baseline * times))
+    return slice_sheet(sheet, big, extra=extra).crop((0, 0, fw, fh))
+
+
 def portrait(img: Image.Image) -> Image.Image:
     img = img.convert("RGBA")
     side = min(img.size)
@@ -199,7 +211,12 @@ def main() -> None:
     for name, (key, kind) in SHEETS.items():
         path = os.path.join(args.src, f"{name}-sheet.png")
         if os.path.exists(path):
-            save(slice_sheet(Image.open(path), kind, COPY_FRAMES.get(key), EXTRA_SCALE.get(name, 1.0)), "sprites", f"{key}.png")
+            extra = EXTRA_SCALE.get(name, 1.0)
+            save(slice_sheet(Image.open(path), kind, COPY_FRAMES.get(key), extra), "sprites", f"{key}.png")
+            if kind is PERSON:
+                for times in STANDING:
+                    big = standing(Image.open(path), kind, times, extra)
+                    save(big, "sprites", "standing", f"{key}-{big.width}.png")
             sprites.append(key)
         else:
             missing.append(f"{name}-sheet.png")
