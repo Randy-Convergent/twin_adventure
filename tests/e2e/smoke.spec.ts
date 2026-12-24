@@ -4285,6 +4285,69 @@ test('the Christmas tree is put away when its last day ends, even with the game 
   expect(errors).toEqual([]);
 });
 
+for (const [address, id] of [['/?christmas=now', 'christmas'], ['/?party=now', 'party']] as const) {
+  test(`opened with the phone upright and then turned, the whole ${id} ending is on the screen and goes on where it was`, async ({ page }) => {
+    const errors: string[] = [];
+    page.on('pageerror', (e) => errors.push(e.message));
+    await page.clock.setSystemTime(new Date('2026-12-01T12:00:00')); // before either party's day, so the preview works
+    const UPRIGHT = { width: 390, height: 844 };
+    /** How far the show is, and whether everything in it is on the screen and the sky or grass reaches the edge. */
+    const look = () => page.evaluate(() => {
+      const p = (window as any).game.scene.getScene('party');
+      if (!p.show || !p.scene.isActive()) return undefined;
+      const [w, h] = [p.scale.width / 2, p.scale.height / 2];
+      const inside = [...p.people, ...p.twins].every((s: any) => s.x > 0 && s.x < w && s.y > 0 && s.y < h);
+      const middle = (p.twins[0].x + p.twins[1].x) / 2;
+      return { phase: p.phase, left: p.show.left.join(), inside, centered: Math.abs(middle - w / 2) < 1 && Math.abs(p.banner.x - w / 2) < 1, words: p.words.text as string, layer: !!p.overlay, wide: w > h };
+    });
+    /** Turned: a phone changes size a few times at once. */
+    const turn = async (to: { width: number; height: number }) => {
+      await page.setViewportSize({ width: to.width, height: to.height - 60 });
+      await page.setViewportSize(to);
+    };
+    const SEEN = { inside: true, centered: true, wide: true };
+    await page.setViewportSize(UPRIGHT);
+    await page.goto(address);
+    await expect.poll(async () => (await look())?.phase, { timeout: 20_000 }).toBe('surprise');
+    await turn({ width: 910, height: 390 });
+    await expect.poll(look).toMatchObject({ phase: 'surprise', ...SEEN });
+    const pressUntil = (want: string) => expect.poll(async () => {
+      if ((await look())?.phase !== want) await page.keyboard.press('e');
+      return (await look())?.phase;
+    }, { timeout: 25_000, intervals: [150] }).toBe(want);
+
+    // in the middle of the candles (or lights): the ones that are done stay done
+    await pressUntil('wish');
+    const { left: all, words } = (await look())!;
+    const [each] = all.split(',').map(Number);
+    const one = `${each! - 1},${each}`;
+    await expect.poll(async () => {
+      if ((await look())!.left === all) await page.keyboard.press('e');
+      return (await look())!.left;
+    }, { intervals: [150] }).toBe(one);
+    await turn(UPRIGHT);
+    await turn({ width: 910, height: 390 });
+    await expect.poll(look).toMatchObject({ phase: 'wish', left: one, words, ...SEEN });
+    await page.screenshot({ path: `test-results/${id}-turned.png` });
+
+    // in the credits: they roll on from where they were
+    await pressUntil('credits');
+    const rolled = () => page.evaluate(() => {
+      const { roll } = (window as any).game.scene.getScene('party');
+      return roll ? (roll.start - roll.box.y) / (roll.start - roll.end) : 0;
+    });
+    await page.evaluate(() => {
+      const { roll } = (window as any).game.scene.getScene('party');
+      roll.box.y = (roll.start + roll.end) / 2;
+    });
+    await turn({ width: 910, height: 311 });
+    await expect.poll(look).toMatchObject({ phase: 'credits', layer: true, ...SEEN });
+    expect(await rolled()).toBeGreaterThan(0.49);
+    expect(await rolled()).toBeLessThan(0.7);
+    expect(errors).toEqual([]);
+  });
+}
+
 /** Straight to a party's credits (by its preview address), and on until they can be skipped. */
 async function toCredits(page: Page, address: string) {
   await page.clock.setSystemTime(new Date('2026-12-01T12:00:00')); // before either party's day, so the preview works

@@ -15,7 +15,7 @@ import { castLayout, castMembers } from '../services/cast';
 import { addMuteButton } from '../audio/mute-button';
 import { ChoiceButtons } from '../ui/choice-buttons';
 import { MUTE_KEY } from '../services/audio-plan';
-import { useUiCamera, viewSize } from '../ui/view';
+import { onNewSize, useUiCamera, viewSize } from '../ui/view';
 
 /** The row of pet buttons: how far down it is (points) and how big an area around it is only for picking a pet. */
 const PETS_Y = 192;
@@ -26,8 +26,12 @@ export class TitleScene extends Phaser.Scene {
     super('title');
   }
 
-  /** `picked`: what was chosen before the screen changed shape and the title was drawn again. */
-  create(picked: { scenario?: Scenario; players?: PlayerCount } = {}): void {
+  /** What was chosen before the screen changed shape, while the title is drawn again. (Not passed as scene data: Phaser keeps that for every later visit.) */
+  private picked: { scenario?: Scenario; players?: PlayerCount } = {};
+
+  create(): void {
+    const picked = this.picked;
+    this.picked = {};
     bus.emit('update-safe', true); // see services/update-gate.ts
     useUiCamera(this);
     const { width, height } = viewSize(this);
@@ -160,11 +164,11 @@ export class TitleScene extends Phaser.Scene {
 
     // Opened with the iPad held upright, everything is laid out for a tall screen, and once it is turned
     // the bottom of it (the line-up, the players button) would be out of sight. So draw it all again.
-    const redraw = () => {
-      if (!started) this.scene.restart({ scenario: chosen, players });
-    };
-    this.scale.on(Phaser.Scale.Events.RESIZE, redraw);
-    this.events.once(Phaser.Scenes.Events.SHUTDOWN, () => this.scale.off(Phaser.Scale.Events.RESIZE, redraw));
+    onNewSize(this, () => {
+      if (started) return;
+      this.picked = { scenario: chosen, players };
+      this.scene.restart();
+    });
   }
 
   /** The buttons of the question below, while it is on the screen: they get every key and controller. */

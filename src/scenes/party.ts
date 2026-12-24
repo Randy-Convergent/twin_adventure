@@ -14,7 +14,7 @@ import { startNight } from '../services/daylight';
 import { setAllLooks } from '../services/looks';
 import { latestSave, setResume } from '../services/save';
 import { storage } from '../services/storage';
-import { useUiCamera, viewSize } from '../ui/view';
+import { onNewSize, useUiCamera, viewSize } from '../ui/view';
 
 const PANEL = 0x1d1b2e;
 const CREAM = 0xf4e9c8;
@@ -53,6 +53,9 @@ const PETS = [
  *  - Confetti is a particle emitter: one tiny picture that Phaser copies, tints and drops, far
  *    cheaper than a sprite for each piece.
  *  - The credits are one tall Container moved up a little every frame.
+ *  - When the phone or iPad is turned, everything has a new place. scene.restart() runs create()
+ *    again, and the show itself (what has happened, in PartyShow) is kept, so the party is drawn as
+ *    far along as it was.
  */
 export class PartyScene extends Phaser.Scene {
   private party!: PartyDef;
@@ -73,7 +76,11 @@ export class PartyScene extends Phaser.Scene {
   private overlay?: Phaser.GameObjects.Container;
   /** Shows once the credits can be skipped; its label is inside it. */
   private skipButton?: Phaser.GameObjects.Container;
-  private roll?: { box: Phaser.GameObjects.Container; end: number };
+  private roll?: { box: Phaser.GameObjects.Container; start: number; end: number };
+  /** The show going on, while the scene is drawn again for a new screen size: `rolled` is how much of the credits has gone by (0 to 1). */
+  private again?: { show: PartyShow; rolled: number };
+  /** True while drawing again: nothing hops, bursts or fades in a second time. */
+  private still = false;
 
   constructor() {
     super('party');
@@ -86,7 +93,9 @@ export class PartyScene extends Phaser.Scene {
     this.look = LOOKS[this.party.id]!;
     this.previewing = preview(this.party) !== undefined;
     this.pages = letterPages(this.previewing, this.party.content);
-    this.show = new PartyShow(this.party.each, this.pages.length, this.party.song);
+    const again = this.again;
+    this.again = undefined;
+    this.show = again?.show ?? new PartyShow(this.party.each, this.pages.length, this.party.song);
     this.pads = [new PadReader(), new PadReader()];
     this.held.clear();
     this.twins = [];
@@ -109,7 +118,7 @@ export class PartyScene extends Phaser.Scene {
     this.tweens.add({ targets: this.prompt, alpha: 0.45, duration: 700, yoyo: true, repeat: -1 });
     const mute = addMuteButton(this, 28, height - 28);
 
-    this.cameras.main.fadeIn(500);
+    if (!again) this.cameras.main.fadeIn(500);
     this.input.on('pointerdown', (p: Phaser.Input.Pointer, over: Phaser.GameObjects.GameObject[]) => {
       if (over.includes(mute)) return;
       if (this.skipButton?.visible && over.includes(this.skipButton)) {
@@ -136,8 +145,31 @@ export class PartyScene extends Phaser.Scene {
     this.game.events.on(Phaser.Core.Events.BLUR, letGo);
     this.events.once('shutdown', () => this.game.events.off(Phaser.Core.Events.BLUR, letGo));
 
-    this.enter('surprise');
-    bus.emit('party', { kind: 'phase', phase: 'surprise' } satisfies PartyEvent);
+    onNewSize(this, () => {
+      if (this.phase === 'over') return; // already fading out to the neighborhood
+      const r = this.roll;
+      this.again = { show: this.show, rolled: r ? (r.start - r.box.y) / (r.start - r.end) : 0 };
+      this.scene.restart();
+    });
+
+    if (again) this.pickUp(again.rolled);
+    else {
+      this.enter('surprise');
+      bus.emit('party', { kind: 'phase', phase: 'surprise' } satisfies PartyEvent);
+    }
+  }
+
+  /** Draw the show as far along as it was, after the screen changed size. The song just plays on. */
+  private pickUp(rolled: number): void {
+    this.still = true;
+    const { phase, left, each, line } = this.show;
+    if (phase !== 'surprise') this.banner.setText(named(this.party.content.banner));
+    left.forEach((n, twin) => { for (let i = 0; i < each - n; i++) this.props.did(twin, i, true); });
+    if (left[0] + left[1] === 0 && phase !== 'cheer') this.props.cheer?.();
+    this.enter(phase);
+    if (phase === 'song') this.sing(line);
+    if (this.roll) this.roll.box.y -= rolled * (this.roll.start - this.roll.end);
+    this.still = false;
   }
 
   update(_time: number, delta: number): void {
@@ -211,7 +243,7 @@ export class PartyScene extends Phaser.Scene {
         this.tweens.killTweensOf(this.banner);
         this.banner.setScale(1).setText(named(content.banner));
         say('', '');
-        this.sing(0);
+        if (!this.still) this.sing(0);
         break;
       case 'wish':
         say(says.wish, playerCount() === 2 ? says.tapTwo : says.tap);
@@ -224,7 +256,7 @@ export class PartyScene extends Phaser.Scene {
         break;
       case 'letter':
         say('', '');
-        this.drawLetter(0);
+        this.drawLetter(this.show.page);
         break;
       case 'credits':
         say('', '');
@@ -261,6 +293,7 @@ export class PartyScene extends Phaser.Scene {
   }
 
   private hop(who: Phaser.GameObjects.Sprite[], times: number): void {
+    if (this.still) return;
     who.forEach((s, i) => {
       const y = s.getData('y') as number;
       this.tweens.killTweensOf(s);
@@ -270,6 +303,7 @@ export class PartyScene extends Phaser.Scene {
   }
 
   private burst(n: number): void {
+    if (this.still) return;
     const { width } = viewSize(this);
     for (const x of [0.2, 0.5, 0.8]) this.confetti.explode(Math.round(n / 3), width * x, 30);
   }
@@ -313,6 +347,12 @@ export class PartyScene extends Phaser.Scene {
     return this.overlay;
   }
 
+  private fadeIn(layer: Phaser.GameObjects.Container, ms: number): void {
+    if (this.still) return;
+    layer.setAlpha(0);
+    this.tweens.add({ targets: layer, alpha: 1, duration: ms });
+  }
+
   private drawLetter(page: number): void {
     const { width, height } = viewSize(this);
     const w = Math.min(560, width - 60);
@@ -338,8 +378,7 @@ export class PartyScene extends Phaser.Scene {
     add(this.add.text(left + w - 20, top + h - 16, `${this.pages.length > 1 ? `${page + 1} of ${this.pages.length}   ` : ''}${last ? 'Tap to go on' : 'Tap for the next page'}`, {
       fontFamily: FONT, fontSize: '13px', color: '#7a6a52', fontStyle: 'bold',
     }).setOrigin(1, 1));
-    layer.setAlpha(0);
-    this.tweens.add({ targets: layer, alpha: 1, duration: page ? 150 : 500 });
+    this.fadeIn(layer, page ? 150 : 500);
   }
 
   private drawCredits(): void {
@@ -380,9 +419,8 @@ export class PartyScene extends Phaser.Scene {
       this.add.text(0, 0, 'Skip', { fontFamily: FONT, fontSize: '18px', color: '#ffffff', fontStyle: 'bold' }).setOrigin(0.5),
     ]).setSize(88, 44).setInteractive({ useHandCursor: true }).setVisible(false);
     layer.add(this.skipButton);
-    layer.setAlpha(0);
-    this.tweens.add({ targets: layer, alpha: 1, duration: 700 });
-    this.roll = { box, end: -y };
+    this.fadeIn(layer, 700);
+    this.roll = { box, start: height, end: -y };
   }
 
   private drawEnd(): void {
