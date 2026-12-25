@@ -15,7 +15,7 @@ import { startNight } from '../services/daylight';
 import { setAllLooks } from '../services/looks';
 import { latestSave, setResume } from '../services/save';
 import { storage } from '../services/storage';
-import { onNewSize, useSharpUiCamera, viewSize } from '../ui/view';
+import { onNewSize, smoothStretch, useUiCamera, viewSize } from '../ui/view';
 
 const PANEL = 0x1d1b2e;
 const CREAM = 0xf4e9c8;
@@ -89,7 +89,8 @@ export class PartyScene extends Phaser.Scene {
 
   create(): void {
     bus.emit('update-safe', false); // a new version must not reload the page in the middle of the party
-    useSharpUiCamera(this);
+    useUiCamera(this);
+    smoothStretch(this);
     this.party = currentParty();
     this.look = LOOKS[this.party.id]!;
     this.previewing = preview(this.party) !== undefined;

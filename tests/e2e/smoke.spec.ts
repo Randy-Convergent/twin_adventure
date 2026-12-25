@@ -1587,7 +1587,7 @@ test('opened with the iPad upright and then turned, the title screen shows every
     const all = t.children.list.flatMap((o: any) => (o.type === 'Container' ? o.list : [o])).filter((o: any) => o.type === 'Text');
     return Object.fromEntries(all.map((o: any) => {
       const b = o.getBounds();
-      return [o.text, b.left >= 0 && b.top >= 0 && b.right <= t.scale.width / t.cameras.main.zoom && b.bottom <= t.scale.height / t.cameras.main.zoom];
+      return [o.text, b.left >= 0 && b.top >= 0 && b.right <= t.scale.width / 2 && b.bottom <= t.scale.height / 2];
     })) as Record<string, boolean>;
   });
   await expect.poll(words).toMatchObject({ 'Scenario 2 of 3: Stormy is lost': true, '2 players': true });
@@ -1602,21 +1602,17 @@ test('opened with the iPad upright and then turned, the title screen shows every
   expect(errors).toEqual([]);
 });
 
-test('the title screen has a canvas as fine as the screen, also after the window grows, and the map has the usual one', async ({ page }) => {
-  await page.setViewportSize({ width: 560, height: 315 }); // small: without a graphics chip a big fine canvas is too slow, and is given up
+test('the title screen is stretched smoothly to the screen, for the faces, and the map pixel by pixel', async ({ page }) => {
   await page.goto('/');
   await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
-  /** The canvas's height, how high it should be to match the screen, and the screen's height in points. */
-  const canvas = (scene: string) => page.evaluate((key) => {
-    const s = (window as any).game.scene.getScene(key);
-    return [s.game.canvas.height, Math.round(window.innerHeight * devicePixelRatio), Math.round(s.scale.height / s.cameras.main.zoom)];
-  }, scene);
-  await expect.poll(() => canvas('title')).toEqual([720, 630, 360]); // the usual canvas is already finer than this window
-  await page.setViewportSize({ width: 800, height: 450 }); // the same shape, so only the fineness changes
-  await expect.poll(() => canvas('title')).toEqual([900, 900, 360]);
+  const stretch = () => page.evaluate(() => (window as any).game.canvas.style.imageRendering as string);
+  await expect.poll(stretch).toBe('auto');
+  await page.setViewportSize({ width: 1000, height: 700 }); // the title is drawn again
+  await page.waitForTimeout(500);
+  expect(await stretch()).toBe('auto');
   await page.keyboard.press('Enter');
   await expect.poll(() => activeScenes(page)).toContain('hud');
-  await expect.poll(() => canvas('hud')).toEqual([720, 900, 360]);
+  expect(await stretch()).toBe('pixelated');
 });
 
 test('starting with another pet asks before it replaces the saved adventure, by touch, keys and controller', async ({ page }) => {
@@ -1647,10 +1643,9 @@ test('starting with another pet asks before it replaces the saved adventure, by 
   /** Click a place on the title screen, in its own points, from the middle of the top. */
   const click = async (dx: number, y: number) => {
     const at = await page.evaluate(([dx, y]) => {
-      const { canvas, scale, scene } = (window as any).game;
-      const { zoom } = scene.getScene('title').cameras.main;
+      const { canvas, scale } = (window as any).game;
       const b = canvas.getBoundingClientRect();
-      return { x: b.left + b.width / 2 + dx! * zoom * b.width / scale.width, y: b.top + y! * zoom * b.height / scale.height };
+      return { x: b.left + b.width / 2 + dx! * 2 * b.width / scale.width, y: b.top + y! * 2 * b.height / scale.height };
     }, [dx, y]);
     await page.mouse.click(at.x, at.y);
   };
@@ -4313,7 +4308,7 @@ for (const [address, id] of [['/?christmas=now', 'christmas'], ['/?party=now', '
     const look = () => page.evaluate(() => {
       const p = (window as any).game.scene.getScene('party');
       if (!p.show || !p.scene.isActive()) return undefined;
-      const [w, h] = [p.scale.width / p.cameras.main.zoom, p.scale.height / p.cameras.main.zoom];
+      const [w, h] = [p.scale.width / 2, p.scale.height / 2];
       const inside = [...p.people, ...p.twins].every((s: any) => s.x > 0 && s.x < w && s.y > 0 && s.y < h);
       const middle = (p.twins[0].x + p.twins[1].x) / 2;
       return { phase: p.phase, left: p.show.left.join(), inside, centered: Math.abs(middle - w / 2) < 1 && Math.abs(p.banner.x - w / 2) < 1, words: p.words.text as string, layer: !!p.overlay, wide: w > h };
@@ -4390,7 +4385,7 @@ test('the Skip button ends the Christmas credits, and tapping along does not', a
   const at = await page.evaluate(() => { // the middle of the button, as a part of the screen
     const g = (window as any).game;
     const { skipButton } = g.scene.getScene('party');
-    return { x: (skipButton.x * skipButton.scene.cameras.main.zoom) / g.scale.width, y: (skipButton.y * skipButton.scene.cameras.main.zoom) / g.scale.height };
+    return { x: (skipButton.x * 2) / g.scale.width, y: (skipButton.y * 2) / g.scale.height };
   });
   const box = (await page.locator('canvas').boundingBox())!;
   await page.mouse.click(box.x + at.x * box.width, box.y + at.y * box.height);

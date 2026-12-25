@@ -1,6 +1,6 @@
 import * as Phaser from 'phaser';
 import { PEOPLE, STANDING_WIDTHS } from '../services/people';
-import { uiZoom } from '../ui/view';
+import { UI_ZOOM } from '../config';
 
 export { PEOPLE };
 
@@ -10,7 +10,7 @@ export { PEOPLE };
  *
  * The walking sheets have 64 x 96 frames, made for the map. Enlarging can't bring back detail: each
  * eye was two or three smeared pixels. So there are larger pictures of each person from the same
- * drawing (tools/art/import_sheets.py), and the smallest one with enough pixels for the screen is used.
+ * drawing (tools/art/import_sheets.py), and the smallest one with enough pixels is used.
  */
 const standingKey = (key: string, width: number) => `${key}-${width}`;
 
@@ -41,7 +41,7 @@ export function smoothStanding(scene: Phaser.Scene): void {
 export function addStanding(scene: Phaser.Scene, x: number, y: number, key: string, scale = 1): Phaser.GameObjects.Sprite {
   const points = 64 * scale;
   const there = STANDING_WIDTHS.filter((w) => scene.textures.exists(standingKey(key, w)));
-  const width = there.find((w) => w >= points * uiZoom()) ?? there.at(-1);
+  const width = there.find((w) => w >= points * UI_ZOOM) ?? there.at(-1);
   if (width === undefined) return scene.add.sprite(x, y, key, 0).setScale(scale);
   return scene.add.sprite(x, y, standingKey(key, width)).setScale(points / width);
 }

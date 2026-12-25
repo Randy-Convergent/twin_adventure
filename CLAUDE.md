@@ -18,8 +18,7 @@ changes what the game does, update its status there and in the spec.
 - **Write or update tests with every change.** Rule-heavy code gets tests first. Map changes get a
   test in `tests/unit/map.test.ts` (it reads the generated `.tmj`).
 - **Art:** 64 x 64 tiles, characters 64 x 96, canvas 1280 x 720, `pixelArt: true`. Menus and the HUD
-  are laid out in 640 x 360 points under a 2x camera zoom (`src/ui/view.ts`). The title and the endings use
-  a canvas as fine as the screen (`useSharpUiCamera`): there, size things with `viewSize`, never `scale.width / 2`.
+  are laid out in 640 x 360 points under a 2x camera zoom (`src/ui/view.ts`).
 - **`TILE_NAMES` is append-only** (`tools/art/tile_names.py`). A tile's number is its place in the
   list and the maps store those numbers. After adding tiles, redraw the tileset and regenerate
   both maps (see README).
