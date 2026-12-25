@@ -1602,6 +1602,19 @@ test('opened with the iPad upright and then turned, the title screen shows every
   expect(errors).toEqual([]);
 });
 
+test('the title screen is stretched smoothly to the screen, for the faces, and the map pixel by pixel', async ({ page }) => {
+  await page.goto('/');
+  await expect.poll(() => activeScenes(page), { timeout: 20_000 }).toContain('title');
+  const stretch = () => page.evaluate(() => (window as any).game.canvas.style.imageRendering as string);
+  await expect.poll(stretch).toBe('auto');
+  await page.setViewportSize({ width: 1000, height: 700 }); // the title is drawn again
+  await page.waitForTimeout(500);
+  expect(await stretch()).toBe('auto');
+  await page.keyboard.press('Enter');
+  await expect.poll(() => activeScenes(page)).toContain('hud');
+  expect(await stretch()).toBe('pixelated');
+});
+
 test('starting with another pet asks before it replaces the saved adventure, by touch, keys and controller', async ({ page }) => {
   test.setTimeout(120_000); // three visits
   const errors: string[] = [];

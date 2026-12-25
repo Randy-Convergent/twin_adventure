@@ -8,7 +8,7 @@ import { preview } from '../services/party';
 import { PARTIES, setParty } from '../services/parties';
 import { family, portraitKeys } from '../services/family';
 import { CAT, DOG, PERSON, makeAnims } from '../objects/character';
-import { PEOPLE, loadStanding } from '../objects/standing';
+import { PEOPLE, loadStanding, smoothStanding } from '../objects/standing';
 import { NEIGHBOR_DOG, WALKERS } from '../objects/neighbors';
 import { CARS } from '../objects/cars';
 import { ANIMALS, makeAnimalAnims } from '../objects/herd';
@@ -61,6 +61,7 @@ export class BootScene extends Phaser.Scene {
   }
 
   create(): void {
+    smoothStanding(this);
     for (const key of PEOPLE) makeAnims(this, key, PERSON);
     makeAnims(this, 'lilly', DOG, 10);
     for (const { key, rate } of WALKERS) makeAnims(this, key, PERSON, rate);

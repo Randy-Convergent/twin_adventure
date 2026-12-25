@@ -16,7 +16,7 @@ import { addMuteButton } from '../audio/mute-button';
 import { ChoiceButtons } from '../ui/choice-buttons';
 import { MUTE_KEY } from '../services/audio-plan';
 import { addStanding } from '../objects/standing';
-import { onNewSize, useUiCamera, viewSize } from '../ui/view';
+import { onNewSize, smoothStretch, useUiCamera, viewSize } from '../ui/view';
 
 /** The row of pet buttons: how far down it is (points) and how big an area around it is only for picking a pet. */
 const PETS_Y = 192;
@@ -35,6 +35,7 @@ export class TitleScene extends Phaser.Scene {
     this.picked = {};
     bus.emit('update-safe', true); // see services/update-gate.ts
     useUiCamera(this);
+    smoothStretch(this);
     const { width, height } = viewSize(this);
     this.cameras.main.setBackgroundColor('#6abe30');
     // a strip of grass tiles and some flowers for a little scenery
