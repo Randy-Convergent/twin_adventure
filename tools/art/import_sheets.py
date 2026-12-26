@@ -9,9 +9,9 @@ sprite-prompts.md). This script slices and shrinks them to the game's frame size
 - cats: 3 x 3 grid of 256 x 256 cells -> 64 x 64 frames (rows: sit, left, right)
 - portraits: 768 x 768 -> 192 x 192
 
-Each person's first frame (standing, facing you) is also saved larger in sprites/standing/, at
-exactly the sizes the title screen (96 x 144) and the endings (128 x 192) draw people. Enlarging a
-64 x 96 frame there leaves only a pixel or two for each eye.
+Each person's first frame (standing, facing you) is also saved larger in sprites/standing/, from
+96 x 144 to 192 x 288. The title screen and the endings draw people large and pick the one that
+fits; a 64 x 96 frame has only a pixel or two for each eye.
 
 Every frame is trimmed to the drawing, scaled by one factor per kind (so the grown-ups stay taller
 than the twins), centred and stood on a common baseline. Saving through a fresh image drops any
@@ -64,7 +64,7 @@ EXTRA_SCALE = {"marge": 0.88, "ellie": 0.88, "madison": 0.91, "dad": 0.97}
 # repeats frame 12 (sitting, mouth closed) to give the wag two different pictures.
 COPY_FRAMES = {"lilly": {14: 12}}
 PORTRAIT = 192
-STANDING = (1.5, 2)  # how many times larger than a frame the pictures in sprites/standing/ are
+STANDING = (1.5, 2, 3)  # how many times larger than a frame the pictures in sprites/standing/ are
 ALPHA_FLOOR = 24  # fainter edge pixels than this become fully clear (no halo on the grass)
 
 

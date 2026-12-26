@@ -11,6 +11,20 @@ export function useUiCamera(scene: Phaser.Scene): void {
 }
 
 /**
+ * Lets the browser blend pixels when it stretches the canvas to the screen, while this scene is up.
+ * For the title and the endings, which show faces large.
+ *
+ * With `pixelArt` the browser repeats pixels instead: on many screens some once and some twice, which
+ * is enough to make one eye look shut. On the map that is the look we want, so it comes back when
+ * the scene ends.
+ */
+export function smoothStretch(scene: Phaser.Scene): void {
+  const { style } = scene.game.canvas;
+  style.imageRendering = 'auto';
+  scene.events.once(Phaser.Scenes.Events.SHUTDOWN, () => { style.imageRendering = 'pixelated'; });
+}
+
+/**
  * Calls `redraw` when the canvas changes size (a phone or iPad is turned, or the browser's bar comes or
  * goes) while this scene is up. A scene that lays everything out once in create() restarts itself
  * then: turned from upright, most of it would otherwise be off the screen.
