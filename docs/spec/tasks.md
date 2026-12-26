@@ -71,8 +71,8 @@ World.
 - [x] 2. Drone from the back deck: photo hunt from high over the game's own map; unlock quest
   (Dad's photo list) (#81). — _R8.4_
 - [x] 3. Fishing at the creek, catch-and-release; unlock quest (#78). — _R8.4_
-- [ ] 4. Inside the family's house (first interior), with a surprise visitor. On hold until the
-  parent's reference pictures arrive. — _R3.7_
+- [ ] 4. Inside the family's house (first interior). The first floor is built; the surprise visitor
+  comes after it. — _R3.7_
 - [x] 5. A hint from a friendly character when the twins are stuck. — _R6.7_
 - [x] 6. More sound effects: footsteps, doors, the dog, ambience. — _R13.4_
 - [x] 7. Floor-is-lava at the playground; unlock quest (#77). — _R8.4_

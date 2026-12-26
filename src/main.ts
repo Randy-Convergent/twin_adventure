@@ -4,6 +4,7 @@ import { GAME_HEIGHT, GAME_WIDTH, UI_ZOOM } from './config';
 import { BootScene } from './scenes/boot';
 import { TitleScene } from './scenes/title';
 import { WorldScene } from './scenes/world';
+import { HouseScene } from './scenes/house';
 import { HudScene } from './scenes/hud';
 import { EndScene } from './scenes/end';
 import { PartyScene } from './scenes/party';
@@ -39,7 +40,7 @@ const game = new Phaser.Game({
   },
   input: { activePointers: 4 },
   physics: { default: 'arcade', arcade: { debug: false } },
-  scene: [BootScene, TitleScene, WorldScene, HudScene, EndScene, PartyScene],
+  scene: [BootScene, TitleScene, WorldScene, HouseScene, HudScene, EndScene, PartyScene],
 });
 
 // Exposed for the Playwright smoke test and for poking around in the browser console.

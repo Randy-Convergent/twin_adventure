@@ -92,7 +92,7 @@ and side quests unlock the minigames.
 4. WHEN a twin presses Action at a yard gate THE system SHALL open or close it. Every gate hangs between two posts with open ground on both sides. (Built)
 5. WHEN the player opens the map (M, the map button) THE system SHALL show the whole neighborhood. One tap marks a spot; a double tap takes the twins there, onto the nearest open ground. (Built)
 6. WHEN a twin presses Jump THE system SHALL make the twin hop: the picture rises while the body stays on the ground, and WHILE in the air the twin SHALL pass over low obstacles (fences, the electric pasture fence too, hedges, bushes) but not houses, trees, cars or water. (Built)
-7. WHEN a twin walks into a door THE system SHALL load an interior (the family's house first). (Planned)
+7. WHEN a twin walks up against the family's front door THE system SHALL take both twins inside, where they can look at things, and back out to the same step; the neighborhood SHALL wait meanwhile. (Built: the first floor. Other houses: Planned)
 8. THE map SHALL grow to more places (a grocery store, the school by school bus). (Planned)
 
 ### R4. Art (Built, approach changed)

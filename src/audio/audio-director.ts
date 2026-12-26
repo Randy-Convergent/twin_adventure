@@ -88,6 +88,15 @@ export class AudioDirector {
       this.games.clear(); // leaving in the middle of a bike ride, say
       void this.updateTune();
     });
+    // indoors it is quiet: no birds and no creek
+    bus.on('house-enter', () => {
+      this.stopAmbience();
+      this.sfx('sfx-door');
+    });
+    bus.on('house-leave', () => {
+      this.setAmbience('amb-birds', VOLUME.birds);
+      this.sfx('sfx-door');
+    });
     bus.on('creek-near', (level: number) => {
       this.setAmbience('amb-creek', VOLUME.creek * level);
     });

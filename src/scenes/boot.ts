@@ -48,6 +48,9 @@ export class BootScene extends Phaser.Scene {
     this.load.spritesheet('items', 'sprites/items.png', { frameWidth: 64, frameHeight: 64 });
     for (const g of ['gate', 'gate_side']) this.load.spritesheet(g, `sprites/${g}.png`, { frameWidth: 64, frameHeight: 64 });
     for (const { key, size } of ANIMALS) this.load.spritesheet(key, `sprites/${key}.png`, { frameWidth: size, frameHeight: size });
+    // the inside of the house (tools/art/house_inside.py)
+    this.load.image('house-rooms', 'house/rooms.png');
+    this.load.atlas('house-things', 'house/things.png', 'house/things.json');
     // dialogue portraits made from family photos (tools/photo_pipeline/make_portraits.py)
     for (const k of portraitKeys()) this.load.image(`portrait-${k}`, `portraits/${k}.png`);
     // pictures a friend shows during a dialogue line (`# show: drawing` in the .ink file)

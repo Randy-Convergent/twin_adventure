@@ -1,5 +1,5 @@
 import { Story } from 'inkjs';
-import { QUEST_STORY, SMALL_TALK_STORY, STORIES } from './stories';
+import { HOUSE_STORY, QUEST_STORY, SMALL_TALK_STORY, STORIES } from './stories';
 import { scenario } from '../services/scenarios';
 import { parseTags } from './tags';
 
@@ -21,30 +21,33 @@ export interface Step {
  * Each lost-pet scenario has its own .ink file; this plays the one for the scenario being played.
  * The side quests share one more file (content/dialogue/quests.ink): knots named `q_...` come
  * from it. Small talk about the night, the snow and the Christmas lights (`talk_...`) has its own
- * file too (small_talk.ink).
+ * file too (small_talk.ink), and so do the things inside the house (`house_...`, house.ink).
  */
 export class DialogueService {
   private readonly scenarioStory: Story;
   private readonly questStory: Story;
   private readonly smallTalkStory: Story;
+  private readonly houseStory: Story;
   private story: Story;
   /** The knot to go on with after the small talk that opened the conversation. */
   private then?: string;
 
-  constructor(json: string = STORIES[scenario().id], quests: string = QUEST_STORY, smallTalk: string = SMALL_TALK_STORY) {
+  constructor(json: string = STORIES[scenario().id], quests: string = QUEST_STORY, smallTalk: string = SMALL_TALK_STORY, house: string = HOUSE_STORY) {
     this.scenarioStory = new Story(json);
     this.questStory = new Story(quests);
     this.smallTalkStory = new Story(smallTalk);
+    this.houseStory = new Story(house);
     this.story = this.scenarioStory;
   }
 
   private storyFor(knot: string): Story {
     if (knot.startsWith('talk_')) return this.smallTalkStory;
+    if (knot.startsWith('house_')) return this.houseStory;
     return knot.startsWith('q_') ? this.questStory : this.scenarioStory;
   }
 
   setVars(vars: Record<string, string>): void {
-    for (const story of [this.scenarioStory, this.questStory, this.smallTalkStory]) {
+    for (const story of [this.scenarioStory, this.questStory, this.smallTalkStory, this.houseStory]) {
       for (const [k, v] of Object.entries(vars)) {
         // only variables the .ink file declares; others are ignored
         if (story.variablesState.GetVariableWithName(k) !== null) story.variablesState.$(k, v);
