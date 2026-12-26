@@ -5039,4 +5039,11 @@ test('inside the house with two players: each steers her own twin, and either on
   await hold(page, 's', () => awake(page));
   // back out on the step, both can walk
   await hold(page, 'ArrowDown', () => page.evaluate(() => (window as any).game.scene.getScene('world').twins[1].sprite.y > 78.2 * 64));
+
+  // twin 1 leads the way in and twin 2 the way out: the HUD knows who is in front now, for her name and face
+  const leaders = () => page.evaluate(() => ['world', 'hud'].map((k) => (window as any).game.scene.getScene(k).leader as number));
+  await goIn(page, 'w');
+  expect(await leaders()).toEqual([0, 0]);
+  await hold(page, 'ArrowDown', () => awake(page));
+  expect(await leaders()).toEqual([1, 1]);
 });

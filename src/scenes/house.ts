@@ -259,11 +259,15 @@ export class HouseScene extends Phaser.Scene {
   private look(i: number): void {
     const knot = lookedAt(this.feet[i]!, this.twins[i]!.dir, this.now);
     if (!knot) return;
-    if (this.visit.players === 2 && i !== this.leader) {
-      this.leader = i;
-      bus.emit('leader-changed', i);
-    }
+    this.lead(i);
     this.say(knot);
+  }
+
+  /** With two players: twin i is the one doing things now (the HUD shows her name and face for what she says). */
+  private lead(i: number): void {
+    if (this.visit.players === 1 || i === this.leader) return;
+    this.leader = i;
+    bus.emit('leader-changed', i);
   }
 
   private say(knot: string): void {
@@ -308,7 +312,7 @@ export class HouseScene extends Phaser.Scene {
   /** Out through the front door, twin i first. World wakes up where the twins went in. */
   private leave(i: number): void {
     this.leaving = true;
-    if (this.visit.players === 2) this.leader = i;
+    this.lead(i);
     this.cameras.main.fadeOut(250);
     this.cameras.main.once('camerafadeoutcomplete', () => {
       bus.emit('house-leave', this.leader);
